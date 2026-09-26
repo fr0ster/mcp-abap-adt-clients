@@ -8,7 +8,7 @@
   "exclude": ["node_modules", "dist"],
   "references": [
     {
-      "path": "../interfaces-network/tsconfig.build.json"
+      "path": "../interfaces-adt-connection/tsconfig.build.json"
     }
   ]
 }
