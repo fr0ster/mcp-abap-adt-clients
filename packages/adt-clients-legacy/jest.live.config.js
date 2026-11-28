@@ -5,6 +5,13 @@
 // published; this package's wrappers register the legacy test configuration
 // before it runs. Sequential, long timeouts, admin excluded unless a legacy:*
 // script replaces the ignore patterns.
+// The files tools/test-owners.json gives to node:test are never Jest's
+// (spec §7.1): their patterns are generated from the list, here.
+const owners = require('./tools/test-owners.json');
+const nodeOwned = Object.entries(owners)
+  .filter(([, owner]) => owner === 'node')
+  .map(([file]) => `<rootDir>/${file.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`);
+
 module.exports = {
   preset: 'ts-jest',
   testEnvironment: 'node',
@@ -30,7 +37,7 @@ module.exports = {
     '^@mcp-abap-adt/adt-clients$': '<rootDir>/../adt-clients/src/index.ts',
     '^(\\.{1,2}/.*)\\.js$': '$1',
   },
-  testPathIgnorePatterns: ['/node_modules/', '/dist/', '/admin/'],
+  testPathIgnorePatterns: ['/node_modules/', '/dist/', '/admin/', ...nodeOwned],
   maxWorkers: 1,
   maxConcurrency: 1,
 };

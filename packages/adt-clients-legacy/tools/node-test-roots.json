@@ -1,0 +1,30 @@
+{
+  "include": [
+    "src/**/*.ts",
+    "scripts/**/*.js",
+    "../adt-clients/src/**/*.ts",
+    "../adt-clients/src/**/*.js",
+    "../adt-clients/scripts/lib/**/*.js"
+  ],
+  "exclude": [
+    "src/__tests__/typechecks/**",
+    "src/__tests__/admin/legacy-env/adminRun.ts",
+    "src/__tests__/helpers/legacyEnv.ts",
+    "src/__tests__/helpers/legacyCycle.ts",
+    "src/__tests__/helpers/legacyLive.ts",
+    "src/__tests__/helpers/legacyRfc.ts",
+    "../adt-clients/src/__tests__/typechecks/**",
+    "../adt-clients/src/__tests__/helpers/BaseTester.ts",
+    "../adt-clients/src/__tests__/helpers/caseGate.ts",
+    "../adt-clients/src/__tests__/helpers/cleanupSteps.ts",
+    "../adt-clients/src/__tests__/helpers/contract.ts",
+    "../adt-clients/src/__tests__/helpers/descriptionLimit.ts",
+    "../adt-clients/src/__tests__/helpers/ifMatchProbes.ts",
+    "../adt-clients/src/__tests__/helpers/searchTypesConformance.ts",
+    "../adt-clients/src/__tests__/helpers/testTemplate.ts",
+    "../adt-clients/src/__tests__/unit/**",
+    "../adt-clients/src/__tests__/integration/**",
+    "../adt-clients/src/__tests__/admin/**"
+  ],
+  "fixtures": []
+}

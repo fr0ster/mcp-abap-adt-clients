@@ -21,7 +21,8 @@
   "scripts": {
     "clean": "node -e \"const fs=require('fs');try{fs.rmSync('dist',{recursive:true,force:true})}catch{}\"",
     "build": "npm run --silent clean && tsc -p tsconfig.json",
-    "test": "jest -c jest.unit.config.js",
+    "test": "npm run --silent test:build && node tools/run-tests.mjs --entry unit",
+    "test:build": "node ../../tools/node-test/build.mjs",
     "pretest:live": "npm run --silent check:config",
     "test:live": "jest -c jest.live.config.js --runInBand",
     "check:config": "node scripts/check-config.js",

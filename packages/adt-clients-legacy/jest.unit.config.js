@@ -1,5 +1,12 @@
 // Unit tests only: nothing here talks to SAP, so no globalSetup and the
 // default timeout. This is what CI runs. The live suites are jest.live.config.js.
+// The files tools/test-owners.json gives to node:test are never Jest's
+// (spec §7.1): their patterns are generated from the list, here.
+const owners = require('./tools/test-owners.json');
+const nodeOwned = Object.entries(owners)
+  .filter(([, owner]) => owner === 'node')
+  .map(([file]) => `<rootDir>/${file.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`);
+
 module.exports = {
   preset: 'ts-jest',
   testEnvironment: 'node',
@@ -11,6 +18,7 @@ module.exports = {
     '/dist/',
     '/src/__tests__/integration/',
     '/src/__tests__/admin/',
+    ...nodeOwned,
   ],
   // What the legacy classes bring to the root harness, in every file: the
   // header pairs and refusals, and the legacy test configuration.
