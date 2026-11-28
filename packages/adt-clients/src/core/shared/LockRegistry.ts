@@ -11,8 +11,14 @@
  * interrupting the lock→unlock critical section is the caller's responsibility.
  */
 
+import {
+  ADT_NO_FAILURE,
+  type IAdtError,
+  type IAnalyse,
+} from '@mcp-abap-adt/interfaces-adt';
 import type { IAdtWireResponse } from '@mcp-abap-adt/interfaces-adt-connection';
 import { isUnansweredCredentialRefusal } from '../../utils/adtResponse';
+import { lockHandleOf } from '../../utils/lockHandle';
 
 /**
  * Releases a single held lock. Provided by the handler that acquired it.
@@ -52,6 +58,35 @@ export function failedStatus(answer: unknown): boolean {
  */
 export function failedWireStatus(answer: IAdtWireResponse): boolean {
   return answer.status < 200 || answer.status >= 300;
+}
+
+/**
+ * Whether SAP granted the LOCK: a 2xx answer carrying a handle. SAP builds the
+ * handle only from an enqueue entry it holds (`CL_ADT_LOCK_HANDLE`
+ * `IF_ADT_LOCK_HANDLE~create` reads it with `CL_ADT_ENQUEUE=>read`, which
+ * raises `cx_seu_lock_handle_failure` when there is none; on premise, read in
+ * SAP's source), so such an answer means the lock is held.
+ */
+export function grantedLock(answer: IAdtWireResponse): boolean {
+  return !failedWireStatus(answer) && lockHandleOf(answer) !== '';
+}
+
+/**
+ * A lock member's verdict: a LOCK SAP granted ({@link grantedLock}) is
+ * success, and the caller's `analyse` is not asked about it — a held lock is
+ * never a failure. Any other answer goes to the caller's `analyse`, or keeps
+ * the default verdict without one.
+ */
+export function grantedLockIsSuccess<E extends IAdtError>(
+  analyse: IAnalyse<E> | undefined,
+): IAnalyse<E | IAdtError> {
+  return (verdict, answer, context) => {
+    if (answer && grantedLock(answer)) return ADT_NO_FAILURE;
+    if (!analyse) return verdict;
+    return context === undefined
+      ? analyse(verdict, answer)
+      : analyse(verdict, answer, context);
+  };
 }
 
 export class LockRegistry {
