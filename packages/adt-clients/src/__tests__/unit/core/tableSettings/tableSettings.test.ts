@@ -418,7 +418,10 @@ describe("the settings lock in the client's registry", () => {
 });
 
 describe('the registry follows the wire, not analyse', () => {
-  it('tracks a 200 with a handle that an analyser calls a failure, so unlockAll() releases it', async () => {
+  // A LOCK SAP granted is success whatever the analyser would say: SAP
+  // builds the handle only from an enqueue entry it holds (ERRATA, "A lock
+  // handle means SAP holds the lock"), so the analyser is not asked.
+  it('answers a 200 with a handle as success, the analyser not asked, so unlockAll() releases it', async () => {
     const { connection, requests } = sequence([LOCKED, OK]);
     const client = new AdtClient(connection);
     const locked = await client.getTableSettings().lock(
@@ -427,7 +430,7 @@ describe('the registry follows the wire, not analyse', () => {
         analyse: () => ({ origin: 'refusal', message: 'the caller says no' }),
       },
     );
-    expect(locked.ok).toBe(false);
+    expect(locked.ok).toBe(true);
     expect(client.pendingLocks).toEqual(['TableSettings/ZT']);
     expect(await client.unlockAll()).toEqual([]);
     expect(client.pendingLocks).toEqual([]);
@@ -506,14 +509,13 @@ describe('the registry is updated before any analyse runs', () => {
     throw new Error("the caller's analyser threw");
   };
 
-  it('tracks a 2xx LOCK with a handle even when the analyser throws', async () => {
+  it('answers a 2xx LOCK with a handle as success without running a throwing analyser, and tracks it', async () => {
     const { connection } = sequence([LOCKED]);
     const client = new AdtClient(connection);
-    await expect(
-      client
-        .getTableSettings()
-        .lock({ tableName: 'ZT' }, { analyse: throwing }),
-    ).rejects.toThrow('analyser threw');
+    const locked = await client
+      .getTableSettings()
+      .lock({ tableName: 'ZT' }, { analyse: throwing });
+    expect(locked.ok).toBe(true);
     expect(client.pendingLocks).toEqual(['TableSettings/ZT']);
   });
 

@@ -57,10 +57,17 @@ import {
 } from '../../utils/resultStrategy';
 import { inStatefulSession } from '../shared/capabilities/statefulSession';
 import type { AdtHandlerOptions } from '../shared/handlerOptions';
+import {
+  createLockTracker,
+  failedWireStatus,
+  grantedLock,
+  grantedLockIsSuccess,
+  type LockTracker,
+} from '../shared/LockRegistry';
 import { lockClassForMessage, lockMessage } from './lock';
 import { getMessageClassSource } from './read';
 import type { IMessageClassMessageConfig, messageDocuments } from './types';
-import { unlockAllMessages } from './unlock';
+import { unlockAllMessages, unlockMessageClass } from './unlock';
 import { buildMessageClassXml, parseMessageClass } from './xml';
 
 const BASE = MESSAGE_CLASS.collection;
@@ -93,15 +100,36 @@ export class AdtMessageClassMessage<
   public readonly objectType: string = 'MessageClassMessage';
 
   private readonly results: ResultStrategiesOf<T>;
+  /** The message's own lock, keyed `<class>/<number>`, released by UNLOCK_ALL. */
+  private readonly messageLocks: LockTracker<{ name: string; no: string }>;
+  /**
+   * The class's lock for the save: the same registry key as the class's own
+   * lock (`MessageClass/<class>`), so the class's `unlock` releases it.
+   */
+  private readonly classLocks: LockTracker;
 
   constructor(
     connection: IAbapConnection,
-    options: AdtHandlerOptions<ResultStrategiesOf<T>, 'logger'>,
+    options: AdtHandlerOptions<
+      ResultStrategiesOf<T>,
+      'logger' | 'lockRegistry'
+    >,
   ) {
-    const { logger } = options;
+    const { logger, lockRegistry } = options;
     this.results = options.results;
     this.connection = connection;
     this.logger = logger;
+    this.messageLocks = createLockTracker<{ name: string; no: string }>(
+      lockRegistry,
+      this.objectType,
+      (_key, _handle, { name, no }) =>
+        unlockAllMessages(this.connection, name, no),
+    );
+    this.classLocks = createLockTracker(
+      lockRegistry,
+      'MessageClass',
+      (name, handle) => unlockMessageClass(this.connection, name, handle),
+    );
   }
 
   /** Both identifiers. */
@@ -203,10 +231,22 @@ export class AdtMessageClassMessage<
     // The caller's deadline, if they set one, on the request.
     const connection = withCallTimeout(this.connection, options?.timeout);
     return answering(
-      () =>
-        inStatefulSession(connection, () => lockMessage(connection, name, no)),
+      async () => {
+        const locked = await inStatefulSession(connection, () =>
+          lockMessage(connection, name, no),
+        );
+        // The registry records SAP's state: a lock SAP granted is recorded
+        // here, before any `analyse` runs.
+        if (grantedLock(locked)) {
+          this.messageLocks.track(`${name}/${no}`, lockHandleOf(locked), {
+            name,
+            no,
+          });
+        }
+        return locked;
+      },
       lockHandleOf,
-      options?.analyse,
+      grantedLockIsSuccess(options?.analyse),
     );
   }
 
@@ -231,12 +271,19 @@ export class AdtMessageClassMessage<
     // The caller's deadline, if they set one, on the request.
     const connection = withCallTimeout(this.connection, options?.timeout);
     return answering(
-      () =>
-        inStatefulSession(connection, () =>
+      async () => {
+        const locked = await inStatefulSession(connection, () =>
           lockClassForMessage(connection, name, no),
-        ),
+        );
+        // Recorded under the class's own key: the class's `unlock` releases
+        // it, and drops the entry on SAP's 2xx.
+        if (grantedLock(locked)) {
+          this.classLocks.track(name, lockHandleOf(locked));
+        }
+        return locked;
+      },
       lockHandleOf,
-      options?.analyse,
+      grantedLockIsSuccess(options?.analyse),
     );
   }
 
@@ -257,10 +304,16 @@ export class AdtMessageClassMessage<
     // The caller's deadline, if they set one, on the request.
     const connection = withCallTimeout(this.connection, options?.timeout);
     return answering(
-      () =>
-        inStatefulSession(connection, () =>
+      async () => {
+        const unlocked = await inStatefulSession(connection, () =>
           unlockAllMessages(connection, name, no),
-        ),
+        );
+        // The message lock leaves the registry only on SAP's 2xx.
+        if (!failedWireStatus(unlocked)) {
+          this.messageLocks.untrack(`${name}/${no}`);
+        }
+        return unlocked;
+      },
       nothing,
       options?.analyse,
     );

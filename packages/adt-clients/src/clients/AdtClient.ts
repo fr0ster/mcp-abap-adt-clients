@@ -431,6 +431,7 @@ export class AdtClient<V extends AdtVariant = AdtModernVariant> {
       contentTypes: this.contentTypes,
       results,
       systemContext: this.systemContext,
+      lockRegistry: this.lockRegistry,
     });
   }
 
@@ -892,7 +893,7 @@ export class AdtClient<V extends AdtVariant = AdtModernVariant> {
     this.assertConnected();
     return new AdtMessageClassMessage<MessageClassMessageValues>(
       this.connection,
-      { logger: this.logger, results },
+      { logger: this.logger, lockRegistry: this.lockRegistry, results },
     );
   }
 
@@ -1091,6 +1092,7 @@ export class AdtClient<V extends AdtVariant = AdtModernVariant> {
     return new AdtServiceBinding<ServiceValues, V>(this.connection, {
       logger: this.logger,
       systemContext: this.systemContext,
+      lockRegistry: this.lockRegistry,
       results,
     });
   }

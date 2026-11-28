@@ -290,6 +290,25 @@ declared.
 throw surfaces from the member call as itself, as every reading's does.
 A program reference's `name` and `uri` are optional (measured on premise for #333): SAP sends a reference with no ABAP source behind it — the "Runtime analysis" root, an object's creation, a call from the kernel — as an element with no `adtcore:name`, `adtcore:uri` or `adtcore:type`, and the reading answers both absent. The fields kept required are on every row of the recorded hit list (11), statements (15) and DB accesses (2): a row's `index`, a statement's `id`, a timing's `time` and `percentage`.
 
+## A lock handle means SAP holds the lock
+
+**Symptom.** A `LOCK` (`POST …?_action=LOCK&accessMode=MODIFY`) answers `2xx`
+with a handle, and a caller's reading of the document could still call it a
+failure.
+
+**Cause.** SAP builds the handle only from an enqueue entry it holds:
+`CL_ADT_LOCK_HANDLE`, `IF_ADT_LOCK_HANDLE~create`, reads the entry with
+`CL_ADT_ENQUEUE=>read` ("Check existence and ownership of the enqueue"), and
+`CL_ADT_ENQUEUE=>read` raises `cx_seu_lock_handle_failure` when no entry
+exists. Read in SAP's on-premise source; on ABAP Cloud the handler was not
+read, so there it is **unverified**.
+
+**Rule.** A `LOCK` answered `2xx` with a handle is success: every lock member
+answers it without asking the caller's `analyse` (`grantedLockIsSuccess`), and
+records it in the client's lock registry. The registry follows SAP's own status
+for both requests: an entry is recorded on a granted `LOCK` and removed only on
+an `UNLOCK` answered `2xx`, whatever `analyse` says about either.
+
 ## Type groups: what their answers say
 
 Measured on S/4HANA 2025 and on ABAP Cloud (corpus `type-group-*`).
