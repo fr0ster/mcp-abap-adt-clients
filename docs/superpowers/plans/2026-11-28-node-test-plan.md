@@ -10,17 +10,21 @@ decided. Paths are relative to the package named; a root path is named as such.
 - **Tests first.** A task writes the tests named under "Tests first", sees them fail for the
   stated reason, and only then makes the change.
 - **The gate**, run at the root through npm scripts: `npm run build`, `npm run test:check`,
-  `npm run lint:check`, `npm run check:rules`, `npm test`, `npm run check:packed`. Locally on
-  the installed Node, then in CI on `lint-and-build (22)` and `lint-and-build (24)` after the
-  push. A task is done when both CI jobs are green. A red job stops the plan until it is
-  fixed in that task.
-- **No file runs on both runners.** Each package's ownership list (Task 3) names the runner
-  of every test file, and its guard is part of `npm test` from Task 3 on.
+  `npm run lint:check`, `npm run check:rules`, `npm test`, `npm run check:packed`.
+- **Every commit is green on Node 22 and 24.** Before a commit is made, the gate runs on it
+  in Docker, in the `node:22` and `node:24` images, over a copy of the git-tracked files
+  (`npm ci --ignore-scripts` inside). The commit is made only when both pass. After the push,
+  CI's `lint-and-build (22)` and `lint-and-build (24)` must be green too. A red job stops the
+  plan until it is fixed in that task.
+- **No file runs on both runners.** From Task 2 on, each package's ownership list names the
+  runner of every test file, and its guard runs in `npm test`.
+- **A file that does not end is the test's defect** (spec §3.4). Every task that moves files
+  (Tasks 2, 6, 7, 8) finds such files, fixes each, and names the fix in its commit.
 - **Load-bearing.** Every rule a task adds is broken once on purpose, seen red and reverted.
   The commit message reports the mutation as Measured.
 - **Commits** are small and focused, one logical change each, in English, ending with the
-  attribution lines. Each task lists its commits. A task pushes once its gate passes locally,
-  and then watches CI.
+  attribution lines. Each task lists its commits in order. Every one of them passes the
+  gate.
 - **Live runs** are marked **LIVE**. The owner runs onprem and legacy; cloud may be run by the
   agent. A LIVE step waits for the owner's go, and the agent says when the tree is ready.
 - Every new helper and script follows the spec's contract for it. A deviation found while
@@ -28,101 +32,125 @@ decided. Paths are relative to the package named; a root path is named as such.
 
 ## Tasks
 
-### Task 0. Baseline inventories (spec §7.2)
+### Task 0. Inventories (spec §7.2)
 
-- **Files:** `tools/node-test-inventory/` at the root (a node script, plus the recorded
-  inventories as JSON, one per entry point of spec §7.2).
-- **Tests first:** the script's own test. A fixture tree with two Jest files is
-  inventoried, and a file or title removed from it shows as missing.
-- **Work:** record, under Jest, every file and test title per entry point (`--listTests`,
-  and `--json` with no SAP configured), for: the three unit default sets, `adt-clients`'
-  `test` set, e2e, each `shared:*` file, legacy's `test:live`, and each `legacy:*` file.
-- **Gate:** the gate above. The inventories are committed.
-- **Commits:** `test: the inventory script`; `test: the Jest inventories, per entry point`.
+- **Files:** root `tools/node-test-inventory/`: the Jest collector, the node:test collector
+  (a reporter module passed through the permitted `--test-reporter` /
+  `--test-reporter-destination`), the comparison script, the recorded Jest inventories (one
+  JSON per entry point of spec §7.2), `node-test-renames.json` (empty), and their tests in
+  `tools/node-test-inventory/test/`, run by `check:rules`.
+- **Tests first**, each failing before its part exists:
+  - the Jest collector over a fixture tree of two Jest files gives their files and titles;
+  - the node:test reporter over a fixture node:test file gives its file and titles,
+    including skipped ones and their reasons;
+  - the comparison fails on a missing file, on a missing title, and on a file or title found
+    in an entry point other than its own;
+  - the renames guard fails on an entry whose new title does not run, and on one without a
+    reason.
+- **Work:** record, under Jest, every file and test title per entry point (`--listTests`, and
+  `--json` with no SAP configured): the three unit default sets, `adt-clients`' `test` set,
+  e2e, each `shared:*` file, legacy's `test:live`, and each `legacy:*` file.
+- **Commits:** `test: the inventory collectors and comparison`; `test: the Jest inventories,
+  per entry point`.
 
 ### Task 1. CI on Node 22 and 24, engines, the audit (spec §9, §11)
 
 - **Files:** root `.github/workflows/ci.yml`, `.github/workflows/release.yml`;
-  `package.json` of the root and of the three packages; `packages/adt-clients/docs/usage/MIGRATION-49.md`;
-  the three CHANGELOGs.
-- **Tests first:** `supplyChain.test.ts` gains three cases: `engines.node` is `>=22` in
-  every manifest; the CI job's matrix is `['22', '24']`; no workflow audit has `--omit=dev`
-  and each has `--audit-level=moderate`. Each case fails on today's tree.
+  `package.json` of the root and of the three packages;
+  `packages/adt-clients/docs/usage/MIGRATION-49.md`; the three CHANGELOGs.
+- **Tests first:** `supplyChain.test.ts` gains three cases, each failing on today's tree:
+  `engines.node` is `>=22` in every manifest; the CI job's matrix is `['22', '24']`; no
+  workflow audit has `--omit=dev`, and each has `--audit-level=moderate`.
 - **Work:** the matrix on `lint-and-build` (id kept, no `name:`); the full-tree audit in
   `ci.yml` and the three release jobs, with the exception's comments removed; `engines`;
-  the migration note's "Node 22 or later" section; the CHANGELOG entries. The PR
-  description names the two required checks for the owner's ruleset.
-- **Gate:** the gate above. The new checks report on the PR.
+  the migration note's "Node 22 or later" section; the CHANGELOG entries. The PR description
+  names the two required checks for the owner's ruleset.
 - **Commits:** `ci: lint-and-build on Node 22 and 24`; `ci: the audit gates the whole
   tree`; `build: engines node >=22 in every package`; `docs: MIGRATION-49 — Node 22 or
   later`.
 
-### Task 2. The build and the runner, in every package (spec §2, §3)
+### Task 2. The build, the runner and the ownership list, together (spec §2, §3, §7.1)
 
-- **Files:** in each package: `tsconfig.node-test.json`, `tools/run-tests.mjs`,
-  `tools/node-test-arguments.mjs` (+ `.d.mts`), `tools/node-test-roots.json`,
-  `src/__tests__/helpers/packagePaths.ts`,
-  `src/__tests__/unit/runner/*.test.ts` and `unit/runner/__fixtures__/*.fixture.ts`.
-  `adt-strategies`: `tsconfig.test.json`, `test:check`. Root `package.json` `test:check`;
-  `.gitignore` (`.test-build/`); `tools/check-packed.js`.
-- **Tests first:** the runner tests of spec §3.6, every bullet, plus `packagePaths`'
-  failure at load and `check-packed`'s refusal of a `.test-build/` path. They start red
-  because there is no runner or build.
-- **Work:** the build of spec §2 with the transitional `include` (the ownership list is
-  empty, so only the fixed roots and the runner's tests compile). The runner of spec
-  §3.1–§3.5: the fixed arguments, the closed option set, exact source paths, `--env`
-  applied before setup, the child started without `NODE_OPTIONS` and `NODE_TEST_CONTEXT`,
-  the exit rules, and the 22.3.0 floor. The scripts gain a `test:build`. No entry point
-  runs the runner yet, except a script that runs the runner tests through it, which
-  `npm test` calls in each package.
-- **Gate:** the gate above, and the runner tests in CI on both Node versions.
+The runner's own tests are the first node:test files. They are owned by node:test, and Jest
+excludes them, from the commit that adds them on.
+
+- **Files:** in each package:
+  - `tsconfig.node-test.json`, `tools/run-tests.mjs`, `tools/node-test-arguments.mjs`
+    (+ `.d.mts`) and `tools/node-test-roots.json`;
+  - `tools/test-owners.json`: every test file, owned by Jest except the runner's tests;
+  - `src/__tests__/helpers/packagePaths.ts` (with `fixturePath`);
+  - `src/__tests__/unit/runner/*.test.ts`, and fixtures `unit/runner/__fixtures__/*.fixture.ts`,
+    with fixture setup and teardown modules;
+  - the Jest configurations' `testPathIgnorePatterns`, generated from the list;
+  - the unit entry points (`test` / `test:unit` / legacy `test` / strategies `test`), which
+    run both partitions and skip an empty one, and `adt-clients`' `test`, which runs Jest (with
+    its global setup, unchanged) and then the runner over its node:test partition with no
+    setup.
+  - In legacy, also `tools/sibling-sources.json`, the resolve hook, and `legacySetup` as a
+    fixed root and preload.
+  - In `adt-strategies`, also `tsconfig.test.json` and `test:check`.
+  - At the root: `test:check`, `.gitignore` (`.test-build/`) and `tools/check-packed.js`.
+- **Tests first:**
+  - every runner test of spec §3.6. The setup and teardown cases run against the fixture
+    setup and teardown modules, so the real `globalSetup` stays as it is until Task 8. The
+    legacy case, that a fixture sees the registrations at its first line, runs against the
+    real `legacySetup` preload added here;
+  - the ownership guard, which fails on a file owned by neither runner or by both, on a live
+    file (integration, e2e, admin) given to node:test, and on a list that disagrees with the
+    Jest ignore patterns;
+  - the entry-point script's three partition cases;
+  - `packagePaths`' failure at load;
+  - `check-packed`'s refusal of a `.test-build/` path;
+  - the resolve hook's guard (the table and `paths` agree) and its single-instance pin.
+- **Work:** the build of spec §2 with the transitional `include` (the list's node:test files,
+  the fixed roots, and their imports). The runner of spec §3.1–§3.5, with setup and teardown
+  module paths given per entry point. The scripts gain `test:build`.
 - **Mutations:** drop `--test-concurrency=1`; pass `NODE_OPTIONS` through; accept
-  `--test-timeout`; let an empty directory pass. Each is seen red.
-- **Commits:** one per package for the build; one per package for the runner and its
-  tests; `adt-strategies: a test configuration and test:check`; `check-packed: no
-  .test-build in a tarball`.
+  `--test-timeout`; let an empty directory pass; give a runner test to Jest as well.
+- **Commits**, each green:
+  1. `adt-strategies: a test configuration and test:check`;
+  2. `check-packed: no .test-build in a tarball`;
+  3. per package: `<package>: the test build, the runner, its tests and the ownership list`,
+     which adds the runner tests, their ownership and the Jest exclusion in the same commit;
+  4. `legacy: the resolve hook and the legacySetup preload`.
 
-### Task 3. The ownership list and the two-runner unit entry points (spec §7.1, §8)
+### Task 3. The run scripts that follow `test` (spec §7.1, §8)
 
-- **Files:** in each package: `tools/test-owners.json` (every test file and its runner),
-  the guard test `unit/runner/owners.test.ts`, and the `test` / `test:unit` scripts. The
-  Jest configurations ignore the files the list gives to node:test, through
-  `testPathIgnorePatterns` in the configuration, generated from the list, never by a flag.
-- **Tests first:** the guard fails on a file owned by neither runner or by both, on a live
-  file (integration, e2e, admin) given to node:test, and on a list that disagrees with the
-  Jest ignore patterns. The entry-point script's test covers both partitions, Jest's
-  partition empty, and node:test's partition empty (spec §7.1).
-- **Work:** every file is owned by Jest. The unit entry points run Jest over its partition
-  and the runner over its partition, skipping an empty one. `adt-clients`' `test` runs Jest
-  (with its global setup) and then the runner over the moved unit files, with no setup.
-- **Gate:** the gate above. The inventories of Task 0 match.
-- **Commits:** `test: the ownership list and its guard`; `test: the unit entry points run
-  both partitions`.
+- **Files:** `adt-clients`' `scripts/run-detached.mjs` (replacing `run-detached.sh`),
+  `scripts/run-tests-sequential.js`, `scripts/test-module.js`, and their scripts in
+  `package.json`.
+- **Tests first:**
+  - `test:detached` runs `npm test -- <args>` detached and writes `exit: <code>` as the log's
+    last line, shown with a fixture `npm` stand-in;
+  - `test:sequential` and `test:module` pass exact paths: an unknown name or a missing
+    directory is refused, and `view` is gone.
+- **Work:** all three call `npm test` with exact source paths, which Jest accepts as patterns
+  and the runner as paths, so they follow `test` on either runner from now on.
+- **Commits:** `scripts: the detached run in node, following npm test`; `scripts: sequential
+  and module runs pass exact paths`.
 
 ### Task 4. The shared helpers and their characterisation (spec §6)
 
 - **Files:** in `adt-clients/src/__tests__/helpers/`: `assertions.ts`, `mockFn.ts`,
   `eachTitle.ts`, `isolatedRegistry.ts`, `fakeTime.ts`, `moduleMocks/*.ts` (seven), and
-  their tests under `unit/helpers/` and `unit/mocking/`. `testProgressLogger.ts`'s sink,
-  `withProgressSink`. Legacy: `tools/sibling-sources.json`, the resolve hook, its guard
-  test.
+  their tests under `unit/helpers/` and `unit/mocking/`, owned by node:test. Also the sink in
+  `testProgressLogger.ts` (`withProgressSink`).
 - **Tests first:**
-  - every clause of every helper contract in spec §6.2–§6.6, one case each;
-  - the characterisation tests run under Jest while Jest is installed: Jest's `toEqual`,
-    `toMatchObject`, `toThrow`, `toHaveProperty` and `toBeCloseTo` on the cases each helper
-    claims, recorded as data, and the helpers' tests assert the same table under node:test;
-    Jest 30's `mockClear` / `mockReset` / once-queue table, likewise; `t.mock.method`
-    restored at the end of a case, also when created in `beforeEach` (measured on Node 22 and
-    24);
+  - every clause of every helper contract in spec §6.1–§6.6, one case each, `eachTitle`'s
+    Jest formatting of `%s`, `%p`, `%i`, `%d` and `$key` included;
+  - the characterisation tests, run under Jest while Jest is installed and owned by Jest:
+    Jest's `toEqual`, `toMatchObject`, `toThrow`, `toHaveProperty`, `toBeCloseTo` and
+    `.each` titles on the cases each helper claims, recorded as data, and the helpers' tests
+    assert the same table under node:test. Jest 30's `mockClear` / `mockReset` / once-queue
+    table is recorded the same way;
+  - that `t.mock.method` is restored at the end of a case, also when it is created in
+    `beforeEach`, on Node 22 and 24;
   - the pin tests of each module mock (spec §6.4);
-  - the resolve hook's single-instance pin (spec §4).
-- **Work:** the helpers, as the spec states them. The two legacy preloads go into
-  `node-test-roots.json`.
-- **Gate:** the gate above.
-- **Mutations:** each helper clause, the hook answering a second name, and a module mock
-  registered after the module under test loads.
-- **Commits:** one per helper (with its tests); `test: the characterisation tables under
-  Jest`; `legacy: the resolve hook for adt-clients`; `test: the progress sink`.
+  - the progress sink restoring the default in its `finally`.
+- **Mutations:** each helper clause, and a module mock registered after the module under test
+  loads.
+- **Commits:** one per helper, with its tests and ownership; `test: the characterisation
+  tables under Jest`; `test: the progress sink`.
 
 ### Task 5. The Jest-return guard, in its transitional form (spec §7.3)
 
@@ -132,40 +160,48 @@ decided. Paths are relative to the package named; a root path is named as such.
 - **Work:** the guard applies its source rules (Jest API, `expect`, `toMatchSnapshot`,
   global `mock.restoreAll` / `mock.reset`, `process.stdout` replaced) to every file the
   ownership lists give to node:test. Its manifest, configuration, hook, `types` and `.snap`
-  rules are written now and switched on in Task 10.
-- **Gate:** the gate above.
+  rules are written and tested against fixtures now, and switched on for the tree in
+  Task 10.
 - **Commits:** `tools: the Jest-return guard and its fixtures`.
 
 ### Task 6. adt-strategies moves whole (spec §7.1 step 2)
 
-- **Files:** the 58 test files of `packages/adt-strategies/src`, their ownership entries,
-  `jest.config.js` (deleted), its scripts.
-- **Tests first:** none new. The inventory of the strategies' unit set is the test.
-- **Work:** each file converted by the spec §6 mappings. The package runs the runner alone,
-  with Jest's partition empty. Jest leaves this package's manifest.
-- **Gate:** the gate above. The strategies' inventory matches Task 0 exactly.
-- **Commits:** a few commits by directory size, each green; `adt-strategies: Jest leaves
-  the manifest`.
+- **Files:** the 58 test files of `packages/adt-strategies/src` and their ownership entries.
+- **Tests first:** none new. The strategies' inventory is the test.
+- **Work:** each file is converted by the spec §6 mappings, and ownership is moved to
+  node:test in the same commit. Jest's partition of this package is then empty and skipped
+  (Task 2). `jest.config.js` and the Jest dependencies stay until Task 10, because
+  `tsconfig.test.json` keeps Jest's types until then (spec §2).
+- **Gate:** the strategies' node:test inventory matches Task 0 exactly.
+- **Commits:** a few, by directory size, each green.
 
 ### Task 7. The unit suites of adt-clients and legacy (spec §7.1 step 3)
 
-The task is split into groups, each moved in its own commits, each green, by the hardest
-Jest API a file reaches (spec §6), in the order plain → spies and mock functions → the
-`process.stdout` pair → `isolateModules` (the six files of spec §6.5) → module mocks (the
-17 files) → fake timers (the two files) → snapshots (the seven files).
+The work is split into groups, each moved in its own commits and each green. A group is set
+by the hardest Jest API a file reaches (spec §6), in this order: plain, spies and mock
+functions, the `process.stdout` pair, `isolateModules` (the six files of spec §6.5), module
+mocks (the 17 files), fake timers (the two files), snapshots (the seven files).
 
 - **Files:** the 302 + 50 unit files, the two non-test helpers (`caseGate.ts`,
-  `supportReadsHarness.ts`), `__expected__/` modules, ownership entries, `.snap` files
-  (deleted with their tests' move).
-- **Tests first:** for snapshots, the characterisation test under Jest per spec §6.7 (the
-  `pretty-format` byte check and `toEqual`), committed before the value replaces the
-  snapshot.
-- **Work:** the mappings of spec §6. `jest.setTimeout` is deleted. Every `__dirname` walk
-  goes through `packagePaths`. A helper reached by both runners is made runner-neutral
-  before its first importer moves. A file whose process does not end is fixed, and the fix
-  is named.
-- **Gate:** per commit, the gate above, plus the unit inventories: every moved file and
-  title present, nothing duplicated, only `node-test-renames.json` entries different.
+  `supportReadsHarness.ts`), the `__expected__/` modules, the ownership entries, and the
+  `.snap` files (deleted with their tests' move).
+- **Tests first:**
+  - in the `isolateModules` group, before `legacyRegistrations` and `legacyHeaderProbe` move:
+    one case in each that asserts that the preload's registrations are absent inside
+    `isolatedRegistry` (spec §6.5). It is red until `isolatedRegistry` is used there;
+  - in the `process.stdout` group: the child-process fixture for `runIntegrityLogger`, entered
+    in `node-test-roots.json`;
+  - in the snapshot group: per file, the characterisation test under Jest of spec §6.7 (the
+    `pretty-format` byte check and `toEqual`), committed before the value replaces the
+    snapshot.
+- **Work:**
+  - the mappings of spec §6, with ownership moved in the same commit as the file;
+  - `jest.setTimeout` is deleted;
+  - every `__dirname` walk goes through `packagePaths`;
+  - a helper reached by both runners is made runner-neutral before its first importer
+    moves.
+- **Gate:** per commit, the unit inventories: every moved file and title present, nothing
+  duplicated, and only `node-test-renames.json` entries different.
 - **Commits:** per group and directory; `test: <file> — fixed, it proved nothing` wherever
   that applies, each also entered in `node-test-renames.json`.
 
@@ -173,66 +209,74 @@ Jest API a file reaches (spec §6), in the order plain → spies and mock functi
 
 - **Before** (**LIVE**): the last Jest live run per system kind (onprem and legacy by the
   owner, cloud by the agent) records the live titles registered with a system configured.
-- **Files:** `helpers/globalSetup.ts` (selection instead of `globalConfig`),
-  `globalTeardown.ts`, `sharedSession.ts` (marker `.test-shared-session.json`), legacy's
-  `legacyGlobalSetup.ts` / `legacyGlobalTeardown.ts`; every integration, e2e and admin file
-  of both packages; the live scripts of spec §8 (`test`, `test:detached` as
-  `scripts/run-detached.mjs`, `test:sequential`, `test:module`, `shared:*`, `test:live`,
-  `legacy:*`); root `.gitignore`; the ownership lists.
-- **Tests first:**
-  - the runner's setup/teardown cases: teardown on failed tests, on a crashed file, and on a
-    failed setup that published material;
+- **Files**, all in one commit:
+  - `helpers/globalSetup.ts` (the selection instead of `globalConfig`), `globalTeardown.ts`,
+    and `sharedSession.ts` (marker `.test-shared-session.json`);
+  - legacy's `legacyGlobalSetup.ts` and `legacyGlobalTeardown.ts`;
+  - every integration, e2e and admin file of both packages, and their ownership;
+  - the guard's phase: live files now must be owned by node:test, and one left with Jest
+    fails;
+  - the live entry points of spec §8 (`test`, `shared:*`, `test:live`, `legacy:*`), each
+    running the runner alone with the real setup and teardown;
+  - the Jest configurations without `globalSetup`, `globalTeardown` and `setupFiles`;
+  - root `.gitignore`.
+- **Tests first**, owned by node:test and red before the commit:
+  - setup and teardown against the real modules: teardown after failed tests, after a
+    crashed file, and after a failed setup that published material;
   - the skip rule from the selection;
   - the marker constant pin (spec §5);
-  - each entry point's selection rules from spec §8 (default set, accepted and refused
-    paths, admin paths refused by `test` and `test:live`);
-  - `test:detached` writing `exit: <code>` as the log's last line.
-- **Work:** one commit moves all of it, so no live file is on Jest after it. The Jest
-  configurations lose `globalSetup`, `globalTeardown` and `setupFiles`. `run-chunked.sh`
-  and `run-with-memory.sh` are deleted in a commit of their own, and `test:sequential`
-  loses `view`.
-- **Gate:** the gate above; the inventories of e2e, `shared:*`, `test:live`, `legacy:*` and
-  `adt-clients`' `test` match without SAP.
+  - each entry point's selection rules from spec §8 (default set, accepted and refused paths,
+    admin paths refused by `test` and `test:live`);
+  - the guard's live-phase case.
+- **Gate:** the inventories of e2e, `shared:*`, `test:live`, `legacy:*` and `adt-clients`'
+  `test` match without SAP.
 - **After** (**LIVE**): the first node:test live run per system kind, with the same title
-  sets as **Before**. Onprem and legacy are the owner's; cloud is the agent's, with the
-  cloud overlay. `shared:check` and `legacy:status` run once on their systems by the owner.
-- **Commits:** `test: the live harness moves to node:test` (the one commit);
-  `scripts: the detached run in node`; `scripts: the unnamed Jest shell scripts leave`.
+  sets as **Before**. Onprem and legacy are the owner's; cloud is the agent's, with the cloud
+  overlay. The owner runs `shared:check` and `legacy:status` once on their systems.
+- **Commits:**
+  1. `test: the live harness moves to node:test` (the one commit above);
+  2. `scripts: the unnamed Jest shell scripts leave` (`run-chunked.sh` and
+     `run-with-memory.sh`, which no script names).
 
 ### Task 9. Docs (spec §10)
 
 - **Files:** every file named in spec §10, except `CLAUDE.md`.
 - **Tests first:** the "no executable Jest command in current docs" check of spec §12,
-  added to `check:docs` and failing on today's docs.
-- **Work:** the entry points, the path rule, the Node 22.3.0 floor, `NODE_OPTIONS` ignored,
-  the detached log's exit line, `DECISIONS.md` §5's new paragraph, and the Jest comments in
-  code. `CLAUDE.md`'s new build, test and supply-chain text goes to the owner as a
-  proposal; it is applied only after approval.
-- **Gate:** the gate above.
+  added to `check:docs`. It fails on today's docs.
+- **Work:** document the entry points, the path rule, the Node 22.3.0 floor, that the runner
+  ignores `NODE_OPTIONS`, and the detached log's exit line. Add `DECISIONS.md` §5's new
+  paragraph, and update the Jest comments in code. `CLAUDE.md`'s new build, test and
+  supply-chain text goes to the owner as a proposal and is applied only after approval.
 - **Commits:** one per document group.
 
-### Task 10. Jest leaves (spec §7.1 step 5, §9)
+### Task 10. Jest leaves, in one commit (spec §7.1 step 5, §9)
 
-- **Files:** the manifests of `adt-clients` and legacy (`jest`, `ts-jest`, `@types/jest`,
-  `jest-util`), their `jest*.config.js`, the root `package-lock.json` (regenerated by npm),
-  `tsconfig.base.json` and every `tsconfig.test.json` (`types: ["node"]`), the test build's
-  `include` (the whole tree), the ownership lists and the two-runner scripts (gone), and
-  `tools/noJest.js` (every rule on).
-- **Tests first:** the guard's manifest, configuration, hook, `types` and `.snap` rules
-  switched on, failing until the removal lands in the same commit.
-- **Work:** the removal; `npm install` regenerates the lockfile; the lockfile is checked for
-  `"link": true` other than the workspace siblings and for any third-party entry not resolved
-  from the registry.
+- **Files**, all in one commit, because each depends on the others:
+  - the manifests of the three packages (`jest`, `ts-jest`, `@types/jest`, `jest-util`) and
+    their `jest*.config.js`;
+  - the root `package-lock.json`, regenerated by `npm install`;
+  - `tsconfig.base.json` and every `tsconfig.test.json` (`types: ["node"]`);
+  - the test build's `include`, now the whole test tree, generated without the ownership
+    list;
+  - the ownership lists, their guard and the two-partition scripts, removed, so every entry
+    point runs the runner alone;
+  - the characterisation tests that ran under Jest, removed, since their tables stay as the
+    helpers' tests' data;
+  - `tools/noJest.js` with every rule switched on for the tree.
+- **Tests first:** the guard's manifest, configuration, hook, `types` and `.snap` rules,
+  switched on for the tree in a working copy. They fail on the tree before the removal and
+  pass after it, in the same commit.
+- **Work:** check the lockfile for `"link": true` other than the workspace siblings, and for
+  any third-party entry not resolved from the registry.
 - **Gate:** the gate above; `npm audit --audit-level=moderate` over the whole tree; every
   inventory of Task 0 matches.
-- **Commits:** `build: Jest leaves the manifests and the configurations`; `build: the
-  test types name node alone`; `test: the ownership lists leave`.
+- **Commits:** `build: Jest leaves` (the one commit).
 
 ### Task 11. Done (spec §12)
 
 - Every bullet of spec §12 is checked and reported in the PR, each Measured.
 - **LIVE**: none beyond Task 8, unless a task after it changed a live file. In that case the
-  live runs of Task 8 **After** are repeated for the kinds touched.
+  live runs of Task 8's **After** step are repeated for the kinds touched.
 - The goal, spec and plan are deleted before the 49.0.0 release, and what they still owe goes
   into the PR description.
 - The clean install of the three packages from the registry, on Node 22 and 24, is run after
