@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { IAdtWireResponse } from '@mcp-abap-adt/interfaces-adt-connection';
 import { feedSystemMessages } from '../results/feeds';
+import { TESTS } from './paths';
 
 /**
  * The system-messages feed (0.28.0).
@@ -75,9 +76,7 @@ describe('feedSystemMessages', () => {
     (file) => {
       expect(
         feedSystemMessages(
-          answer(
-            readFileSync(join(__dirname, 'fixtures', 'feeds', file), 'utf-8'),
-          ),
+          answer(readFileSync(join(TESTS, 'fixtures', 'feeds', file), 'utf-8')),
         ),
       ).toEqual([]);
     },

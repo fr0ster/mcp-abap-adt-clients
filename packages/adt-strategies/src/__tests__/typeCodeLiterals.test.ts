@@ -13,8 +13,9 @@ import {
   productionFiles,
   typeCodeFindings,
 } from '../../../adt-clients/src/__tests__/unit/typeCodeScan';
+import { PACKAGE_ROOT } from './paths';
 
-const ROOT = join(__dirname, '../..');
+const ROOT = PACKAGE_ROOT;
 const TSCONFIG = join(ROOT, 'tsconfig.json');
 
 /** `<file>:<literal or word>` → why it is not a type code. */

@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { IAdtWireResponse } from '@mcp-abap-adt/interfaces-adt-connection';
 import { feedGatewayErrorDetail, feedGatewayErrors } from '../results/feeds';
+import { TESTS } from './paths';
 
 /**
  * The gateway error log, read off what SAP answers (adt-strategies 0.28.0).
@@ -26,7 +27,7 @@ import { feedGatewayErrorDetail, feedGatewayErrors } from '../results/feeds';
  *   says `Group ID` and `Destination` where the cloud says `Service Group`
  *   and `RFC Destination`; `CONTEXT` comes before `SOURCE`.
  */
-const FIXTURES = join(__dirname, 'fixtures', 'feeds');
+const FIXTURES = join(TESTS, 'fixtures', 'feeds');
 const answer = (file: string): IAdtWireResponse => ({
   data: readFileSync(join(FIXTURES, file), 'utf-8'),
   status: 200,

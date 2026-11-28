@@ -18,6 +18,7 @@ import { join } from 'node:path';
 import type { IAdtWireResponse } from '@mcp-abap-adt/interfaces-adt-connection';
 import { XMLParser, XMLValidator } from 'fast-xml-parser';
 import { readActivationRefusal, readUnstatedActivation } from '../index';
+import { CORPUS } from './paths';
 
 // ---- adt-clients 48.0.0's reading (src/utils/activationReading.ts), as it was ----
 const parser = new XMLParser({
@@ -125,7 +126,7 @@ function oldUnstatedOutcome(
 
 // ---- end of the copy ----
 
-const ANSWERS = join(__dirname, '../../../adt-clients/corpus/adt/answers');
+const ANSWERS = join(CORPUS, 'answers');
 const recorded = readdirSync(ANSWERS)
   .filter((f) => /^activat/.test(f) && f.endsWith('.json'))
   .sort()

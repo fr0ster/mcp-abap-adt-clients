@@ -16,8 +16,9 @@ import {
   readDocuPage,
 } from '../results/keywordDocumentation';
 import { answerFor } from './corpus';
+import { CORPUS } from './paths';
 
-const ANSWERS = join(__dirname, '../../../adt-clients/corpus/adt/answers');
+const ANSWERS = join(CORPUS, 'answers');
 
 /** The links a page's sidecar recorded. */
 function recordedLinks(step: string): DocuLink[] {

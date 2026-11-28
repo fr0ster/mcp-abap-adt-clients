@@ -16,13 +16,14 @@ import {
   profilerHitList,
   profilerStatements,
 } from '../results/traces';
+import { TESTS } from './paths';
 
 const recorded = (view: string): IAdtWireResponse => ({
   status: 200,
   statusText: 'OK',
   headers: {},
   data: readFileSync(
-    join(__dirname, 'fixtures/traces', `onprem-${view}.xml`),
+    join(TESTS, 'fixtures/traces', `onprem-${view}.xml`),
     'utf8',
   ),
 });

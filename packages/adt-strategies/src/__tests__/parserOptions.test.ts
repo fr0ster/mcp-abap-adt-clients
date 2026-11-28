@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { XML_TEXT_OPTIONS } from '../parsed';
+import { SRC } from './paths';
 
 /**
  * No reading's parser coerces a value (0.28.0): every `new XMLParser({` in
@@ -8,7 +9,6 @@ import { XML_TEXT_OPTIONS } from '../parsed';
  * `parseTagValue` and `parseAttributeValue` off. Plain code over our own
  * source.
  */
-const SRC = join(__dirname, '..');
 
 function sources(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
