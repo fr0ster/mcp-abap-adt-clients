@@ -52,7 +52,9 @@ into setup.
     `testTimeout: 900000`, `forceExit`, `maxWorkers: 1`, `maxConcurrency: 1`, `.js` dropped
     from relative specifiers, and `/e2e/` and `/admin/` in `testPathIgnorePatterns`.
     `npm test` therefore runs unit and integration. `src/__tests__/e2e/` holds only a
-    `README.md` and no test (Measured, `git ls-files`), so there is no e2e suite to run.
+    `README.md` and no test (Measured, `git ls-files`), so there is no e2e suite to run. The
+    README describes `testLockRecovery.integration.test.ts` (removed in 4780e062) and session
+    files, which the repository's rules no longer allow (Code).
     `shared:*` clears the ignore list (`--testPathIgnorePatterns node_modules`) and selects
     one admin file by the pattern `admin/shared-deps/<name>`.
   - Legacy `jest.unit.config.js` runs `src/**/*.test.ts` without `integration/` and
@@ -673,6 +675,14 @@ exit code.
   reader to look there.
 - **Jest patterns are gone.** `test:sequential`'s list loses `view` (no directory), and the
   commit says so. Callers in the docs change to exact paths (§10).
+- **The `e2e/` directory is removed** with its README, and so is every reference to it,
+  which the plan lists file by file: `jest.config.js`' `/e2e/` ignore,
+  `tsconfig.test.integration.json`'s exclude, `scripts/check-doc-imports.js`' doc root,
+  `test:sequential`'s group, `src/__tests__/README.md`'s section, and the E2E debug scope.
+  The scope is the `e2e` category of `helpers/testLogger.ts`, `createE2ETestsLogger` (called
+  nowhere; Measured), `DEBUG_ADT_E2E_TESTS` in the package README and `docs/usage/DEBUG.md`,
+  and the two integration-file comments naming it. `CLAUDE.md`'s two e2e lines are part of
+  the text proposed to the owner (§10).
 - **`scripts/run-chunked.sh` and `run-with-memory.sh`** are deleted (no script names them),
   and the plan checks that no document points at them.
 - **No `test:file`.** `npm test -- <path>` and `npm run test:unit -- <path>` already select.
@@ -704,7 +714,7 @@ exit code.
 - `docs/architecture/ARCHITECTURE.md`: its "Jest + ts-jest" line.
 - `docs/architecture/DECISIONS.md` §5: a new paragraph saying that `forceExit` is gone, with
   the decision's history kept.
-- `src/__tests__/README.md`, `integration/README.md`, `e2e/README.md`, `examples/README.md`,
+- `src/__tests__/README.md`, `integration/README.md`, `examples/README.md`,
   `tools/header-probe/README.md`, and the package README, wherever they show a test command.
 - `packages/adt-clients-legacy/README.md`, `docs/LEGACY.md`, `docs/LIVE_TESTING.md`.
 - The root `README.md`.

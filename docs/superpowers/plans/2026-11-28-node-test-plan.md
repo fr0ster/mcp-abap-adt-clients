@@ -140,6 +140,30 @@ excludes them, from the commit that adds them on.
 - **Commits:** `scripts: the detached run in node, following npm test`; `scripts: sequential
   and module runs pass exact paths`.
 
+### Task 3a. The empty e2e directory leaves (spec §8)
+
+- **Files**, all in `packages/adt-clients`:
+  - `src/__tests__/e2e/README.md`, deleted, and with it the directory;
+  - `jest.config.js` (the `/e2e/` ignore) and `tsconfig.test.integration.json` (the
+    `src/__tests__/e2e/**/*` exclude);
+  - `scripts/check-doc-imports.js` (the e2e README among `DOC_ROOTS`);
+  - `scripts/run-tests-sequential.js` (the `e2e` group and its path branch, if Task 3 left
+    any);
+  - `src/__tests__/README.md` (the `e2e/` section);
+  - `src/__tests__/helpers/testLogger.ts` (the `e2e` category and `createE2ETestsLogger`,
+    called nowhere);
+  - `README.md` and `docs/usage/DEBUG.md` (`DEBUG_ADT_E2E_TESTS`);
+  - the comments in `integration/core/dataElement/DataElement.test.ts` and
+    `integration/core/serviceDefinition/ServiceDefinition.test.ts` that name it.
+- **Tests first:** a case in `supplyChain.test.ts` or the docs check fails while any tracked
+  file outside the CHANGELOGs and `docs/superpowers/` names `src/__tests__/e2e`,
+  `DEBUG_ADT_E2E_TESTS` or `createE2ETestsLogger`.
+- **Work:** the deletions and edits above. `CLAUDE.md` line 43 (`npm test -- e2e`) and line
+  158 (the E2E bullet) go into the `CLAUDE.md` proposal of Task 9, to be removed once the
+  owner approves the text.
+- **Commits:** `test: the empty e2e directory and its references leave`; `test: the unused
+  E2E debug scope leaves`.
+
 ### Task 4. The shared helpers and their characterisation (spec §6)
 
 - **Files:** in `adt-clients/src/__tests__/helpers/`: `assertions.ts`, `mockFn.ts`,
@@ -259,7 +283,8 @@ mocks (the 17 files), fake timers (the two files), snapshots (the seven files).
 - **Work:** document the entry points, the path rule, the Node 22.3.0 floor, that the runner
   ignores `NODE_OPTIONS`, and the detached log's exit line. Add `DECISIONS.md` §5's new
   paragraph, and update the Jest comments in code. `CLAUDE.md`'s new build, test and
-  supply-chain text goes to the owner as a proposal and is applied only after approval.
+  supply-chain text, without its two e2e lines (Task 3a), goes to the owner as a proposal and
+  is applied only after approval.
 - **Commits:** one per document group; the last also adds the check to `check:docs`.
 
 ### Task 10. Jest leaves, in one commit (spec §7.1 step 5, §9)

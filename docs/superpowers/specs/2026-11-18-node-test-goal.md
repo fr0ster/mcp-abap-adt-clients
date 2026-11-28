@@ -11,7 +11,9 @@ dependency, a configuration or a test. `lint-staged` stays out of every manifest
 and the commit hook. The audit that gates CI and every release job covers the whole tree again,
 development dependencies included, fails on any advisory of moderate severity or above, and is
 green with no exception. A failure in a run is a failure of the library or of the test, never
-of the runner holding them. Every package declares `engines.node` `>=22`, CI runs on Node 22
+of the runner holding them. `adt-clients`' `src/__tests__/e2e/` directory, which holds only a
+README describing tests and session files that no longer exist, is removed, and nothing
+refers to it. Every package declares `engines.node` `>=22`, CI runs on Node 22
 and 24, and the tests pass on both; the release's migration note tells a consumer on an older
 Node what to do. Every document that tells how to run the tests describes the runs
 as they are after the move.
