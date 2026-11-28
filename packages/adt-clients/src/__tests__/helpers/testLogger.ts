@@ -9,7 +9,6 @@
  *   DEBUG_CONNECTORS=true                  - Enable connection logging
  *   DEBUG_ADT_LIBS=true                    - Enable library code logging
  *   DEBUG_ADT_TESTS=true                   - Enable test execution logging
- *   DEBUG_ADT_E2E_TESTS=true               - Enable E2E test logging
  */
 
 import { type ILogger, LogLevel } from '@mcp-abap-adt/interfaces-utils';
@@ -23,13 +22,7 @@ import { getLogLevel } from '@mcp-abap-adt/logger/dist/types';
 /**
  * Debug scope for granular control over logging
  */
-export type DebugScope =
-  | 'connectors'
-  | 'libs'
-  | 'helpers'
-  | 'e2e'
-  | 'tests'
-  | 'none';
+export type DebugScope = 'connectors' | 'libs' | 'helpers' | 'tests' | 'none';
 
 /**
  * Check if debug is enabled for a specific scope
@@ -42,8 +35,6 @@ export function isDebugEnabled(scope: DebugScope): boolean {
       return process.env.DEBUG_ADT_LIBS === 'true';
     case 'helpers':
       return process.env.DEBUG_ADT_HELPER_TESTS === 'true';
-    case 'e2e':
-      return process.env.DEBUG_ADT_E2E_TESTS === 'true';
     case 'tests':
       return process.env.DEBUG_ADT_TESTS === 'true';
     case 'none':
@@ -109,22 +100,6 @@ export function createBuilderLogger(): ILogger {
  */
 export function createTestsLogger(): ILogger {
   const enabled = isDebugEnabled('tests');
-  if (!enabled) {
-    return emptyLogger;
-  }
-  // Use DefaultLogger for tests - synchronous, ideal for test output
-  // Logger respects AUTH_LOG_LEVEL (error, warn, info, debug) from environment
-  return new DefaultLogger(getLogLevel());
-}
-
-/**
- * Create a test logger for E2E integration tests
- * Uses DEBUG_ADT_E2E_TESTS flag
- * Returns DefaultLogger from @mcp-abap-adt/logger (synchronous, ideal for tests)
- * Logger respects AUTH_LOG_LEVEL environment variable for log level control
- */
-export function createE2ETestsLogger(): ILogger {
-  const enabled = isDebugEnabled('e2e');
   if (!enabled) {
     return emptyLogger;
   }

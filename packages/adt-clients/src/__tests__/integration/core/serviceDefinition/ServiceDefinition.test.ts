@@ -57,7 +57,6 @@ if (fs.existsSync(envPath)) {
   dotenv.config({ path: envPath, quiet: true });
 }
 
-// E2E tests use DEBUG_ADT_E2E_TESTS for test code
 // Connection logs use DEBUG_CONNECTORS (from @mcp-abap-adt/connection)
 // Library code (ServiceDefinition) uses DEBUG_ADT_LIBS
 

@@ -2272,9 +2272,6 @@ DEBUG_ADT_LIBS=true npm test
 # Integration test execution logs
 DEBUG_ADT_TESTS=true npm test
 
-# E2E integration test logs
-DEBUG_ADT_E2E_TESTS=true npm test
-
 # Test helper function logs
 DEBUG_ADT_HELPER_TESTS=true npm test
 

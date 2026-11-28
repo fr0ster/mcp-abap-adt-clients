@@ -1,7 +1,7 @@
 /**
  * The empty e2e directory is gone, and nothing refers to it (spec §8): no
  * tracked file outside the changelogs, the working documents and the
- * recorded inventories names the directory.
+ * recorded inventories names the directory, its debug flag or its logger.
  * The names are assembled here, so this file does not name them itself.
  */
 import assert from 'node:assert/strict';
@@ -11,7 +11,11 @@ import * as path from 'node:path';
 import { it } from 'node:test';
 import { PACKAGE_ROOT, REPO_ROOT } from '../helpers/packagePaths';
 
-const NAMES = [['src', '__tests__', 'e2e'].join('/')];
+const NAMES = [
+  ['src', '__tests__', 'e2e'].join('/'),
+  ['DEBUG', 'ADT', 'E2E', 'TESTS'].join('_'),
+  ['create', 'E2E', 'TestsLogger'].join(''),
+];
 
 it('has no e2e directory among its tests', () => {
   assert.equal(
@@ -20,7 +24,7 @@ it('has no e2e directory among its tests', () => {
   );
 });
 
-it('names the directory nowhere', () => {
+it('names the directory, its debug flag and its logger nowhere', () => {
   const files = execFileSync('git', ['ls-files'], {
     cwd: REPO_ROOT,
     encoding: 'utf8',

@@ -7,7 +7,6 @@ This project uses scoped debug flags for integration tests and library code.
 - `DEBUG_CONNECTORS=true` - connection logs from `@mcp-abap-adt/connection`.
 - `DEBUG_ADT_LIBS=true` - core library logs from `Adt*` objects.
 - `DEBUG_ADT_TESTS=true` - integration test workflow logs.
-- `DEBUG_ADT_E2E_TESTS=true` - E2E test logs.
 - `DEBUG_ADT_HELPER_TESTS=true` - helper/test utility logs.
 
 ## Examples
@@ -16,7 +15,6 @@ This project uses scoped debug flags for integration tests and library code.
 DEBUG_CONNECTORS=true npm test
 DEBUG_ADT_LIBS=true npm test
 DEBUG_ADT_TESTS=true npm test
-DEBUG_ADT_E2E_TESTS=true npm test
 DEBUG_ADT_HELPER_TESTS=true npm test
 ```
 
