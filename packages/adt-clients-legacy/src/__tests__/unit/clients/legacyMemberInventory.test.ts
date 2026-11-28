@@ -112,9 +112,18 @@ function recordingConnection() {
 // ---------------------------------------------------------------------------
 // The inventory, read from the objects themselves.
 
-/** A member's key: its name, or `[<description>]` for a symbol. */
+/**
+ * A member's key: its name; for a well-known symbol `[Symbol.<name>]`, read
+ * from `Symbol` itself, since its description differs between Node lines
+ * (Node 22's `Symbol.asyncDispose` is described `nodejs.asyncDispose`);
+ * `[<description>]` for any other symbol.
+ */
 function keyOf(name: string | symbol): string {
-  return typeof name === 'symbol' ? `[${name.description}]` : name;
+  if (typeof name !== 'symbol') return name;
+  const known = Object.getOwnPropertyNames(Symbol).find(
+    (key) => Reflect.get(Symbol, key) === name,
+  );
+  return known === undefined ? `[${name.description}]` : `[Symbol.${known}]`;
 }
 
 /**
