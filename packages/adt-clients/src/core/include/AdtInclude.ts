@@ -60,6 +60,7 @@ import type { AdtHandlerOptions } from '../shared/handlerOptions';
 import {
   createLockTracker,
   failedWireStatus,
+  grantedLockIsSuccess,
   type LockTracker,
 } from '../shared/LockRegistry';
 import { activateInclude } from './activation';
@@ -679,7 +680,7 @@ export class AdtInclude<
         return locked;
       },
       lockHandleOf,
-      options?.analyse,
+      grantedLockIsSuccess(options?.analyse),
     );
     // The caller's own callback follows the caller's verdict, as before.
     if (answer.ok && answer.getResult().value) {

@@ -57,6 +57,7 @@ import {
 } from '../../utils/resultStrategy';
 import { inStatefulSession } from '../shared/capabilities/statefulSession';
 import type { AdtHandlerOptions } from '../shared/handlerOptions';
+import { grantedLockIsSuccess } from '../shared/LockRegistry';
 import { lockClassForMessage, lockMessage } from './lock';
 import { getMessageClassSource } from './read';
 import type { IMessageClassMessageConfig, messageDocuments } from './types';
@@ -206,7 +207,7 @@ export class AdtMessageClassMessage<
       () =>
         inStatefulSession(connection, () => lockMessage(connection, name, no)),
       lockHandleOf,
-      options?.analyse,
+      grantedLockIsSuccess(options?.analyse),
     );
   }
 
@@ -236,7 +237,7 @@ export class AdtMessageClassMessage<
           lockClassForMessage(connection, name, no),
         ),
       lockHandleOf,
-      options?.analyse,
+      grantedLockIsSuccess(options?.analyse),
     );
   }
 

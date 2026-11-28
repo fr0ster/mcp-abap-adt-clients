@@ -50,6 +50,7 @@ import type { AdtHandlerOptions } from '../shared/handlerOptions';
 import {
   createLockTracker,
   failedWireStatus,
+  grantedLockIsSuccess,
   type LockTracker,
 } from '../shared/LockRegistry';
 import { createMessageClass } from './create';
@@ -439,7 +440,7 @@ export class AdtMessageClass<
         return locked;
       },
       lockHandleOf,
-      options?.analyse,
+      grantedLockIsSuccess(options?.analyse),
     );
   }
 

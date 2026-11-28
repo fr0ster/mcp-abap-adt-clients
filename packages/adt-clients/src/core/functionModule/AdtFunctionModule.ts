@@ -62,7 +62,7 @@ import { inStatefulSession } from '../shared/capabilities/statefulSession';
 import { writeObjectDocument } from '../shared/documentWrite';
 import type { AdtHandlerOptions } from '../shared/handlerOptions';
 import type { LockRegistry } from '../shared/LockRegistry';
-import { failedWireStatus } from '../shared/LockRegistry';
+import { failedWireStatus, grantedLockIsSuccess } from '../shared/LockRegistry';
 import type { IReadOptions } from '../shared/types';
 import { activateFunctionModule } from './activation';
 import { checkFunctionModule } from './check';
@@ -789,7 +789,7 @@ export class AdtFunctionModule<
         return locked;
       },
       lockHandleOf,
-      options?.analyse,
+      grantedLockIsSuccess(options?.analyse),
     );
   }
 

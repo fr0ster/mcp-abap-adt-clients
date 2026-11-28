@@ -69,6 +69,7 @@ import type { AdtHandlerOptions } from '../shared/handlerOptions';
 import {
   createLockTracker,
   failedWireStatus,
+  grantedLockIsSuccess,
   type LockTracker,
 } from '../shared/LockRegistry';
 import { lockServiceBinding, unlockServiceBinding } from './lock';
@@ -687,7 +688,7 @@ export class AdtServiceBinding<
         return locked;
       },
       lockHandleOf,
-      options?.analyse,
+      grantedLockIsSuccess(options?.analyse),
     );
   }
 

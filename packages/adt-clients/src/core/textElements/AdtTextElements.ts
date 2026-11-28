@@ -75,6 +75,7 @@ import type { AdtHandlerOptions } from '../shared/handlerOptions';
 import {
   createLockTracker,
   failedWireStatus,
+  grantedLockIsSuccess,
   type LockTracker,
 } from '../shared/LockRegistry';
 import {
@@ -271,7 +272,7 @@ export class AdtTextElements<
           : { answer: locked };
       },
       lockHandleOf,
-      options?.analyse,
+      grantedLockIsSuccess(options?.analyse),
     );
   }
 

@@ -53,6 +53,7 @@ import type { AdtHandlerOptions } from '../shared/handlerOptions';
 import {
   createLockTracker,
   failedWireStatus,
+  grantedLockIsSuccess,
   type LockTracker,
 } from '../shared/LockRegistry';
 import type { IReadOptions } from '../shared/types';
@@ -653,7 +654,7 @@ export class AdtTransformation<
         return locked;
       },
       lockHandleOf,
-      options?.analyse,
+      grantedLockIsSuccess(options?.analyse),
     );
   }
 

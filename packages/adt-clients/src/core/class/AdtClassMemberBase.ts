@@ -42,6 +42,7 @@ import { inStatefulSession } from '../shared/capabilities/statefulSession';
 import {
   createLockTracker,
   failedWireStatus,
+  grantedLockIsSuccess,
   type LockRegistry,
   type LockTracker,
 } from '../shared/LockRegistry';
@@ -159,7 +160,7 @@ export abstract class AdtClassMemberBase<
         return locked;
       },
       lockHandleOf,
-      options?.analyse,
+      grantedLockIsSuccess(options?.analyse),
     );
   }
 
