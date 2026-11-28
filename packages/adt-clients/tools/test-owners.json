@@ -296,6 +296,8 @@
   "src/__tests__/unit/messageClass.test.ts": "jest",
   "src/__tests__/unit/messageClassMessage.test.ts": "jest",
   "src/__tests__/unit/messageClassXml.test.ts": "jest",
+  "src/__tests__/unit/mocking/moduleMock.test.ts": "node",
+  "src/__tests__/unit/mocking/moduleMocks.test.ts": "node",
   "src/__tests__/unit/noBuiltinDeadline.test.ts": "jest",
   "src/__tests__/unit/noE2eDirectory.test.ts": "node",
   "src/__tests__/unit/noInputValidation.test.ts": "jest",
