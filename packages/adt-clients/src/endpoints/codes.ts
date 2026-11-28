@@ -25,6 +25,9 @@ import {
 } from '@mcp-abap-adt/interfaces-adt';
 import {
   ACCESS_CONTROL,
+  APPLICATION_JOB_CATALOG,
+  APPLICATION_JOB_TEMPLATE,
+  APPLICATION_LOG,
   AUTHORIZATION_FIELD,
   BEHAVIOR_DEFINITION,
   CLASS,
@@ -123,20 +126,6 @@ export const NO_OWN_ADDRESS: Readonly<Partial<Record<string, string>>> =
   NO_OWN_ADDRESS_REASON;
 
 /**
- * A code whose API the library serves no handler for yet: interfaces-adt
- * 34.0.0's tables carry its row for a task that lands later, and no record of
- * `objects.ts` addresses it. Its address is refused until that task writes
- * the record.
- */
-function notServedYet(api: AdtApiName): (name: string) => string {
-  return (name) => {
-    throw new Error(
-      `No ADT address is known for ${name}: the library serves no ${api} yet`,
-    );
-  };
-}
-
-/**
  * Every code with an address of its own, and the record that builds it: the
  * one place `buildObjectUri` takes an address from. Keyed by the type codes
  * of the tables, so a code the tables add fails to compile here until its
@@ -177,9 +166,10 @@ export const OWN_ADDRESS = {
   'ENHO/XHH': (name: string) => ENHANCEMENT.uri('enhoxhh', name),
   'ENHO/XHB': (name: string) => ENHANCEMENT.uri('enhoxhb', name),
   'ENHS/XSB': (name: string) => ENHANCEMENT.uri('enhsxsb', name),
-  'APLO/TYP': notServedYet('applicationLog'),
-  SAJC: notServedYet('applicationJobCatalog'),
-  SAJT: notServedYet('applicationJobTemplate'),
+  // The name kept as given, never case-folded: the definitions' records.
+  'APLO/TYP': (name: string) => APPLICATION_LOG.uri(name),
+  SAJC: (name: string) => APPLICATION_JOB_CATALOG.uri(name),
+  SAJT: (name: string) => APPLICATION_JOB_TEMPLATE.uri(name),
 } as const satisfies {
   readonly [C in Exclude<
     AdtTypeCode,

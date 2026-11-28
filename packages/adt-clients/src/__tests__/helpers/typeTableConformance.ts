@@ -39,12 +39,8 @@ import {
 } from '../../endpoints/codes';
 import { buildObjectUri } from '../../utils/activationUtils';
 import { integrationHeadersOf } from './adtHeaders';
-import { NOT_YET_SERVED, type NotYetServedApi } from './notYetServed';
 import { isAdtTypeCode } from './typeCode';
 import { attributeOf, elementsNamed, textOf } from './xmlTree';
-
-/** The APIs not served yet, as strings a table key is. */
-const NOT_SERVED: ReadonlySet<string> = new Set(NOT_YET_SERVED);
 
 // ---------------------------------------------------------------------------
 // The answers
@@ -272,9 +268,7 @@ class NoRequests implements IAbapConnection {
 
 /** Each API's handler, from the client's own factory — but the ones not served yet. */
 const HANDLER: {
-  readonly [A in Exclude<AdtApiName, NotYetServedApi>]: (
-    client: AdtClient<'onprem'>,
-  ) => object;
+  readonly [A in AdtApiName]: (client: AdtClient<'onprem'>) => object;
 } = {
   class: (c) => c.getClass(),
   interface: (c) => c.getInterface(),
@@ -306,6 +300,9 @@ const HANDLER: {
   messageClass: (c) => c.getMessageClass(),
   messageClassMessage: (c) => c.getMessageClassMessage(),
   featureToggle: (c) => c.getFeatureToggle(),
+  applicationLog: (c) => c.getApplicationLog(),
+  applicationJobCatalog: (c) => c.getApplicationJobCatalog(),
+  applicationJobTemplate: (c) => c.getApplicationJobTemplate(),
   authorizationField: (c) => c.getAuthorizationField(),
   enhancement: (c) => c.getEnhancement(),
   localTestClass: (c) => c.getLocalTestClass(),
@@ -316,7 +313,7 @@ const HANDLER: {
 };
 
 /** Whether a table key is an API name this package serves. */
-function isApiName(key: string): key is Exclude<AdtApiName, NotYetServedApi> {
+function isApiName(key: string): key is AdtApiName {
   return Object.hasOwn(HANDLER, key);
 }
 
@@ -336,7 +333,7 @@ let lookupClient: AdtClient<'onprem'> | undefined;
  * member (`integrationHeadersOf`); `undefined` where none is recorded.
  */
 export function updateMetadataMediaType(
-  api: Exclude<AdtApiName, NotYetServedApi>,
+  api: AdtApiName,
   code: string | undefined,
 ): string | undefined {
   lookupClient ??= new AdtClient<'onprem'>(new NoRequests());
@@ -425,6 +422,12 @@ const SOURCE_READ: {
     c
       .getFeatureToggle()
       .readSource({ featureToggleName: name }, undefined, JUDGED),
+  // A definition's source is its JSON (`getSource`, `/source/main`).
+  applicationLog: (c, name) => c.getApplicationLog().getSource(name, JUDGED),
+  applicationJobCatalog: (c, name) =>
+    c.getApplicationJobCatalog().getSource(name, JUDGED),
+  applicationJobTemplate: (c, name) =>
+    c.getApplicationJobTemplate().getSource(name, JUDGED),
   // Only a source-code plugin has a source the library reads.
   enhancement: async (c, name, code) =>
     code === 'ENHO/XHH'
@@ -576,7 +579,14 @@ export type ConformanceRule =
  * corpus `type-group-reads-abap-cloud--15`, `type-group-cycle-s4-2025--08`),
  * so for them the two addresses agree when they differ in case alone.
  */
-const NAME_KEPT_AS_GIVEN: ReadonlySet<string> = new Set(['TYPE/DG']);
+const NAME_KEPT_AS_GIVEN: ReadonlySet<string> = new Set([
+  'TYPE/DG',
+  // Measured on ABAP cloud and on premise (2026-11-28, ERRATA "The urimapper
+  // names a definition by its lowercase address").
+  'APLO/TYP',
+  'SAJC',
+  'SAJT',
+]);
 
 /** Whether the library's address is urimapper's (rule 5). */
 function sameAddress(code: string, built: string, answered: string): boolean {
@@ -692,8 +702,6 @@ export function checkTypeTable(
   const sampleChecked = new Set<string>();
 
   for (const api of Object.keys(table)) {
-    // An API this package does not serve yet is checked with its factory.
-    if (NOT_SERVED.has(api)) continue;
     if (!isApiName(api)) throw new Error(`table key ${api} is no API name`);
     const entry = table[api];
     if (!entry) continue;

@@ -53,9 +53,15 @@ describe('the address of every code comes from one typed table', () => {
     );
   });
 
-  it('a code whose API the library does not serve yet has no address', () => {
-    expect(() => buildObjectUri('ZLOG', 'APLO/TYP')).toThrow(
-      /serves no applicationLog/,
+  it('a definition keeps its name as given: APLO/TYP, SAJC, SAJT', () => {
+    expect(buildObjectUri('/ABC/MyLog', 'APLO/TYP')).toBe(
+      '/sap/bc/adt/applicationlog/objects/%2FABC%2FMyLog',
+    );
+    expect(buildObjectUri('Z_Cat', 'SAJC')).toBe(
+      '/sap/bc/adt/applicationjob/catalogs/Z_Cat',
+    );
+    expect(buildObjectUri('Z_Tmpl', 'SAJT')).toBe(
+      '/sap/bc/adt/applicationjob/templates/Z_Tmpl',
     );
   });
 
