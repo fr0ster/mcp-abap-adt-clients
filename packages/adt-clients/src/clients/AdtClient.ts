@@ -874,7 +874,7 @@ export class AdtClient<V extends AdtVariant = AdtModernVariant> {
     this.assertConnected();
     return new AdtMessageClassMessage<MessageClassMessageValues>(
       this.connection,
-      { logger: this.logger, results },
+      { logger: this.logger, lockRegistry: this.lockRegistry, results },
     );
   }
 
