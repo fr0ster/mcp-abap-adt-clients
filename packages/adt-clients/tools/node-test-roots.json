@@ -1,0 +1,20 @@
+{
+  "include": ["src/**/*.ts", "src/**/*.js", "scripts/lib/**/*.js"],
+  "exclude": [
+    "src/__tests__/typechecks/**",
+    "src/__tests__/helpers/BaseTester.ts",
+    "src/__tests__/helpers/caseGate.ts",
+    "src/__tests__/helpers/cleanupSteps.ts",
+    "src/__tests__/helpers/contract.ts",
+    "src/__tests__/helpers/descriptionLimit.ts",
+    "src/__tests__/helpers/ifMatchProbes.ts",
+    "src/__tests__/helpers/searchTypesConformance.ts",
+    "src/__tests__/helpers/testTemplate.ts",
+    "src/__tests__/unit/capabilities/behaviourGuard.ts",
+    "src/__tests__/unit/ifMatchGuard.ts",
+    "src/__tests__/unit/requestHeadersGuard.ts",
+    "src/__tests__/unit/runtime/supportReadsHarness.ts",
+    "src/__tests__/unit/core/activatingApis.ts"
+  ],
+  "fixtures": []
+}

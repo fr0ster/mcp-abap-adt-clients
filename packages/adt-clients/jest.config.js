@@ -1,3 +1,11 @@
+// The files tools/test-owners.json gives to node:test are never Jest's
+// (spec §7.1): their patterns are generated from the list, here, so no flag
+// can bring them back.
+const owners = require('./tools/test-owners.json');
+const nodeOwned = Object.entries(owners)
+  .filter(([, owner]) => owner === 'node')
+  .map(([file]) => `<rootDir>/${file.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`);
+
 module.exports = {
   preset: 'ts-jest',
   testEnvironment: 'node',
@@ -29,6 +37,7 @@ module.exports = {
     '/dist/',
     '/e2e/', // E2E tests should be run separately
     '/admin/', // Admin scripts (setup/teardown shared deps) — run via npm run shared:*
+    ...nodeOwned,
   ],
   // Force sequential execution for all tests (single worker, no parallelism)
   // Integration tests MUST run sequentially to avoid conflicts with shared SAP objects

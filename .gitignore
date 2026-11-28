@@ -75,3 +75,7 @@ refusal-visibility-evidence.json
 **/src/__tests__/helpers/abapgit-live.ledger.json
 **/src/__tests__/helpers/abapgit-live.lock
 **/src/__tests__/helpers/abapgit-live.ledger.json.*.tmp
+
+# The node:test build and its generated file list (spec §2)
+.test-build/
+.test-build.tsconfig.json
