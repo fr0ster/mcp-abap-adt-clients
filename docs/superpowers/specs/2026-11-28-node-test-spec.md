@@ -260,18 +260,13 @@ The same environment is then handed to the `node --test` child. Setup, every tes
 teardown therefore see one configuration, `SAP_PREFLIGHT_TIMEOUT_MS` (read at module
 evaluation) included.
 
-The environment cannot override the fixed arguments either:
-
-- **`NODE_OPTIONS`** (the runner's own, or one given by `--env`) is read before anything
-  starts. If it holds any option of the refused set of §3.2 (`--test-isolation`,
-  `--experimental-test-isolation`, `--test-concurrency`, `--test-timeout`,
-  `--test-force-exit`, `--test-only`, `--test`, …), the runner exits `2`, naming it. The
-  options are read by splitting `NODE_OPTIONS` on whitespace, with Node's own quoting rule
-  for double quotes, in plain code. Any other option (`--max-old-space-size`, say) is passed
-  on unchanged.
-- **`NODE_TEST_CONTEXT`**, which node:test sets in the processes it starts and which makes a
-  process report as a child, is removed from the environment handed to `node --test`, so a
-  runner started from inside a test run still isolates.
+The environment cannot override the fixed arguments either. The runner starts its child
+without `NODE_OPTIONS` and without `NODE_TEST_CONTEXT` in the child's environment, whether
+they were inherited or given by `--env`. It does not read or parse either one. Every flag
+the child needs is an explicit argument of §3.1, `--experimental-test-module-mocks`
+included. So nothing outside the runner can change isolation, concurrency, a timeout or a
+preload, in any spelling. The runner ignores `NODE_OPTIONS`, and `RUNNING_TESTS.md` says
+so.
 
 ### 3.4 Exit, open handles, order
 
@@ -293,8 +288,9 @@ naming the version needed, before it runs anything. The published packages need 
 
 ### 3.6 Runner tests
 
-The runner tests are per package, under `src/__tests__/runner/`, with fixture files in a
-fixture tree of their own that the default selection never contains. They prove each of
+The runner tests are per package, under `src/__tests__/unit/runner/`, so every unit entry
+point runs them and CI runs them on both Node versions. Their fixture files are
+`*.fixture.ts` under `unit/runner/__fixtures__/`, which no selection discovers. They prove each of
 the following:
 
 - the fixed arguments are pinned, in order;
@@ -308,11 +304,11 @@ the following:
 - a passing run whose teardown fails is non-zero;
 - two fixture files run one after the other, never overlapping, each in a process of its
   own (different `process.pid`, a global set by one not seen by the other), on Node 22 and
-  24: with no `NODE_OPTIONS`, with an unrelated option in it, and with `NODE_TEST_CONTEXT`
-  set in the runner's environment;
-- a `NODE_OPTIONS` holding `--test-isolation=none`, `--experimental-test-isolation=none`,
-  `--test-concurrency=2` or `--test-timeout=1` (set directly or through `--env`) is refused,
-  on Node 22 and 24;
+  24, also with `NODE_OPTIONS=--test-isolation=none` and with `NODE_TEST_CONTEXT` set in the
+  runner's environment;
+- a `NODE_OPTIONS` set in the runner's environment or through `--env` reaches no child: a
+  fixture file sees `process.env.NODE_OPTIONS` absent and `process.execArgv` holding only
+  the arguments of §3.1, on Node 22 and 24;
 - a fixture missing from `node-test-roots.json`, or from the build, fails through
   `fixturePath`;
 - a legacy fixture file sees the legacy registrations at its first line;
@@ -493,7 +489,8 @@ the trigger" stays.
 - **`requireActual`.** The helper loads the real module before registering, then registers
   the real exports spread with the replaced members, so only the named members are replaced,
   as with `{ ...jest.requireActual(x), member: … }`.
-- **Reach.** A pin test per helper, under `src/__tests__/mocking/`, proves that the code
+- **Reach.** A pin test per helper, under `src/__tests__/unit/mocking/` (so the unit entry
+  points and CI run it on both Node versions), proves that the code
   under test calls the replacement, that a module loaded before the helper keeps the real
   one, and that the replacement lasts for the whole file.
 - **No production change.** `core/shared/AdtUtils` is mocked the same way.
@@ -571,6 +568,13 @@ Until step 5, the unit entry points (the root `test`, `adt-clients`' `test:unit`
 `test`, `adt-strategies`' `test`) run both runners over disjoint file sets, and a list in each
 package says which runner owns which file. A guard test fails when a file is on neither
 runner or on both.
+
+An entry point starts a runner only for a partition that holds files. A package that has
+fully moved runs the node:test runner alone, and one that has not started runs Jest alone.
+The empty-selection failure of §3.2 applies to the entry point's whole selection, never to
+an empty partition, so a partition the list leaves empty is skipped, not failed. A test of
+the entry-point script pins all three cases: both partitions, Jest's empty, and node:test's
+empty.
 
 The live files (integration, e2e, admin) are excluded from that rule. They run on Jest
 alone until step 4 and on node:test alone from step 4, which moves the whole live harness
