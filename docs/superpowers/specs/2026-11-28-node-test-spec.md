@@ -168,13 +168,32 @@ into setup.
   `noEmitOnError`, `types: ["node"]`, `allowJs: true` (so `helpers/test-helper.js` is built
   beside the modules it `require`s), `checkJs: false` (as today), and no `declaration`.
   `adt-clients` and legacy keep rootDir `..`, so a compiled file lies at
-  `.test-build/<package>/src/…`. `adt-strategies` sets rootDir `src`.
-- **`jest` leaves `types`.** `tsconfig.base.json` names `["node"]`. A test or helper that
-  still names a Jest global then fails both the build and `test:check`.
+  `.test-build/<package>/src/…`.
+- **`adt-strategies` gets a test configuration.** Its `tsconfig.json` excludes the tests, and
+  it has no `tsconfig.test.json` today (Code). A new `tsconfig.test.json` extends its
+  `tsconfig.json` and sets `noEmit`, rootDir `src`, `include: ["src/**/*"]`, and an
+  `exclude` that keeps only `node_modules` and `dist`, so the tests are in. Its
+  `tsconfig.node-test.json` extends that one as above. Its own `test:check`
+  (`tsc -p tsconfig.test.json`) is added beside the check through `adt-clients`, and the
+  root `test:check` runs it.
+- **While both runners live (steps 1 to 4 of §7.1)**, the two compilations are kept apart:
+  - The **test build** (`tsconfig.node-test.json`, `types: ["node"]`) compiles only the files
+    on the node:test list of §7.1 and what they import. Its `include` is generated from that
+    list by the test-build script, never written by hand. A moved file or a helper it
+    imports that names a Jest global fails the build.
+  - **Jest** (ts-jest) and **`test:check`** keep `tsconfig.test.json` with
+    `types: ["node", "jest"]` over the whole tree, so every file not yet moved stays
+    type-checked and runnable, and a moved file is checked by both.
+  - A helper imported by files on both runners is runner-neutral, importing neither runner's
+    API, before the first file that needs it moves. `node:assert` throws an error that Jest
+    reports as a failure (Inference, as in mcp-abap-adt).
+- **At step 5 `jest` leaves `types`.** `tsconfig.base.json` and every `tsconfig.test.json`
+  name `["node"]`, and the test build's `include` becomes the whole test tree. A test or
+  helper that still names a Jest global then fails both the build and `test:check`.
 - **Nothing compiled is published.** `.test-build/` is outside every package's `files`, and
   `check:packed` gains a case: a tarball holding a `.test-build/` path fails.
-- **Type checking.** `test:check` stays in both packages, with the exact and integration
-  checks. The strategies' tests stay checked through `adt-clients`' check. The test build is
+- **Type checking.** `test:check` stays in `adt-clients` and legacy, with the exact and
+  integration checks, and `adt-strategies` gains its own (above). The test build is
   a second `tsc` over the same files, with emit on.
 - **Paths a test reads.** One helper per package, `helpers/packagePaths.ts`, gives the
   package root, `src` and the test tree. It computes them from the compiled file's position
@@ -195,8 +214,10 @@ in this order:
    `--require <.test-build/…/legacySetup.js>`, so every legacy file's process (unit, live
    and admin alike) resolves `@mcp-abap-adt/adt-clients` and has the legacy registrations
    and test configuration before any test module loads, as Jest's `setupFiles` did;
-3. `--test`, `--test-concurrency=1`, `--test-isolation=process` (named explicitly, so a
-   default change cannot turn it off);
+3. `--test`, `--test-concurrency=1`. No isolation flag: process isolation is node:test's
+   default on every line CI runs, and the flag's name differs between them
+   (`--experimental-test-isolation` from 22.8.0, `--test-isolation` from 23.6.0; Code, Node's
+   documentation). A runner test proves the isolation instead (§3.6);
 4. the caller's permitted options (§3.2);
 5. the files.
 
@@ -211,8 +232,8 @@ There is no `--test-timeout`, no `--test-force-exit` and no `--test-only`.
   `--test-reporter-destination`. `--env NAME=VALUE` is the runner's own option.
 - **Everything else is refused** before anything starts: an unknown option, a permitted one
   without its value, and every option that would change isolation, concurrency, timeouts,
-  forced exit or `only` (`--test-concurrency`, `--test-isolation`, `--test-timeout`,
-  `--test-force-exit`, `--test-only`, `--experimental-test-isolation`, …). The runner exits
+  forced exit or `only` (`--test-concurrency`, `--test-isolation`,
+  `--experimental-test-isolation`, `--test-timeout`, `--test-force-exit`, `--test-only`, …). The runner exits
   `2`, naming the argument.
 - **Paths** are source paths under the package's `src/`, given as `src/__tests__/…` or
   relative to the test tree (`integration/core/class`, `unit/helpers/caseGate.test.ts`).
@@ -257,13 +278,16 @@ the following:
 
 - the fixed arguments are pinned, in order;
 - each refused option is refused, with the exit code and the named argument;
-- `--test-concurrency=2`, `--test-isolation=none` and `--test-timeout=1` cannot reach node;
+- `--test-concurrency=2`, `--test-isolation=none`, `--experimental-test-isolation=none` and
+  `--test-timeout=1` cannot reach node;
 - a missing path, an empty directory and an empty selection fail;
 - a source path maps to its compiled twin;
 - `--env` reaches setup, a test file and teardown alike;
 - a failing fixture makes the run non-zero;
 - a passing run whose teardown fails is non-zero;
-- two fixture files run one after the other, never overlapping;
+- two fixture files run one after the other, never overlapping, each in a process of its
+  own (different `process.pid`, a global set by one not seen by the other), on Node 22 and
+  24;
 - a legacy fixture file sees the legacy registrations at its first line;
 - an admin path is refused by `test` and `test:live`;
 - a Node below 22.3.0 is refused (the version check run against a stated version, since CI
@@ -392,6 +416,22 @@ the trigger" stays.
   today's file resets it.
 - **Per file: module replacements** (§6.4) live for the file's process and are never
   restored.
+- **`process.stdout.write` is never replaced or captured** (goal). The two tests that do so
+  today change as follows:
+  - `unit/helpers/baseTesterSteps` reads what `BaseTester` logged during `flowTest`. That
+    output comes from `helpers/testProgressLogger.ts`, whose one write (`logImmediate`)
+    goes through a module-level sink: `process.stdout.write` by default, and replaced for
+    one call by `withProgressSink(sink, fn)`, which restores the default in a `finally`.
+    The test records through that sink and asserts on the same text as today. This is test
+    code, not production.
+  - `unit/helpers/runIntegrityLogger` proves that `createRunIntegrityLogger()` writes
+    whatever `AUTH_LOG_LEVEL` says. The logger is `@mcp-abap-adt/logger`'s `DefaultLogger`,
+    which writes to the process's own stdout itself (Code). The test therefore runs the
+    helper in a child process (`process.execPath` over a compiled fixture that creates the
+    logger and logs one line), with `AUTH_LOG_LEVEL` set per case, and asserts on the
+    child's real stdout. Nothing in the test file's own process is intercepted.
+  - The Jest-return guard (§7.3) refuses a `mock.method` on `process.stdout` and any
+    assignment to `process.stdout.write`.
 - **The member mapping**, through `helpers/mockFn.ts` (after auth-providers' `mockOnce.ts`):
 
   | Jest | node:test |
@@ -404,7 +444,7 @@ the trigger" stays.
   | `mockReturnValueOnce` / `mockResolvedValueOnce` / `mockRejectedValueOnce` | `onceThen` with the matching implementation |
   | chained `…Once(a).…Once(b)` | two `onceThen` calls in that order: the queue is consumed first in, first out, then the persistent implementation answers, as Jest |
   | `mockClear()` / `jest.clearAllMocks()` | `clearMock(m)` (helper: `resetCalls()`; implementations and the once-queue kept), applied to every mock function the file holds, which the file lists in one array |
-  | `mockReset()` | `resetMock(m)` (helper: calls cleared, once-queue emptied, implementation back to the one given at `mock.fn(impl)`, else `undefined`) |
+  | `mockReset()` | `resetMock(m)` (helper: calls cleared, once-queue emptied, implementation replaced by a function returning `undefined`, the one given at `mock.fn(impl)` included, as Jest's documentation states for `mockReset`) |
   | `mockRestore()` | per case: automatic; at file level: `m.mock.restore()` |
   | `m.mock.calls[i]` | `m.mock.calls[i].arguments` |
   | `jest.Mock<F>` / `jest.SpyInstance` | `Mock<F>` from `node:test` |
@@ -500,9 +540,18 @@ The plan puts the steps in this order:
 4. the live harness in one commit (§5);
 5. Jest removed.
 
-Until step 5, `npm test` and every live script run both runners over disjoint file sets, and
-a list in each package says which runner owns which file. A guard test fails when a file is
-on neither runner or on both.
+Until step 5, the unit entry points (the root `test`, `adt-clients`' `test:unit`, legacy's
+`test`, `adt-strategies`' `test`) run both runners over disjoint file sets, and a list in each
+package says which runner owns which file. A guard test fails when a file is on neither
+runner or on both.
+
+The live entry points are excluded from that rule: `adt-clients`' `test`, `test:detached`,
+`test:sequential`, `test:module`, `shared:*`, legacy's `test:live` and `legacy:*`. Each runs
+Jest alone until step 4 and the node:test runner alone from step 4, which moves the whole
+live harness and every file those entry points run in one commit (§5). Until step 4,
+`adt-clients`' `test` runs its unit and integration files on Jest, as today. Steps 2 and 3
+have moved every unit file by then, so from step 4 no file is left on Jest, and step 5 only
+removes it. At no commit does a live entry point start both runners.
 
 ### 7.2 Inventory parity
 
