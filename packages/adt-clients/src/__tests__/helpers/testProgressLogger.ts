@@ -106,11 +106,36 @@ function extractErrorMessage(error: unknown): string {
   }
 }
 
+/** Where the progress lines go: the process's stdout unless a test says otherwise. */
+type ProgressSink = (line: string) => void;
+const toStdout: ProgressSink = (line) => {
+  process.stdout.write(line);
+};
+let sink: ProgressSink = toStdout;
+
+/**
+ * Runs `fn` with the progress lines going to `to` instead of stdout, and puts
+ * stdout back afterwards, also when `fn` throws or rejects (spec §6.3): a test
+ * reads what was logged without replacing the process's stdout, which carries
+ * the runner's report.
+ */
+export async function withProgressSink<T>(
+  to: ProgressSink,
+  fn: () => T | Promise<T>,
+): Promise<T> {
+  sink = to;
+  try {
+    return await fn();
+  } finally {
+    sink = toStdout;
+  }
+}
+
 // Force immediate output for sequential test logs
 function logImmediate(message: string): void {
   // Use synchronous write to ensure messages appear in order
   // This ensures test logs are not interleaved when tests run sequentially
-  process.stdout.write(`${message}\n`);
+  sink(`${message}\n`);
 }
 
 function sanitizeLabel(label: string): string {

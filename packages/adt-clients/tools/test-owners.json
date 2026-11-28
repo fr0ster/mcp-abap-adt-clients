@@ -273,6 +273,7 @@
   "src/__tests__/unit/helpers/lockReleaseConfig.test.ts": "jest",
   "src/__tests__/unit/helpers/lockReleased.test.ts": "jest",
   "src/__tests__/unit/helpers/noTimersImport.test.ts": "node",
+  "src/__tests__/unit/helpers/progressSink.test.ts": "node",
   "src/__tests__/unit/helpers/requestRecorder.test.ts": "jest",
   "src/__tests__/unit/helpers/rootDescription.test.ts": "jest",
   "src/__tests__/unit/helpers/runIntegrityLogger.test.ts": "jest",
