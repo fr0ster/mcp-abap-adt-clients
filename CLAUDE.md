@@ -40,7 +40,6 @@ npm run test:detached                             # RECOMMENDED from an agent; w
 npm run test:detached -- integration/core/class   # …one directory
 npm test 2>&1 | tee test-run.log                  # Interactive shell: fine, you are watching it
 npm test -- integration/class 2>&1 | tee test-run.log   # Tests for specific object type
-npm test -- e2e 2>&1 | tee test-run.log            # End-to-end tests (excluded from default run)
 npm run shared:setup 2>&1 | tee shared-setup.log   # Create shared dependencies
 DEBUG_TESTS=true npm test -- integration/class 2>&1 | tee test-run.log   # With connection debug logs
 DEBUG_ADT_TESTS=true npm test -- integration/view 2>&1 | tee test-run.log # With ADT operation logs
@@ -155,7 +154,6 @@ The one exception is `AdtMessageClassMessage`, where a message is a row inside i
 - Tests are idempotent: CREATE tests delete existing objects first; other tests create missing objects
 - Only user-defined objects (Z_/Y_ prefix) can be modified in tests
 - Tests run sequentially (`maxWorkers: 1`, `maxConcurrency: 1`) to avoid conflicts with shared SAP objects; timeout is 15 minutes
-- E2E tests (`src/__tests__/e2e/`) focus on session/lock persistence and crash recovery; excluded from default test run
 - Test structure mirrors core: `src/__tests__/integration/core/{objectType}/`
 
 ### Running Tests with RFC (Legacy Systems)
