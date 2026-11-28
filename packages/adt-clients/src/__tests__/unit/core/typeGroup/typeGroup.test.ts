@@ -418,6 +418,54 @@ describe('lock and unlock', () => {
     expect(client.pendingLocks).toContain('TypeGroup/ZTG3A');
   });
 
+  it.each<[string, IAdtWireResponse]>([
+    [
+      'a LOCK SAP refused (403)',
+      {
+        status: 403,
+        statusText: 'Forbidden',
+        headers: {},
+        data: '<exc:exception xmlns:exc="http://www.sap.com/abapxml/types/communicationframework"><type id="ExceptionResourceNoAccess"/><message lang="EN">locked</message></exc:exception>',
+      } as IAdtWireResponse,
+    ],
+    [
+      'a 2xx LOCK without a handle',
+      {
+        status: 200,
+        statusText: 'OK',
+        headers: {},
+        data: '',
+      } as IAdtWireResponse,
+    ],
+  ])('records nothing for %s', async (_what, answer) => {
+    const { connection } = recording(answer);
+    const client = new AdtClientOnPrem(connection);
+    await client.getTypeGroup().lock({ typeGroupName: 'ZTG3A' });
+    expect(client.pendingLocks).toEqual([]);
+  });
+
+  it('keeps the lock after an UNLOCK the connection resolves with a 500', async () => {
+    let answer: IAdtWireResponse = recorded(
+      'type-group-cycle-s4-2025--12-lock',
+    );
+    const connection = {
+      setSessionType: () => undefined,
+      isConnected: () => true,
+      makeAdtRequest: async () => answer,
+    } as unknown as IAbapConnection;
+    const client = new AdtClientOnPrem(connection);
+    const group = client.getTypeGroup();
+    await group.lock({ typeGroupName: 'ZTG3A' });
+    answer = {
+      status: 500,
+      statusText: 'Internal Server Error',
+      headers: {},
+      data: '',
+    } as IAdtWireResponse;
+    await group.unlock({ typeGroupName: 'ZTG3A' }, 'LH');
+    expect(client.pendingLocks).toContain('TypeGroup/ZTG3A');
+  });
+
   it('records the handle in the lock registry and releases it on unlock', async () => {
     const { connection } = recording(
       recorded('type-group-cycle-s4-2025--12-lock'),
