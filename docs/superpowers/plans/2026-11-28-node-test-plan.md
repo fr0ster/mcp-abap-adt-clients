@@ -14,10 +14,17 @@ decided. Paths are relative to the package named; a root path is named as such.
 - **Every commit is green on Node 22 and 24.** Before a commit is made, the gate runs on it
   in Docker, in the `node:22` and `node:24` images, over a copy of the git-tracked files
   (`npm ci --ignore-scripts` inside). The commit is made only when both pass. After the push,
-  CI's `lint-and-build (22)` and `lint-and-build (24)` must be green too. A red job stops the
+  CI's `lint-and-build (22)` and `lint-and-build (24)` must be green too. The one commit
+  before the matrix exists is Task 0's first, which adds it. It is gated by Docker on both
+  images, and by its own CI run, which is already the matrix. A red job stops the
   plan until it is fixed in that task.
 - **No file runs on both runners.** From Task 2 on, each package's ownership list names the
   runner of every test file, and its guard runs in `npm test`.
+- **Inventory parity on every move** (spec §7.2). From Task 2 on, every commit that adds,
+  moves or changes the ownership of a test file runs the Task 1 comparison for every entry
+  point the file belongs to. A missing file or title, one found in another entry point, or a
+  stale rename fails the commit. The node:test side is collected with the Task 1 reporter,
+  and the Jest side from what Jest still owns.
 - **A file that does not end is the test's defect** (spec §3.4). Every task that moves files
   (Tasks 2, 6, 7, 8) finds such files, fixes each, and names the fix in its commit.
 - **Load-bearing.** Every rule a task adds is broken once on purpose, seen red and reverted.
@@ -32,7 +39,23 @@ decided. Paths are relative to the package named; a root path is named as such.
 
 ## Tasks
 
-### Task 0. Inventories (spec §7.2)
+### Task 0. CI on Node 22 and 24, engines, the audit (spec §9, §11)
+
+- **Files:** root `.github/workflows/ci.yml`, `.github/workflows/release.yml`;
+  `package.json` of the root and of the three packages;
+  `packages/adt-clients/docs/usage/MIGRATION-49.md`; the three CHANGELOGs.
+- **Tests first:** `supplyChain.test.ts` gains three cases, each failing on today's tree:
+  `engines.node` is `>=22` in every manifest; the CI job's matrix is `['22', '24']`; no
+  workflow audit has `--omit=dev`, and each has `--audit-level=moderate`.
+- **Work:** the matrix on `lint-and-build` (id kept, no `name:`); the full-tree audit in
+  `ci.yml` and the three release jobs, with the exception's comments removed; `engines`;
+  the migration note's "Node 22 or later" section; the CHANGELOG entries. The PR description
+  names the two required checks for the owner's ruleset.
+- **Commits:** `ci: lint-and-build on Node 22 and 24` (first, so every later commit is
+  checked by both jobs); `ci: the audit gates the whole tree`; `build: engines node >=22 in every package`; `docs: MIGRATION-49 — Node 22 or
+  later`.
+
+### Task 1. Inventories (spec §7.2)
 
 - **Files:** root `tools/node-test-inventory/`: the Jest collector, the node:test collector
   (a reporter module passed through the permitted `--test-reporter` /
@@ -52,22 +75,6 @@ decided. Paths are relative to the package named; a root path is named as such.
   e2e, each `shared:*` file, legacy's `test:live`, and each `legacy:*` file.
 - **Commits:** `test: the inventory collectors and comparison`; `test: the Jest inventories,
   per entry point`.
-
-### Task 1. CI on Node 22 and 24, engines, the audit (spec §9, §11)
-
-- **Files:** root `.github/workflows/ci.yml`, `.github/workflows/release.yml`;
-  `package.json` of the root and of the three packages;
-  `packages/adt-clients/docs/usage/MIGRATION-49.md`; the three CHANGELOGs.
-- **Tests first:** `supplyChain.test.ts` gains three cases, each failing on today's tree:
-  `engines.node` is `>=22` in every manifest; the CI job's matrix is `['22', '24']`; no
-  workflow audit has `--omit=dev`, and each has `--audit-level=moderate`.
-- **Work:** the matrix on `lint-and-build` (id kept, no `name:`); the full-tree audit in
-  `ci.yml` and the three release jobs, with the exception's comments removed; `engines`;
-  the migration note's "Node 22 or later" section; the CHANGELOG entries. The PR description
-  names the two required checks for the owner's ruleset.
-- **Commits:** `ci: lint-and-build on Node 22 and 24`; `ci: the audit gates the whole
-  tree`; `build: engines node >=22 in every package`; `docs: MIGRATION-49 — Node 22 or
-  later`.
 
 ### Task 2. The build, the runner and the ownership list, together (spec §2, §3, §7.1)
 
@@ -123,9 +130,14 @@ excludes them, from the commit that adds them on.
   - `test:detached` runs `npm test -- <args>` detached and writes `exit: <code>` as the log's
     last line, shown with a fixture `npm` stand-in;
   - `test:sequential` and `test:module` pass exact paths: an unknown name or a missing
-    directory is refused, and `view` is gone.
+    directory is refused, and `view` is gone;
+  - `test:sequential` has no `e2e` group until Task 8.
 - **Work:** all three call `npm test` with exact source paths, which Jest accepts as patterns
-  and the runner as paths, so they follow `test` on either runner from now on.
+  and the runner as paths, so they follow `test` on either runner from now on. Under Jest,
+  `/e2e/` stays in `testPathIgnorePatterns` and an exact path does not override it, so
+  today's `e2e` group runs nothing (Code; the Task 1 inventory records it as empty). It
+  leaves the group list here, which changes no run, and Task 8 adds it back once `test`
+  accepts e2e paths (spec §8).
 - **Commits:** `scripts: the detached run in node, following npm test`; `scripts: sequential
   and module runs pass exact paths`.
 
@@ -172,7 +184,7 @@ excludes them, from the commit that adds them on.
   node:test in the same commit. Jest's partition of this package is then empty and skipped
   (Task 2). `jest.config.js` and the Jest dependencies stay until Task 10, because
   `tsconfig.test.json` keeps Jest's types until then (spec §2).
-- **Gate:** the strategies' node:test inventory matches Task 0 exactly.
+- **Gate:** the strategies' node:test inventory matches Task 1 exactly.
 - **Commits:** a few, by directory size, each green.
 
 ### Task 7. The unit suites of adt-clients and legacy (spec §7.1 step 3)
@@ -217,7 +229,8 @@ mocks (the 17 files), fake timers (the two files), snapshots (the seven files).
   - the guard's phase: live files now must be owned by node:test, and one left with Jest
     fails;
   - the live entry points of spec §8 (`test`, `shared:*`, `test:live`, `legacy:*`), each
-    running the runner alone with the real setup and teardown;
+    running the runner alone with the real setup and teardown, and `test:sequential`'s
+    `e2e` group back;
   - the Jest configurations without `globalSetup`, `globalTeardown` and `setupFiles`;
   - root `.gitignore`.
 - **Tests first**, owned by node:test and red before the commit:
@@ -241,13 +254,15 @@ mocks (the 17 files), fake timers (the two files), snapshots (the seven files).
 ### Task 9. Docs (spec §10)
 
 - **Files:** every file named in spec §10, except `CLAUDE.md`.
-- **Tests first:** the "no executable Jest command in current docs" check of spec §12,
-  added to `check:docs`. It fails on today's docs.
+- **Tests first:** the "no executable Jest command in current docs" check of spec §12, with
+  its own fixture test (a document with a Jest command fails, one without passes), added to
+  `check:docs` in the task's last commit, together with the last document group. The earlier
+  commits fix their groups, and the check is run by hand on them as they go.
 - **Work:** document the entry points, the path rule, the Node 22.3.0 floor, that the runner
   ignores `NODE_OPTIONS`, and the detached log's exit line. Add `DECISIONS.md` §5's new
   paragraph, and update the Jest comments in code. `CLAUDE.md`'s new build, test and
   supply-chain text goes to the owner as a proposal and is applied only after approval.
-- **Commits:** one per document group.
+- **Commits:** one per document group; the last also adds the check to `check:docs`.
 
 ### Task 10. Jest leaves, in one commit (spec §7.1 step 5, §9)
 
@@ -269,7 +284,7 @@ mocks (the 17 files), fake timers (the two files), snapshots (the seven files).
 - **Work:** check the lockfile for `"link": true` other than the workspace siblings, and for
   any third-party entry not resolved from the registry.
 - **Gate:** the gate above; `npm audit --audit-level=moderate` over the whole tree; every
-  inventory of Task 0 matches.
+  inventory of Task 1 matches.
 - **Commits:** `build: Jest leaves` (the one commit).
 
 ### Task 11. Done (spec §12)
