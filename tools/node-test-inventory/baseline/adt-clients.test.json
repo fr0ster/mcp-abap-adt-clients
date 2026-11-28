@@ -8455,8 +8455,6 @@
     "notes packages/adt-clients/src/__tests__/admin/shared-deps/setup.test.ts names no system",
     "notes packages/adt-clients/src/__tests__/admin/shared-deps/teardown.test.ts has no system in its path",
     "notes packages/adt-clients/src/__tests__/admin/shared-deps/teardown.test.ts names no system",
-    "notes packages/adt-clients/src/__tests__/e2e/README.md has no system in its path",
-    "notes packages/adt-clients/src/__tests__/e2e/README.md names no system",
     "notes packages/adt-clients/src/__tests__/fixtures/debugger/breakpoints-answer-client-id.xml has no system in its path",
     "notes packages/adt-clients/src/__tests__/fixtures/debugger/breakpoints-answer-client-id.xml names no system",
     "notes packages/adt-clients/src/__tests__/fixtures/debugger/listener-conflict-409.xml has no system in its path",

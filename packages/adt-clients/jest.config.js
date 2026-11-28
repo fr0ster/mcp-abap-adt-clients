@@ -35,7 +35,6 @@ module.exports = {
   testPathIgnorePatterns: [
     '/node_modules/',
     '/dist/',
-    '/e2e/', // E2E tests should be run separately
     '/admin/', // Admin scripts (setup/teardown shared deps) — run via npm run shared:*
     ...nodeOwned,
   ],

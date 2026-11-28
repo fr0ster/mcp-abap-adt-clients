@@ -6,7 +6,7 @@ Comprehensive integration tests for ADT Client operations with real SAP ABAP sys
 
 These tests verify individual operations (create, read, update, delete, lock, unlock, activate, check) for each object type by interacting with an actual SAP system via ADT REST API.
 
-**Note:** Despite being in the `integration/` folder, these tests connect to a real SAP system and are true integration tests, not unit tests. For complete workflow tests, see `../e2e/`.
+**Note:** Despite being in the `integration/` folder, these tests connect to a real SAP system and are true integration tests, not unit tests.
 
 ## Test Organization
 

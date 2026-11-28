@@ -290,6 +290,7 @@
   "src/__tests__/unit/messageClassMessage.test.ts": "jest",
   "src/__tests__/unit/messageClassXml.test.ts": "jest",
   "src/__tests__/unit/noBuiltinDeadline.test.ts": "jest",
+  "src/__tests__/unit/noE2eDirectory.test.ts": "node",
   "src/__tests__/unit/noInputValidation.test.ts": "jest",
   "src/__tests__/unit/noRegexInDocumentPatches.test.ts": "jest",
   "src/__tests__/unit/notesNameNoSystem.test.ts": "jest",

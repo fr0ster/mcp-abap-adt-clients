@@ -13,12 +13,6 @@ Tests for individual operations (create, read, update, delete, lock, unlock, act
 - Use other functions for setup/verification
 - Example: `integration/class/create.test.ts` tests only `createClass()`, uses `getClass()` to verify
 
-### 📁 `e2e/` - End-to-End Tests (Complete Workflows)  
-Tests for complete workflows from start to finish.
-- Slower execution (10-15s per workflow)
-- Test entire scenarios
-- Example: `e2e/class.workflow.test.ts` tests create → update → lock → check → activate → unlock → delete
-
 ### 📁 `helpers/` - Shared Test Utilities
 Common helpers used across all tests:
 - `sessionConfig.ts` - Load configuration from `.env` and the test configuration (`test-config.yaml.template` + `test-config.overlay.yaml`)

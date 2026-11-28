@@ -49,7 +49,6 @@ const DOC_ROOTS = [
   'README.md',
   'src/__tests__/README.md',
   'src/__tests__/helpers/README.md',
-  'src/__tests__/e2e/README.md',
 ];
 
 /** Packages whose exports we can check. Anything else is somebody else's. */
