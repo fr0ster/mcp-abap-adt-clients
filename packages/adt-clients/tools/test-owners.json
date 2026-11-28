@@ -277,6 +277,7 @@
   "src/__tests__/unit/helpers/sharedExistence.test.ts": "jest",
   "src/__tests__/unit/helpers/sharedRefusedCreate.test.ts": "jest",
   "src/__tests__/unit/helpers/sharedSetupRefusals.test.ts": "jest",
+  "src/__tests__/unit/helpers/specMock.test.ts": "node",
   "src/__tests__/unit/helpers/testConfigBoundary.test.ts": "jest",
   "src/__tests__/unit/helpers/testConfigOverlay.test.ts": "jest",
   "src/__tests__/unit/helpers/testHelperStepFailures.test.ts": "jest",
