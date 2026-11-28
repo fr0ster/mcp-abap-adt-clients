@@ -18,6 +18,12 @@ jobs:
     # whole run takes 2 to 5 minutes.
     timeout-minutes: 20
     runs-on: ubuntu-latest
+    # The Node lines SAP BTP Cloud Foundry offers. GitHub names the checks
+    # `lint-and-build (22)` and `lint-and-build (24)`; both are required.
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: ['22', '24']
 
     steps:
       - name: Checkout code
@@ -26,7 +32,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v6
         with:
-          node-version: '24'
+          node-version: ${{ matrix.node-version }}
           cache: 'npm'
 
       # One install at the root: the packages are npm workspaces, and the

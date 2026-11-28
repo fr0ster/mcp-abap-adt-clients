@@ -118,6 +118,15 @@ describe.each(WORKFLOWS)('%s installs and runs nothing unreviewed', (file) => {
   });
 });
 
+it('CI runs its one job on Node 22 and 24, the lines SAP BTP Cloud Foundry offers', () => {
+  const text = commands('ci.yml').map((line) => line.trim());
+  expect(text).toContain("node-version: ['22', '24']");
+  expect(text).toContain('node-version: ${{ matrix.node-version }}');
+  expect(text.filter((line) => /^node-version:\s*'\d+'$/.test(line))).toEqual(
+    [],
+  );
+});
+
 it('no package script, git hook or runner script calls npx', () => {
   const offenders: string[] = [];
   for (const dir of PACKAGES) {
