@@ -11,7 +11,9 @@ dependency, a configuration or a test. `lint-staged` stays out of every manifest
 and the commit hook. The audit that gates CI and every release job covers the whole tree again,
 development dependencies included, fails on any advisory of moderate severity or above, and is
 green with no exception. A failure in a run is a failure of the library or of the test, never
-of the runner holding them. Every document that tells how to run the tests describes the runs
+of the runner holding them. Every package declares `engines.node` `>=22`, CI runs on Node 22
+and 24, and the tests pass on both; the release's migration note tells a consumer on an older
+Node what to do. Every document that tells how to run the tests describes the runs
 as they are after the move.
 
 ## Invariants
@@ -66,7 +68,8 @@ as they are after the move.
 
 - Changing what any test proves. A moved test asserts what it asserted before, unless the move
   exposes a test that proves nothing, which is then fixed and named.
-- Changing the packages' behaviour, published contracts or runtime dependencies. An injection
+- Changing the packages' behaviour, published contracts (but `engines.node`) or runtime
+  dependencies. An injection
   point a test needs in production code goes to the owner before it is added.
 - Code coverage measurement.
 - The other repositories' moves.
