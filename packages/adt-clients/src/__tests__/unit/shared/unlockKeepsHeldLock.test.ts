@@ -133,3 +133,79 @@ describe('an UNLOCK SAP does not confirm keeps the lock in the registry', () => 
     });
   });
 });
+
+/**
+ * A message's two locks (C7 of #304): the message's own (`lockMessage`,
+ * released by `unlockMessages`) and its class's for the save
+ * (`lockClassForMessage`, released by the class's `unlock`). Each is recorded
+ * on SAP's 2xx with a handle and leaves the registry only on SAP's 2xx for its
+ * release.
+ */
+describe("a message's locks follow SAP's answers in the registry", () => {
+  const message = { className: 'ZGUARD_MSG', msgno: '001' };
+
+  it.each<UnlockAnswer>(['rejected 403', 'resolved 500'])(
+    'keeps the message lock after an unlockMessages %s',
+    async (answer) => {
+      const { client } = clientAnswering(answer);
+      const handler = client.getMessageClassMessage();
+      await handler.lockMessage(message);
+      expect(client.pendingLocks).toHaveLength(1);
+      await handler.unlockMessages(message);
+      expect(client.pendingLocks).toHaveLength(1);
+    },
+  );
+
+  it('drops the message lock after an unlockMessages SAP answered 200', async () => {
+    const { client } = clientAnswering('released');
+    const handler = client.getMessageClassMessage();
+    await handler.lockMessage(message);
+    expect(client.pendingLocks).toHaveLength(1);
+    await handler.unlockMessages(message);
+    expect(client.pendingLocks).toHaveLength(0);
+  });
+
+  it.each<UnlockAnswer>(['rejected 403', 'resolved 500'])(
+    "keeps the class's lock for the save after the class's unlock %s",
+    async (answer) => {
+      const { client } = clientAnswering(answer);
+      const locked = await client
+        .getMessageClassMessage()
+        .lockClassForMessage(message);
+      expect(client.pendingLocks).toHaveLength(1);
+      const handle = locked.ok ? locked.getResult().value : '';
+      await client
+        .getMessageClass()
+        .unlock({ name: message.className }, handle);
+      expect(client.pendingLocks).toHaveLength(1);
+    },
+  );
+
+  it("drops the class's lock for the save after the class's unlock SAP answered 200", async () => {
+    const { client } = clientAnswering('released');
+    const locked = await client
+      .getMessageClassMessage()
+      .lockClassForMessage(message);
+    expect(client.pendingLocks).toHaveLength(1);
+    const handle = locked.ok ? locked.getResult().value : '';
+    await client.getMessageClass().unlock({ name: message.className }, handle);
+    expect(client.pendingLocks).toHaveLength(0);
+  });
+
+  it.each(['lockMessage', 'lockClassForMessage'] as const)(
+    "%s answers a lock SAP granted as success without asking the caller's analyse",
+    async (member) => {
+      const { client } = clientAnswering('released');
+      let asked = 0;
+      const answer = await client.getMessageClassMessage()[member](message, {
+        analyse: () => {
+          asked += 1;
+          throw new Error("a granted lock is not the caller's to judge");
+        },
+      });
+      expect(answer.ok).toBe(true);
+      expect(asked).toBe(0);
+      expect(client.pendingLocks).toHaveLength(1);
+    },
+  );
+});
