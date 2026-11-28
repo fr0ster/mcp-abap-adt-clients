@@ -1,9 +1,10 @@
 /**
- * Every lockable handler records a lock in the client's registry when SAP
- * granted it (a 2xx LOCK answer carrying a handle), whatever the caller's
- * `analyse` makes of it, and keeps it when SAP does not confirm the UNLOCK
- * as a release; it drops it when SAP does. The registry records SAP's
- * state, never the caller's verdict.
+ * Every lockable handler answers a LOCK SAP granted (a 2xx carrying a handle)
+ * as success without asking the caller's `analyse` — SAP builds the handle only
+ * from an enqueue entry it holds (ERRATA, "A lock handle means SAP holds the
+ * lock") — and records it in the client's registry; it keeps the entry when
+ * SAP does not confirm the UNLOCK as a release, and drops it when SAP does.
+ * The registry records SAP's state, never the caller's verdict.
  *
  * A refused UNLOCK (a 403 the connection rejects with, or a 500 it resolves)
  * may leave the lock held; the registry is what `unlockAll` releases from, so
@@ -104,32 +105,23 @@ describe('an UNLOCK SAP does not confirm keeps the lock in the registry', () => 
       },
     );
 
-    it.each<[string, () => never | { origin: 'refusal'; message: string }]>([
-      [
-        'reports a failure',
-        () => ({ origin: 'refusal', message: 'judged a failure' }),
-      ],
-      [
-        'throws',
-        () => {
-          throw new Error('the analyse threw');
-        },
-      ],
-    ])(
-      "records a lock SAP granted (200 with a handle) when the caller's analyse %s",
-      async (_what, analyse) => {
-        const { client } = clientAnswering('released');
-        const handler = entry.factory(client) as Record<string, unknown>;
-        const lock = handler.lock as (
-          config: unknown,
-          options: { analyse: unknown },
-        ) => Promise<unknown>;
-        await lock
-          .call(handler, entry.config, { analyse })
-          .catch(() => undefined);
-        expect(client.pendingLocks).toHaveLength(1);
-      },
-    );
+    it("answers a LOCK SAP granted (2xx with a handle) as success, without asking the caller's analyse, and records it", async () => {
+      const { client } = clientAnswering('released');
+      const handler = entry.factory(client) as Record<string, unknown>;
+      const lock = handler.lock as (
+        config: unknown,
+        options: { analyse: unknown },
+      ) => Promise<{ ok: boolean }>;
+      let asked = 0;
+      const analyse = () => {
+        asked += 1;
+        throw new Error("a granted lock is not the caller's to judge");
+      };
+      const answer = await lock.call(handler, entry.config, { analyse });
+      expect(answer.ok).toBe(true);
+      expect(asked).toBe(0);
+      expect(client.pendingLocks).toHaveLength(1);
+    });
 
     it('drops the lock after an UNLOCK SAP answered 200', async () => {
       const { client } = clientAnswering('released');
