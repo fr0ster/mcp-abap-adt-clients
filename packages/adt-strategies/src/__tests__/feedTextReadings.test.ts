@@ -1,4 +1,7 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import type { IAdtWireResponse } from '@mcp-abap-adt/interfaces-adt-connection';
+import { assertEqual } from '../../../adt-clients/src/__tests__/helpers/assertions';
 import { feedDescriptors, feedEntries } from '../results/feeds';
 
 /**
@@ -31,12 +34,13 @@ const FEED_LIST =
 
 describe('feed readings keep text as written', () => {
   it('reads the recorded feed list', () => {
-    expect(
+    assertEqual(
       feedDescriptors(answer(FEED_LIST)).map((d) => [d.id, d.title]),
-    ).toEqual([
-      ['/sap/bc/adt/runtime/dumps', 'ABAP Runtime Errors'],
-      ['/sap/bc/adt/runtime/systemmessages', 'ABAP System Messages'],
-    ]);
+      [
+        ['/sap/bc/adt/runtime/dumps', 'ABAP Runtime Errors'],
+        ['/sap/bc/adt/runtime/systemmessages', 'ABAP System Messages'],
+      ],
+    );
   });
 
   // Written: the first title replaced by digits with leading zeros.
@@ -45,7 +49,7 @@ describe('feed readings keep text as written', () => {
       '<atom:title>ABAP Runtime Errors</atom:title>',
       '<atom:title>0042</atom:title>',
     );
-    expect(feedDescriptors(answer(numeric))[0].title).toBe('0042');
+    assert.equal(feedDescriptors(answer(numeric))[0].title, '0042');
   });
 
   // Written: the first entry given two links, `self` first, and an escaped `&`.
@@ -56,7 +60,8 @@ describe('feed readings keep text as written', () => {
         '<atom:link rel="self" href="/sap/bc/adt/feeds/self"/>' +
         '<atom:link href="/sap/bc/adt/runtime/dumps?$top=100&amp;to=20260930043748"/>',
     );
-    expect(feedDescriptors(answer(linked))[0].url).toBe(
+    assert.equal(
+      feedDescriptors(answer(linked))[0].url,
       '/sap/bc/adt/runtime/dumps?$top=100&to=20260930043748',
     );
   });
@@ -70,6 +75,6 @@ describe('feed readings keep text as written', () => {
           '<category term="dump"/><category term="other"/></entry></feed>',
       ),
     )[0];
-    expect([entry.author, entry.category]).toEqual(['SAPUSER01', 'dump']);
+    assertEqual([entry.author, entry.category], ['SAPUSER01', 'dump']);
   });
 });

@@ -1,5 +1,12 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import type { IResultStrategy } from '@mcp-abap-adt/interfaces-adt';
 import type { IAdtWireResponse } from '@mcp-abap-adt/interfaces-adt-connection';
+import {
+  assertEqual,
+  assertLength,
+  objectContaining,
+} from '../../../adt-clients/src/__tests__/helpers/assertions';
 import {
   type ITransportObjectEntry,
   parseObjectEntries,
@@ -86,19 +93,26 @@ describe('transportItem: a task entry without a name or a type is kept', () => {
   it('the reconstructed task, an entry without its name: in incompleteEntries, counted', () => {
     const item = readTransportItem(TASK_NAMELESS_ENTRY, TASK);
     if (item.kind !== 'task') throw new Error('expected a task');
-    expect(item.objects.map((o) => [o.name, o.position])).toEqual([
-      ['ZCL_ONE', '000001'],
-    ]);
-    expect(item.incompleteEntries).toEqual([METHOD_WITHOUT_NAME]);
+    assertEqual(
+      item.objects.map((o) => [o.name, o.position]),
+      [['ZCL_ONE', '000001']],
+    );
+    assertEqual(item.incompleteEntries, [METHOD_WITHOUT_NAME]);
     // Every entry SAP lists is counted: the complete and the incomplete.
-    expect(item.objects.length + (item.incompleteEntries?.length ?? 0)).toBe(2);
+    assert.equal(
+      item.objects.length + (item.incompleteEntries?.length ?? 0),
+      2,
+    );
   });
 
   it('the reconstructed task, an entry without its type: in incompleteEntries', () => {
     const item = readTransportItem(TASK_TYPELESS_ENTRY, TASK);
     if (item.kind !== 'task') throw new Error('expected a task');
-    expect(item.objects.map((o) => o.name)).toEqual(['ZCL_ONE']);
-    expect(item.incompleteEntries).toEqual([
+    assertEqual(
+      item.objects.map((o) => o.name),
+      ['ZCL_ONE'],
+    );
+    assertEqual(item.incompleteEntries, [
       {
         task: TASK,
         pgmid: 'LIMU',
@@ -112,8 +126,8 @@ describe('transportItem: a task entry without a name or a type is kept', () => {
   it('the recorded cloud task, an entry added without its name: in incompleteEntries', () => {
     const item = transportItem(TASK)(wire(CLOUD_TASK_NAMELESS_ENTRY));
     if (item.kind !== 'task') throw new Error('expected a task');
-    expect(item.objects).toEqual([]);
-    expect(item.incompleteEntries).toEqual([
+    assertEqual(item.objects, []);
+    assertEqual(item.incompleteEntries, [
       { task: TASK, pgmid: 'R3TR', type: 'CLAS', position: '000001' },
     ]);
   });
@@ -121,9 +135,10 @@ describe('transportItem: a task entry without a name or a type is kept', () => {
   it('a request counts the entry without its name in its task’s objectCount', () => {
     const item = readTransportItem(REQUEST_NAMELESS_ENTRY, PARENT);
     if (item.kind !== 'request') throw new Error('expected a request');
-    expect(item.tasks.map((t) => [t.header.number, t.objectCount])).toEqual([
-      [TASK, 1],
-    ]);
+    assertEqual(
+      item.tasks.map((t) => [t.header.number, t.objectCount]),
+      [[TASK, 1]],
+    );
   });
 
   it('the documents as recorded and reconstructed: no incompleteEntries key', () => {
@@ -133,7 +148,7 @@ describe('transportItem: a task entry without a name or a type is kept', () => {
       [REQUEST, PARENT],
     ] as const) {
       const item = readTransportItem(document, number);
-      expect('incompleteEntries' in item).toBe(false);
+      assert.equal('incompleteEntries' in item, false);
     }
   });
 });
@@ -141,15 +156,21 @@ describe('transportItem: a task entry without a name or a type is kept', () => {
 describe('transportObjectEntryList: an entry without a name or a type is kept', () => {
   it('the reconstructed task, an entry without its name: in incompleteEntries', () => {
     const list = parseObjectEntryList(TASK_NAMELESS_ENTRY);
-    expect(list.entries.map((e) => e.name)).toEqual(['ZCL_ONE']);
-    expect(list.incompleteEntries).toEqual([METHOD_WITHOUT_NAME]);
+    assertEqual(
+      list.entries.map((e) => e.name),
+      ['ZCL_ONE'],
+    );
+    assertEqual(list.incompleteEntries, [METHOD_WITHOUT_NAME]);
     // Same counting rule as a task item: every entry SAP lists.
-    expect(list.entries.length + (list.incompleteEntries?.length ?? 0)).toBe(2);
+    assert.equal(
+      list.entries.length + (list.incompleteEntries?.length ?? 0),
+      2,
+    );
   });
 
   it('the recorded cloud task, an entry added without its name: in incompleteEntries', () => {
     const list = transportObjectEntryList(wire(CLOUD_TASK_NAMELESS_ENTRY));
-    expect(list).toEqual({
+    assertEqual(list, {
       entries: [],
       incompleteEntries: [
         { task: TASK, pgmid: 'R3TR', type: 'CLAS', position: '000001' },
@@ -159,7 +180,7 @@ describe('transportObjectEntryList: an entry without a name or a type is kept', 
 
   it('a request, its task’s entry without its name: in incompleteEntries with the task; the aggregate is not read', () => {
     const list = transportObjectEntryList(wire(REQUEST_NAMELESS_ENTRY));
-    expect(list).toEqual({
+    assertEqual(list, {
       entries: [],
       incompleteEntries: [
         { task: TASK, pgmid: 'R3TR', type: 'CLAS', position: '000001' },
@@ -169,7 +190,7 @@ describe('transportObjectEntryList: an entry without a name or a type is kept', 
 
   it('survives serialisation: the incomplete entry is in the JSON', () => {
     const list = transportObjectEntryList(wire(TASK_NAMELESS_ENTRY));
-    expect(JSON.parse(JSON.stringify(list)).incompleteEntries).toEqual([
+    assertEqual(JSON.parse(JSON.stringify(list)).incompleteEntries, [
       METHOD_WITHOUT_NAME,
     ]);
   });
@@ -179,19 +200,19 @@ describe('transportObjectEntryList: an entry without a name or a type is kept', 
       '</tm:task>',
       '<tm:abap_object/></tm:task>',
     );
-    expect(parseObjectEntryList(empty).incompleteEntries).toEqual([
+    assertEqual(parseObjectEntryList(empty).incompleteEntries, [
       { task: TASK },
     ]);
     const item = readTransportItem(empty, TASK);
     if (item.kind !== 'task') throw new Error('expected a task');
-    expect(item.incompleteEntries).toEqual([{ task: TASK }]);
+    assertEqual(item.incompleteEntries, [{ task: TASK }]);
   });
 
   it('the documents as recorded and reconstructed: no incompleteEntries key, the same entries as transportObjectEntries', () => {
     for (const document of [TASK_WITH_OBJECTS, EMPTY_TASK, REQUEST]) {
       const list = parseObjectEntryList(document);
-      expect('incompleteEntries' in list).toBe(false);
-      expect(list.entries).toEqual(parseObjectEntries(document));
+      assert.equal('incompleteEntries' in list, false);
+      assertEqual(list.entries, parseObjectEntries(document));
     }
   });
 });
@@ -222,9 +243,15 @@ describe('a blank name or type is missing in both complete readings', () => {
       [item.objects, item.incompleteEntries],
       [list.entries, list.incompleteEntries],
     ] as const) {
-      expect(objects.map((o) => o.name)).toEqual(['ZCL_ONE']);
-      expect(incomplete).toEqual([METHOD_WITHOUT_NAME]);
-      expect(incomplete?.map((e) => 'name' in e)).toEqual([false]);
+      assertEqual(
+        objects.map((o) => o.name),
+        ['ZCL_ONE'],
+      );
+      assertEqual(incomplete, [METHOD_WITHOUT_NAME]);
+      assertEqual(
+        incomplete?.map((e) => 'name' in e),
+        [false],
+      );
     }
   });
 
@@ -233,7 +260,7 @@ describe('a blank name or type is missing in both complete readings', () => {
     if (item.kind !== 'task') throw new Error('expected a task');
     const list = parseObjectEntryList(TASK_BLANK_TYPE);
     for (const incomplete of [item.incompleteEntries, list.incompleteEntries]) {
-      expect(incomplete).toEqual([
+      assertEqual(incomplete, [
         {
           task: TASK,
           pgmid: 'LIMU',
@@ -242,36 +269,37 @@ describe('a blank name or type is missing in both complete readings', () => {
           info: 'Method',
         },
       ]);
-      expect(incomplete?.map((e) => 'type' in e)).toEqual([false]);
+      assertEqual(
+        incomplete?.map((e) => 'type' in e),
+        [false],
+      );
     }
   });
 
   it('the legacy array is unchanged: it answers the blank-named entry as before', () => {
     // Pinned as it was: the array is not where 0.28.2 changes anything.
-    expect(parseObjectEntries(TASK_BLANK_NAME).map((e) => e.name)).toEqual([
-      'ZCL_ONE',
-      '  ',
-    ]);
-    expect(parseObjectEntries(TASK_BLANK_TYPE).map((e) => e.type)).toEqual([
-      'CLAS',
-      '  ',
-    ]);
+    assertEqual(
+      parseObjectEntries(TASK_BLANK_NAME).map((e) => e.name),
+      ['ZCL_ONE', '  '],
+    );
+    assertEqual(
+      parseObjectEntries(TASK_BLANK_TYPE).map((e) => e.type),
+      ['CLAS', '  '],
+    );
   });
 });
 
 describe('transportObjectEntryList keeps what the entry carries, as decoded', () => {
   it('a typeless entry is in incompleteEntries', () => {
-    expect(parseObjectEntryList(TASK_TYPELESS_ENTRY).incompleteEntries).toEqual(
-      [
-        {
-          task: TASK,
-          pgmid: 'LIMU',
-          name: 'ZCL_ONE                       RUN',
-          position: '000002',
-          info: 'Method',
-        },
-      ],
-    );
+    assertEqual(parseObjectEntryList(TASK_TYPELESS_ENTRY).incompleteEntries, [
+      {
+        task: TASK,
+        pgmid: 'LIMU',
+        name: 'ZCL_ONE                       RUN',
+        position: '000002',
+        info: 'Method',
+      },
+    ]);
   });
 
   it('a reference in a name or a type is decoded, complete or not', () => {
@@ -280,26 +308,24 @@ describe('transportObjectEntryList keeps what the entry carries, as decoded', ()
       ' tm:name="Z&amp;ONE"',
     ).replace(' tm:type="CLAS"', ' tm:type="C&amp;S"');
     const list = parseObjectEntryList(encoded);
-    expect(list.entries).toEqual([
-      expect.objectContaining({ name: 'ZCL_ONE', type: 'C&S' }),
-      expect.objectContaining({ name: 'Z&ONE', type: 'METH' }),
+    assertEqual(list.entries, [
+      objectContaining({ name: 'ZCL_ONE', type: 'C&S' }),
+      objectContaining({ name: 'Z&ONE', type: 'METH' }),
     ]);
     const typeless = without(encoded, ' tm:type="METH"');
-    expect(parseObjectEntryList(typeless).incompleteEntries).toEqual([
-      expect.objectContaining({ name: 'Z&ONE' }),
+    assertEqual(parseObjectEntryList(typeless).incompleteEntries, [
+      objectContaining({ name: 'Z&ONE' }),
     ]);
     const nameless = without(TASK_WITH_OBJECTS, SECOND_NAME).replace(
       ' tm:type="METH"',
       ' tm:type="M&amp;TH"',
     );
-    expect(parseObjectEntryList(nameless).incompleteEntries).toEqual([
-      expect.objectContaining({ type: 'M&TH' }),
+    assertEqual(parseObjectEntryList(nameless).incompleteEntries, [
+      objectContaining({ type: 'M&TH' }),
     ]);
     const item = readTransportItem(nameless, TASK);
     if (item.kind !== 'task') throw new Error('expected a task');
-    expect(item.incompleteEntries).toEqual([
-      expect.objectContaining({ type: 'M&TH' }),
-    ]);
+    assertEqual(item.incompleteEntries, [objectContaining({ type: 'M&TH' })]);
   });
 
   it('an absent field is no key at all, in either reading', () => {
@@ -309,13 +335,13 @@ describe('transportObjectEntryList keeps what the entry carries, as decoded', ()
     for (const incomplete of [item.incompleteEntries, list.incompleteEntries]) {
       const [entry] = incomplete ?? [];
       if (entry === undefined) throw new Error('expected an entry');
-      expect(Object.keys(entry).sort()).toEqual([
+      assertEqual(Object.keys(entry).sort(), [
         'pgmid',
         'position',
         'task',
         'type',
       ]);
-      expect('name' in entry).toBe(false);
+      assert.equal('name' in entry, false);
     }
   });
 });
@@ -347,11 +373,14 @@ describe('both complete readings answer the same trimmed values', () => {
     const item = readTransportItem(document, TASK);
     if (item.kind !== 'task') throw new Error('expected a task');
     const list = parseObjectEntryList(document);
-    expect(list.entries).toEqual(item.objects);
-    expect(list.entries.map((e) => [e.task, e.pgmid, e.type, e.name])).toEqual([
-      [TASK, 'R3TR', 'CLAS', 'ZCL_ONE'],
-      [TASK, 'LIMU', 'METH', 'ZCL_ONE                       RUN'],
-    ]);
+    assertEqual(list.entries, item.objects);
+    assertEqual(
+      list.entries.map((e) => [e.task, e.pgmid, e.type, e.name]),
+      [
+        [TASK, 'R3TR', 'CLAS', 'ZCL_ONE'],
+        [TASK, 'LIMU', 'METH', 'ZCL_ONE                       RUN'],
+      ],
+    );
   });
 
   it('a name padded on both sides, an incomplete entry padded too', () => {
@@ -362,8 +391,11 @@ describe('both complete readings answer the same trimmed values', () => {
     const item = readTransportItem(document, TASK);
     if (item.kind !== 'task') throw new Error('expected a task');
     const list = parseObjectEntryList(document);
-    expect(list.incompleteEntries).toEqual(item.incompleteEntries);
-    expect(list.incompleteEntries?.map((e) => e.name)).toEqual(['ZCL_ONE']);
+    assertEqual(list.incompleteEntries, item.incompleteEntries);
+    assertEqual(
+      list.incompleteEntries?.map((e) => e.name),
+      ['ZCL_ONE'],
+    );
   });
 
   it('the legacy array keeps its 0.28.1 output: the padding as decoded', () => {
@@ -371,23 +403,26 @@ describe('both complete readings answer the same trimmed values', () => {
       SECOND_NAME,
       ' tm:name="&#32;ZCL_ONE&#x20;"',
     );
-    expect(parseObjectEntries(document).map((e) => e.name)).toEqual([
-      'ZCL_ONE',
-      ' ZCL_ONE ',
-    ]);
+    assertEqual(
+      parseObjectEntries(document).map((e) => e.name),
+      ['ZCL_ONE', ' ZCL_ONE '],
+    );
   });
 });
 
 describe('transportObjectEntries is the array it was', () => {
   it('answers the complete entries only, and carries nothing on the array', () => {
     const entries = transportObjectEntries(wire(TASK_NAMELESS_ENTRY));
-    expect(entries.map((e) => e.name)).toEqual(['ZCL_ONE']);
-    expect(Object.keys(entries)).toEqual(['0']);
+    assertEqual(
+      entries.map((e) => e.name),
+      ['ZCL_ONE'],
+    );
+    assertEqual(Object.keys(entries), ['0']);
   });
 
   it('still fits where an array of entries was declared', () => {
     const asBefore: IResultStrategy<ITransportObjectEntry[]> =
       transportObjectEntries;
-    expect(asBefore(wire(TASK_WITH_OBJECTS))).toHaveLength(2);
+    assertLength(asBefore(wire(TASK_WITH_OBJECTS)), 2);
   });
 });

@@ -1,4 +1,15 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import type { IAdtWireResponse } from '@mcp-abap-adt/interfaces-adt-connection';
+import {
+  assertEqual,
+  assertLength,
+  assertMatchObject,
+  assertNotContains,
+  assertThrows,
+  objectContaining,
+} from '../../../adt-clients/src/__tests__/helpers/assertions';
+import { each } from '../../../adt-clients/src/__tests__/helpers/eachTitle';
 import {
   readSearchHits,
   utilInactiveObjects,
@@ -41,13 +52,16 @@ describe('utilWhereUsedReferences keeps every reference the document holds', () 
 
   it('reads the four references of the recorded document, packages included, each with its kind', () => {
     const { references } = utilWhereUsedReferences(answer);
-    expect(references.map((r) => [r.kind, r.type, r.name])).toEqual([
-      ['object', 'BDEF/BDO', 'ZMCP_SHR_I_ROOT'],
-      ['package', 'DEVC/K', 'ZADT_BLD_PKG03'],
-      ['package', 'DEVC/K', 'ZLOCAL'],
-      ['package', 'DEVC/K', 'ZMCP_SHR_PKG'],
-    ]);
-    expect(references[0]).toMatchObject({
+    assertEqual(
+      references.map((r) => [r.kind, r.type, r.name]),
+      [
+        ['object', 'BDEF/BDO', 'ZMCP_SHR_I_ROOT'],
+        ['package', 'DEVC/K', 'ZADT_BLD_PKG03'],
+        ['package', 'DEVC/K', 'ZLOCAL'],
+        ['package', 'DEVC/K', 'ZMCP_SHR_PKG'],
+      ],
+    );
+    assertMatchObject(references[0], {
       uri: '/sap/bc/adt/bo/behaviordefinitions/zmcp_shr_i_root',
       parentUri: '/sap/bc/adt/packages/zmcp_shr_pkg',
       packageName: 'ZMCP_SHR_PKG',
@@ -57,7 +71,7 @@ describe('utilWhereUsedReferences keeps every reference the document holds', () 
       objectIdentifier:
         'ObjectType_BDEF/BDO;ZMCP_SHR_I_ROOT;\\TY:ZBP_MCP_SHR_I_ROOT',
     });
-    expect(references[2].parentUri).toBeUndefined();
+    assert.equal(references[2].parentUri, undefined);
   });
 });
 
@@ -70,29 +84,32 @@ describe('utilInactiveObjects reads both forms and refuses any other', () => {
     const { objects } = utilInactiveObjects(
       stepTagged('activation-class-basis-740', 'inactiveobjects'),
     );
-    expect(objects.map((o) => [o.type, o.name, o.uri])).toEqual([
+    assertEqual(
+      objects.map((o) => [o.type, o.name, o.uri]),
       [
-        'CLAS/OC',
-        'ZMCP_BLD_CLSUT_L1',
-        '/sap/bc/adt/oo/classes/zmcp_bld_clsut_l1',
+        [
+          'CLAS/OC',
+          'ZMCP_BLD_CLSUT_L1',
+          '/sap/bc/adt/oo/classes/zmcp_bld_clsut_l1',
+        ],
+        [
+          'CLAS/OC',
+          'ZMCP_TMP_177_DQQY',
+          '/sap/bc/adt/oo/classes/zmcp_tmp_177_dqqy',
+        ],
+        [
+          'PROG/P',
+          'ZMCP_SYS_PROG_H1',
+          '/sap/bc/adt/programs/programs/zmcp_sys_prog_h1',
+        ],
+        [
+          'PROG/P',
+          'ZMCP_SYS_PROG_L1',
+          '/sap/bc/adt/programs/programs/zmcp_sys_prog_l1',
+        ],
+        ['PROG/P', 'ZOK_TESTER', '/sap/bc/adt/programs/programs/zok_tester'],
       ],
-      [
-        'CLAS/OC',
-        'ZMCP_TMP_177_DQQY',
-        '/sap/bc/adt/oo/classes/zmcp_tmp_177_dqqy',
-      ],
-      [
-        'PROG/P',
-        'ZMCP_SYS_PROG_H1',
-        '/sap/bc/adt/programs/programs/zmcp_sys_prog_h1',
-      ],
-      [
-        'PROG/P',
-        'ZMCP_SYS_PROG_L1',
-        '/sap/bc/adt/programs/programs/zmcp_sys_prog_l1',
-      ],
-      ['PROG/P', 'ZOK_TESTER', '/sap/bc/adt/programs/programs/zok_tester'],
-    ]);
+    );
   });
 
   it('reads every object of an entry and every reference of an object', () => {
@@ -103,28 +120,30 @@ describe('utilInactiveObjects reads both forms and refuses any other', () => {
       '<ioc:inactiveObjects xmlns:ioc="http://www.sap.com/abapxml/inactiveCtsObjects" xmlns:adtcore="http://www.sap.com/adt/core">' +
       `<ioc:entry><ioc:object>${ref('ZCL_A')}${ref('ZCL_B')}</ioc:object><ioc:object>${ref('ZCL_C')}</ioc:object><ioc:transport/></ioc:entry>` +
       '</ioc:inactiveObjects>';
-    expect(
+    assertEqual(
       utilInactiveObjects(wire(listing)).objects.map((o) => o.name),
-    ).toEqual(['ZCL_A', 'ZCL_B', 'ZCL_C']);
+      ['ZCL_A', 'ZCL_B', 'ZCL_C'],
+    );
   });
 
   it('reads the recorded S/4HANA 2025 listing as before', () => {
     const { objects } = utilInactiveObjects(
       stepTagged('activation-group-alone-s4-2025', 'inactiveobjects'),
     );
-    expect(objects.map((o) => o.name)).toEqual([
-      'ZACT751P9325',
-      'SAPLZACT751P9325',
-    ]);
+    assertEqual(
+      objects.map((o) => o.name),
+      ['ZACT751P9325', 'SAPLZACT751P9325'],
+    );
   });
 
-  it.each([
+  each(it, [
     ['an exception document', '<exc:exception xmlns:exc="x"/>'],
     ['a logon page', '<html><body>Logon</body></html>'],
     ['an empty body', ''],
     ['a body that is not XML', '<ioc:inactiveObjects'],
   ])('refuses %s, in fixed words', (_what, data) => {
-    expect(() => utilInactiveObjects(wire(data))).toThrow(
+    assertThrows(
+      () => utilInactiveObjects(wire(data)),
       'utilInactiveObjects: the answer is no inactive-objects list',
     );
   });
@@ -136,7 +155,8 @@ describe('utilInactiveObjects reads both forms and refuses any other', () => {
 
 describe('utilSearchHits decodes references as an XML parser does', () => {
   it('reads &#x26; as &', () => {
-    expect(utilSearchHits(wire(SEARCH_ENTITY))[0].description).toBe(
+    assert.equal(
+      utilSearchHits(wire(SEARCH_ENTITY))[0].description,
       'this & that',
     );
   });
@@ -146,12 +166,13 @@ describe('utilSearchHits decodes references as an XML parser does', () => {
       readSearchHits(
         `<adtcore:objectReferences xmlns:adtcore="http://www.sap.com/adt/core"><adtcore:objectReference adtcore:type="CLAS/OC" adtcore:name="ZCL_A" adtcore:description="${description}"/></adtcore:objectReferences>`,
       )[0].description;
-    expect(hit('&#38;&#x3C;&#X3c;&lt;&gt;&quot;&apos;&amp;')).toBe(
+    assert.equal(
+      hit('&#38;&#x3C;&#X3c;&lt;&gt;&quot;&apos;&amp;'),
       '&<&#X3c;<>"\'&',
     );
-    expect(hit('&amp;#x26;')).toBe('&#x26;');
-    expect(hit('&#x1F600;')).toBe('\u{1F600}');
-    expect(hit('&nbsp;&#0;&#xD800;&;&#x;')).toBe('&nbsp;&#0;&#xD800;&;&#x;');
+    assert.equal(hit('&amp;#x26;'), '&#x26;');
+    assert.equal(hit('&#x1F600;'), '\u{1F600}');
+    assert.equal(hit('&nbsp;&#0;&#xD800;&;&#x;'), '&nbsp;&#0;&#xD800;&;&#x;');
   });
 });
 
@@ -162,12 +183,12 @@ describe('utilSearchHits decodes references as an XML parser does', () => {
 describe('utilNamedItems keeps text as written', () => {
   it('keeps 007 as 007 and an absent description absent', () => {
     const items = utilNamedItems(wire(NAMED_ITEMS));
-    expect(items).toEqual([
+    assertEqual(items, [
       { name: '007', description: 'leading zeros' },
       { name: 'NODESC' },
     ]);
     // A present `description: undefined` is refused, not only a missing one.
-    expect(items[1] !== undefined && 'description' in items[1]).toBe(false);
+    assert.equal(items[1] !== undefined && 'description' in items[1], false);
   });
 });
 
@@ -181,8 +202,8 @@ describe('utilNodeContents keeps the node descriptions', () => {
       // Step 02: one object, with its description.
       stepsOf('read-object-tree-structure')[1],
     );
-    expect(objects).toEqual([
-      expect.objectContaining({
+    assertEqual(objects, [
+      objectContaining({
         objectName: 'ZMCP_SHR_I_ROOT',
         description:
           'Shared BDEF for BehaviorDefinition and BehaviorImplementatio',
@@ -210,7 +231,7 @@ describe('utilNodeContents keeps every node SAP lists (since 0.28.1)', () => {
     return answer;
   };
 
-  it.each([
+  each(it, [
     ['TECH_NAME', 'techName'],
     ['OBJECT_URI', 'objectUri'],
     ['OBJECT_NAME', 'objectName'],
@@ -218,19 +239,20 @@ describe('utilNodeContents keeps every node SAP lists (since 0.28.1)', () => {
     'an object without %s is kept in incompleteObjects, the field absent',
     (element, key) => {
       const contents = utilNodeContents(wire(withoutElement(step(), element)));
-      expect(contents.objects).toEqual([]);
-      expect(contents.incompleteObjects).toHaveLength(1);
+      assertEqual(contents.objects, []);
+      assertLength(contents.incompleteObjects, 1);
       const [object] = contents.incompleteObjects ?? [];
-      expect(object?.type).toBe('BDEF/BDO');
-      expect(object !== undefined && key in object).toBe(false);
-      expect(object?.description).toBe(
+      assert.equal(object?.type, 'BDEF/BDO');
+      assert.equal(object !== undefined && key in object, false);
+      assert.equal(
+        object?.description,
         'Shared BDEF for BehaviorDefinition and BehaviorImplementatio',
       );
     },
   );
 
   it('the server’s level of a named, typed object answers it in incompleteObjects', () => {
-    expect(utilNodeContents(wire(NODE_NAME_ONLY))).toEqual({
+    assertEqual(utilNodeContents(wire(NODE_NAME_ONLY)), {
       objects: [],
       childNodes: [],
       incompleteObjects: [{ type: 'TABL/DT', objectName: 'ZT_ONE' }],
@@ -239,7 +261,7 @@ describe('utilNodeContents keeps every node SAP lists (since 0.28.1)', () => {
 
   it('a recorded level reads as before: every field, no notLoaded, no incompleteObjects', () => {
     const contents = utilNodeContents(step());
-    expect(contents.objects).toEqual([
+    assertEqual(contents.objects, [
       {
         type: 'BDEF/BDO',
         objectName: 'ZMCP_SHR_I_ROOT',
@@ -249,20 +271,20 @@ describe('utilNodeContents keeps every node SAP lists (since 0.28.1)', () => {
           'Shared BDEF for BehaviorDefinition and BehaviorImplementatio',
       },
     ]);
-    expect('notLoaded' in contents).toBe(false);
-    expect('incompleteObjects' in contents).toBe(false);
+    assert.equal('notLoaded' in contents, false);
+    assert.equal('incompleteObjects' in contents, false);
   });
 
   it('a node SAP could not load is marked notLoaded, none of SAP’s text kept', () => {
     const contents = utilNodeContents(wire(NODE_NOT_LOADED));
-    expect(contents).toEqual({
+    assertEqual(contents, {
       objects: [],
       childNodes: [],
       notLoaded: [{ notLoaded: true }],
     });
     const shown = JSON.stringify(contents);
-    expect(shown).not.toContain('SAP_TEXT_NEVER_IN_A_ROW');
-    expect(shown).not.toContain('Error loading node');
+    assertNotContains(shown, 'SAP_TEXT_NEVER_IN_A_ROW');
+    assertNotContains(shown, 'Error loading node');
   });
 
   it('beside the objects SAP did load, each not-loaded node once', () => {
@@ -274,13 +296,11 @@ describe('utilNodeContents keeps every node SAP lists (since 0.28.1)', () => {
     const contents = utilNodeContents(
       wire(`${head}${notLoadedNode}${notLoadedNode}</TREE_CONTENT>${tail}`),
     );
-    expect(contents.objects.map((o) => o.objectName)).toEqual([
-      'ZMCP_SHR_I_ROOT',
-    ]);
-    expect(contents.notLoaded).toEqual([
-      { notLoaded: true },
-      { notLoaded: true },
-    ]);
+    assertEqual(
+      contents.objects.map((o) => o.objectName),
+      ['ZMCP_SHR_I_ROOT'],
+    );
+    assertEqual(contents.notLoaded, [{ notLoaded: true }, { notLoaded: true }]);
   });
 });
 
@@ -293,7 +313,7 @@ describe('utilNodeContents drops no row, an empty one included (0.28.1)', () => 
     return wire(`${head}${row}</TREE_CONTENT>${tail}`);
   };
 
-  it.each([
+  each(it, [
     ['self-closed', '<SEU_ADT_REPOSITORY_OBJ_NODE/>'],
     [
       'open and closed',
@@ -301,9 +321,10 @@ describe('utilNodeContents drops no row, an empty one included (0.28.1)', () => 
     ],
   ])('a %s empty row, no OBJECT_TYPE, is in notLoaded', (_what, row) => {
     const contents = utilNodeContents(withRow(row));
-    expect(contents.objects.map((o) => o.objectName)).toEqual([
-      'ZMCP_SHR_I_ROOT',
-    ]);
-    expect(contents.notLoaded).toEqual([{ notLoaded: true }]);
+    assertEqual(
+      contents.objects.map((o) => o.objectName),
+      ['ZMCP_SHR_I_ROOT'],
+    );
+    assertEqual(contents.notLoaded, [{ notLoaded: true }]);
   });
 });

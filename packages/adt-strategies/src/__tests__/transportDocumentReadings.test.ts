@@ -1,4 +1,15 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import type { IAdtWireResponse } from '@mcp-abap-adt/interfaces-adt-connection';
+import {
+  assertContains,
+  assertEqual,
+  assertInstanceOf,
+  assertMatchObject,
+  assertNotContains,
+  assertThrows,
+} from '../../../adt-clients/src/__tests__/helpers/assertions';
+import { each } from '../../../adt-clients/src/__tests__/helpers/eachTitle';
 import {
   parseCreatedTransport,
   parseObjectEntries,
@@ -41,7 +52,7 @@ const wire = (data: string): IAdtWireResponse => ({
 describe('transportObjectEntries reads entries per task, each once', () => {
   it("a request's entries are its tasks', each with its task number; tm:all_objects is not read beside them", () => {
     const entries = transportObjectEntries(wire(REQUEST));
-    expect(entries).toEqual([
+    assertEqual(entries, [
       {
         task: TASK,
         pgmid: 'R3TR',
@@ -58,7 +69,7 @@ describe('transportObjectEntries reads entries per task, each once', () => {
 
   it("a task document yields that task's entries, with lock status and info", () => {
     const entries = parseObjectEntries(TASK_WITH_OBJECTS);
-    expect(
+    assertEqual(
       entries.map((e) => [
         e.task,
         e.pgmid,
@@ -68,19 +79,20 @@ describe('transportObjectEntries reads entries per task, each once', () => {
         e.lockStatus,
         e.info,
       ]),
-    ).toEqual([
-      [TASK, 'R3TR', 'CLAS', 'ZCL_ONE', '000001', 'X', 'Class'],
       [
-        TASK,
-        'LIMU',
-        'METH',
-        'ZCL_ONE                       RUN',
-        '000002',
-        // An empty attribute reads as absent, as it did before.
-        undefined,
-        'Method',
+        [TASK, 'R3TR', 'CLAS', 'ZCL_ONE', '000001', 'X', 'Class'],
+        [
+          TASK,
+          'LIMU',
+          'METH',
+          'ZCL_ONE                       RUN',
+          '000002',
+          // An empty attribute reads as absent, as it did before.
+          undefined,
+          'Method',
+        ],
       ],
-    ]);
+    );
   });
 
   // The `removeobject` echo as adt-clients' objectActions.test.ts holds it
@@ -96,13 +108,14 @@ describe('transportObjectEntries reads entries per task, each once', () => {
       'tm:obj_desc="Function Group" tm:position="000025" tm:lock_status="" tm:img_activity=""/>' +
       '</tm:request></tm:root>';
     const entries = parseObjectEntries(echo);
-    expect(entries.map((e) => [e.task, e.name, e.position])).toEqual([
-      [undefined, 'ZMCP_BLD_FGR_H1', '000025'],
-    ]);
+    assertEqual(
+      entries.map((e) => [e.task, e.name, e.position]),
+      [[undefined, 'ZMCP_BLD_FGR_H1', '000025']],
+    );
   });
 
   it('a task holding nothing yields nothing', () => {
-    expect(parseObjectEntries(EMPTY_TASK)).toEqual([]);
+    assertEqual(parseObjectEntries(EMPTY_TASK), []);
   });
 });
 
@@ -113,20 +126,20 @@ describe('transportObjectEntries reads entries per task, each once', () => {
 describe('transportCreated: the created item is the root’s own number', () => {
   it('a created task under a parent named beside it: the task, and the parent separately', () => {
     const created = transportCreated(wire(TASK_UNDER_PARENT));
-    expect(created.transportNumber).toBe('SIDK907073');
-    expect(created.parent).toBe('SIDK907071');
+    assert.equal(created.transportNumber, 'SIDK907073');
+    assert.equal(created.parent, 'SIDK907071');
   });
 
   it('a created task with its number on the root alone', () => {
     const created = parseCreatedTransport(TASK_CREATED);
-    expect(created.transportNumber).toBe('SIDK907073');
-    expect(created.uri).toBe('/sap/bc/adt/cts/transportrequests/SIDK907073');
-    expect(created.parent).toBeUndefined();
+    assert.equal(created.transportNumber, 'SIDK907073');
+    assert.equal(created.uri, '/sap/bc/adt/cts/transportrequests/SIDK907073');
+    assert.equal(created.parent, undefined);
   });
 
   it('a created request, whose root names no number, is its tm:request', () => {
     const created = parseCreatedTransport(TRANSPORT_CREATED);
-    expect(created).toMatchObject({
+    assertMatchObject(created, {
       transportNumber: 'SIDK900011',
       description: 'x',
       type: 'K',
@@ -137,7 +150,8 @@ describe('transportCreated: the created item is the root’s own number', () => 
   });
 
   it('refuses a document that names no number, in fixed words', () => {
-    expect(() => parseCreatedTransport(BARE_ROOT)).toThrow(
+    assertThrows(
+      () => parseCreatedTransport(BARE_ROOT),
       'parseCreatedTransport: the answer names no created transport request or task',
     );
   });
@@ -155,19 +169,21 @@ describe('transportTree refuses in fixed words', () => {
     } catch (error) {
       thrown = error;
     }
-    expect(thrown).toBeInstanceOf(Error);
-    expect(String(thrown)).not.toContain('BODY_MARKER');
-    expect(String(thrown)).not.toContain('html');
-    expect(String(thrown)).toContain(
+    assertInstanceOf(thrown, Error);
+    assertNotContains(String(thrown), 'BODY_MARKER');
+    assertNotContains(String(thrown), 'html');
+    assertContains(
+      String(thrown),
       'parseTransportTree: the answer is no transport list',
     );
   });
 
-  it.each([
+  each(it, [
     ['a bare root', BARE_ROOT],
     ['an empty root element', '<tm:root/>'],
   ])('refuses %s, which carries no list', (_what, data) => {
-    expect(() => parseTransportTree(data)).toThrow(
+    assertThrows(
+      () => parseTransportTree(data),
       'parseTransportTree: the answer is no transport list',
     );
   });
@@ -179,15 +195,15 @@ describe('transportTree refuses in fixed words', () => {
     const tree = parseTransportTree(
       '<?xml version="1.0" encoding="utf-8"?><tm:root adtcore:name="SAPUSER01" adtcore:type="" adtcore:changedAt="2026-10-23T15:31:49Z" adtcore:createdAt="2026-10-23T15:31:49Z" adtcore:changedBy="SAPUSER01" adtcore:createdBy="SAPUSER01" xmlns:tm="http://www.sap.com/cts/adt/tm" xmlns:adtcore="http://www.sap.com/adt/core"/>',
     );
-    expect(tree.requests).toEqual([]);
-    expect(tree.attributes['adtcore:name']).toBe('SAPUSER01');
+    assertEqual(tree.requests, []);
+    assert.equal(tree.attributes['adtcore:name'], 'SAPUSER01');
   });
 
   it('reads the recorded empty list — its root carries the search it ran — as no requests', () => {
     const tree = transportTree(
       stepTagged('read-transport-list-structure', 'cts-transportrequests'),
     );
-    expect(tree.requests).toEqual([]);
-    expect(tree.attributes['adtcore:name']).toBe('SAPUSER01');
+    assertEqual(tree.requests, []);
+    assert.equal(tree.attributes['adtcore:name'], 'SAPUSER01');
   });
 });

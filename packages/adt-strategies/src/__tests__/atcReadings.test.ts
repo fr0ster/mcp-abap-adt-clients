@@ -1,4 +1,10 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import type { IAdtWireResponse } from '@mcp-abap-adt/interfaces-adt-connection';
+import {
+  assertEqual,
+  assertMatchObject,
+} from '../../../adt-clients/src/__tests__/helpers/assertions';
 import {
   atcRunStatus,
   atcStartedRun,
@@ -52,62 +58,67 @@ const STATUS_FINISHED = `<?xml version="1.0" encoding="utf-8"?>
 
 describe('atcSystemCheckVariant', () => {
   it('finds systemCheckVariant among the properties, not by position', () => {
-    expect(atcSystemCheckVariant(answer(CUSTOMIZING))).toBe(
+    assert.equal(
+      atcSystemCheckVariant(answer(CUSTOMIZING)),
       'ABAP_CLOUD_DEVELOPMENT_DEFAULT',
     );
   });
 
   it('finds it with the attributes the other way round', () => {
-    expect(
+    assert.equal(
       atcSystemCheckVariant(
         answer(
           '<atc:customizing><properties><property value="ZREVERSED" name="systemCheckVariant"/></properties></atc:customizing>',
         ),
       ),
-    ).toBe('ZREVERSED');
+      'ZREVERSED',
+    );
   });
 
   it('reads a customizing without one as no variant, rather than throwing', () => {
-    expect(atcSystemCheckVariant(answer('<atc:customizing/>'))).toBe('');
-    expect(atcSystemCheckVariant(answer(''))).toBe('');
+    assert.equal(atcSystemCheckVariant(answer('<atc:customizing/>')), '');
+    assert.equal(atcSystemCheckVariant(answer('')), '');
   });
 });
 
 describe('atcWorklistId', () => {
   it('answers the bare id, trimmed', () => {
-    expect(atcWorklistId(answer(` ${WORKLIST_ID}\n`))).toBe(WORKLIST_ID);
+    assert.equal(atcWorklistId(answer(` ${WORKLIST_ID}\n`)), WORKLIST_ID);
   });
 
   it('reads an empty body as no id', () => {
-    expect(atcWorklistId(answer('   '))).toBe('');
+    assert.equal(atcWorklistId(answer('   ')), '');
   });
 });
 
 describe('atcStartedRun', () => {
   it('takes the run id from Location', () => {
-    expect(
+    assertEqual(
       atcStartedRun(
         answer('', { location: `/sap/bc/adt/atc/runs/${RUN_ID}` }, 201),
       ),
-    ).toEqual({ waited: false, runId: RUN_ID });
+      { waited: false, runId: RUN_ID },
+    );
   });
 
   it('finds Location whatever its capitalisation, and Content-Location too', () => {
-    expect(
+    assert.equal(
       atcStartedRun(answer('', { Location: `/x/runs/${RUN_ID}/` }, 201)).runId,
-    ).toBe(RUN_ID);
-    expect(
+      RUN_ID,
+    );
+    assert.equal(
       atcStartedRun(
         answer('', { 'content-location': `/x/runs/${RUN_ID}` }, 201),
       ).runId,
-    ).toBe(RUN_ID);
+      RUN_ID,
+    );
   });
 
   // It used to reject with ATC_NO_RUN_LOCATION. Falling back to the worklist
   // id would still be wrong — it would fetch a run that does not exist — so
   // the id is empty, and `analyse` decides what that means.
   it('reads a run accepted without Location as no run id', () => {
-    expect(atcStartedRun(answer('', {}, 201))).toEqual({
+    assertEqual(atcStartedRun(answer('', {}, 201)), {
       waited: false,
       runId: '',
     });
@@ -116,7 +127,7 @@ describe('atcStartedRun', () => {
 
 describe('atcWaitingRun', () => {
   it('returns the stats verbatim and the echoed worklist id', () => {
-    expect(atcWaitingRun(answer(WAITING_RUN))).toEqual({
+    assertEqual(atcWaitingRun(answer(WAITING_RUN)), {
       waited: true,
       worklistId: WORKLIST_ID,
       findingStats: '0,0,1',
@@ -126,7 +137,7 @@ describe('atcWaitingRun', () => {
   // It used to reject with ATC_NO_FINDING_STATS. A confident "0,0,0" would be
   // indistinguishable from a clean check; '' is not.
   it('reads a run with no FINDING_STATS as empty stats, never "0,0,0"', () => {
-    expect(atcWaitingRun(answer('<atcworklist:worklistRun/>'))).toEqual({
+    assertEqual(atcWaitingRun(answer('<atcworklist:worklistRun/>')), {
       waited: true,
       worklistId: undefined,
       findingStats: '',
@@ -142,7 +153,7 @@ describe('atcWaitingRun', () => {
 <atcinfo:info><atcinfo:description>4,5,6</atcinfo:description><atcinfo:type>FINDING_STATS</atcinfo:type></atcinfo:info>
 </atcworklist:infos></atcworklist:worklistRun>`),
     );
-    expect(result.findingStats).toBe('4,5,6');
+    assert.equal(result.findingStats, '4,5,6');
   });
 
   // The echo is what the server said. Which worklist the caller reads next is
@@ -151,7 +162,7 @@ describe('atcWaitingRun', () => {
     const result = atcWaitingRun(
       answer(WAITING_RUN.replace(WORKLIST_ID, 'SOMEONE_ELSES_WORKLIST')),
     );
-    expect(result.worklistId).toBe('SOMEONE_ELSES_WORKLIST');
+    assert.equal(result.worklistId, 'SOMEONE_ELSES_WORKLIST');
   });
 
   // An all-digit id is a string, not a number: an id with a leading zero, or
@@ -163,7 +174,7 @@ describe('atcWaitingRun', () => {
 <atcworklist:infos><atcinfo:info><atcinfo:type>FINDING_STATS</atcinfo:type><atcinfo:description>0,0,0</atcinfo:description></atcinfo:info></atcworklist:infos>
 </atcworklist:worklistRun>`),
     );
-    expect(result).toEqual({
+    assertEqual(result, {
       waited: true,
       worklistId: digits,
       findingStats: '0,0,0',
@@ -180,9 +191,10 @@ describe('atcRunStatus', () => {
       ['not_finished', false],
       ['running', false],
     ] as const) {
-      expect(
+      assert.equal(
         atcRunStatus(answer(`<runs:run runs:status="${status}"/>`)).isFinished,
-      ).toBe(expected);
+        expected,
+      );
     }
   });
 
@@ -190,8 +202,8 @@ describe('atcRunStatus', () => {
   // it sees, or to swap the two, would pass a test of the absent case.
   it('takes each id from its own atom link', () => {
     const result = atcRunStatus(answer(STATUS_FINISHED));
-    expect(result.worklistId).toBe(WORKLIST_ID);
-    expect(result.resultId).toBe('RESULT99');
+    assert.equal(result.worklistId, WORKLIST_ID);
+    assert.equal(result.resultId, 'RESULT99');
   });
 
   it('takes each atom link id with rel before href', () => {
@@ -201,12 +213,12 @@ describe('atcRunStatus', () => {
 <atom:link rel="http://www.sap.com/abap/checks/atc/relations/results/displayid" href="/sap/bc/adt/atc/results/RESULT99" type="application/xml"/>
 </runs:result></runs:run>`),
     );
-    expect(result.worklistId).toBe(WORKLIST_ID);
-    expect(result.resultId).toBe('RESULT99');
+    assert.equal(result.worklistId, WORKLIST_ID);
+    assert.equal(result.resultId, 'RESULT99');
   });
 
   it('reads a run still going, without links, leaving the ids undefined', () => {
-    expect(atcRunStatus(answer('<runs:run runs:status="running"/>'))).toEqual({
+    assertEqual(atcRunStatus(answer('<runs:run runs:status="running"/>')), {
       status: 'running',
       isFinished: false,
       worklistId: undefined,
@@ -215,19 +227,20 @@ describe('atcRunStatus', () => {
   });
 
   it('reads runs:status under any namespace prefix', () => {
-    expect(
+    assertMatchObject(
       atcRunStatus(
         answer(
           '<r:run r:status="finished" xmlns:r="http://www.sap.com/adt/backgroundruns"/>',
         ),
       ),
-    ).toMatchObject({ status: 'finished', isFinished: true });
+      { status: 'finished', isFinished: true },
+    );
   });
 
   // It used to reject with ATC_RUN_STATUS_MISSING. An empty status is not
   // finished, and says so without claiming anything else.
   it('reads a run resource with no runs:status as an empty, unfinished status', () => {
-    expect(atcRunStatus(answer('<runs:run/>'))).toEqual({
+    assertEqual(atcRunStatus(answer('<runs:run/>')), {
       status: '',
       isFinished: false,
       worklistId: undefined,

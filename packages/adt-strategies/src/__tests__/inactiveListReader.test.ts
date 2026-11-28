@@ -1,4 +1,12 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import type { IAdtWireResponse } from '@mcp-abap-adt/interfaces-adt-connection';
+import {
+  assertContains,
+  assertEqual,
+  assertNotContains,
+  assertThrows,
+} from '../../../adt-clients/src/__tests__/helpers/assertions';
 import { readActivationRefusal, stillInactiveAmong } from '../refusals/read';
 import { utilInactiveObjects } from '../results/utils';
 import { stepTagged } from './corpus';
@@ -27,8 +35,8 @@ const stillNamed = (data: string) =>
 
 describe('the inactive list, read once for both readings', () => {
   it('reads the recorded list alike in both', () => {
-    expect(names(body)).toEqual(['ZACT751P9325', 'SAPLZACT751P9325']);
-    expect(stillNamed(body)).toEqual(['ZACT751P9325', 'SAPLZACT751P9325']);
+    assertEqual(names(body), ['ZACT751P9325', 'SAPLZACT751P9325']);
+    assertEqual(stillNamed(body), ['ZACT751P9325', 'SAPLZACT751P9325']);
   });
 
   it('refuses the list with its entry tags renamed, in both', () => {
@@ -37,8 +45,8 @@ describe('the inactive list, read once for both readings', () => {
       .join('<ioc:item>')
       .split('</ioc:entry>')
       .join('</ioc:item>');
-    expect(() => names(renamed)).toThrow(REFUSAL);
-    expect(stillNamed(renamed)).toBeNull();
+    assertThrows(() => names(renamed), REFUSAL);
+    assert.equal(stillNamed(renamed), null);
   });
 
   it('reads the list with its prefix rebound to the same namespace, in both', () => {
@@ -47,38 +55,36 @@ describe('the inactive list, read once for both readings', () => {
       .join('i:')
       .split('xmlns:ioc=')
       .join('xmlns:i=');
-    expect(names(rebound)).toEqual(['ZACT751P9325', 'SAPLZACT751P9325']);
-    expect(stillNamed(rebound)).toEqual(['ZACT751P9325', 'SAPLZACT751P9325']);
+    assertEqual(names(rebound), ['ZACT751P9325', 'SAPLZACT751P9325']);
+    assertEqual(stillNamed(rebound), ['ZACT751P9325', 'SAPLZACT751P9325']);
   });
 
   it('refuses the same names in another namespace, in both', () => {
     const foreign = body
       .split('http://www.sap.com/abapxml/inactiveCtsObjects')
       .join('urn:another');
-    expect(() => names(foreign)).toThrow(REFUSAL);
-    expect(stillNamed(foreign)).toBeNull();
+    assertThrows(() => names(foreign), REFUSAL);
+    assert.equal(stillNamed(foreign), null);
   });
 
   it('decodes a character reference in a URI alike in both', () => {
     const referenced = body
       .split(`adtcore:uri="${GROUP}"`)
       .join('adtcore:uri="/sap/bc/adt/functions/groups/zact75&#x31;p9325"');
-    expect(
+    assert.equal(
       utilInactiveObjects(withBody(referenced)).objects.find(
         (o) => o.name === 'ZACT751P9325',
       )?.uri,
-    ).toBe(GROUP);
-    expect(stillNamed(referenced)).toEqual([
-      'ZACT751P9325',
-      'SAPLZACT751P9325',
-    ]);
+      GROUP,
+    );
+    assertEqual(stillNamed(referenced), ['ZACT751P9325', 'SAPLZACT751P9325']);
   });
 
   it('refuses the list with a reference stripped of its name, in both', () => {
     const stripped = body.split('adtcore:name="SAPLZACT751P9325" ').join('');
-    expect(stripped).not.toBe(body);
-    expect(() => names(stripped)).toThrow(REFUSAL);
-    expect(stillNamed(stripped)).toBeNull();
+    assert.notEqual(stripped, body);
+    assertThrows(() => names(stripped), REFUSAL);
+    assert.equal(stillNamed(stripped), null);
   });
 
   /** The recorded list with every reference's `adtcore:uri` and `adtcore:parentUri` removed, names kept. */
@@ -100,22 +106,22 @@ describe('the inactive list, read once for both readings', () => {
 
   it('refuses the list with its references stripped of their addresses, in both (the review’s replay)', () => {
     const stripped = withoutAddresses();
-    expect(stripped).toContain('adtcore:name="ZACT751P9325"');
-    expect(stripped).not.toContain('adtcore:uri=');
-    expect(() => names(stripped)).toThrow(REFUSAL);
-    expect(stillNamed(stripped)).toBeNull();
+    assertContains(stripped, 'adtcore:name="ZACT751P9325"');
+    assertNotContains(stripped, 'adtcore:uri=');
+    assertThrows(() => names(stripped), REFUSAL);
+    assert.equal(stillNamed(stripped), null);
     const verdict = readActivationRefusal(
       '<?xml version="1.0" encoding="utf-8"?><chkl:messages xmlns:chkl="http://www.sap.com/abapxml/checklist"><chkl:properties activationExecuted="false"/></chkl:messages>',
       { named: [GROUP], inactiveObjects: withBody(stripped) },
     );
-    expect(verdict).not.toBeNull();
+    assert.notEqual(verdict, null);
   });
 
   it('refuses a namespaced list holding only text, in both', () => {
     const textOnly =
       '<?xml version="1.0" encoding="utf-8"?><ioc:inactiveObjects xmlns:ioc="http://www.sap.com/abapxml/inactiveCtsObjects">nothing here</ioc:inactiveObjects>';
-    expect(() => names(textOnly)).toThrow(REFUSAL);
-    expect(stillNamed(textOnly)).toBeNull();
+    assertThrows(() => names(textOnly), REFUSAL);
+    assert.equal(stillNamed(textOnly), null);
   });
 
   it('the activation verdict does not read an unreadable list as nothing inactive', () => {
@@ -124,12 +130,12 @@ describe('the inactive list, read once for both readings', () => {
       '<?xml version="1.0" encoding="utf-8"?><chkl:messages xmlns:chkl="http://www.sap.com/abapxml/checklist"><chkl:properties activationExecuted="false"/></chkl:messages>',
       { named: [GROUP], inactiveObjects: withBody(stripped) },
     );
-    expect(verdict).not.toBeNull();
+    assert.notEqual(verdict, null);
   });
 
   it('a renamed list in an activation answer is not activated, with nothing named', () => {
     const renamed = body.split('ioc:entry').join('ioc:item');
     const refusal = readActivationRefusal(renamed);
-    expect(refusal).not.toBeNull();
+    assert.notEqual(refusal, null);
   });
 });

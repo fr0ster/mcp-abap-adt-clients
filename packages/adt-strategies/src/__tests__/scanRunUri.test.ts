@@ -1,3 +1,5 @@
+import { describe, it } from 'node:test';
+import { assertEqual } from '../../../adt-clients/src/__tests__/helpers/assertions';
 import { aunitRunUri, aunitRunUriHasRunId, quotedUri } from '../scan';
 import { differences, inputSets } from './differential';
 
@@ -43,23 +45,26 @@ const sets = inputSets({
 describe('the aunit:run uri scanners answer what their regexes answered', () => {
   for (const [name, inputs] of Object.entries(sets)) {
     it(`<aunit:run[^>]*uri="([^"]+)" on the ${name} inputs`, () => {
-      expect(
+      assertEqual(
         differences(inputs(), (s) => AUNIT_RUN_URI.exec(s)?.[1], aunitRunUri),
-      ).toEqual([]);
+        [],
+      );
     });
     it(`uri="([^"]+)" on the ${name} inputs`, () => {
-      expect(
+      assertEqual(
         differences(inputs(), (s) => ANY_URI.exec(s)?.[1], quotedUri),
-      ).toEqual([]);
+        [],
+      );
     });
     it(`<aunit:run[^>]*uri="[^"]*/runs/[^/"]+ on the ${name} inputs`, () => {
-      expect(
+      assertEqual(
         differences(
           inputs(),
           (s) => AUNIT_RUN_RUNS.test(s),
           aunitRunUriHasRunId,
         ),
-      ).toEqual([]);
+        [],
+      );
     });
   }
 });

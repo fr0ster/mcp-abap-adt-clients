@@ -1,4 +1,8 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import type { IAdtWireResponse } from '@mcp-abap-adt/interfaces-adt-connection';
+import { assertEqual } from '../../../adt-clients/src/__tests__/helpers/assertions';
+import { each } from '../../../adt-clients/src/__tests__/helpers/eachTitle';
 import * as api from '../index';
 import {
   readTransportItem,
@@ -40,21 +44,23 @@ function thrownBy(read: () => unknown): string {
   }
 }
 
-describe.each(DOCUMENTS)('%s', (_what, document) => {
-  it.each([
+each(describe, DOCUMENTS)('%s', (_what, document) => {
+  each(it, [
     ['transportTree', 'parseTransportTree: the answer is no transport list'],
     [
       'transportCreated',
       'parseCreatedTransport: the answer names no created transport request or task',
     ],
   ] as const)('%s refuses in its fixed words', (name, words) => {
-    expect(thrownBy(() => STRATEGIES[name](wire(document)))).toBe(
+    assert.equal(
+      thrownBy(() => STRATEGIES[name](wire(document))),
       `${words}|undefined`,
     );
   });
 
   it('transportItem refuses in its fixed words', () => {
-    expect(thrownBy(() => readTransportItem(document, 'SIDK900011'))).toBe(
+    assert.equal(
+      thrownBy(() => readTransportItem(document, 'SIDK900011')),
       'readTransportItem: the answer is not the transport request or task asked for|undefined',
     );
   });
@@ -65,12 +71,15 @@ describe.each(DOCUMENTS)('%s', (_what, document) => {
       const said = thrownBy(() =>
         Reflect.apply(value, undefined, [wire(document)]),
       );
-      expect([
-        name,
-        said.includes('entity') ||
-          said.includes('nested') ||
-          said.includes('PARSER_TEXT_MARKER'),
-      ]).toEqual([name, false]);
+      assertEqual(
+        [
+          name,
+          said.includes('entity') ||
+            said.includes('nested') ||
+            said.includes('PARSER_TEXT_MARKER'),
+        ],
+        [name, false],
+      );
     }
   });
 });

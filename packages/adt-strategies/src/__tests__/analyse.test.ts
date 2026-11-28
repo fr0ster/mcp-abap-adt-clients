@@ -1,3 +1,5 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import {
   ADT_NO_FAILURE,
   type IAdtAnalyseContext,
@@ -7,6 +9,13 @@ import {
   ADT_SESSION_ERROR,
   type IAdtWireResponse,
 } from '@mcp-abap-adt/interfaces-adt-connection';
+import {
+  assertCompare,
+  assertContains,
+  assertEqual,
+  assertLength,
+} from '../../../adt-clients/src/__tests__/helpers/assertions';
+import { each } from '../../../adt-clients/src/__tests__/helpers/eachTitle';
 import {
   analyseActivation,
   analyseAny,
@@ -42,12 +51,12 @@ import { answerFor, stepsOf, stepTagged } from './corpus';
 const failed = (
   verdict: IAdtError | typeof ADT_NO_FAILURE,
 ): IAdtMessageFailure => {
-  expect(verdict).not.toBe(ADT_NO_FAILURE);
+  assert.notEqual(verdict, ADT_NO_FAILURE);
   return verdict as IAdtMessageFailure;
 };
 
 describe('each strategy separates its refusal from its success', () => {
-  it.each([
+  each(it, [
     [
       'activation',
       analyseActivation,
@@ -86,20 +95,24 @@ describe('each strategy separates its refusal from its success', () => {
       'validation-name-free-ddl',
     ],
   ])('%s', (_label, analyse, refused, allowed) => {
-    expect(analyse(ADT_NO_FAILURE, answerFor(refused))).not.toBe(
+    assert.notEqual(
+      analyse(ADT_NO_FAILURE, answerFor(refused)),
       ADT_NO_FAILURE,
     );
-    expect(analyse(ADT_NO_FAILURE, answerFor(allowed))).toBe(ADT_NO_FAILURE);
+    assert.equal(analyse(ADT_NO_FAILURE, answerFor(allowed)), ADT_NO_FAILURE);
   });
 
   it('reads the messages out, which is what a throw used to cost', () => {
     const verdict = failed(
       analyseActivation(ADT_NO_FAILURE, answerFor('refusal-activation-fails')),
     );
-    expect(verdict.origin).toBe('refusal');
-    expect(verdict.messages.length).toBeGreaterThan(0);
-    expect(verdict.messages.some((m) => m.type === 'E')).toBe(true);
-    expect(verdict.messages[0].text.length).toBeGreaterThan(0);
+    assert.equal(verdict.origin, 'refusal');
+    assertCompare(verdict.messages.length, '>', 0);
+    assert.equal(
+      verdict.messages.some((m) => m.type === 'E'),
+      true,
+    );
+    assertCompare(verdict.messages[0].text.length, '>', 0);
   });
 
   it('keeps the T100 key where the carrier supplies one', () => {
@@ -109,8 +122,11 @@ describe('each strategy separates its refusal from its success', () => {
         answerFor('refusal-validation-name-taken-class'),
       ),
     );
-    expect(verdict.adtType).toBe('InvalidClifName');
-    expect(verdict.messages.some((m) => m.t100?.id)).toBe(true);
+    assert.equal(verdict.adtType, 'InvalidClifName');
+    assert.equal(
+      verdict.messages.some((m) => m.t100?.id),
+      true,
+    );
   });
 
   it('calls a check that never ran a refusal, though it carries no messages', () => {
@@ -122,7 +138,7 @@ describe('each strategy separates its refusal from its success', () => {
         answerFor('refusal-check-nonexistent-object'),
       ),
     );
-    expect(verdict.messages.length).toBeGreaterThan(0);
+    assertCompare(verdict.messages.length, '>', 0);
   });
 
   it('reads a failing unit test run', () => {
@@ -130,19 +146,21 @@ describe('each strategy separates its refusal from its success', () => {
     // the last one.
     const steps = stepsOf('refusal-unittest-run-failing');
     const results = steps[steps.length - 1];
-    expect(failed(analyseUnitTest(ADT_NO_FAILURE, results)).origin).toBe(
+    assert.equal(
+      failed(analyseUnitTest(ADT_NO_FAILURE, results)).origin,
       'refusal',
     );
 
     const passing = stepsOf('unittest-run-passing');
-    expect(analyseUnitTest(ADT_NO_FAILURE, passing[passing.length - 1])).toBe(
+    assert.equal(
+      analyseUnitTest(ADT_NO_FAILURE, passing[passing.length - 1]),
       ADT_NO_FAILURE,
     );
   });
 });
 
 describe('the dispatcher', () => {
-  it.each([
+  each(it, [
     'refusal-activation-fails',
     'refusal-syntax-check',
     'refusal-check-nonexistent-object',
@@ -158,12 +176,13 @@ describe('the dispatcher', () => {
     'refusal-write-not-locked',
     'refusal-package-not-found-tree',
   ])('recognises %s', (name) => {
-    expect(analyseAny(ADT_NO_FAILURE, answerFor(name))).not.toBe(
+    assert.notEqual(
+      analyseAny(ADT_NO_FAILURE, answerFor(name)),
       ADT_NO_FAILURE,
     );
   });
 
-  it.each([
+  each(it, [
     'activation-success-verdict',
     'check-success-verdict',
     'delete-success',
@@ -175,7 +194,7 @@ describe('the dispatcher', () => {
     'read-class-source-text',
     'read-metadata-class',
   ])('leaves %s alone', (name) => {
-    expect(analyseAny(ADT_NO_FAILURE, answerFor(name))).toBe(ADT_NO_FAILURE);
+    assert.equal(analyseAny(ADT_NO_FAILURE, answerFor(name)), ADT_NO_FAILURE);
   });
 });
 
@@ -188,9 +207,9 @@ describe('a verdict the library already reached', () => {
     };
 
     const verdict = failed(analyseException(libraryVerdict, answer));
-    expect(verdict.origin).toBe('connection');
-    expect(verdict.message).toBe(libraryVerdict.message);
-    expect(verdict.messages.length).toBeGreaterThan(0);
+    assert.equal(verdict.origin, 'connection');
+    assert.equal(verdict.message, libraryVerdict.message);
+    assertCompare(verdict.messages.length, '>', 0);
   });
 
   it('still carries messages when the document says nothing', () => {
@@ -200,25 +219,25 @@ describe('a verdict the library already reached', () => {
         undefined,
       ),
     );
-    expect(verdict.messages).toEqual([{ type: 'E', text: 'no answer at all' }]);
+    assertEqual(verdict.messages, [{ type: 'E', text: 'no answer at all' }]);
   });
 });
 
 describe('asItCame', () => {
   it('hands back XML unchanged', () => {
     const answer = answerFor('read-metadata-class');
-    expect(asItCame(answer)).toBe(answer.data);
+    assert.equal(asItCame(answer), answer.data);
   });
 
   it('hands back source text unchanged', () => {
     const answer = answerFor('read-class-source-text');
     const text = asItCame(answer);
-    expect(text).toBe(answer.data);
-    expect(text).toContain('CLASS');
+    assert.equal(text, answer.data);
+    assertContains(text, 'CLASS');
   });
 
   it('answers an empty string where the server sent nothing', () => {
-    expect(asItCame({ data: undefined } as never)).toBe('');
+    assert.equal(asItCame({ data: undefined } as never), '');
   });
 });
 
@@ -242,7 +261,7 @@ describe('the request the failure carries', () => {
         request: { method: 'POST', url: '/sap/bc/adt/oo/classes/zcl_x' },
       } as never),
     );
-    expect(verdict.request).toEqual({
+    assertEqual(verdict.request, {
       method: 'POST',
       url: '/sap/bc/adt/oo/classes/zcl_x',
     });
@@ -256,7 +275,7 @@ describe('the request the failure carries', () => {
         config: { method: 'GET', url: '/sap/bc/adt/oo/classes/zcl_y' },
       } as never),
     );
-    expect(verdict.request).toEqual({
+    assertEqual(verdict.request, {
       method: 'GET',
       url: '/sap/bc/adt/oo/classes/zcl_y',
     });
@@ -271,14 +290,14 @@ describe('the request the failure carries', () => {
         config: { method: 'GET', url: '/the/transport/one' },
       } as never),
     );
-    expect(verdict.request?.url).toBe('/the/traced/one');
+    assert.equal(verdict.request?.url, '/the/traced/one');
   });
 
   it('is absent when the answer carries no config', () => {
     const verdict = failed(
       analyseException(ADT_NO_FAILURE, answerFor('refusal-lock-held-by-other')),
     );
-    expect(verdict.request).toBeUndefined();
+    assert.equal(verdict.request, undefined);
   });
 });
 
@@ -289,24 +308,26 @@ describe('analysePublicationLock', () => {
   });
 
   it('lets the 403 of a binding someone is editing through', () => {
-    expect(
+    assert.equal(
       analysePublicationLock(
         libraryVerdict(403),
         answerFor('refusal-lock-held-by-other'),
       ),
-    ).toBe(ADT_NO_FAILURE);
+      ADT_NO_FAILURE,
+    );
   });
 
   it('passes a granted lock as it came', () => {
-    expect(
+    assert.equal(
       analysePublicationLock(ADT_NO_FAILURE, answerFor('lock-success')),
-    ).toBe(ADT_NO_FAILURE);
+      ADT_NO_FAILURE,
+    );
   });
 
   it('reads every other refusal as analyseException does', () => {
     const answer = answerFor('refusal-write-not-locked');
     const verdict = failed(analysePublicationLock(libraryVerdict(423), answer));
-    expect(verdict).toEqual(analyseException(libraryVerdict(423), answer));
+    assertEqual(verdict, analyseException(libraryVerdict(423), answer));
   });
 
   it('does not take a failure without an answer for a 403', () => {
@@ -326,48 +347,53 @@ describe('analyseDebuggeeEnd', () => {
   });
 
   it('lets a step that ran the program to its end through', () => {
-    expect(
+    assert.equal(
       analyseDebuggeeEnd(
         libraryVerdict(500),
         stepTagged('debugger-run-to-line', 'stepcontinue'),
       ),
-    ).toBe(ADT_NO_FAILURE);
+      ADT_NO_FAILURE,
+    );
   });
 
   it('lets a termination through', () => {
-    expect(
+    assert.equal(
       analyseDebuggeeEnd(
         libraryVerdict(500),
         stepTagged('debugger-terminate', 'terminate-debuggee'),
       ),
-    ).toBe(ADT_NO_FAILURE);
+      ADT_NO_FAILURE,
+    );
   });
 
   it('passes a step that stopped as it came', () => {
-    expect(
+    assert.equal(
       analyseDebuggeeEnd(
         ADT_NO_FAILURE,
         stepTagged('debugger-conversation', 'stepover'),
       ),
-    ).toBe(ADT_NO_FAILURE);
+      ADT_NO_FAILURE,
+    );
   });
 
   it('keeps a request after the end a refusal', () => {
-    expect(
+    assert.notEqual(
       analyseDebuggeeEnd(
         libraryVerdict(400),
         stepTagged('debugger-conversation', 'stepcontinue'),
       ),
-    ).not.toBe(ADT_NO_FAILURE);
+      ADT_NO_FAILURE,
+    );
   });
 
   it('keeps run to a line without the line a refusal', () => {
-    expect(
+    assert.notEqual(
       analyseDebuggeeEnd(
         libraryVerdict(400),
         stepTagged('debugger-conversation', 'stepruntoline-no-uri'),
       ),
-    ).not.toBe(ADT_NO_FAILURE);
+      ADT_NO_FAILURE,
+    );
   });
 });
 
@@ -394,71 +420,79 @@ describe('analyseDebuggerFreed', () => {
   };
 
   it('answers a text/plain 500 as no failure', () => {
-    expect(
+    assert.equal(
       analyseDebuggerFreed(
         verdictFor(500),
         answer(500, 'Internal Server Error', 'text/plain; charset=utf-8'),
       ),
-    ).toBe(ADT_NO_FAILURE);
+      ADT_NO_FAILURE,
+    );
   });
 
   it('answers an empty-body 500 as no failure', () => {
-    expect(
+    assert.equal(
       analyseDebuggerFreed(verdictFor(500), answer(500, '', 'text/html')),
-    ).toBe(ADT_NO_FAILURE);
+      ADT_NO_FAILURE,
+    );
   });
 
   it('keeps a 500 with an exception document a refusal, whatever the prefix', () => {
     for (const prefix of ['exc', 'ns0', null]) {
-      expect(
+      assert.notEqual(
         analyseDebuggerFreed(
           verdictFor(500),
           answer(500, document(prefix), 'text/plain'),
         ),
-      ).not.toBe(ADT_NO_FAILURE);
+        ADT_NO_FAILURE,
+      );
     }
   });
 
   it('keeps a text/html 500 a failure', () => {
-    expect(
+    assert.notEqual(
       analyseDebuggerFreed(
         verdictFor(500),
         answer(500, '<html>Bad gateway</html>', 'text/html'),
       ),
-    ).not.toBe(ADT_NO_FAILURE);
+      ADT_NO_FAILURE,
+    );
   });
 
   it('keeps a body that is not a string a failure', () => {
     for (const body of [Buffer.from('boom'), { a: 1 }, undefined]) {
-      expect(
+      assert.notEqual(
         analyseDebuggerFreed(verdictFor(500), answer(500, body, 'text/plain')),
-      ).not.toBe(ADT_NO_FAILURE);
+        ADT_NO_FAILURE,
+      );
     }
   });
 
   it('keeps a 400 a refusal', () => {
-    expect(
+    assert.notEqual(
       analyseDebuggerFreed(
         verdictFor(400),
         answer(400, 'Session no longer exists', 'text/plain'),
       ),
-    ).not.toBe(ADT_NO_FAILURE);
+      ADT_NO_FAILURE,
+    );
   });
 
   it('reads the status from the answer when the verdict carries none', () => {
     const bare: IAdtError = { origin: 'connection', message: 'failed' };
-    expect(analyseDebuggerFreed(bare, answer(500, 'x', 'TEXT/PLAIN'))).toBe(
+    assert.equal(
+      analyseDebuggerFreed(bare, answer(500, 'x', 'TEXT/PLAIN')),
       ADT_NO_FAILURE,
     );
   });
 
   it('keeps a failure without a response a failure', () => {
-    expect(
+    assert.notEqual(
       analyseDebuggerFreed(
         { origin: 'connection', message: 'ECONNRESET' },
         undefined,
       ),
-    ).not.toBe(ADT_NO_FAILURE);
+      ADT_NO_FAILURE,
+    );
   });
 });
 
@@ -497,16 +531,14 @@ describe('analyseActivation answers every row of the activation table', () => {
         answerFor('activation-preaudit-still-inactive-751'),
       ),
     );
-    expect(verdict.message).toContain(
-      'SAP answered the objects still inactive',
-    );
-    expect(verdict.stillInactive).toHaveLength(8);
-    expect(verdict.stillInactive[0]).toEqual({
+    assertContains(verdict.message, 'SAP answered the objects still inactive');
+    assertLength(verdict.stillInactive, 8);
+    assertEqual(verdict.stillInactive[0], {
       uri: '/sap/bc/adt/oo/classes/zcl_ai_act_probe',
       type: 'CLAS/OC',
       name: 'ZCL_AI_ACT_PROBE',
     });
-    expect(verdict.stillInactive[1]).toEqual({
+    assertEqual(verdict.stillInactive[1], {
       uri: '/sap/bc/adt/oo/classes/zcl_ai_act_probe/includes/definitions',
       type: 'CLAS/OCN/definitions',
       name: 'ZCL_AI_ACT_PROBE',
@@ -518,11 +550,17 @@ describe('analyseActivation answers every row of the activation table', () => {
     const verdict = activationFailure(
       analyseActivation(ADT_NO_FAILURE, answerFor('activation-still-inactive')),
     );
-    expect(verdict.stillInactive.map((o) => o.uri)).toEqual([
-      '/sap/bc/adt/functions/groups/zmcp_bld_fgr_l1',
-      '/sap/bc/adt/functions/groups/zmcp_bld_fgr_l1/source/main',
-    ]);
-    expect(verdict.stillInactive.some((o) => o.type === '/RQ')).toBe(false);
+    assertEqual(
+      verdict.stillInactive.map((o) => o.uri),
+      [
+        '/sap/bc/adt/functions/groups/zmcp_bld_fgr_l1',
+        '/sap/bc/adt/functions/groups/zmcp_bld_fgr_l1/source/main',
+      ],
+    );
+    assert.equal(
+      verdict.stillInactive.some((o) => o.type === '/RQ'),
+      false,
+    );
   });
 
   it('S/4HANA 2025: the ioc answer to the group alone is not activated', () => {
@@ -532,25 +570,25 @@ describe('analyseActivation answers every row of the activation table', () => {
         stepsOf('activation-group-alone-s4-2025')[0],
       ),
     );
-    expect(verdict.stillInactive.map((o) => o.uri)).toEqual([
-      GROUP,
-      `${GROUP}/source/main`,
-    ]);
+    assertEqual(
+      verdict.stillInactive.map((o) => o.uri),
+      [GROUP, `${GROUP}/source/main`],
+    );
   });
 
   it('an empty answer to preauditRequested=true is activated (7.40)', () => {
     const answer = stepsOf('activation-class-basis-740')[0];
-    expect(answer.data).toBe('');
-    expect(analyseActivation(ADT_NO_FAILURE, answer)).toBe(ADT_NO_FAILURE);
+    assert.equal(answer.data, '');
+    assert.equal(analyseActivation(ADT_NO_FAILURE, answer), ADT_NO_FAILURE);
   });
 
   it('an empty answer to preauditRequested=false is activated (751)', () => {
     const answer = answerFor('activation-sync-activated-751');
-    expect(answer.data).toBe('');
-    expect(analyseActivation(ADT_NO_FAILURE, answer)).toBe(ADT_NO_FAILURE);
+    assert.equal(answer.data, '');
+    assert.equal(analyseActivation(ADT_NO_FAILURE, answer), ADT_NO_FAILURE);
   });
 
-  it.each([
+  each(it, [
     ['a document of another kind', '<?xml version="1.0"?><a:b xmlns:a="x"/>'],
     ['a document that does not parse', '<?xml version="1.0"?><chkl:messages'],
     ['text that is not XML', 'Activated.'],
@@ -558,8 +596,8 @@ describe('analyseActivation answers every row of the activation table', () => {
     const verdict = activationFailure(
       analyseActivation(ADT_NO_FAILURE, wire(data)),
     );
-    expect(verdict.message).toContain('does not state the activation');
-    expect(verdict.stillInactive).toEqual([]);
+    assertContains(verdict.message, 'does not state the activation');
+    assertEqual(verdict.stillInactive, []);
   });
 
   it('silent checklist: a silent checklist with the group still listed is not activated', () => {
@@ -567,18 +605,19 @@ describe('analyseActivation answers every row of the activation table', () => {
     const verdict = activationFailure(
       analyseActivation(ADT_NO_FAILURE, steps[3], listed([GROUP], steps[4])),
     );
-    expect(verdict.message).toContain('the inactive list still names');
-    expect(verdict.stillInactive.map((o) => o.uri)).toEqual([
-      GROUP,
-      `${GROUP}/source/main`,
-    ]);
+    assertContains(verdict.message, 'the inactive list still names');
+    assertEqual(
+      verdict.stillInactive.map((o) => o.uri),
+      [GROUP, `${GROUP}/source/main`],
+    );
   });
 
   it('silent checklist: a silent checklist after a re-activation is nothing to activate', () => {
     const steps = stepsOf('activation-reactivate-active-s4-2025');
-    expect(
+    assert.equal(
       analyseActivation(ADT_NO_FAILURE, steps[2], listed([PROBE], steps[3])),
-    ).toBe(ADT_NO_FAILURE);
+      ADT_NO_FAILURE,
+    );
   });
 
   it('silent checklist: an entry counts by its parentUri', () => {
@@ -592,22 +631,24 @@ describe('analyseActivation answers every row of the activation table', () => {
         listed(['/sap/bc/adt/oo/classes/zcl_x'], list),
       ),
     );
-    expect(verdict.stillInactive.map((o) => o.uri)).toEqual([
-      '/sap/bc/adt/oo/classes/zcl_x/includes/definitions',
-    ]);
+    assertEqual(
+      verdict.stillInactive.map((o) => o.uri),
+      ['/sap/bc/adt/oo/classes/zcl_x/includes/definitions'],
+    );
   });
 
   it('silent checklist: the transport-only entry is never counted', () => {
     // The request's own transport named, to show the transport entry is not
     // read at all rather than merely not matched.
     const steps = stepsOf('activation-group-alone-s4-2025');
-    expect(
+    assert.equal(
       analyseActivation(
         ADT_NO_FAILURE,
         steps[3],
         listed(['/sap/bc/adt/cts/transportrequests/SYSK9R0001'], steps[4]),
       ),
-    ).toBe(ADT_NO_FAILURE);
+      ADT_NO_FAILURE,
+    );
   });
 
   it('silent checklist: the flat 7.40 list is read like the ioc list', () => {
@@ -619,7 +660,7 @@ describe('analyseActivation answers every row of the activation table', () => {
         listed(['/sap/bc/adt/programs/programs/zok_tester'], list),
       ),
     );
-    expect(verdict.stillInactive).toEqual([
+    assertEqual(verdict.stillInactive, [
       {
         uri: '/sap/bc/adt/programs/programs/zok_tester',
         type: 'PROG/P',
@@ -630,13 +671,14 @@ describe('analyseActivation answers every row of the activation table', () => {
 
   it('silent checklist: an object listed but not named is not counted', () => {
     const list = stepsOf('activation-class-basis-740')[1];
-    expect(
+    assert.equal(
       analyseActivation(
         ADT_NO_FAILURE,
         answerFor('activation-nothing-to-activate'),
         listed(['/sap/bc/adt/oo/classes/zcl_act751_probe_3748'], list),
       ),
-    ).toBe(ADT_NO_FAILURE);
+      ADT_NO_FAILURE,
+    );
   });
 
   it('silent checklist without the list: the outcome could not be decided', () => {
@@ -646,21 +688,23 @@ describe('analyseActivation answers every row of the activation table', () => {
         answerFor('activation-nothing-to-activate'),
       ),
     );
-    expect(verdict.message).toContain(
+    assertContains(
+      verdict.message,
       "the activation's outcome could not be decided",
     );
-    expect(verdict.stillInactive).toEqual([]);
+    assertEqual(verdict.stillInactive, []);
   });
 
   it('silent checklist on ABAP cloud with an empty list: nothing to activate', () => {
     const empty = stepsOf('activation-reactivate-active-s4-2025')[3];
-    expect(
+    assert.equal(
       analyseActivation(
         ADT_NO_FAILURE,
         answerFor('activation-nothing-to-activate'),
         listed(['/sap/bc/adt/oo/classes/zmcp_bld_ansch01'], empty),
       ),
-    ).toBe(ADT_NO_FAILURE);
+      ADT_NO_FAILURE,
+    );
   });
 
   it('silent checklist with a list that is no inactive-objects document: not decided', () => {
@@ -671,25 +715,29 @@ describe('analyseActivation answers every row of the activation table', () => {
         listed([GROUP], wire('<?xml version="1.0"?><a:b xmlns:a="x"/>')),
       ),
     );
-    expect(verdict.message).toContain('the inactive list could not be read');
+    assertContains(verdict.message, 'the inactive list could not be read');
   });
 
   it('an E refusal stays a refusal, with its messages', () => {
     const verdict = activationFailure(
       analyseActivation(ADT_NO_FAILURE, answerFor('refusal-activation-fails')),
     );
-    expect(verdict.messages.some((m) => m.type === 'E')).toBe(true);
-    expect(verdict.message).toContain('STRONG_BUT_NOT_A_REAL_TYPE');
-    expect(verdict.stillInactive).toEqual([]);
+    assert.equal(
+      verdict.messages.some((m) => m.type === 'E'),
+      true,
+    );
+    assertContains(verdict.message, 'STRONG_BUT_NOT_A_REAL_TYPE');
+    assertEqual(verdict.stillInactive, []);
   });
 
   it('activationExecuted="true" without an E is activated', () => {
-    expect(
+    assert.equal(
       analyseActivation(
         ADT_NO_FAILURE,
         answerFor('activation-success-verdict'),
       ),
-    ).toBe(ADT_NO_FAILURE);
+      ADT_NO_FAILURE,
+    );
   });
 
   it("the library's failure is enriched and names nothing still inactive", () => {
@@ -699,8 +747,8 @@ describe('analyseActivation answers every row of the activation table', () => {
         answerFor('activation-runs-absent-751'),
       ),
     );
-    expect(verdict.message).toBe('Request failed with status code 404');
-    expect(verdict.stillInactive).toEqual([]);
+    assert.equal(verdict.message, 'Request failed with status code 404');
+    assertEqual(verdict.stillInactive, []);
   });
 });
 
@@ -709,20 +757,21 @@ describe('stillInactiveAmong, the one judgement of both activation paths', () =>
 
   it('S/4HANA 2025 list 05 names the group and its main program', () => {
     const list = stepsOf('activation-group-alone-s4-2025')[4];
-    expect(stillInactiveAmong([GROUP], list)?.map((o) => o.name)).toEqual([
-      'ZACT751P9325',
-      'SAPLZACT751P9325',
-    ]);
+    assertEqual(
+      stillInactiveAmong([GROUP], list)?.map((o) => o.name),
+      ['ZACT751P9325', 'SAPLZACT751P9325'],
+    );
   });
 
   it('S/4HANA 2025 list 04 after a re-activation names none', () => {
     const list = stepsOf('activation-reactivate-active-s4-2025')[3];
-    expect(
+    assertEqual(
       stillInactiveAmong(
         ['/sap/bc/adt/oo/classes/zcl_act751_probe_9335'],
         list,
       ),
-    ).toEqual([]);
+      [],
+    );
   });
 
   it('matches by parentUri', () => {
@@ -730,12 +779,12 @@ describe('stillInactiveAmong, the one judgement of both activation paths', () =>
     // Named only through the parent: the source/main entry carries the group
     // as its parentUri, the group's own entry has none.
     const found = stillInactiveAmong([GROUP], list) ?? [];
-    expect(found.find((o) => o.type === 'FUGR/I')?.parentUri).toBe(GROUP);
+    assert.equal(found.find((o) => o.type === 'FUGR/I')?.parentUri, GROUP);
   });
 
   it('never counts the transport-only entry', () => {
     const list = stepsOf('activation-group-alone-s4-2025')[4];
-    expect(
+    assertEqual(
       stillInactiveAmong(
         [
           '/sap/bc/adt/cts/transportrequests/SYSK9R0001',
@@ -743,36 +792,40 @@ describe('stillInactiveAmong, the one judgement of both activation paths', () =>
         ],
         list,
       ),
-    ).toEqual([]);
+      [],
+    );
   });
 
   it('reads the flat 7.40 list', () => {
     const list = stepsOf('activation-class-basis-740')[1];
-    expect(
+    assertEqual(
       stillInactiveAmong(['/sap/bc/adt/programs/programs/zok_tester'], list),
-    ).toEqual([
-      {
-        uri: '/sap/bc/adt/programs/programs/zok_tester',
-        type: 'PROG/P',
-        name: 'ZOK_TESTER',
-      },
-    ]);
+      [
+        {
+          uri: '/sap/bc/adt/programs/programs/zok_tester',
+          type: 'PROG/P',
+          name: 'ZOK_TESTER',
+        },
+      ],
+    );
   });
 
   it('does not count an object that is listed but not named', () => {
     const list = stepsOf('activation-class-basis-740')[1];
-    expect(
+    assertEqual(
       stillInactiveAmong(
         ['/sap/bc/adt/oo/classes/zcl_act751_probe_3748'],
         list,
       ),
-    ).toEqual([]);
+      [],
+    );
   });
 
   it('answers null for an answer that is no inactive-objects list', () => {
-    expect(
+    assert.equal(
       stillInactiveAmong([GROUP], answerFor('activation-success-verdict')),
-    ).toBeNull();
+      null,
+    );
   });
 });
 
@@ -785,10 +838,11 @@ describe('analyseAny hands an activation its facts', () => {
     const context = {
       activation: { named: [PROBE], inactiveObjects: emptyList() },
     };
-    expect(analyseActivation(ADT_NO_FAILURE, silent(), context)).toBe(
+    assert.equal(
+      analyseActivation(ADT_NO_FAILURE, silent(), context),
       ADT_NO_FAILURE,
     );
-    expect(analyseAny(ADT_NO_FAILURE, silent(), context)).toBe(ADT_NO_FAILURE);
+    assert.equal(analyseAny(ADT_NO_FAILURE, silent(), context), ADT_NO_FAILURE);
   });
 
   it('a silent checklist with the object still listed is not activated', () => {
@@ -799,8 +853,9 @@ describe('analyseAny hands an activation its facts', () => {
         inactiveObjects: steps[4],
       },
     });
-    expect(verdict).not.toBe(ADT_NO_FAILURE);
-    expect(verdict !== ADT_NO_FAILURE && verdict.message).toContain(
+    assert.notEqual(verdict, ADT_NO_FAILURE);
+    assertContains(
+      verdict !== ADT_NO_FAILURE && verdict.message,
       'the inactive list still names',
     );
   });
@@ -826,14 +881,14 @@ describe('the SAP session mark', () => {
         marked(answerFor('refusal-lock-held-by-other')),
       ),
     );
-    expect(verdict.sessionLost).toBe(ADT_SESSION_ERROR.SESSION_REPLACED);
+    assert.equal(verdict.sessionLost, ADT_SESSION_ERROR.SESSION_REPLACED);
   });
 
   it('a refusal read from an unmarked answer has no sessionLost key', () => {
     const verdict = failed(
       analyseException(ADT_NO_FAILURE, answerFor('refusal-lock-held-by-other')),
     );
-    expect('sessionLost' in verdict).toBe(false);
+    assert.equal('sessionLost' in verdict, false);
   });
 
   it('a unit-test start without a run id, marked, carries sessionLost', () => {
@@ -845,7 +900,7 @@ describe('the SAP session mark', () => {
       sessionLost: ADT_SESSION_ERROR.SESSION_REPLACED,
     } as IAdtWireResponse;
     const verdict = failed(analyseUnitTestStart(ADT_NO_FAILURE, answer));
-    expect(verdict.sessionLost).toBe(ADT_SESSION_ERROR.SESSION_REPLACED);
+    assert.equal(verdict.sessionLost, ADT_SESSION_ERROR.SESSION_REPLACED);
   });
 
   it('a unit-test start without a run id, unmarked, has no sessionLost key', () => {
@@ -856,7 +911,7 @@ describe('the SAP session mark', () => {
       data: '',
     } as IAdtWireResponse;
     const verdict = failed(analyseUnitTestStart(ADT_NO_FAILURE, answer));
-    expect('sessionLost' in verdict).toBe(false);
+    assert.equal('sessionLost' in verdict, false);
   });
 
   const libraryVerdict: IAdtError = {
@@ -870,8 +925,8 @@ describe('the SAP session mark', () => {
     const verdict = failed(
       analyseException(libraryVerdict, answerFor('refusal-lock-held-by-other')),
     );
-    expect(verdict.sessionError).toBe(ADT_SESSION_ERROR.SESSION_REPLACED);
-    expect(verdict.sessionLost).toBe(ADT_SESSION_ERROR.SESSION_REPLACED);
+    assert.equal(verdict.sessionError, ADT_SESSION_ERROR.SESSION_REPLACED);
+    assert.equal(verdict.sessionLost, ADT_SESSION_ERROR.SESSION_REPLACED);
   });
 
   it('renaming an unsupported status keeps the session fields', () => {
@@ -883,7 +938,7 @@ describe('the SAP session mark', () => {
         data: '',
       } as IAdtWireResponse),
     );
-    expect(verdict.sessionError).toBe(ADT_SESSION_ERROR.SESSION_REPLACED);
-    expect(verdict.sessionLost).toBe(ADT_SESSION_ERROR.SESSION_REPLACED);
+    assert.equal(verdict.sessionError, ADT_SESSION_ERROR.SESSION_REPLACED);
+    assert.equal(verdict.sessionLost, ADT_SESSION_ERROR.SESSION_REPLACED);
   });
 });

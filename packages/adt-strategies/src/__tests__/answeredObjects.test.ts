@@ -11,7 +11,16 @@
  * recorded search, inactive-objects listing or trace hit list; those three
  * are read from a written answer, said so in their names.
  */
+
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import type { IAdtWireResponse } from '@mcp-abap-adt/interfaces-adt-connection';
+import {
+  assertCompare,
+  assertEqual,
+  assertLength,
+  assertMatchObject,
+} from '../../../adt-clients/src/__tests__/helpers/assertions';
 import { answeredObject } from '../results/answeredObject';
 import { profilerHitList } from '../results/traces';
 import {
@@ -34,16 +43,16 @@ function withCode(answer: IAdtWireResponse, from: string, to: string) {
 
 describe('answeredObject', () => {
   it('answers a code of the tables as its type', () => {
-    expect(answeredObject('CLAS/OC')).toEqual({ type: 'CLAS/OC' });
-    expect(answeredObject('AUTH')).toEqual({ type: 'AUTH' });
+    assertEqual(answeredObject('CLAS/OC'), { type: 'CLAS/OC' });
+    assertEqual(answeredObject('AUTH'), { type: 'AUTH' });
   });
 
   it('answers any other text as unknownType, as ADT sent it', () => {
-    expect(answeredObject(UNKNOWN)).toEqual({ unknownType: UNKNOWN });
+    assertEqual(answeredObject(UNKNOWN), { unknownType: UNKNOWN });
     // No case folding and no prefix match: the lookup is exact.
-    expect(answeredObject('clas/oc')).toEqual({ unknownType: 'clas/oc' });
-    expect(answeredObject('CLAS')).toEqual({ unknownType: 'CLAS' });
-    expect(answeredObject('')).toEqual({ unknownType: '' });
+    assertEqual(answeredObject('clas/oc'), { unknownType: 'clas/oc' });
+    assertEqual(answeredObject('CLAS'), { unknownType: 'CLAS' });
+    assertEqual(answeredObject(''), { unknownType: '' });
   });
 });
 
@@ -60,15 +69,19 @@ describe('utilNodeContents (recorded: read-package-contents-structure, read-obje
       const contents = utilNodeContents(level);
       return [...contents.objects, ...contents.childNodes];
     });
-    expect(
+    assertCompare(
       levels.flatMap((level) => utilNodeContents(level).objects).length,
-    ).toBeGreaterThan(0);
-    expect(
+      '>',
+      0,
+    );
+    assertCompare(
       levels.flatMap((level) => utilNodeContents(level).childNodes).length,
-    ).toBeGreaterThan(0);
+      '>',
+      0,
+    );
     for (const node of nodes) {
-      expect(node.type).toBeDefined();
-      expect(node.unknownType).toBeUndefined();
+      assert.notEqual(node.type, undefined);
+      assert.equal(node.unknownType, undefined);
     }
   });
 
@@ -76,18 +89,18 @@ describe('utilNodeContents (recorded: read-package-contents-structure, read-obje
     for (const level of levels) {
       const before = utilNodeContents(level);
       const after = utilNodeContents(withCode(level, 'TABL/DT', UNKNOWN));
-      expect(after.objects).toHaveLength(before.objects.length);
-      expect(after.childNodes).toHaveLength(before.childNodes.length);
+      assertLength(after.objects, before.objects.length);
+      assertLength(after.childNodes, before.childNodes.length);
     }
     const unknown = levels
       .map((level) => utilNodeContents(withCode(level, 'TABL/DT', UNKNOWN)))
       .flatMap((contents) => [...contents.objects, ...contents.childNodes])
       .filter((node) => node.unknownType !== undefined);
     // The tables' child type on two levels, and every table of the last one.
-    expect(unknown.length).toBeGreaterThan(0);
+    assertCompare(unknown.length, '>', 0);
     for (const node of unknown) {
-      expect(node.unknownType).toBe(UNKNOWN);
-      expect(node.type).toBeUndefined();
+      assert.equal(node.unknownType, UNKNOWN);
+      assert.equal(node.type, undefined);
     }
   });
 });
@@ -98,14 +111,17 @@ describe('utilWhereUsedReferences (recorded: read-where-used-list-structure)', (
   // Since 0.28.0 the package nodes are references too, of kind `package`.
   it('answers the recorded codes as types, packages included', () => {
     const { references } = utilWhereUsedReferences(recorded);
-    expect(references.map((r) => [r.kind, r.type])).toEqual([
-      ['object', 'BDEF/BDO'],
-      ['package', 'DEVC/K'],
-      ['package', 'DEVC/K'],
-      ['package', 'DEVC/K'],
-    ]);
+    assertEqual(
+      references.map((r) => [r.kind, r.type]),
+      [
+        ['object', 'BDEF/BDO'],
+        ['package', 'DEVC/K'],
+        ['package', 'DEVC/K'],
+        ['package', 'DEVC/K'],
+      ],
+    );
     for (const reference of references) {
-      expect(reference.unknownType).toBeUndefined();
+      assert.equal(reference.unknownType, undefined);
     }
   });
 
@@ -114,10 +130,10 @@ describe('utilWhereUsedReferences (recorded: read-where-used-list-structure)', (
       withCode(recorded, 'BDEF/BDO', UNKNOWN),
     );
     const objects = references.filter((r) => r.kind === 'object');
-    expect(objects).toHaveLength(1);
+    assertLength(objects, 1);
     for (const reference of objects) {
-      expect(reference.unknownType).toBe(UNKNOWN);
-      expect(reference.type).toBeUndefined();
+      assert.equal(reference.unknownType, UNKNOWN);
+      assert.equal(reference.type, undefined);
     }
   });
 });
@@ -131,7 +147,7 @@ describe('readSearchHits (written answer: no search is recorded)', () => {
   );
 
   it('answers a code of the tables as a type, and keeps the other as unknownType', () => {
-    expect(hits).toEqual([
+    assertEqual(hits, [
       { name: 'ZCL_A', type: 'CLAS/OC', description: '' },
       { name: 'ZREP_S', unknownType: UNKNOWN, description: '' },
     ]);
@@ -145,7 +161,7 @@ describe('utilInactiveObjects (written answer: no listing is recorded)', () => {
       <ioc:entry><ioc:object><ioc:ref adtcore:uri="/sap/bc/adt/oo/classes/zcl_a" adtcore:name="ZCL_A" adtcore:type="CLAS/OC"/></ioc:object></ioc:entry>
       <ioc:entry><ioc:object><ioc:ref adtcore:uri="/sap/bc/adt/x/zrep_s" adtcore:name="ZREP_S" adtcore:type="${UNKNOWN}"/></ioc:object></ioc:entry>
     </ioc:inactiveObjects>`;
-    expect(utilInactiveObjects(wire(xml))).toEqual({
+    assertEqual(utilInactiveObjects(wire(xml)), {
       objects: [
         { type: 'CLAS/OC', name: 'ZCL_A', uri: '/sap/bc/adt/oo/classes/zcl_a' },
         { unknownType: UNKNOWN, name: 'ZREP_S', uri: '/sap/bc/adt/x/zrep_s' },
@@ -162,11 +178,11 @@ describe('profilerHitList (written answer: no hit list is recorded)', () => {
           `<?xml version="1.0"?><trc:hitlist xmlns:trc="x" xmlns:adtcore="y"><trc:entry trc:index="1"><trc:callingProgram adtcore:name="ZX" adtcore:type="${type}" adtcore:uri="/sap/bc/adt/x"/></trc:entry></trc:hitlist>`,
         ),
       ).entries[0]?.callingProgram;
-    expect(hitList('CLAS/OC')).toMatchObject({ name: 'ZX', type: 'CLAS/OC' });
-    expect(hitList(UNKNOWN)).toMatchObject({
+    assertMatchObject(hitList('CLAS/OC'), { name: 'ZX', type: 'CLAS/OC' });
+    assertMatchObject(hitList(UNKNOWN), {
       name: 'ZX',
       unknownType: UNKNOWN,
     });
-    expect(hitList(UNKNOWN)?.type).toBeUndefined();
+    assert.equal(hitList(UNKNOWN)?.type, undefined);
   });
 });

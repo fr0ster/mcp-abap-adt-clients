@@ -5,8 +5,15 @@
  * host's status outside R11, and an `appLogKey` left encoded.
  */
 
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import { ABAPGIT_ERROR_MESSAGES } from '@mcp-abap-adt/interfaces-adt';
 import type { IAdtWireResponse } from '@mcp-abap-adt/interfaces-adt-connection';
+import {
+  assertEqual,
+  assertThrows,
+} from '../../../adt-clients/src/__tests__/helpers/assertions';
+import { each } from '../../../adt-clients/src/__tests__/helpers/eachTitle';
 import {
   abapGitModifiedObjects,
   abapGitRepoRunStates,
@@ -40,7 +47,7 @@ function mismatched(document: string, name: string): string {
 }
 
 describe('a document that is not well-formed XML is unreadable', () => {
-  it.each([
+  each(it, [
     [
       'R1 reposFacts',
       () =>
@@ -101,65 +108,68 @@ describe('a document that is not well-formed XML is unreadable', () => {
         ),
     ],
   ])('%s', (_name, read) => {
-    expect(read).toThrow(UNREADABLE);
+    assertThrows(read, UNREADABLE);
   });
 
   it('an exception document that is not well-formed yields the status alone', () => {
-    expect(
+    assertEqual(
       abapGitErrorFacts(answer(mismatched(exception(), 'message'), 500)),
-    ).toEqual({
-      status: 500,
-      messageClass: undefined,
-      messageNumber: undefined,
-      gitHttpStatus: undefined,
-    });
+      {
+        status: 500,
+        messageClass: undefined,
+        messageNumber: undefined,
+        gitHttpStatus: undefined,
+      },
+    );
   });
 });
 
 describe('R7 status: SAP’s fixed text and nothing else', () => {
   it('reads DEMO STATUS', () => {
-    expect(abapGitFacts.status(answer('DEMO STATUS'))).toEqual({
+    assertEqual(abapGitFacts.status(answer('DEMO STATUS')), {
       status: 200,
       facts: { text: 'DEMO STATUS' },
     });
   });
 
-  it.each([
+  each(it, [
     ['an HTML page', HTML],
     ['an object', OBJECT],
     ['another text', `STATUS ${CANARIES.token}`],
   ])('%s is unreadable', (_name, data) => {
-    expect(() => abapGitFacts.status(withData(data))).toThrow(UNREADABLE);
+    assertThrows(() => abapGitFacts.status(withData(data)), UNREADABLE);
   });
 });
 
 describe('R12 file: a text body', () => {
   const args = { filename: 'zcl_demo.clas.abap', version: 'remote' } as const;
 
-  it.each([
+  each(it, [
     'text/plain',
     'TEXT/PLAIN',
     'text/plain;charset=utf-8',
     'text/plain ; charset=utf-8',
   ])('reads a %s body', (type) => {
-    expect(
+    assert.equal(
       abapGitFacts.file(withData('x', { 'Content-Type': type }), args).facts
         .content,
-    ).toBe('x');
+      'x',
+    );
   });
 
   it('reads a text/plain body', () => {
-    expect(
+    assert.equal(
       abapGitFacts.file(
         withData('CLASS zcl_demo.', {
           'content-type': 'text/plain; charset=utf-8',
         }),
         args,
       ).facts.content,
-    ).toBe('CLASS zcl_demo.');
+      'CLASS zcl_demo.',
+    );
   });
 
-  it.each([
+  each(it, [
     [
       'an HTML page',
       withData(HTML, { 'content-type': 'text/html; charset=utf-8' }),
@@ -176,7 +186,7 @@ describe('R12 file: a text body', () => {
       } as unknown as IAdtWireResponse,
     ],
   ])('%s is unreadable', (_name, wire) => {
-    expect(() => abapGitFacts.file(wire, args)).toThrow(UNREADABLE);
+    assertThrows(() => abapGitFacts.file(wire, args), UNREADABLE);
   });
 });
 
@@ -188,26 +198,28 @@ describe('abapGitErrorFacts: the T100 number and the git host', () => {
       `<entry key="T100KEY-NO">${number}</entry>`,
     );
 
-  it.each(['17', '0170', '01a', ' 17', ''])(
+  each(it, ['17', '0170', '01a', ' 17', ''])(
     'a T100 number %j is not three digits: absent',
     (number) => {
-      expect(
+      assert.equal(
         abapGitErrorFacts(answer(numbered(number), 500)).messageNumber,
-      ).toBeUndefined();
+        undefined,
+      );
     },
   );
 
   it('three digits are kept as SAP writes them', () => {
-    expect(abapGitErrorFacts(answer(numbered('007'), 500)).messageNumber).toBe(
+    assert.equal(
+      abapGitErrorFacts(answer(numbered('007'), 500)).messageNumber,
       '007',
     );
   });
 
   it('the git host’s status is read for R11 only', () => {
     const wire = answer(exception({ httpStatus: '401' }), 500);
-    expect(abapGitErrorFacts(wire, 'checked').gitHttpStatus).toBe(401);
-    expect(abapGitErrorFacts(wire, 'staging').gitHttpStatus).toBeUndefined();
-    expect(abapGitErrorFacts(wire).gitHttpStatus).toBeUndefined();
+    assert.equal(abapGitErrorFacts(wire, 'checked').gitHttpStatus, 401);
+    assert.equal(abapGitErrorFacts(wire, 'staging').gitHttpStatus, undefined);
+    assert.equal(abapGitErrorFacts(wire).gitHttpStatus, undefined);
   });
 });
 
@@ -219,17 +231,19 @@ describe('appLogKey: decoded from the log link once', () => {
     );
 
   it('an encoded segment is decoded: A%2FB is A/B', () => {
-    expect(abapGitRepoRunStates(answer(repos('A%2FB')))[0]?.appLogKey).toBe(
+    assert.equal(
+      abapGitRepoRunStates(answer(repos('A%2FB')))[0]?.appLogKey,
       'A/B',
     );
   });
 
-  it.each(['%2E%2E', '.', '%E0%A4%A', ''])(
+  each(it, ['%2E%2E', '.', '%E0%A4%A', ''])(
     'a segment %j that decodes to nothing usable yields none',
     (id) => {
-      expect(
+      assert.equal(
         abapGitRepoRunStates(answer(repos(id)))[0]?.appLogKey,
-      ).toBeUndefined();
+        undefined,
+      );
     },
   );
 });

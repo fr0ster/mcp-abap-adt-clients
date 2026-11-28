@@ -1,3 +1,7 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import { assertEqual } from '../../../adt-clients/src/__tests__/helpers/assertions';
+import { each } from '../../../adt-clients/src/__tests__/helpers/eachTitle';
 import { navigationTarget, readNavigationTarget } from '../results/navigation';
 import { answerFor } from './corpus';
 
@@ -7,7 +11,7 @@ import { answerFor } from './corpus';
  * `start` of the fragment; anything else reads as no target.
  */
 describe('readNavigationTarget', () => {
-  it.each([
+  each(it, [
     [
       'navigate-form-abap-cloud',
       '/sap/bc/adt/functions/groups/seworkingarea/includes/lseworkingareaf02/source/main',
@@ -44,18 +48,19 @@ describe('readNavigationTarget', () => {
       { line: 133603, column: 9 },
     ],
   ])('%s: the include and the start', (caseName, include, start) => {
-    expect(navigationTarget(answerFor(caseName))).toEqual({ include, start });
+    assertEqual(navigationTarget(answerFor(caseName)), { include, start });
   });
 
   it('reads the refusal of a local method’s definition link as no target', () => {
-    expect(
+    assert.equal(
       navigationTarget(
         answerFor('navigate-local-method-definition-refused-abap-cloud'),
       ),
-    ).toBeUndefined();
+      undefined,
+    );
   });
 
-  it.each([
+  each(it, [
     ['an empty answer', ''],
     [
       'no objectReference',
@@ -75,6 +80,6 @@ describe('readNavigationTarget', () => {
     ],
     ['not XML', 'plain text'],
   ])('reads %s as no target', (_what, document) => {
-    expect(readNavigationTarget(document)).toBeUndefined();
+    assert.equal(readNavigationTarget(document), undefined);
   });
 });

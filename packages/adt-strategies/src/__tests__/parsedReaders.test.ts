@@ -1,4 +1,10 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import type { IAdtWireResponse } from '@mcp-abap-adt/interfaces-adt-connection';
+import {
+  assertEqual,
+  assertThrows,
+} from '../../../adt-clients/src/__tests__/helpers/assertions';
 import { at, field, isElement, leafText, listOf } from '../parsed';
 import { feedEntries, feedGatewayErrorDetail } from '../results/feeds';
 
@@ -10,43 +16,43 @@ import { feedEntries, feedGatewayErrorDetail } from '../results/feeds';
  */
 describe('the parsed-document readers', () => {
   it('isElement: objects and arrays are elements, null and leaves are not', () => {
-    expect(isElement({})).toBe(true);
-    expect(isElement([])).toBe(true);
-    expect(isElement(null)).toBe(false);
-    expect(isElement(undefined)).toBe(false);
-    expect(isElement('text')).toBe(false);
-    expect(isElement(1)).toBe(false);
+    assert.equal(isElement({}), true);
+    assert.equal(isElement([]), true);
+    assert.equal(isElement(null), false);
+    assert.equal(isElement(undefined), false);
+    assert.equal(isElement('text'), false);
+    assert.equal(isElement(1), false);
   });
 
   it('field: a field of an element, undefined for anything else', () => {
-    expect(field({ a: 'x' }, 'a')).toBe('x');
-    expect(field({ a: 'x' }, 'b')).toBeUndefined();
-    expect(field('text', 'length')).toBeUndefined();
-    expect(field(null, 'a')).toBeUndefined();
-    expect(field(undefined, 'a')).toBeUndefined();
+    assert.equal(field({ a: 'x' }, 'a'), 'x');
+    assert.equal(field({ a: 'x' }, 'b'), undefined);
+    assert.equal(field('text', 'length'), undefined);
+    assert.equal(field(null, 'a'), undefined);
+    assert.equal(field(undefined, 'a'), undefined);
   });
 
   it('at: a field several levels down, undefined where a level is missing', () => {
-    expect(at({ a: { b: { c: 'x' } } }, 'a', 'b', 'c')).toBe('x');
-    expect(at({ a: 'leaf' }, 'a', 'b')).toBeUndefined();
-    expect(at({ a: { b: 1 } })).toEqual({ a: { b: 1 } });
+    assert.equal(at({ a: { b: { c: 'x' } } }, 'a', 'b', 'c'), 'x');
+    assert.equal(at({ a: 'leaf' }, 'a', 'b'), undefined);
+    assertEqual(at({ a: { b: 1 } }), { a: { b: 1 } });
   });
 
   it('listOf: nothing is none, an array is itself, anything else is one', () => {
-    expect(listOf(undefined)).toEqual([]);
-    expect(listOf(null)).toEqual([]);
+    assertEqual(listOf(undefined), []);
+    assertEqual(listOf(null), []);
     const list = [1, 2];
-    expect(listOf(list)).toBe(list);
-    expect(listOf({ a: 1 })).toEqual([{ a: 1 }]);
-    expect(listOf('')).toEqual(['']);
+    assert.equal(listOf(list), list);
+    assertEqual(listOf({ a: 1 }), [{ a: 1 }]);
+    assertEqual(listOf(''), ['']);
   });
 
   it('leafText: text as it is, a coerced number or boolean as its text, else undefined', () => {
-    expect(leafText('x')).toBe('x');
-    expect(leafText(12)).toBe('12');
-    expect(leafText(false)).toBe('false');
-    expect(leafText({ '#text': 'x' })).toBeUndefined();
-    expect(leafText(undefined)).toBeUndefined();
+    assert.equal(leafText('x'), 'x');
+    assert.equal(leafText(12), '12');
+    assert.equal(leafText(false), 'false');
+    assert.equal(leafText({ '#text': 'x' }), undefined);
+    assert.equal(leafText(undefined), undefined);
   });
 });
 
@@ -64,19 +70,21 @@ describe('the feed readings answer their declared types', () => {
         '<feed xmlns="http://www.w3.org/2005/Atom"><entry><id>123</id><title>T</title></entry></feed>',
       ),
     );
-    expect(entry?.id).toBe('123');
+    assert.equal(entry?.id, '123');
   });
 
   // Since 0.28.0 an error's document is read as the HTML SAP answers; the
   // call stack's numbers are pinned on the recorded one in
   // gatewayErrorReadings.test.ts. An XML `errorEntry` is no such document.
   it('an XML errorEntry is not an error document: it is refused', () => {
-    expect(() =>
-      feedGatewayErrorDetail(
-        answer(
-          '<errorEntry type="X"><callStack><entry number="3" line="42" event="E"/></callStack></errorEntry>',
+    assertThrows(
+      () =>
+        feedGatewayErrorDetail(
+          answer(
+            '<errorEntry type="X"><callStack><entry number="3" line="42" event="E"/></callStack></errorEntry>',
+          ),
         ),
-      ),
-    ).toThrow('feedGatewayErrorDetail: the answer names no gateway error');
+      'feedGatewayErrorDetail: the answer names no gateway error',
+    );
   });
 });

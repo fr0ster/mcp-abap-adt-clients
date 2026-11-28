@@ -1,3 +1,5 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import type { IAdtWireResponse } from '@mcp-abap-adt/interfaces-adt-connection';
 import { traceSchedulingRequests } from '../results/traces';
 
@@ -23,21 +25,23 @@ describe('the trace file of a stored request', () => {
         `<atom:link href="" rel="${TRACEFILE}"/><atom:link href="/t/2" rel="${TRACEFILE}"/>`,
       ),
     );
-    expect(entry?.traceUri).toBe('/t/2');
+    assert.equal(entry?.traceUri, '/t/2');
   });
 
   it('reads a link with no href, or none, as no trace file', () => {
-    expect(
+    assert.equal(
       traceSchedulingRequests(feed(`<atom:link rel="${TRACEFILE}"/>`))[0]
         ?.traceUri,
-    ).toBeUndefined();
-    expect(traceSchedulingRequests(feed(''))[0]?.traceUri).toBeUndefined();
+      undefined,
+    );
+    assert.equal(traceSchedulingRequests(feed(''))[0]?.traceUri, undefined);
   });
 
   it('ignores a link of another relation', () => {
-    expect(
+    assert.equal(
       traceSchedulingRequests(feed('<atom:link href="/t/3" rel="x/other"/>'))[0]
         ?.traceUri,
-    ).toBeUndefined();
+      undefined,
+    );
   });
 });

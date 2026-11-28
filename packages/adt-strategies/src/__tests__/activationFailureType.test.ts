@@ -1,4 +1,7 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import { ADT_NO_FAILURE, type IAnalyse } from '@mcp-abap-adt/interfaces-adt';
+import { assertContains } from '../../../adt-clients/src/__tests__/helpers/assertions';
 import {
   analyseActivation,
   type IAdtActivationFailure,
@@ -25,14 +28,14 @@ describe('IAdtActivationFailure, statically', () => {
     );
     const parent: string | undefined = verdict.stillInactive[1]?.parentUri;
     const asMessages: IAdtMessageFailure = verdict;
-    expect(names).toContain('ZCL_AI_ACT_PROBE');
-    expect(parent).toBe('/sap/bc/adt/oo/classes/zcl_ai_act_probe');
-    expect(asMessages.messages.length).toBe(1);
+    assertContains(names, 'ZCL_AI_ACT_PROBE');
+    assert.equal(parent, '/sap/bc/adt/oo/classes/zcl_ai_act_probe');
+    assert.equal(asMessages.messages.length, 1);
   });
 
   it('refuses a stillInactive entry without a name', () => {
     // @ts-expect-error — `name` is required.
     const entry: IAdtStillInactive = { uri: '/x', type: 'CLAS/OC' };
-    expect(entry.uri).toBe('/x');
+    assert.equal(entry.uri, '/x');
   });
 });

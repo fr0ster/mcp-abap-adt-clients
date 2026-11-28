@@ -8,9 +8,17 @@
  * The fields kept required are the ones every recorded row carries; each case
  * below names its evidence.
  */
+
+import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { describe, it } from 'node:test';
 import type { IAdtWireResponse } from '@mcp-abap-adt/interfaces-adt-connection';
+import {
+  assertCompare,
+  assertLength,
+  assertMatch,
+} from '../../../adt-clients/src/__tests__/helpers/assertions';
 import {
   profilerDbAccesses,
   profilerHitList,
@@ -31,45 +39,50 @@ const recorded = (view: string): IAdtWireResponse => ({
 describe('the recorded onprem trace views read without a throw', () => {
   it('the hit list: 11 rows, a reference without a name or uri read as absent', () => {
     const { entries } = profilerHitList(recorded('hitlist'));
-    expect(entries).toHaveLength(11);
+    assertLength(entries, 11);
     const root = entries.find((e) =>
       e.description?.startsWith('Runtime analysis'),
     );
-    expect(root?.callingProgram?.name).toBeUndefined();
-    expect(root?.callingProgram?.uri).toBeUndefined();
-    expect(root?.calledProgram?.name).toBeUndefined();
+    assert.equal(root?.callingProgram?.name, undefined);
+    assert.equal(root?.callingProgram?.uri, undefined);
+    assert.equal(root?.calledProgram?.name, undefined);
     // A reference that names a program still carries both.
     const named = entries.find((e) => e.calledProgram?.name !== undefined);
-    expect(named?.calledProgram?.uri).toMatch(/^\/sap\/bc\/adt\//);
+    assertMatch(named?.calledProgram?.uri, /^\/sap\/bc\/adt\//);
   });
 
   it('the statements: 15 rows, each calling program named', () => {
     // The statements' empty references are their called programs (14 of
     // 15), which this reading does not read; every calling program names one.
     const { statements } = profilerStatements(recorded('statements'));
-    expect(statements).toHaveLength(15);
-    expect(
+    assertLength(statements, 15);
+    assert.equal(
       statements.every(
         (s) =>
           s.callingProgram?.name !== undefined &&
           s.callingProgram.uri !== undefined,
       ),
-    ).toBe(true);
+      true,
+    );
   });
 
   it('the DB accesses: 2 rows', () => {
-    expect(profilerDbAccesses(recorded('dbAccesses')).accesses).toHaveLength(2);
+    assertLength(profilerDbAccesses(recorded('dbAccesses')).accesses, 2);
   });
 });
 
 describe('the fields kept required are on every recorded row', () => {
   it('hitlist.index: 11 of 11', () => {
     const entries = profilerHitList(recorded('hitlist')).entries;
-    expect(entries.every((e) => typeof e.index === 'number')).toBe(true);
+    assert.equal(
+      entries.every((e) => typeof e.index === 'number'),
+      true,
+    );
   });
   it('statement.id and statement.index: 15 of 15', () => {
     const rows = profilerStatements(recorded('statements')).statements;
-    expect(rows.every((s) => s.id !== '' && typeof s.index === 'number')).toBe(
+    assert.equal(
+      rows.every((s) => s.id !== '' && typeof s.index === 'number'),
       true,
     );
   });
@@ -81,15 +94,19 @@ describe('the fields kept required are on every recorded row', () => {
         s.traceEventNetTime,
       ]),
     ].filter((t) => t !== undefined);
-    expect(rows.length).toBeGreaterThan(0);
-    expect(
+    assertCompare(rows.length, '>', 0);
+    assert.equal(
       rows.every(
         (t) => typeof t.time === 'number' && typeof t.percentage === 'number',
       ),
-    ).toBe(true);
+      true,
+    );
   });
   it('dbAccess.index: 2 of 2', () => {
     const rows = profilerDbAccesses(recorded('dbAccesses')).accesses;
-    expect(rows.every((r) => typeof r.index === 'number')).toBe(true);
+    assert.equal(
+      rows.every((r) => typeof r.index === 'number'),
+      true,
+    );
   });
 });
