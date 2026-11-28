@@ -31,7 +31,6 @@
 import type { Mock, MockFunctionContext } from 'node:test';
 import { mock } from 'node:test';
 
-// biome-ignore lint/suspicious/noExplicitAny: Jest's untyped jest.fn() took any
 type AnyFn = (...args: any[]) => any;
 
 /**
