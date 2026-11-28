@@ -6,7 +6,7 @@
     "useIgnoreFile": true
   },
   "files": {
-    "includes": ["**", "!!**/dist"]
+    "includes": ["**", "!!**/dist", "!tools/node-test-inventory/baseline"]
   },
   "formatter": {
     "enabled": true,

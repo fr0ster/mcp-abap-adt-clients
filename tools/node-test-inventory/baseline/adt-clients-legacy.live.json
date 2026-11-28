@@ -1,0 +1,47 @@
+{
+  "src/__tests__/integration/legacy/LegacyDelete.test.ts": [
+    "Legacy 7.40 SP04 over RFC — delete skipped: not a legacy configuration (`is_legacy: true`)"
+  ],
+  "src/__tests__/integration/legacy/LegacyFunctionInclude.test.ts": [
+    "Legacy 7.40 SP04 over RFC — function include skipped: not a legacy configuration (`is_legacy: true`)"
+  ],
+  "src/__tests__/integration/legacy/LegacyRefusals.test.ts": [
+    "Legacy 7.40 SP04 over RFC — refused members send nothing skipped: not a legacy configuration (`is_legacy: true`)"
+  ],
+  "src/__tests__/integration/legacy/LegacyTransportable.test.ts": [
+    "Legacy 7.40 SP04 over RFC — transportable package skipped: not a legacy configuration (`is_legacy: true`)"
+  ],
+  "src/__tests__/integration/legacy/LegacyTransports.test.ts": [
+    "Legacy 7.40 SP04 over RFC — transports skipped: not a legacy configuration (`is_legacy: true`)"
+  ],
+  "src/__tests__/integration/legacy/LegacyUnitTests.test.ts": [
+    "Legacy 7.40 SP04 over RFC — ABAP Unit runners skipped: not a legacy configuration (`is_legacy: true`)"
+  ],
+  "src/__tests__/integration/legacy/cycles/ClassCycle.test.ts": [
+    "Legacy 7.40 SP04 over RFC — class cycle skipped: not a legacy configuration (`is_legacy: true`)"
+  ],
+  "src/__tests__/integration/legacy/cycles/DdlCycle.test.ts": [
+    "Legacy 7.40 SP04 over RFC — DDL source cycle skipped: not a legacy configuration (`is_legacy: true`)"
+  ],
+  "src/__tests__/integration/legacy/cycles/FunctionGroupCycle.test.ts": [
+    "Legacy 7.40 SP04 over RFC — function group and module cycle skipped: not a legacy configuration (`is_legacy: true`)"
+  ],
+  "src/__tests__/integration/legacy/cycles/FunctionIncludeCycle.test.ts": [
+    "Legacy 7.40 SP04 over RFC — function include cycle skipped: not a legacy configuration (`is_legacy: true`)"
+  ],
+  "src/__tests__/integration/legacy/cycles/IncludeCycle.test.ts": [
+    "Legacy 7.40 SP04 over RFC — include cycle skipped: not a legacy configuration (`is_legacy: true`)"
+  ],
+  "src/__tests__/integration/legacy/cycles/InterfaceCycle.test.ts": [
+    "Legacy 7.40 SP04 over RFC — interface cycle skipped: not a legacy configuration (`is_legacy: true`)"
+  ],
+  "src/__tests__/integration/legacy/cycles/MessageClassCycle.test.ts": [
+    "Legacy 7.40 SP04 over RFC — message class and message cycle skipped: not a legacy configuration (`is_legacy: true`)"
+  ],
+  "src/__tests__/integration/legacy/cycles/ProgramCycle.test.ts": [
+    "Legacy 7.40 SP04 over RFC — program cycle skipped: not a legacy configuration (`is_legacy: true`)"
+  ],
+  "src/__tests__/integration/legacy/cycles/UtilsReaders.test.ts": [
+    "Legacy 7.40 SP04 over RFC — utils readers skipped: not a legacy configuration (`is_legacy: true`)"
+  ]
+}
