@@ -58,12 +58,18 @@ function fromNodeLines(text, packageDir) {
 
 /**
  * The problems between the recorded inventory of each entry point and what
- * runs now. `expected` and `actual` map an entry point to its inventory.
- * `renames` is `node-test-renames.json`: `{ file, from, to, reason }` entries,
- * each a test fixed because it proved nothing, whose title changed.
- * A problem is a line of text; none means the inventories agree.
+ * runs now. `expected` and `actual` map an entry point to its inventory;
+ * `scope`, when given, is the set of files `actual` answers for (the files
+ * node:test owns): a recorded file outside it is not looked for. `renames`
+ * is `node-test-renames.json`: `{ file, from, to, reason }` entries, each a
+ * test fixed because it proved nothing, whose title changed.
+ *
+ * A recorded file or title that does not run is a problem, and so is a file
+ * running in an entry point other than the ones that recorded it. A test
+ * added since the record (a new file, a new title) is not. A problem is a
+ * line of text; none means the inventories agree.
  */
-function compare(expected, actual, renames) {
+function compare(expected, actual, renames, scope) {
   const problems = [];
   const renamed = new Map();
   for (const r of renames) {
@@ -73,13 +79,17 @@ function compare(expected, actual, renames) {
     renamed.set(`${r.file}\n${r.from}`, r.to);
   }
   const usedRenames = new Set();
-  const home = new Map();
+  const homes = new Map();
   for (const [entry, inventory] of Object.entries(expected)) {
-    for (const file of Object.keys(inventory)) home.set(file, entry);
+    for (const file of Object.keys(inventory)) {
+      if (!homes.has(file)) homes.set(file, new Set());
+      homes.get(file).add(entry);
+    }
   }
   for (const [entry, inventory] of Object.entries(expected)) {
     const now = actual[entry] ?? {};
     for (const [file, titles] of Object.entries(inventory)) {
+      if (scope && !scope.has(file)) continue;
       const running = new Set(now[file] ?? []);
       if (!(file in now)) {
         problems.push(`${entry}: missing file ${file}`);
@@ -101,24 +111,14 @@ function compare(expected, actual, renames) {
         }
       }
     }
-    for (const [file, titles] of Object.entries(now)) {
-      const own = home.get(file);
-      if (own !== undefined && own !== entry) {
-        problems.push(`${entry}: ${file} belongs to ${own}`);
-        continue;
-      }
-      if (own === undefined) {
-        problems.push(`${entry}: ${file} is in no recorded entry point`);
-        continue;
-      }
-      const recorded = new Set(inventory_titles(expected[entry], file));
-      const targets = new Set(
-        renames.filter((r) => r.file === file).map((r) => r.to),
-      );
-      for (const title of titles) {
-        if (!recorded.has(title) && !targets.has(title)) {
-          problems.push(`${entry}: ${file}: title not recorded: ${title}`);
-        }
+  }
+  for (const [entry, inventory] of Object.entries(actual)) {
+    for (const file of Object.keys(inventory)) {
+      const own = homes.get(file);
+      if (own !== undefined && !own.has(entry)) {
+        problems.push(
+          `${entry}: ${file} belongs to ${[...own].sort().join(', ')}`,
+        );
       }
     }
   }
@@ -133,10 +133,6 @@ function compare(expected, actual, renames) {
     }
   }
   return problems;
-}
-
-function inventory_titles(inventory, file) {
-  return inventory?.[file] ?? [];
 }
 
 /** The recorded baseline of `entry` in `pkg`, or undefined. */

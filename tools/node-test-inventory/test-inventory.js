@@ -76,6 +76,14 @@ check(
           '',
         ].join('\n'),
       );
+      fs.writeFileSync(
+        path.join(dir, 'register.js'),
+        "const { it } = require('node:test'); exports.register = (n) => it(n, () => {});\n",
+      );
+      fs.appendFileSync(
+        file,
+        "describe('helper', () => { require('./register').register('registered'); });\n",
+      );
       const out = path.join(dir, 'out.jsonl');
       const run = spawnSync(
         process.execPath,
@@ -89,7 +97,12 @@ check(
       );
       assert.equal(run.status, 0, run.stderr);
       assert.deepEqual(fromNodeLines(fs.readFileSync(out, 'utf8'), dir), {
-        'fixture.test.js': ['one', 'outer inner two', 'outer skipped'],
+        'fixture.test.js': [
+          'helper registered',
+          'one',
+          'outer inner two',
+          'outer skipped',
+        ],
       });
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
@@ -133,12 +146,28 @@ check('the comparison fails on a file found in another entry point', () => {
   ]);
 });
 
-check('the comparison fails on a title nobody recorded', () => {
+check('the comparison allows a title or a file added since the record', () => {
   const now = structuredClone(RECORDED);
   now.unit['b.test.ts'] = ['z', 'new'];
-  assert.deepEqual(compare(RECORDED, now, []), [
-    'unit: b.test.ts: title not recorded: new',
-  ]);
+  now.unit['new.test.ts'] = ['n'];
+  assert.deepEqual(compare(RECORDED, now, []), []);
+});
+
+check('the comparison looks only for the files in its scope', () => {
+  const now = { unit: { 'a.test.ts': ['x', 'y'] }, live: {} };
+  assert.deepEqual(compare(RECORDED, now, [], new Set(['a.test.ts'])), []);
+  assert.deepEqual(
+    compare(RECORDED, now, [], new Set(['a.test.ts', 'b.test.ts'])),
+    ['unit: missing file b.test.ts'],
+  );
+});
+
+check('a file recorded in two entry points runs in both', () => {
+  const recorded = {
+    unit: { 'a.test.ts': ['x'] },
+    test: { 'a.test.ts': ['x'] },
+  };
+  assert.deepEqual(compare(recorded, structuredClone(recorded), []), []);
 });
 
 check('a rename with a reason lets the new title stand for the old', () => {
