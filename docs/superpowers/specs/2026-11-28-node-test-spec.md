@@ -177,10 +177,18 @@ into setup.
   (`tsc -p tsconfig.test.json`) is added beside the check through `adt-clients`, and the
   root `test:check` runs it.
 - **While both runners live (steps 1 to 4 of §7.1)**, the two compilations are kept apart:
-  - The **test build** (`tsconfig.node-test.json`, `types: ["node"]`) compiles only the files
-    on the node:test list of §7.1 and what they import. Its `include` is generated from that
-    list by the test-build script, never written by hand. A moved file or a helper it
-    imports that names a Jest global fails the build.
+  - The **test build** (`tsconfig.node-test.json`, `types: ["node"]`) compiles two sets of
+    roots, plus what they import. The first is the files on the node:test list of §7.1. The
+    second is the fixed roots in `tools/node-test-roots.json`, listed independently of who
+    owns which test: the preloads (`resolveHook`, `legacySetup`), global setup and
+    teardown, the runner's fixture tree, and every standalone fixture a test runs as a
+    separate process (the `runIntegrityLogger` fixture, §6.3). Its `include` is generated
+    from the two lists by the test-build script, never written by hand. A moved file, a root
+    or a helper they import that names a Jest global fails the build.
+  - A test reaches a standalone fixture only through `fixturePath(name)`
+    (`helpers/packagePaths.ts`). It answers only names on `node-test-roots.json` and fails
+    when the compiled file is missing, so a fixture left out of the build fails the test
+    that runs it, by name, and never runs a stale or absent file.
   - **Jest** (ts-jest) and **`test:check`** keep `tsconfig.test.json` with
     `types: ["node", "jest"]` over the whole tree, so every file not yet moved stays
     type-checked and runnable, and a moved file is checked by both.
@@ -252,6 +260,19 @@ The same environment is then handed to the `node --test` child. Setup, every tes
 teardown therefore see one configuration, `SAP_PREFLIGHT_TIMEOUT_MS` (read at module
 evaluation) included.
 
+The environment cannot override the fixed arguments either:
+
+- **`NODE_OPTIONS`** (the runner's own, or one given by `--env`) is read before anything
+  starts. If it holds any option of the refused set of §3.2 (`--test-isolation`,
+  `--experimental-test-isolation`, `--test-concurrency`, `--test-timeout`,
+  `--test-force-exit`, `--test-only`, `--test`, …), the runner exits `2`, naming it. The
+  options are read by splitting `NODE_OPTIONS` on whitespace, with Node's own quoting rule
+  for double quotes, in plain code. Any other option (`--max-old-space-size`, say) is passed
+  on unchanged.
+- **`NODE_TEST_CONTEXT`**, which node:test sets in the processes it starts and which makes a
+  process report as a child, is removed from the environment handed to `node --test`, so a
+  runner started from inside a test run still isolates.
+
 ### 3.4 Exit, open handles, order
 
 - **Exit.** The runner exits non-zero when setup failed (the tests then do not start), when
@@ -287,7 +308,13 @@ the following:
 - a passing run whose teardown fails is non-zero;
 - two fixture files run one after the other, never overlapping, each in a process of its
   own (different `process.pid`, a global set by one not seen by the other), on Node 22 and
-  24;
+  24: with no `NODE_OPTIONS`, with an unrelated option in it, and with `NODE_TEST_CONTEXT`
+  set in the runner's environment;
+- a `NODE_OPTIONS` holding `--test-isolation=none`, `--experimental-test-isolation=none`,
+  `--test-concurrency=2` or `--test-timeout=1` (set directly or through `--env`) is refused,
+  on Node 22 and 24;
+- a fixture missing from `node-test-roots.json`, or from the build, fails through
+  `fixturePath`;
 - a legacy fixture file sees the legacy registrations at its first line;
 - an admin path is refused by `test` and `test:live`;
 - a Node below 22.3.0 is refused (the version check run against a stated version, since CI
@@ -545,13 +572,26 @@ Until step 5, the unit entry points (the root `test`, `adt-clients`' `test:unit`
 package says which runner owns which file. A guard test fails when a file is on neither
 runner or on both.
 
-The live entry points are excluded from that rule: `adt-clients`' `test`, `test:detached`,
-`test:sequential`, `test:module`, `shared:*`, legacy's `test:live` and `legacy:*`. Each runs
-Jest alone until step 4 and the node:test runner alone from step 4, which moves the whole
-live harness and every file those entry points run in one commit (§5). Until step 4,
-`adt-clients`' `test` runs its unit and integration files on Jest, as today. Steps 2 and 3
-have moved every unit file by then, so from step 4 no file is left on Jest, and step 5 only
-removes it. At no commit does a live entry point start both runners.
+The live files (integration, e2e, admin) are excluded from that rule. They run on Jest
+alone until step 4 and on node:test alone from step 4, which moves the whole live harness
+and every live file in one commit (§5). So no live file ever runs on both runners, and no
+commit runs live suites on both.
+
+The entry points that run live files follow from that:
+
+- **`adt-clients`' `test`** runs unit and integration files. Until step 4, it runs Jest over
+  the files the list gives Jest, with Jest's global setup and teardown and the shared session
+  as today. It then runs the node:test runner over the moved unit files, with no global setup
+  or teardown, since a unit file opens no session. The exit is non-zero when either run
+  failed, and the second run starts even when the first failed. From step 4 it runs the
+  node:test runner alone (§8).
+- **`test:detached`, `test:sequential` and `test:module`** follow `test`.
+- **`shared:*`, legacy's `test:live` and `legacy:*`** run live files only, so they run Jest
+  alone until step 4 and the node:test runner alone from step 4.
+
+Steps 2 and 3 move every unit file, so from step 4 no file is left on Jest, and step 5 only
+removes it. The ownership list's guard also fails when a live file is given to node:test
+before step 4, or left with Jest after it.
 
 ### 7.2 Inventory parity
 
