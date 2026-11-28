@@ -131,13 +131,12 @@ excludes them, from the commit that adds them on.
     last line, shown with a fixture `npm` stand-in;
   - `test:sequential` and `test:module` pass exact paths: an unknown name or a missing
     directory is refused, and `view` is gone;
-  - `test:sequential` has no `e2e` group until Task 8.
+  - `test:sequential` has no `e2e` group.
 - **Work:** all three call `npm test` with exact source paths, which Jest accepts as patterns
-  and the runner as paths, so they follow `test` on either runner from now on. Under Jest,
-  `/e2e/` stays in `testPathIgnorePatterns` and an exact path does not override it, so
-  today's `e2e` group runs nothing (Code; the Task 1 inventory records it as empty). It
-  leaves the group list here, which changes no run, and Task 8 adds it back once `test`
-  accepts e2e paths (spec §8).
+  and the runner as paths, so they follow `test` on either runner from now on. The `e2e`
+  group leaves for good: `src/__tests__/e2e/` holds only a `README.md` and no test (Measured,
+  `git ls-files`), and Jest's `/e2e/` ignore made the group run nothing anyway. Under the
+  runner, a directory with no test would fail the selection.
 - **Commits:** `scripts: the detached run in node, following npm test`; `scripts: sequential
   and module runs pass exact paths`.
 
@@ -229,8 +228,7 @@ mocks (the 17 files), fake timers (the two files), snapshots (the seven files).
   - the guard's phase: live files now must be owned by node:test, and one left with Jest
     fails;
   - the live entry points of spec §8 (`test`, `shared:*`, `test:live`, `legacy:*`), each
-    running the runner alone with the real setup and teardown, and `test:sequential`'s
-    `e2e` group back;
+    running the runner alone with the real setup and teardown;
   - the Jest configurations without `globalSetup`, `globalTeardown` and `setupFiles`;
   - root `.gitignore`.
 - **Tests first**, owned by node:test and red before the commit:
