@@ -22,6 +22,12 @@ activation members no longer read the inactive list (to be released as
 
 The readings of the support reads (fr0ster/mcp-abap-adt#404).
 
+### Changed (breaking)
+
+- **Node 22 or later: `"engines": { "node": ">=22" }`**, declared for the first
+  time: Node 18 and 20 are not supported, as adt-clients 49.0.0
+  (fr0ster/mcp-abap-adt-clients#317).
+
 ### Added
 
 - **`docuPage`** (`readDocuPage`, `IDocuPage`, `DocuLink`, `IDocuTopicLink`,

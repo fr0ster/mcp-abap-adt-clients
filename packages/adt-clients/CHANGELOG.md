@@ -105,6 +105,12 @@ documentation. On `@mcp-abap-adt/interfaces-adt` ^34.0.0.
 
 ### Changed (breaking)
 
+- **Node 22 or later: `engines.node` is `>=22`** (was `>=18.0.0`). Node 18 and
+  20 are no longer supported; the packages follow the Node lines SAP BTP Cloud
+  Foundry offers, 22 and 24, and CI runs on both
+  (fr0ster/mcp-abap-adt-clients#317). See
+  [MIGRATION-49.md](docs/usage/MIGRATION-49.md#node-22-or-later).
+
 - **Every activation member sends the activation alone.** Each handler's
   `activate`, `getClass().activateTestClasses` and `getUtils().activateObjects`
   send `POST /sap/bc/adt/activation` and call `analyse` with the verdict and the

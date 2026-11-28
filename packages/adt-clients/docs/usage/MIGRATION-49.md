@@ -14,6 +14,7 @@ in [the changelog](../../CHANGELOG.md).
 - [The settings handler takes no `variant`](#the-settings-handler-takes-no-variant)
 - [What the library no longer checks at run time](#what-the-library-no-longer-checks-at-run-time)
 - [A utilities result set names the outline and the navigation](#a-utilities-result-set-names-the-outline-and-the-navigation)
+- [Node 22 or later](#node-22-or-later)
 
 ## An activation sends the activation alone
 
@@ -235,3 +236,22 @@ longer compiles as `getUtils`' argument: it lacks `objectOutline` and
 Add both slots (`rawDocument` for the document as it came, or adt-strategies'
 `objectOutline` / `navigationTarget`), or spread `utilDocuments`:
 `getUtils({ ...utilDocuments, search: utilSearchHits })`.
+
+## Node 22 or later
+
+### What changed
+
+`engines.node` is `>=22` in `@mcp-abap-adt/adt-clients`,
+`@mcp-abap-adt/adt-clients-legacy` and `@mcp-abap-adt/adt-strategies`. Node 18
+and 20 are no longer supported: the packages follow the Node lines SAP BTP
+Cloud Foundry offers, 22 and 24, and CI runs on both.
+
+### What fails
+
+On Node 18 or 20 the packages are outside their declared engines: npm warns on
+install, or refuses it when `engine-strict` is set.
+
+### Remedy
+
+Run on Node 22 or 24. Where npm enforces engines, upgrade Node before
+installing 49.0.0.
