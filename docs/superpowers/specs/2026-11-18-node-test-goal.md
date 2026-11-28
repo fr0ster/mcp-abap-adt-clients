@@ -39,13 +39,13 @@ as they are after the move.
   the tests afresh, and no compiled test reaches a published package.
 - **Cleanup runs to its end.** A cleanup starts only after the body it cleans up after has
   settled, and nothing ends a file's process while a cleanup runs.
-- **The live guarantees stay whole.** The integration, e2e and legacy live suites and the
+- **The live guarantees stay whole.** The integration and legacy live suites and the
   administration runs (the shared dependencies, the legacy environment) keep stating where
   they run and skipping with the reason elsewhere, and keep deleting only what they created.
   A live run runs one file at a time and, within a file, one case at a time. A live run keeps
   owning its one SAP session: opened once, joined by every file without opening another,
   released by the run alone at its end, also when it fails; a standalone script stays refused
-  while a run owns it. The e2e and the administration suites stay out of the default run. None
+  while a run owns it. The administration suites stay out of the default run. None
   of these is weaker while any test still runs on Jest.
 - **The release gates stay whole.** Every check `npm run check` runs today keeps running and
   keeps failing on what it fails on today.
