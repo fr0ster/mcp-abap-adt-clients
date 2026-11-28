@@ -8430,7 +8430,6 @@
     "notes packages/adt-clients/scripts/resultOf.ts has no system in its path",
     "notes packages/adt-clients/scripts/resultOf.ts names no system",
     "notes packages/adt-clients/scripts/run-chunked.sh has no system in its path",
-    "notes packages/adt-clients/scripts/run-detached.sh has no system in its path",
     "notes packages/adt-clients/scripts/run-tests-sequential.js has no system in its path",
     "notes packages/adt-clients/scripts/run-tests-sequential.js names no system",
     "notes packages/adt-clients/scripts/run-with-memory.sh has no system in its path",

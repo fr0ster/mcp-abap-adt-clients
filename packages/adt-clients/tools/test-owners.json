@@ -301,6 +301,7 @@
   "src/__tests__/unit/requestHeaders.test.ts": "jest",
   "src/__tests__/unit/runner/owners.test.ts": "node",
   "src/__tests__/unit/runner/packagePaths.test.ts": "node",
+  "src/__tests__/unit/runner/runScripts.test.ts": "node",
   "src/__tests__/unit/runner/runner.test.ts": "node",
   "src/__tests__/unit/runtime/AbapDebugger.test.ts": "jest",
   "src/__tests__/unit/runtime/AdtAtc.test.ts": "jest",
