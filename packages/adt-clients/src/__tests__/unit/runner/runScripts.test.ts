@@ -1,5 +1,6 @@
 /**
- * The run scripts that follow `npm test` (spec §8), each run for real with a stand-in npm
+ * The run scripts that follow `npm test` (spec §8): `test:detached`,
+ * `test:sequential` and `test:module`, each run for real with a stand-in npm
  * (`npm_execpath` pointing at a script that records what it was asked and
  * exits as told), so no test runs.
  */
@@ -61,6 +62,65 @@ function script(
     : [];
   return { status: r.status, output: `${r.stdout}${r.stderr}`, seen };
 }
+
+describe('test:module', () => {
+  it('runs npm test over the exact directory of the object type', () => {
+    const r = script('test-module.js', ['class']);
+    assert.equal(r.status, 0, r.output);
+    assert.deepEqual(r.seen, [
+      ['test', '--', 'src/__tests__/integration/core/class'],
+    ]);
+  });
+
+  it('takes shared for the shared directory', () => {
+    const r = script('test-module.js', ['shared']);
+    assert.deepEqual(r.seen, [
+      ['test', '--', 'src/__tests__/integration/shared'],
+    ]);
+  });
+
+  it('refuses a name with no directory, view among them', () => {
+    for (const name of ['view', 'nonsense', '../unit']) {
+      const r = script('test-module.js', [name]);
+      assert.equal(r.status, 1);
+      assert.match(r.output, /Unknown module/);
+      assert.deepEqual(r.seen, []);
+    }
+  });
+
+  it("exits with npm test's code", () => {
+    const r = script('test-module.js', ['class'], {
+      FAKE_NPM_FAIL: 'src/__tests__/integration/core/class',
+    });
+    assert.equal(r.status, 3);
+  });
+});
+
+describe('test:sequential', () => {
+  it('runs npm test once per group, exact paths, no view and no e2e', () => {
+    const r = script('run-tests-sequential.js', []);
+    assert.equal(r.status, 0, r.output);
+    const paths = r.seen.map((c) => c[2]);
+    assert.ok(paths.length > 0);
+    for (const p of paths)
+      assert.ok(existsSync(path.join(PACKAGE_ROOT, String(p))), String(p));
+    assert.equal(
+      paths.some(
+        (p) => String(p).includes('view') || String(p).includes('e2e'),
+      ),
+      false,
+    );
+  });
+
+  it('runs every group after a failure and exits non-zero', () => {
+    const r = script('run-tests-sequential.js', [], {
+      FAKE_NPM_FAIL: 'src/__tests__/integration/core/class',
+    });
+    assert.equal(r.status, 1);
+    assert.equal(r.seen.length > 1, true);
+    assert.match(r.output, /failed: src\/__tests__\/integration\/core\/class/);
+  });
+});
 
 describe('test:detached', () => {
   it("runs npm test detached and writes its exit code as the log's last line", async () => {
