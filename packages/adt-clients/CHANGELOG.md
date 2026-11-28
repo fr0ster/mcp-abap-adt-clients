@@ -43,8 +43,11 @@ decision 53). See [MIGRATION-49.md](docs/usage/MIGRATION-49.md).
   answered as success without asking the caller's `analyse`, and recorded in
   the registry: SAP builds the handle only from an enqueue entry it holds
   ([ERRATA](docs/usage/ERRATA.md#a-lock-handle-means-sap-holds-the-lock)).
-- **The include and the service binding record their locks** in the client's
-  registry, as every other lockable handler; before, neither did.
+- **The include, the service binding and a message's two locks are recorded**
+  in the client's registry, as every other lockable handler's; before, none
+  was. A message's own lock (`lockMessage`) leaves it on SAP's 2xx for
+  `unlockMessages`; its class's lock for the save (`lockClassForMessage`)
+  shares the class's key, so the class's `unlock` releases it.
 
 ### Changed (breaking)
 
