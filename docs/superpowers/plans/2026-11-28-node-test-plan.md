@@ -90,13 +90,15 @@ excludes them, from the commit that adds them on.
     `fixtures`);
   - `tools/test-owners.json`: every test file, owned by Jest except the runner's tests;
   - `src/__tests__/helpers/packagePaths.ts` (with `fixturePath`);
-  - `src/__tests__/unit/runner/*.test.ts`, and fixtures `unit/runner/__fixtures__/*.fixture.ts`,
-    with fixture setup and teardown modules;
+  - `src/__tests__/unit/runner/*.test.ts`, which write their fixture packages (test files,
+    their compiled twins, setup and teardown modules, a stand-in Jest) into a temporary
+    directory, outside every selection;
   - the Jest configurations' `testPathIgnorePatterns`, generated from the list;
-  - the unit entry points (`test` / `test:unit` / legacy `test` / strategies `test`), which
-    run both partitions and skip an empty one, and `adt-clients`' `test`, which runs Jest (with
-    its global setup, unchanged) and then the runner over its node:test partition with no
-    setup.
+  - the unit entry points (`test` / `test:unit` / legacy `test` / strategies `test`) and
+    `adt-clients`' `test`, each the shared runner with its entry point. The runner owns both
+    partitions: Jest first (for `test`, with its global setup, unchanged), then `node --test`
+    over the node:test partition with no setup; an empty partition is skipped, the second runs
+    even when the first failed, and the exit is non-zero when either failed.
   - In legacy, also `tools/sibling-sources.json`, the resolve hook (over
     `Module._resolveFilename`), and `legacySetup` as a preload.
   - In `adt-strategies`, also `tsconfig.test.json` (rootDir `..`) and `test:check`.
@@ -172,7 +174,8 @@ excludes them, from the commit that adds them on.
 ### Task 4. The shared helpers and their characterisation (spec §6)
 
 - **Files:** in `adt-clients/src/__tests__/helpers/`: `assertions.ts`, `mockFn.ts`
-  (`mockFn()` and the member helpers), `eachTitle.ts` (`each(it, table)`), `isolatedRegistry.ts`, `fakeTime.ts`, `moduleMocks/*.ts` (seven), and
+  (`mockFn()` and the member helpers), `eachTitle.ts` (`each(it, table)`, its overloads
+  reproduced locally from @types/jest, nothing imported from it), `isolatedRegistry.ts`, `fakeTime.ts`, `moduleMocks/*.ts` (seven), and
   their tests under `unit/helpers/` and `unit/mocking/`, owned by node:test. Also the sink in
   `testProgressLogger.ts` (`withProgressSink`).
 - **Tests first:**

@@ -260,9 +260,11 @@ There is no `--test-timeout`, no `--test-force-exit` and no `--test-only`.
 - **Paths** are source paths under the package's `src/`, given as `src/__tests__/…` or
   relative to the test tree (`integration/core/class`, `unit/helpers/caseGate.test.ts`).
   Each is an exact file or directory. There is no pattern, no regex and no fragment. A path
-  that does not exist in the source fails, and so does a source file whose compiled twin does
-  not exist. A directory whose compiled twin holds no `*.test.js` fails, and so does a
-  selection that ends with no file. Each failure exits `1`, naming the path.
+  that does not exist in the source fails, a directory with no `*.test.ts` fails, and so does
+  a selection that ends with no file. A selected file of the node:test partition whose
+  compiled twin does not exist fails too; a Jest-owned file has none (the transitional build
+  compiles only node:test's files, §2) and runs from its source. Each failure exits `1`,
+  naming the path.
 - **The entry point's rules** (§8) decide which paths it accepts and what it runs without
   one.
 
@@ -383,8 +385,9 @@ the following:
 - `it.each(table)(title, fn)` / `describe.each` / `test.each` become
   `each(it, table)(title, fn)` (`helpers/eachTitle.ts`): a `for … of` over the same table
   calling `it` / `describe` / `test` with the title Jest would have printed, typed with
-  @types/jest's overloads so each callback keeps its parameter types (a bare loop loses
-  them). `%s`, `%p`, `%i`, `%d`, `%#` and `$key` are interpolated by `eachTitle`, whose test
+  overloads reproduced locally from @types/jest's `.each` (written in the helper, nothing
+  imported from `@types/jest`, which leaves at step 5) so each callback keeps its parameter
+  types (a bare loop loses them). `%s`, `%p`, `%i`, `%d`, `%#` and `$key` are interpolated by `eachTitle`, whose test
   pins Jest's formatting for each placeholder used.
 - `jest.setTimeout` is deleted (goal). `jest.It` becomes `typeof it` from `node:test`.
 
@@ -603,12 +606,13 @@ commit runs live suites on both.
 
 The entry points that run live files follow from that:
 
-- **`adt-clients`' `test`** runs unit and integration files. Until step 4, it runs Jest over
-  the files the list gives Jest, with Jest's global setup and teardown and the shared session
-  as today. It then runs the node:test runner over the moved unit files, with no global setup
-  or teardown, since a unit file opens no session. The exit is non-zero when either run
-  failed, and the second run starts even when the first failed. From step 4 it runs the
-  node:test runner alone (§8).
+- **`adt-clients`' `test`** runs unit and integration files, through the shared runner,
+  which owns both partitions. Until step 4, the runner first starts Jest over the files the
+  list gives Jest, with Jest's global setup and teardown and the shared session as today,
+  then `node --test` over the moved unit files, with no global setup or teardown, since a
+  unit file opens no session. The second partition runs even when the first failed, and the
+  runner's exit is non-zero when either failed. From step 4 the Jest partition is empty and
+  skipped (§8).
 - **`test:detached`, `test:sequential` and `test:module`** follow `test`.
 - **`shared:*`, legacy's `test:live` and `legacy:*`** run live files only, so they run Jest
   alone until step 4 and the node:test runner alone from step 4.
