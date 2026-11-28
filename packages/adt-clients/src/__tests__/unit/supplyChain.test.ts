@@ -122,6 +122,13 @@ it('CI runs its one job on Node 22 and 24, the lines SAP BTP Cloud Foundry offer
   );
 });
 
+it.each(PACKAGES)('%s declares engines node >=22', (dir) => {
+  const { engines } = JSON.parse(
+    readFileSync(join(ROOT, dir, 'package.json'), 'utf8'),
+  ) as { engines?: { node?: string } };
+  expect(engines?.node).toBe('>=22');
+});
+
 it('no package script, git hook or runner script calls npx', () => {
   const offenders: string[] = [];
   for (const dir of PACKAGES) {

@@ -36,6 +36,9 @@
     "url": "git+https://github.com/fr0ster/mcp-abap-adt-clients.git",
     "directory": "packages/adt-strategies"
   },
+  "engines": {
+    "node": ">=22"
+  },
   "publishConfig": {
     "access": "public"
   },

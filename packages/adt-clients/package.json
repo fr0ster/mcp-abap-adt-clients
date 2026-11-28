@@ -113,7 +113,7 @@
     "corpus:format": "ts-node scripts/format-corpus-xml.ts"
   },
   "engines": {
-    "node": ">=18.0.0"
+    "node": ">=22"
   },
   "dependencies": {
     "@mcp-abap-adt/adt-strategies": "^0.29.0",

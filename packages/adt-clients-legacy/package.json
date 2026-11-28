@@ -56,7 +56,7 @@
     "access": "public"
   },
   "engines": {
-    "node": ">=18.0.0"
+    "node": ">=22"
   },
   "dependencies": {
     "@mcp-abap-adt/interfaces-adt": "^34.0.0",
