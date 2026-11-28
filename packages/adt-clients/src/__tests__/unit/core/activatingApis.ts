@@ -17,12 +17,8 @@ import {
   type IAnalyse,
 } from '@mcp-abap-adt/interfaces-adt';
 import type { AdtClient } from '../../../clients/AdtClient';
-import { NOT_YET_SERVED } from '../../helpers/notYetServed';
 import { ACTIVATION_OK, recordingClient } from '../capabilities/behaviourGuard';
 import { HANDLERS } from '../capabilities/manifest';
-
-/** The APIs the tables name and this package does not serve yet. */
-const NOT_SERVED: ReadonlySet<string> = new Set(NOT_YET_SERVED);
 
 /** What every activation member takes, as these tests call it. */
 export interface IActivating {
@@ -52,7 +48,7 @@ export const TABLE_ACTIVATING_APIS: string[] = [
   ...new Set(
     TABLES.flatMap((table) =>
       Object.entries(table)
-        .filter(([api, entry]) => activates(entry) && !NOT_SERVED.has(api))
+        .filter(([api, entry]) => activates(entry))
         .map(([api]) => api),
     ),
   ),
@@ -95,6 +91,7 @@ const ACTIVATING = {
   table: (c: AdtClient): IActivating => c.getTable(),
   tableType: (c: AdtClient): IActivating => c.getTableType(),
   transformation: (c: AdtClient): IActivating => c.getTransformation(),
+  typeGroup: (c: AdtClient): IActivating => c.getTypeGroup(),
 };
 
 export type ActivatingApi = keyof typeof ACTIVATING;

@@ -35,6 +35,56 @@ The support reads (fr0ster/mcp-abap-adt#404): the definitions of application
 log objects, application job catalogs and templates, and the ABAP keyword
 documentation. On `@mcp-abap-adt/interfaces-adt` ^34.0.0.
 
+### Added
+
+- **Type groups (`TYPE/DG`): `getTypeGroup()`**, `AdtTypeGroup`,
+  `TypeGroupValues`, `typeGroupDocuments` and the address record `TYPE_GROUP`
+  (fr0ster/mcp-abap-adt-clients#305, interfaces-adt 34.0.0). One request per
+  member: `validate`, `create`, `readMetadata`, `read`, `update`, `lock`,
+  `unlock`, `activate`, `getVersions`, `getVersionSource` and `delete` — a
+  `DELETE` under the caller's lock with no deletion check
+  (`IAdtLockedDeletable`). The name goes into every address and body as the
+  caller gave it, never case-folded, and `buildObjectUri` keeps a `TYPE/DG`
+  name as given too; the description is sent whole. ABAP Cloud is served
+  `validate`, the reads and the versions: its row lists no write. See
+  [Type groups](docs/usage/CLIENT_API_REFERENCE.md#type-groups-gettypegroup)
+  and [ERRATA](docs/usage/ERRATA.md#type-groups-what-their-answers-say).
+- **`AdtClient.getApplicationJobCatalog()` and `getApplicationJobTemplate()`**
+  (`ApplicationJobCatalog`, `ApplicationJobTemplate`, `applicationJobDocuments`):
+  `getObject` (`application/vnd.sap.adt.blues.v2+xml`) and `getSource`
+  (`application/json`), one `GET` each, `version` and `accept` as given. Measured
+  `200` on ABAP cloud and on premise, an absent name `404` (2026-11-28).
+- **`AdtClient.getApplicationLog()`**, gated by the type tables, answering the
+  handler `AdtRuntimeClient.getApplicationLog()` answers.
+- **`AdtRuntimeClient.getKeywordDocumentation()`** (`KeywordDocumentation`,
+  `keywordDocumentationDocuments`): `query`, `topic` and `position`, one `GET`
+  each on `/sap/bc/adt/docu/abap/langu`, `language`, `version` and `format`
+  sent only when given, as given, `''` included. See ERRATA for the no-hit
+  `200`, the topic form missing from discovery and the `500` of an unknown
+  `version`.
+- **The address records** `APPLICATION_LOG`, `APPLICATION_JOB_CATALOG`,
+  `APPLICATION_JOB_TEMPLATE` and `KEYWORD_DOCUMENTATION`, exported.
+- **`accept`** on both application log reads.
+- **`AdtUtils.getNavigationTarget(uri, options?)`** — one `POST /sap/bc/adt/navigation/target`:
+  where a reference leads. `uri` is sent as the query value, encoded once; `filter`,
+  `fullname` only when given; `application/xml` by default; no body; its answer through the
+  `navigationTarget` slot (fr0ster/mcp-abap-adt#401).
+- **`AdtUtils` implements `IAdtObjectOutlineReadable` and `IAdtNavigationTargetReadable`**
+  (interfaces-adt 34.0.0): a consumer's contract composed from the atoms reaches both members.
+- Corpus: navigation answers recorded on ABAP cloud and on premise.
+- ERRATA: a source position's end stops before the period; a function group include's
+  outline answers the whole group; a local method's definition link by system; `HEAD` on a
+  source is refused.
+- **`patchTableSettings(read, changes, variant)`**, typed by the declared
+  system kind (on premise neither the change nor the answer carries
+  `isWritableByAMDP`), with `TableSettingsPatch`,
+  `TableSettingsPatchRefusal` and `ITableSettingsPatchRead`: the settings read
+  with `changes` overlaid — sends no request. Every setting not named as read,
+  `buffering` field by field, `translation` by its value, the cloud's
+  `isWritableByAMDP` as read unless named; refuses
+  (`area-key-fields-need-type-g`) an `areaKeyFields` change whose resulting
+  type is not `G`.
+
 ### Changed (breaking)
 
 - **Every activation member sends the activation alone.** Each handler's
@@ -73,44 +123,6 @@ documentation. On `@mcp-abap-adt/interfaces-adt` ^34.0.0.
   (`TableSettingsVariantOption`): `patchMetadata`'s cloud check was its only
   reader. `AdtClientCloud.getTableSettings()` still answers a `'cloud'`-typed
   handler.
-
-### Added
-
-- **`AdtClient.getApplicationJobCatalog()` and `getApplicationJobTemplate()`**
-  (`ApplicationJobCatalog`, `ApplicationJobTemplate`, `applicationJobDocuments`):
-  `getObject` (`application/vnd.sap.adt.blues.v2+xml`) and `getSource`
-  (`application/json`), one `GET` each, `version` and `accept` as given. Measured
-  `200` on ABAP cloud and on premise, an absent name `404` (2026-11-28).
-- **`AdtClient.getApplicationLog()`**, gated by the type tables, answering the
-  handler `AdtRuntimeClient.getApplicationLog()` answers.
-- **`AdtRuntimeClient.getKeywordDocumentation()`** (`KeywordDocumentation`,
-  `keywordDocumentationDocuments`): `query`, `topic` and `position`, one `GET`
-  each on `/sap/bc/adt/docu/abap/langu`, `language`, `version` and `format`
-  sent only when given, as given, `''` included. See ERRATA for the no-hit
-  `200`, the topic form missing from discovery and the `500` of an unknown
-  `version`.
-- **The address records** `APPLICATION_LOG`, `APPLICATION_JOB_CATALOG`,
-  `APPLICATION_JOB_TEMPLATE` and `KEYWORD_DOCUMENTATION`, exported.
-- **`accept`** on both application log reads.
-- **`AdtUtils.getNavigationTarget(uri, options?)`** — one `POST /sap/bc/adt/navigation/target`:
-  where a reference leads. `uri` is sent as the query value, encoded once; `filter`,
-  `fullname` only when given; `application/xml` by default; no body; its answer through the
-  `navigationTarget` slot (fr0ster/mcp-abap-adt#401).
-- **`AdtUtils` implements `IAdtObjectOutlineReadable` and `IAdtNavigationTargetReadable`**
-  (interfaces-adt 34.0.0): a consumer's contract composed from the atoms reaches both members.
-- Corpus: navigation answers recorded on ABAP cloud and on premise.
-- ERRATA: a source position's end stops before the period; a function group include's
-  outline answers the whole group; a local method's definition link by system; `HEAD` on a
-  source is refused.
-- **`patchTableSettings(read, changes, variant)`**, typed by the declared
-  system kind (on premise neither the change nor the answer carries
-  `isWritableByAMDP`), with `TableSettingsPatch`,
-  `TableSettingsPatchRefusal` and `ITableSettingsPatchRead`: the settings read
-  with `changes` overlaid — sends no request. Every setting not named as read,
-  `buffering` field by field, `translation` by its value, the cloud's
-  `isWritableByAMDP` as read unless named; refuses
-  (`area-key-fields-need-type-g`) an `areaKeyFields` change whose resulting
-  type is not `G`.
 
 ### Tests and docs
 

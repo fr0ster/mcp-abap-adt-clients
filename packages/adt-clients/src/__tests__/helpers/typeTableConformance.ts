@@ -39,12 +39,8 @@ import {
 } from '../../endpoints/codes';
 import { buildObjectUri } from '../../utils/activationUtils';
 import { integrationHeadersOf } from './adtHeaders';
-import { NOT_YET_SERVED, type NotYetServedApi } from './notYetServed';
 import { isAdtTypeCode } from './typeCode';
 import { attributeOf, elementsNamed, textOf } from './xmlTree';
-
-/** The APIs not served yet, as strings a table key is. */
-const NOT_SERVED: ReadonlySet<string> = new Set(NOT_YET_SERVED);
 
 // ---------------------------------------------------------------------------
 // The answers
@@ -272,9 +268,7 @@ class NoRequests implements IAbapConnection {
 
 /** Each API's handler, from the client's own factory — but the ones not served yet. */
 const HANDLER: {
-  readonly [A in Exclude<AdtApiName, NotYetServedApi>]: (
-    client: AdtClient<'onprem'>,
-  ) => object;
+  readonly [A in AdtApiName]: (client: AdtClient<'onprem'>) => object;
 } = {
   class: (c) => c.getClass(),
   interface: (c) => c.getInterface(),
@@ -302,6 +296,7 @@ const HANDLER: {
   scalarFunction: (c) => c.getScalarFunction(),
   scalarFunctionImplementation: (c) => c.getScalarFunctionImplementation(),
   transformation: (c) => c.getTransformation(),
+  typeGroup: (c) => c.getTypeGroup(),
   messageClass: (c) => c.getMessageClass(),
   messageClassMessage: (c) => c.getMessageClassMessage(),
   featureToggle: (c) => c.getFeatureToggle(),
@@ -318,7 +313,7 @@ const HANDLER: {
 };
 
 /** Whether a table key is an API name this package serves. */
-function isApiName(key: string): key is Exclude<AdtApiName, NotYetServedApi> {
+function isApiName(key: string): key is AdtApiName {
   return Object.hasOwn(HANDLER, key);
 }
 
@@ -338,7 +333,7 @@ let lookupClient: AdtClient<'onprem'> | undefined;
  * member (`integrationHeadersOf`); `undefined` where none is recorded.
  */
 export function updateMetadataMediaType(
-  api: Exclude<AdtApiName, NotYetServedApi>,
+  api: AdtApiName,
   code: string | undefined,
 ): string | undefined {
   lookupClient ??= new AdtClient<'onprem'>(new NoRequests());
@@ -421,6 +416,8 @@ const SOURCE_READ: {
       ),
   transformation: (c, name) =>
     c.getTransformation().read({ transformationName: name }, undefined, JUDGED),
+  typeGroup: (c, name) =>
+    c.getTypeGroup().read({ typeGroupName: name }, undefined, JUDGED),
   featureToggle: (c, name) =>
     c
       .getFeatureToggle()
@@ -574,6 +571,32 @@ export type ConformanceRule =
   /** A code of the table on a release with samples has a readable record. */
   | 'sample';
 
+/**
+ * The codes whose record keeps the name as the caller gave it, never
+ * case-folded (`TYPE_GROUP.uri`). urimapper answers their address in lower
+ * case, and the address in the name's own case is served too (measured on
+ * S/4HANA 2025 and ABAP Cloud: `GET /sap/bc/adt/ddic/typegroups/ABAP`, `200`,
+ * corpus `type-group-reads-abap-cloud--15`, `type-group-cycle-s4-2025--08`),
+ * so for them the two addresses agree when they differ in case alone.
+ */
+const NAME_KEPT_AS_GIVEN: ReadonlySet<string> = new Set([
+  'TYPE/DG',
+  // Measured on ABAP cloud and on premise (2026-11-28, ERRATA "The urimapper
+  // names a definition by its lowercase address").
+  'APLO/TYP',
+  'SAJC',
+  'SAJT',
+]);
+
+/** Whether the library's address is urimapper's (rule 5). */
+function sameAddress(code: string, built: string, answered: string): boolean {
+  if (built === answered) return true;
+  return (
+    NAME_KEPT_AS_GIVEN.has(code) &&
+    built.toLowerCase() === answered.toLowerCase()
+  );
+}
+
 /** One conflict: its rule, where, and what was found. */
 export interface IConflict {
   readonly rule: ConformanceRule;
@@ -679,8 +702,6 @@ export function checkTypeTable(
   const sampleChecked = new Set<string>();
 
   for (const api of Object.keys(table)) {
-    // An API this package does not serve yet is checked with its factory.
-    if (NOT_SERVED.has(api)) continue;
     if (!isApiName(api)) throw new Error(`table key ${api} is no API name`);
     const entry = table[api];
     if (!entry) continue;
@@ -833,7 +854,7 @@ export function checkTypeTable(
           addressNotRun.push([code, sample.urimapper.reason]);
         } else {
           const built = libraryAddress(code, sample.name, sample.parent);
-          if (built !== sample.urimapper.uri) {
+          if (!sameAddress(code, built, sample.urimapper.uri)) {
             conflict(
               'address',
               api,
