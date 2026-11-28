@@ -3,6 +3,8 @@ import type {
   AdtActivationRefusal,
   AdtMessage,
   AdtRefusal,
+  AdtSourcePoint,
+  AdtSourcePosition,
   IAdtActivationFailure,
   IAdtMessageFailure,
   IAdtStillInactive,
@@ -22,9 +24,16 @@ describe('the published surface', () => {
   it('exports every strategy and every reading, callable', () => {
     const expected = [
       'ACTIVATION_RUNS_COLLECTION',
+      'abapGitBranchInfo',
+      'abapGitErrorFacts',
       'abapGitErrorLog',
       'abapGitExternalRepo',
+      'abapGitFacts',
+      'abapGitModifiedObjects',
+      'abapGitObjectResults',
+      'abapGitRepoRunStates',
       'abapGitRepos',
+      'abapGitStaging',
       'analyseActivation',
       'analyseAny',
       'analyseCdsTestDoubles',
@@ -48,7 +57,10 @@ describe('the published surface', () => {
       'atcSystemCheckVariant',
       'atcWaitingRun',
       'atcWorklistId',
+      'bluesMetadata',
+      'cloudTableSettings',
       'compareRecordedAt',
+      'docuPage',
       'extractRunId',
       'featureToggleCheckState',
       'featureToggleRuntimeState',
@@ -59,6 +71,8 @@ describe('the published surface', () => {
       'feedSystemMessages',
       'feedVariants',
       'isIndeterminateWalkAnswer',
+      'jsonDocument',
+      'navigationTarget',
       'objectOutline',
       'objectVersions',
       'profilerDbAccesses',
@@ -71,32 +85,47 @@ describe('the published surface', () => {
       'readCdsTestDoublesRefusal',
       'readCheckRunRefusal',
       'readDeletionRefusal',
+      'readDocuPage',
       'readExceptionRefusal',
       'readExceptionSubType',
       'readMessageClassMessageAbsence',
       'readNamedItems',
+      'readNavigationTarget',
       'readNodeStructure',
       'readObjectOutline',
       'readObjectPropertiesAbsence',
       'readPublicationRefusal',
       'readSearchHits',
+      'readSelectionTexts',
       'readServiceDefinitionElementInfo',
       'readStructureElementInfo',
+      'readTableSettings',
+      'readTextHeadings',
+      'readTextSymbols',
+      'readTransportItem',
       'readUnitTestRefusal',
+      'readUnstatedActivation',
       'readValidationRefusal',
+      'selectionTexts',
       'serviceDefinitionElementInfo',
       'stillInactiveAmong',
       'structureElementInfo',
+      'tableSettings',
+      'textHeadings',
+      'textSymbols',
       'traceSchedulingProfilerId',
       'traceSchedulingRequests',
       'traceSchedulingTypes',
       'transportCreated',
+      'transportItem',
       'transportObjectEntries',
+      'transportObjectEntryList',
       'transportSearchConfigurations',
       'transportTree',
       'unitTestRunId',
       'utilActivationRunId',
       'utilDiscoveryCollections',
+      'utilDiscoveryTemplates',
       'utilInactiveObjects',
       'utilNamedItems',
       'utilNodeContents',
@@ -105,10 +134,30 @@ describe('the published surface', () => {
     ];
     expect(Object.keys(api).sort()).toEqual(expected);
     for (const name of expected.filter(
-      (name) => name !== 'ACTIVATION_RUNS_COLLECTION',
+      (name) =>
+        name !== 'ACTIVATION_RUNS_COLLECTION' && name !== 'abapGitFacts',
     )) {
       expect(typeof (api as Record<string, unknown>)[name]).toBe('function');
     }
+    // The facts reducer is a table of reducers, one per new-form slot.
+    expect(Object.keys(api.abapGitFacts).sort()).toEqual([
+      'branchInfo',
+      'checked',
+      'externalRepoFacts',
+      'file',
+      'linkedFacts',
+      'modifiedObjects',
+      'pushed',
+      'repoPulled',
+      'repoPulledInDialog',
+      'reposFacts',
+      'runLog',
+      'staging',
+      'status',
+      'switched',
+    ]);
+    for (const reducer of Object.values(api.abapGitFacts))
+      expect(typeof reducer).toBe('function');
     expect(api.ACTIVATION_RUNS_COLLECTION).toBe('/sap/bc/adt/activation/runs');
   });
 
@@ -123,9 +172,17 @@ describe('the published surface', () => {
       text: 'a sentence',
       code: 'MESSAGE(GTH)',
       t100: { id: 'SADT_RESOURCE', no: '026', values: ['x'] },
+      object: 'Class ZCL_X, Method GET_VALUE',
+      uri: '/sap/bc/adt/oo/classes/zcl_x/source/main',
+      position: { line: 15, column: 24, end: { line: 15, column: 50 } },
       line: '15',
-      uri: '/sap/bc/adt/oo/classes/zcl_x',
     };
+    // Published as a string; it stays one (deprecated, `position.line`).
+    const deprecatedLine: string | undefined = message.line;
+    expect(deprecatedLine?.trim()).toBe('15');
+    const point: AdtSourcePoint = { line: 1, column: 0 };
+    const position: AdtSourcePosition = { ...point };
+    expect(position).toEqual(point);
     const refusal: AdtRefusal = {
       message: 'a sentence',
       adtType: 'InvalidClifName',

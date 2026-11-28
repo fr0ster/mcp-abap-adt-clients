@@ -103,6 +103,39 @@ inactive). SAP spells severity three ways and carries
 a T100 key in exactly one of the forms; the reading flattens that so a caller
 matching on `type === 'E'` does not have to know which carrier they got.
 
+A message says where it stands where SAP states it (0.23.2,
+fr0ster/mcp-abap-adt#351): `object` (a checklist `msg`'s `objDescr`, such as
+`Class ZCL_X, Method GET_VALUE`), `uri` (the reference without its fragment)
+and `position: { line, column, end?: { line, column } }`, read from the
+reference's fragment `#start=<line>,<col>[;end=<line>,<col>]` — a checklist
+`msg`'s `href`, a check run's `uri`. A reference with no fragment, or with one
+whose `start` does not read, gives the `uri` alone; an `end` that does not
+read is dropped and the start kept; an empty reference gives neither. A
+checklist `msg`'s `line` attribute is the message's ordinal (1, 2, 3…), not a
+source line, and is not read. `AdtMessage.line` is deprecated: it stays a string,
+`String(position.line)` — the real source line — and is absent without a
+position.
+
+A check or an activation refused with a non-2xx status carries the same
+messages as the `200` reading of the same body (0.23.3): when the library's
+verdict is already a failure, the answer's own status is not 2xx and its body
+is not an `exc:exception`, the body's one top-level element — by namespace
+URI and local name, never by prefix —
+decides. `checkRunReports` or `checkReport` in `http://www.sap.com/adt/checkrun`
+goes through `readCheckRunRefusal`, `messages` in
+`http://www.sap.com/abapxml/checklist` through `readActivationRefusal` (with
+the inactive-list facts in `context.activation`; `analyseActivation` carries
+its `stillInactive`). A `400` activation normally carries no such facts — the
+caller reads the inactive list only after a 2xx activation whose checklist
+leaves the outcome to it — so its `stillInactive` is `[]`.
+Where that reading refuses nothing (an empty `checkRunReports`, a processed
+report without an error), and for any other body — another namespace, no
+namespace, more than one top-level element — the failure
+carries one `E` with the verdict's message. A failure verdict beside a 2xx
+answer (an inactive-list read that failed after an activation's `200`
+checklist) reads no body: one `E` with the verdict's message, as in 0.23.2.
+An `exc:exception` body is read as before.
+
 A failure built from a document on a successful answer carries that answer's
 `sessionLost` (since 0.22.3: the connection marked the answer with the SAP
 session replaced); a verdict the library reached first is enriched by
@@ -121,7 +154,7 @@ a `403` on a service binding's LOCK that is to be ignored
 
 | export | what it is |
 |---|---|
-| `analyseActivation` | what `POST /activation` answered, answering `IAdtActivationFailure` (the messages and `stillInactive`): a `<msg type="E">` is a refusal; `ioc:inactiveObjects` is not activated, its objects in `stillInactive`; an empty body is activated; any other document is not activated ("the answer does not state the activation"); `activationExecuted="false"` with no message, and (0.23.1, fr0ster/mcp-abap-adt#360) a checklist with no `activationExecuted` and only `W`/`I`/`S` messages, are judged by the inactive list the member hands as `context.activation` — a named object still listed is not activated, none is nothing to activate (activated, for the second), no list is not decided. The verdict is this strategy's: the consumer chooses it by passing it as `analyse`. The table and its measurements are in [ERRATA.md](ERRATA.md) |
+| `analyseActivation` | what `POST /activation` answered, answering `IAdtActivationFailure` (the messages and `stillInactive`): a `<msg type="E">` is a refusal; `ioc:inactiveObjects` is not activated, its objects in `stillInactive`; an empty body is activated; any other document is not activated ("the answer does not state the activation"); `activationExecuted="false"` with no message, and (0.23.1, fr0ster/mcp-abap-adt#360) a checklist with no `activationExecuted` and only `W`/`I`/`S` messages, are judged by the inactive list the caller hands as `context.activation` (adt-clients 49.0.0: the member sends the activation alone; `readUnstatedActivation` says when to read the list) — a named object still listed is not activated, none is nothing to activate (activated, for the second), no list is not decided. The verdict is this strategy's: the consumer chooses it by passing it as `analyse`. The table and its measurements are in [ERRATA.md](ERRATA.md) |
 | `stillInactiveAmong(named, inactiveObjects)` | the judgement after a silent checklist, on either activation path: the entries of an inactive-objects answer (`ioc:inactiveObjects`, or the flat `adtcore:objectReferences` of 7.40) whose `uri` or `parentUri` is one of `named`; the transport-only entry never counts; `null` for an answer that is no `2xx` list |
 | `analyseCheck` | `<chkrun:checkRunReports>` — the status first, then the messages |
 | `analyseDeletion` | `del:isDeleted` and `del:isDeletable` on a `200`, and **every** `del:message`, each with its severity and the T100 key read from its long-text link |
@@ -139,10 +172,11 @@ a `403` on a service binding's LOCK that is to be ignored
 | `analyseUnsupportedStatus(statuses, what)` | renames a `404`/`405`/`501`… as `UNSUPPORTED_OPERATION` — a system without the resource, told apart from a refusal |
 | `analyseAny` | dispatches on the root element when the form is not known in advance |
 | `readActivationRefusal(document, activation?)` | the activation reading underneath `analyseActivation`, answering `AdtActivationRefusal` or `null`; `activation` is the facts of a checklist the inactive list decides (`AdtActivationFacts`) |
+| `readUnstatedActivation` | when the inactive list decides an activation: `silent` (`activationExecuted="false"`, no message) or `unstated` (no `activationExecuted`, `W`/`I`/`S` messages alone) for a 2xx `chkl:messages`, `undefined` for every other answer — the predicate `readActivationRefusal` decides by. After either, read `GET /sap/bc/adt/activation/inactiveobjects` and hand it with the uris the activation named to `analyseActivation` (0.30.0) |
 | `readCheckRunRefusal`, `readDeletionRefusal`, `readValidationRefusal`, `readUnitTestRefusal`, `readExceptionRefusal`, `readPublicationRefusal`, `readCdsTestDoublesRefusal`, `readMessageClassMessageAbsence`, `readObjectPropertiesAbsence`, `readAdtRefusal` | the readings underneath — pure functions over a document, answering `AdtRefusal` or `null`; of an activation's answers `readAdtRefusal(document, activation?)` dispatches the checklist only, with the facts `analyseAny` passes on from `context.activation` |
 | `readExceptionSubType` | the subtype an `exc:exception` names (`com.sap.adt.communicationFramework.subType`), or `undefined` |
 | `isIndeterminateWalkAnswer` | says an empty node structure cannot be read: an empty package and one that does not exist answer identically |
-| `AdtMessage`, `AdtRefusal`, `IAdtMessageFailure`, `AdtActivationRefusal`, `IAdtActivationFailure`, `IAdtStillInactive`, `AdtActivationFacts` | the shapes those produce |
+| `AdtMessage`, `AdtRefusal`, `IAdtMessageFailure`, `AdtActivationRefusal`, `IAdtActivationFailure`, `IAdtStillInactive`, `AdtActivationFacts`, `AdtSourcePosition`, `AdtSourcePoint` | the shapes those produce |
 
 **The result axis** — each a `IResultStrategy` for one slot of an `adt-clients`
 result set, except the readings of members that have no slot yet (the table
@@ -151,17 +185,56 @@ after this one):
 | export | slot it fills | answers |
 |---|---|---|
 | `asItCame`, `rawOf` | any | the answer unchanged; `answer.data` as text |
-| `transportTree`, `transportCreated`, `transportSearchConfigurations`, `transportObjectEntries` | `getRequest`: `list`; `created`/`createdTask`; `searchConfigurations`; `objects` | `ITransportTree`, `ICreatedTransport`, `ITransportSearchConfiguration[]`, `ITransportObjectEntry[]` |
+| `transportTree`, `transportCreated`, `transportSearchConfigurations`, `transportObjectEntries`, `transportObjectEntryList` | `getRequest`: `list`; `created`/`createdTask`; `searchConfigurations`; `objects` | `ITransportTree`, `ICreatedTransport`, `ITransportSearchConfiguration[]`, `ITransportObjectEntry[]` (leaves out an entry without a name or a type), `ITransportObjectEntryList` (0.28.2, the complete reading: `{ entries, incompleteEntries? }`) |
+| `transportItem(number)`, `readTransportItem` | `getRequest`: `objects` (the request or task document) | `ITransportItem`: `{ kind: 'request', header, tasks }` or `{ kind: 'task', header, parent, objects, incompleteEntries? }` (0.28.2: a task entry without a name or a type; `objectCount` counts every entry); the item is the root's `tm:task` or `tm:request` naming `number`, the marker confirming it; refused when none or both name it (0.28.1) |
 | `objectVersions` | any versionable type: `versions` | `IObjectVersion[]` |
 | `unitTestRunId` | `AdtExecutor.getClassTestRunner`: `run` | the run id, from the header ADT puts it in |
 | `featureToggleRuntimeState`, `featureToggleCheckState` | `getFeatureToggle`: `runtimeState`, `checkState` | the two states |
 | `utilSearchHits`, `utilNamedItems`, `utilNodeContents`, `utilInactiveObjects`, `utilActivationRunId`, `utilWhereUsedReferences` | `getUtils`: `search`, `types`, `node`, `inactive`, `activation`, `whereUsed` | the parsed shapes; `readSearchHits`, `readNamedItems`, `readNodeStructure`, `extractRunId` are the pure functions underneath |
 | `utilDiscoveryCollections`, `ACTIVATION_RUNS_COLLECTION` | `getUtils`: `discovery` | the path of every collection (`app:collection/@href` that is a path) as a `ReadonlySet<string>`, empty for an answer that is no `app:service` document; `has(ACTIVATION_RUNS_COLLECTION)` says whether the system offers `/activation/runs` (exact, never a prefix) |
-| `abapGitRepos`, `abapGitErrorLog`, `abapGitExternalRepo` | `AdtAbapGitClient`: `repos`, `errorLog`, `externalRepo` | `IAbapGitRepo[]` (with `repositoryId`, `pullLink`, `logLink`), log entries, branches |
+| `abapGitRepos`, `abapGitErrorLog`, `abapGitExternalRepo` | `AdtAbapGitClient`: `repos`, `errorLog`; `abapGitExternalRepo` reads the external-repository document, and fills no client slot since adt-clients 48.0.0, whose `checkExternalRepo` answers facts (`externalRepoFacts`) | `IAbapGitRepo[]` (with `repositoryId`, `pullLink`, `logLink`; since 0.27.0 also `folderLogic`, `createdEmail`, `deserializedBy`, `deserializedEmail`, `deserializedAt` and `links`, every link with its `rel`; `status` and `statusText` stay `''` when SAP writes none), log entries, branches |
+| `abapGitRepoRunStates` | `AdtAbapGitClient`: `repos` | `IAbapGitRepoRunState[]`: `key`, `runStatus`, `statusText`, `appLogKey`, each `undefined` when absent (onprem R1 writes no status); `appLogKey` is the last segment of the `log_link` path `/sap/bc/adt/abapgit/repos/{key}/log/{appLogKey}` and comes from nowhere else |
+| `abapGitObjectResults`, `abapGitModifiedObjects`, `abapGitStaging`, `abapGitBranchInfo` | the wire answers of `link` / `pull` / the run log (R2, R4, R8), `getModifiedObjects` (R6), `getStaging` (R9), `checkExternalRepo` / `getBranchInfo` (R13, R14) | every field SAP sends: object results with `msgText`; both modified-object lists with `action` (an integer) and `actionDescription`; the staging's objects, files, transports, links and comment; branches with `sha1` (read from `sha1` or `sha`), `displayName`, `folderLogic` and links. Each reads its route's root element; any other answer throws `ABAPGIT_ERROR_MESSAGES.unreadableAnswer`, never the document's or the parser's text |
+| `abapGitFacts`, `abapGitErrorFacts` | the new-form slots of `AdtAbapGitClient` (`reposFacts`, `linkedFacts`, `repoPulled`, `repoPulledInDialog`, `modifiedObjects`, `status`, `runLog`, `staging`, `pushed`, `checked`, `file`, `externalRepoFacts`, `branchInfo`, `switched`): the reduction before the slot's strategy | `IAbapGitFactsResponse<F>` (`status`, `facts`); `abapGitErrorFacts` answers `IAbapGitErrorFacts` (below) |
 | `atcSystemCheckVariant`, `atcWorklistId`, `atcStartedRun`, `atcWaitingRun`, `atcRunStatus` | `getAtc`: `checkVariant`, `worklist`, `startedRun`, `waitingRun`, `runStatus` | the variant, the worklist id, the run |
 | `profilerTraceEntries`, `profilerHitList`, `profilerStatements`, `profilerDbAccesses`, `compareRecordedAt` | `getProfiler`: `list`, `hitlist`, `statements`, `dbAccesses` | trace entries and the three views; an ordering by recorded time |
 | `traceSchedulingTypes`, `traceSchedulingRequests`, `traceSchedulingProfilerId` | executors: `types`, `requests`, `scheduled` | the catalogue, the requests, the profiler id |
 | `feedDescriptors`, `feedVariants`, `feedEntries`, `feedSystemMessages`, `feedGatewayErrors`, `feedGatewayErrorDetail` | `getFeeds` | the Atom feeds, read |
+
+**abapGit: structure and facts only.** `abapGitFacts[slot](answer)` reduces a
+success to the HTTP status and the fields the slot's route keeps, built field by
+field from the document; everything else is dropped — bodies, headers, status
+texts, message texts, exception texts, message variables, properties, links.
+There is no redactor: names, paths, branches and people are the user's data and
+pass as they are.
+
+| slot | route | `facts` |
+|---|---|---|
+| `reposFacts` | R1 | `repos[]`: `key`, `package`, `url`, `branchName`, `runStatus`, `statusText`, `appLogKey` |
+| `linkedFacts`, `repoPulled`, `runLog` | R2, R4, R8 | `objects[]`: `type`, `name`, `package`, `status`, `messageType` (`msgText` dropped); an empty body is no objects |
+| `modifiedObjects` | R6 | `overwriteObjects[]`, `packageWarningObjects[]`: `uri`, `type`, `name`, `packageName`, `action` — an `IAbapGitPullSelection`, so it goes back to `pullRepo` as it is |
+| `staging` | R9 | `unstaged[]`, `staged[]`, `ignored[]` (`IAbapGitStagedObject`: `wbkey`, `version`, `uri`, `type`, `name`, `packageName`, `files[]` of `name`, `path`, `localState`, `remoteState`); `author`, `committer` (`name`, `email`) |
+| `externalRepoFacts` | R13 | `accessMode`; `branches[]`: `sha1`, `name`, `type`, `isHead` |
+| `branchInfo` | R14 | as R13, each branch also `folderLogic` (SAP writes it in the branch; `''` when absent) |
+| `file` | R12 | `content`, with `filename` and `version` from the call's arguments (`abapGitFacts.file(answer, args)`) |
+| `status` | R7 | `text`, the fixed text SAP answers |
+| `repoPulledInDialog`, `pushed`, `checked`, `switched` | R5, R10, R11, R15 | none: the status alone |
+
+A success that is not the route's document throws
+`ABAPGIT_ERROR_MESSAGES.unreadableAnswer`. `abapGitErrorFacts(answer)` reduces a
+failure to `status` and, from an `exc:exception` document, `messageClass`
+(`T100KEY-ID`), `messageNumber` (`T100KEY-NO`, as SAP writes it) and
+`gitHttpStatus` (R11's `http_status`, an integer); any other answer is its
+status alone.
+
+**The outline and the navigation.** Since adt-clients 49.0.0 `getObjectOutline` and
+`getNavigationTarget` read their answers through the result set's `objectOutline` and
+`navigationTarget` slots; these are readings for them, in a set or over a document:
+
+| export | reads what this member answers | answers |
+|---|---|---|
+| `readObjectOutline`, `objectOutline` | `getObjectOutline` (`<object uri>/objectstructure`) | `IObjectOutline`: the root element and its children, with visibility, level and the links' positions |
+| `readNavigationTarget`, `navigationTarget` | `getNavigationTarget` (`POST /sap/bc/adt/navigation/target`) | `INavigationTarget`: the include a reference leads to and its `start` (line from 1, column from 0); `undefined` for a refusal or a reference without a readable start |
 
 **Readings of members with no slot.** `IUtilResults` of interfaces-adt names no
 slot for these `getUtils()` members, so the member answers the document as it
@@ -172,7 +245,6 @@ document.
 
 | export | reads what this member answers | answers |
 |---|---|---|
-| `readObjectOutline`, `objectOutline` | `getObjectOutline` (`<object uri>/objectstructure`) | `IObjectOutline`: the root element and its children, with visibility, level and the links' positions |
 | `readStructureElementInfo`, `structureElementInfo` | `getStructureElementInfo` (`/sap/bc/adt/ddic/elementinfo?path=`) | `IStructureElementInfo`: the structure's code, name, URI and short text; `components` in document order (name — a field's, or `.include` / `.append` —, `includeName`, `partOfInclude`, `includeLevel`, `dataElement`, `dataType`, `length`, `decimals`, `isKey`, every property as written); `includes`, the components naming a structure; the package |
 | `readServiceDefinitionElementInfo`, `serviceDefinitionElementInfo` | `getServiceDefinitionElementInfo` (`/sap/bc/adt/ddic/srvd/elementinfo?path=`) | `IServiceDefinitionElementInfo`: the definition's code, name, URI and short text; `entities` (name, URI, `alias` — absent when the `expose` has no `as`), in document order, not the source's; `links` (an extension's); the package |
 
@@ -229,9 +301,59 @@ tell those apart calls the specific reading rather than the dispatcher.
 document; shaping it is the consumer's decision — which fields, to what end —
 and these are offered by name for the consumer who wants the shape the library
 used to impose. Most readings answer an empty shape for a document they cannot
-read — judging the document is `analyse`'s job, not the reading's. Two throw when
-the document has no `tm:root`: `transportTree` and `transportCreated`, because
-an empty tree or an empty request would report something that does not exist. `adt-clients` lets a reading's exception surface as itself.
+read — judging the document is `analyse`'s job, not the reading's. Some throw,
+in fixed words with nothing of the document, because an empty answer would
+report something that does not exist: `transportTree` (no `tm:root`, or a root
+that carries nothing), `transportCreated` (no `tm:root`, or no number),
+`transportItem` (not the request or task asked for) and, since 0.28.0,
+`utilInactiveObjects` (neither inactive-list form — an activation is confirmed
+off it) and, since 0.29.0, the trace readings (below). `adt-clients` lets a
+reading's exception surface as itself.
+
+**A trace reading throws on a missing required field** (since 0.29.0).
+`profilerTraceEntries`, `profilerHitList`, `profilerStatements`,
+`profilerDbAccesses`, `traceSchedulingTypes` and `traceSchedulingRequests` read
+each field their result type requires — a trace entry's id, time, user,
+object, state, expiry, system, client, host, sizes, runtimes and
+`isAggregated`; a row's `index` (and a statement's `id`); a timing's `time`
+and `percentage`; a catalogue item's `name` and `description`; a stored
+request's `id` — and throw
+`traces: <field> is missing` (`traces: state.value is missing`,
+`traces: hitlist.index is missing`, …) when the answer lacks one. Before,
+such a field read as `undefined` under a type that said `string` or `number`.
+The on-premise trace feed the reading was transcribed from carries every one
+of these fields in each of its sixty entries; the other documents and the
+cloud's answers are not in the corpus, so that they always carry them is not
+measured. An optional field absent from the answer is still absent from the
+reading. A program reference's `name` and `uri` are optional (measured on premise for #333): SAP sends a reference with no ABAP source behind it — the "Runtime analysis" root, an object's creation, a call from the kernel — as an element with no `adtcore:name`, `adtcore:uri` or `adtcore:type`, and the reading answers both absent. The fields kept required are on every row of the recorded hit list (11), statements (15) and DB accesses (2): a row's `index`, a statement's `id`, a timing's `time` and `percentage`.
+
+**Values are text as written** (0.28.0, every util and transport reading): no
+tag or attribute is coerced to a number (`007` stays `007`, a position
+`000025` keeps its width), and references decode as an XML parser decodes them
+(`&#x26;` is `&`). Readings keep what the document holds: `transportObjectEntries`
+one entry per task entry, with `task` (an entry without a name or a type
+left out; since 0.28.2 `transportObjectEntryList` answers it in
+`incompleteEntries`, as `transportItem`'s task does); `utilWhereUsedReferences` every
+reference, packages included, with `kind`; `utilNodeContents` each object's
+`description` and, since 0.28.1, every node SAP lists: one without its name,
+technical name or URI in `incompleteObjects`, the field it lacks absent, and
+each node SAP could not load as `notLoaded` (none of SAP's text); `utilNamedItems` an absent
+description absent.
+
+## Migrating to 0.29.0
+
+- **A trace reading can throw.** A trace reading (above) given an answer that
+  lacks a field its result type requires throws `traces: <field> is missing`
+  instead of answering the field as `undefined`. A caller who read such a
+  field and tested it for `undefined` catches the throw instead; through
+  `adt-clients` it surfaces from the member call as itself. A caller that
+  wants the old reading of a partial document supplies its own result
+  strategy for that slot.
+- **`ITraceProgramRef.name` and `uri` are optional**: SAP leaves both out of
+  a reference with no ABAP source behind it (measured). Code that read them as
+  `string` handles `undefined`.
+- Nothing else of the public surface changed: the declarations
+  (`dist/index.d.ts`) are those of 0.28.3 but for `ITraceProgramRef`.
 
 ## How the defaults are justified
 

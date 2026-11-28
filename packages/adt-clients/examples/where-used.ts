@@ -10,9 +10,9 @@
  */
 
 import type { IAdtHeaders } from '@mcp-abap-adt/interfaces-adt';
+import type { AdtClient } from '../src/clients/AdtClient';
 import type { AdtModernVariant } from '../src/clients/variant';
 import type { AdtWhereUsedCode } from '../src/core/shared/codeSets';
-import type { AdtClient } from '../src/clients/AdtClient';
 
 // Since 36.0.0 a request's Accept and Content-Type are the caller's
 // (`options.headers`): the member sends exactly this pair. These are the ones
@@ -32,7 +32,13 @@ const WHERE_USED: IAdtHeaders = {
 export async function whereUsed(
   client: AdtClient,
   objectName: string,
-  objectType: AdtWhereUsedCode<AdtModernVariant> = 'CLAS/OC',
+  // A program's or a function group's text elements (`PROG/PX`) name their
+  // container as well (interfaces-adt 30.0.0); this example asks about the
+  // other codes.
+  objectType: Exclude<
+    AdtWhereUsedCode<AdtModernVariant>,
+    'PROG/PX'
+  > = 'CLAS/OC',
   searchOnlyIn?: string[],
 ): Promise<string> {
   const utils = client.getUtils();

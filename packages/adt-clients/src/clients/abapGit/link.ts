@@ -1,24 +1,29 @@
 import type {
-  IAbapGitLinkArgs,
+  IAbapGitCredentials,
+  IAbapGitLinkNewArgs,
   IAdtHeaders,
 } from '@mcp-abap-adt/interfaces-adt';
 import type {
   IAbapConnection,
+  IAbapRequestOptions,
   IAdtWireResponse,
 } from '@mcp-abap-adt/interfaces-adt-connection';
 import { requestHeaders } from '../../utils/requestHeaders';
-import { buildLinkBody } from './xmlBuilder';
+import { NEW_FORM } from './newForm';
+import { ABAPGIT_REPOS } from './paths';
+import { buildLinkBodyNew } from './xmlBuilder';
 
-export async function linkRepo(
-  connection: IAbapConnection,
+/** R2, the new form: the credential in the body, the caller's media types. */
+export function linkRequest(
   headers: IAdtHeaders,
-  args: IAbapGitLinkArgs,
-): Promise<IAdtWireResponse> {
-  return connection.makeAdtRequest({
+  args: IAbapGitLinkNewArgs,
+  credentials: IAbapGitCredentials | null,
+): IAbapRequestOptions {
+  return {
     method: 'POST',
-    url: '/sap/bc/adt/abapgit/repos',
-    timeout: 0,
+    url: ABAPGIT_REPOS,
     headers: requestHeaders(headers),
-    data: buildLinkBody(args),
-  });
+    data: buildLinkBodyNew(args, credentials),
+    ...NEW_FORM,
+  };
 }

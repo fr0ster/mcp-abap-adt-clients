@@ -13,7 +13,7 @@ Primary public entry points:
 - `AdtAbapGitClient` - standalone client (not a factory on `AdtClient`) wrapping the SAP-official ADT-integrated abapGit (`/sap/bc/adt/abapgit/*`); available on cloud and modern on-prem (ABAP Platform 2022+).
 
 Design constraint:
-- External integrations are interface-driven, and the contracts come from the packages that declare them: the capability atoms, configs, `IAdtResponse`, `IAnalyse` and `IResultStrategy` from `@mcp-abap-adt/interfaces-adt` (`^27.4`), and with them the ADT type tables (`ADT_TYPES_ONPREM`, `ADT_TYPES_CLOUD`, `ADT_TYPES_BASIS_740`) the clients are typed by; `IAbapConnection`, `IAdtWireResponse`, `IAbapRequestOptions` and the connection capability atoms from `@mcp-abap-adt/interfaces-adt-connection` (`^5`, whose `makeAdtRequest` takes no type parameter); `ILogger`/`LogLevel`/`XmlNode` from `-utils`; `IWebSocketTransport` and `HttpError` from `-network`. `IAuthProvider` (`-auth`) and `ISapConfig` (`-auth-sap`) are dev-only, for the test helpers.
+- External integrations are interface-driven, and the contracts come from the packages that declare them: the capability atoms, configs, `IAdtResponse`, `IAnalyse` and `IResultStrategy` from `@mcp-abap-adt/interfaces-adt` (`^33.0.0`), and with them the ADT type tables (`ADT_TYPES_ONPREM`, `ADT_TYPES_CLOUD`, `ADT_TYPES_BASIS_740`) the clients are typed by; `IAbapConnection`, `IAdtWireResponse`, `IAbapRequestOptions` and the connection capability atoms from `@mcp-abap-adt/interfaces-adt-connection` (`^5.3.0`, whose `makeAdtRequest` takes no type parameter); `ILogger`/`LogLevel`/`XmlNode` from `-utils`; `IWebSocketTransport` and `HttpError` from `-network`. `IAuthProvider` (`-auth`) and `ISapConfig` (`-auth-sap`) are dev-only, for the test helpers.
 - **The library interprets nothing.** Every member makes one ADT request. What the answer becomes is the result strategy the implementation was built with; whether it is a failure is the `analyse` the caller passes with the call. The shipped result sets answer documents as they arrived; the readings and verdicts are in `@mcp-abap-adt/adt-strategies` (`packages/adt-strategies`). Decision 15 in [DECISIONS.md](DECISIONS.md).
 
 ## Layered Structure
@@ -100,9 +100,11 @@ src/
 Every ADT object address is built in `src/endpoints/objects.ts`: one record per
 kind, with its full `collection` and `validation` paths and a `uri(...)` that
 takes exactly what the address needs (a function include needs its group, a
-class include its class and kind). `seg(name)` is the only way a name enters an
-address: lowercased and percent-encoded. A transport request number is the
-exception and keeps its case, because the address is case-sensitive.
+class include its class and kind). `seg(name)` is how a name enters an
+address: lowercased and percent-encoded. Two records keep the name's case: a
+transport request number, because the address is case-sensitive, and a type
+group (`TYPE_GROUP.uri`), whose name goes into the address as the caller gave
+it, percent-encoded and never case-folded (SAP serves either case, measured).
 `src/__tests__/unit/endpoints/noHardcodedObjectAddresses.test.ts` fails on any
 of those paths written anywhere else in `src/`. Service endpoints (activation,
 check runs, ATC, discovery) are not in the registry yet.
@@ -111,11 +113,13 @@ check runs, ATC, discovery) are not in the registry yet.
 in both cases, so a change can be checked against SAP rather than assumed.
 
 **An address by type code** (`buildObjectUri`, `src/endpoints/codes.ts`, since
-38.0.0) is read from the ADT type tables of `@mcp-abap-adt/interfaces-adt`: the
-code's collection (the entry's, or the code's own where it differs), then the
-name, and for a code with a parent API the parent's address followed by the
-child's segment. What does not follow the rule is a typed exception with its
-reason: `MSAG/NN` has no address of its own (a message is a row of its class),
+38.0.0) is its code's record: `OWN_ADDRESS` and `PARENTED_ADDRESS` name, per
+code, the record of `objects.ts` that builds it, keyed by the type codes of
+`@mcp-abap-adt/interfaces-adt` so that a code the tables add does not compile
+until its record is named — the address a group operation or where-used sends
+is the one the object's own handler sends (a type group's name kept as given
+included). A code whose API no handler serves yet is refused, not guessed.
+What has no address of its own is a typed exception with its reason: `MSAG/NN` has no address of its own (a message is a row of its class),
 and `VIEW/DV`, which no API serves, keeps the group operations' address under
 `/sap/bc/adt/ddic/views` (`GROUP_ONLY_ADDRESS`). No code outside the tables is
 addressed.
@@ -146,7 +150,7 @@ is in the [README](../../README.md#the-type-tables-conformance-check)).
 `AdtClient` is a factory of capability-contract implementations and returns a new instance per call. Every factory takes an optional result set — `getClass({ ...classDocuments, versions: objectVersions })` — and without one answers documents as they arrived:
 - `getClass()`, `getProgram()`, `getInterface()`, `getDomain()`, `getDataElement()`, `getStructure()`, `getTable()`, `getTableType()`, `getDdl()` (DDL sources — CDS views, AMDP table functions; formerly `getView()`)
 - `getFunctionGroup()`, `getFunctionModule()`, `getFunctionInclude()`, `getPackage()`, `getServiceDefinition()`
-- `getScalarFunction()` (CDS scalar function, `DSFD/SCF`), `getScalarFunctionImplementation()` (scalar function implementation, `DSFI/SFI`), `getAppendStructure()` (append structure, `TABL/DS`)
+- `getScalarFunction()` (CDS scalar function, `DSFD/SCF`), `getScalarFunctionImplementation()` (scalar function implementation, `DSFI/SFI`), `getAppendStructure()` (append structure, `TABL/DS`), `getTableSettings()` (a table's technical settings, `TABL/DTT`: read, lock, write, unlock)
 - `getAuthorizationField()` for SUSO / AUTH authorization-field CRUD (modern on-prem and cloud only)
 - `getFeatureToggle()` for FTG2/FT feature-toggle CRUD plus domain methods (switchOn, switchOff, getRuntimeState, checkState, readSource); modern on-prem and cloud only
 - `getServiceBinding()` for RAP BO service binding CRUD + lifecycle
@@ -191,6 +195,7 @@ subject at different resources, and neither takes the other's identifier.
 WebSocket abstraction around `IWebSocketTransport`:
 - request/response with correlation IDs and a pending map; a request waits for its answer unless the caller set a deadline (`requestTimeoutMs`, or `timeoutMs` per request).
 - event dispatch for unsolicited messages.
+- `request(…)` answers `unknown`; `request(…, { read })` answers what the caller's reader makes of the payload, run before the promise settles (48.0.0: no caller-chosen response type).
 
 ### 4) `AdtExecutor`
 
@@ -206,8 +211,8 @@ member that joined them (`runWithProfiling`) left in 19.0.0.
 
 Object implementations follow a common shape:
 - `validate`, `create`, `read`, `readMetadata`, `readTransport`, `update`, `delete`, `checkDeletion`, `activate`, `check`, `lock`, `unlock`, and `getVersions`/`getVersionSource` where the type has version history — each an atom, each one request.
-- typed `config` input; the answer is `IAdtResponse<T, E>`, `T` from the result set, `E` from the `analyse` passed.
-- `update` carries `options.lockHandle` as given.
+- typed `config` input, the object's identity required (48.0.0); the answer is `IAdtResponse<T, E | IAdtError>` with `analyse` given (the overload pair of interfaces-adt 32: `E` from the `analyse` passed, `IAdtError` where the library's own verdict stands), `IAdtResponse<T>` without.
+- `update` requires `options.lockHandle` (`IAdtLockedWrite`) and sends it as given; the writes that take no lock (a binding's publication, a transport's document) refuse one by type.
 
 An update is the caller's sequence:
 1. `lock` — answers the handle SAP sent (`''` when it sent none, never a throw).
@@ -226,6 +231,7 @@ Critical conventions used across object modules:
 
 `AdtUtils` (in `core/shared/AdtUtils.ts`) covers non-object CRUD operations:
 - discovery, search, where-used (including scope workflow), object/node/package structures.
+- an object's outline (`getObjectOutline`) and where a reference leads (`getNavigationTarget`).
 - SQL query and table contents.
 - group activation/deletion and inactive objects.
 - source/metadata helpers for supported object types.
@@ -253,9 +259,9 @@ Since 36.0.0 (interfaces-adt 19.0.0) the members whose request sets both
 member passes the pair to its wire function as the second parameter, and
 `requestHeaders(headers)` (`src/utils/requestHeaders.ts`) is the one place it
 becomes the request's headers — no constant of the member's own, nothing merged
-in, defaulted or replaced. A chain (the message class message's write) gives
-the pair to its main write, the `PUT`; its read, locks and unlocks keep their
-own. A request outside them that shares a wire function with one (`validate`
+in, defaulted or replaced. No member runs a chain (since 48.0.0; below): the
+message class message's `update` is its `PUT` alone, and its locks and unlocks
+are members with their own pairs. A request outside them that shares a wire function with one (`validate`
 through the check run, `activateTestClasses`) passes its own constant pair
 (`CHECK_RUN_HEADERS`, `ACTIVATION_HEADERS`).
 
@@ -315,13 +321,15 @@ Common behaviors in implementations:
   `response` whole, and the shipped readings are the document.
 - The one reading an implementation owns is `lockHandleOf`, because the
   contract fixes what `lock` answers.
-- `chain()` survives in one place, `AdtMessageClassMessage`, the approved
-  exception to one-request-per-member: `onScopeEnd` runs cleanup on every path,
-  `onFailure` a rollback only when the chain fails, both in reverse order.
+- No member runs a chain since 48.0.0: `AdtMessageClassMessage`, the last one,
+  is four members of one request each (`lockMessage`, `lockClassForMessage`,
+  `update`, `unlockMessages`), and the chain is the caller's recipe
+  (`docs/usage/MIGRATION-48.md`). `chain()` stays as an internal helper, used by
+  no member.
 
 ## Type System and Exports
 
-**Types are defined once, in the contract packages** — `@mcp-abap-adt/interfaces-adt` `^12.0.0`, `@mcp-abap-adt/interfaces-adt-connection` `^1.0.0` and their siblings. As of 7.5.0 this package declares no type it shares with them, and since 22.0.0 it imports from each by name instead of through the facade, which is now deleted. Since 23.0.0 the connection names (`IAbapConnection`, `IAdtWireResponse`, `IAbapRequestOptions`, `ITimeoutConfig`, the connection capability atoms, `ADT_SESSION_ERROR`) come from `-adt-connection`: `interfaces-adt` 11 no longer exports them. Each `src/core/<object>/types.ts` is a re-export surface:
+**Types are defined once, in the contract packages** — `@mcp-abap-adt/interfaces-adt` (`^33.0.0` today), `@mcp-abap-adt/interfaces-adt-connection` (`^5.3.0` today) and their siblings. As of 7.5.0 this package declares no type it shares with them, and since 22.0.0 it imports from each by name instead of through the facade, which is now deleted. Since 23.0.0 the connection names (`IAbapConnection`, `IAdtWireResponse`, `IAbapRequestOptions`, `ITimeoutConfig`, the connection capability atoms, `ADT_SESSION_ERROR`) come from `-adt-connection`: `interfaces-adt` 11 no longer exports them. Each `src/core/<object>/types.ts` is a re-export surface:
 
 ```ts
 export type { IClassConfig, ICreateClassParams } from '@mcp-abap-adt/interfaces-adt';

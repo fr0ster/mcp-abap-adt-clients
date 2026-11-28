@@ -140,6 +140,7 @@ export {
   type ServiceDefinitionValues,
 } from './core/serviceDefinition';
 export {
+  type AdtUtilResults,
   AdtUtils,
   type UtilValues,
 } from './core/shared/AdtUtils';
@@ -156,6 +157,7 @@ export type {
   AdtWhereUsedCode,
   IAdtGroupReference,
   ParentedArguments,
+  ParentedArgumentsBefore,
 } from './core/shared/codeSets';
 export {
   AdtContentTypesBase,
@@ -181,23 +183,54 @@ export {
   type TableValues,
 } from './core/table';
 export {
+  AdtTableSettings,
+  type ITableSettingsPatchRead,
+  patchTableSettings,
+  type TableSettingsPatch,
+  type TableSettingsPatchRefusal,
+  type TableSettingsValues,
+} from './core/tableSettings';
+export {
   AdtDdicTableType,
   type ITableTypeChanges,
   patchTableTypeDocument,
   type TableTypeValues,
 } from './core/tabletype';
 export {
+  AdtTextElements,
+  selectionTextsBody,
+  TEXT_ELEMENTS_MEDIA_TYPES,
+  type TextElementsValues,
+  textElementsActivationReferences,
+  textElementsBody,
+  textHeadingsBody,
+  textSymbolsBody,
+} from './core/textElements';
+export {
   AdtTransformation,
   type TransformationValues,
 } from './core/transformation';
-export { AdtRequest, type TransportValues } from './core/transport';
+export {
+  AdtRequest,
+  type IListTransportsBySearch,
+  type IListTransportsQuery,
+  type ListTransportsParams,
+  type TransportLetters,
+  type TransportRequestStatus,
+  type TransportRequestType,
+  type TransportValues,
+} from './core/transport';
 export { changeTransportTaskType } from './core/transport/objects';
+export { AdtTypeGroup, type TypeGroupValues } from './core/typeGroup';
 export type {
   AdtAddressableCode,
   AdtGroupOnlyCode,
 } from './endpoints/codes';
 export {
   ACCESS_CONTROL,
+  APPLICATION_JOB_CATALOG,
+  APPLICATION_JOB_TEMPLATE,
+  APPLICATION_LOG,
   AUTHORIZATION_FIELD,
   BEHAVIOR_DEFINITION,
   CLASS,
@@ -209,6 +242,7 @@ export {
   FUNCTION_GROUP,
   FUNCTION_MODULE,
   INTERFACE,
+  KEYWORD_DOCUMENTATION,
   MESSAGE_CLASS,
   METADATA_EXTENSION,
   PACKAGE,
@@ -220,15 +254,15 @@ export {
   SERVICE_DEFINITION,
   STRUCTURE,
   TABLE,
+  TABLE_SETTINGS,
   TABLE_TYPE,
+  TEXT_ELEMENTS,
   TRANSFORMATION,
   TRANSPORT_REQUEST,
+  TYPE_GROUP,
   versionsUri,
 } from './endpoints/objects';
-export {
-  answeringActivation,
-  buildObjectUri,
-} from './utils/activationUtils';
+export { buildObjectUri } from './utils/activationUtils';
 /**
  * The refusal a 2xx can carry.
  *

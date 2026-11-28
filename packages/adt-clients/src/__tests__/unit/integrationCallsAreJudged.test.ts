@@ -52,6 +52,18 @@ const SCOPES = ['src/__tests__/integration', 'src/__tests__/helpers'];
 /** `<file>:<member>:<first 60 characters of the call>` → why it is allowed. */
 const ALLOWED: ReadonlyMap<string, string> = new Map([
   [
+    'src/__tests__/helpers/activationJudged.ts:activate:activate((verdict, wire) => { started = verdict; answer = wi',
+    "The caller's activation recipe (C7, 49.0.0): its analyse records the starting verdict and the answer unjudged, and the recipe judges them with analyseActivation itself, once, after reading the inactive list when the answer leaves the outcome to it; each caller reads the exception document after it.",
+  ],
+  [
+    'src/__tests__/integration/shared/activationAnswers.test.ts:activate:cls.activate( { className }, { headers: integrationHeadersOf',
+    "Passed through activationJudged, which hands the recording analyse and judges with analyseActivation after the caller's read of the inactive list (C7).",
+  ],
+  [
+    "src/__tests__/integration/shared/activationAnswers.test.ts:activateObjects:utils.activateObjects([{ type: 'FUGR/F', name: group }], fal",
+    "Passed through activationJudged, which hands the recording analyse and judges with analyseActivation after the caller's read of the inactive list (C7).",
+  ],
+  [
     'src/__tests__/integration/shared/responseContract.test.ts:activate:client.getClass().activate( { className: NEVER_EXISTS }, { h [analyse: refusalIsAFailure]',
     'The test exists to show a consumer judging the answer with its own strategy (refusalIsAFailure); the call before it uses analyseException.',
   ],
@@ -322,6 +334,24 @@ export async function judgedCalls(h: Domain, runner: IRunner) {
 }
 `,
     ),
+    fixture(
+      '__guardAbapGitFacts.ts',
+      `import type { AdtAbapGitClient } from '../../clients/AdtAbapGitClient';
+import { analyseAbapGitFacts } from './abapGitFacts';
+export async function f(g: AdtAbapGitClient) {
+  await g.getStaging({ key: 'K' }, { analyse: analyseAbapGitFacts });
+}
+`,
+    ),
+    fixture(
+      '__guardAbapGitFactsLookalike.ts',
+      `import type { AdtAbapGitClient } from '../../clients/AdtAbapGitClient';
+const analyseAbapGitFacts = <V>(verdict: V): V => verdict;
+export async function f(g: AdtAbapGitClient) {
+  await g.getStaging({ key: 'K' }, { analyse: analyseAbapGitFacts });
+}
+`,
+    ),
   ]);
   const findings = typedFindings([], fixtures);
   const of = (name: string) =>
@@ -348,6 +378,7 @@ export async function judgedCalls(h: Domain, runner: IRunner) {
     ['__guardAssigned.ts', 1, /escapes to a call/],
     ['__guardEscaped.ts', 1, /escapes to a call/],
     ['__guardExported.ts', 1, /is exported/],
+    ['__guardAbapGitFactsLookalike.ts', 1, /cannot resolve/],
   ])('refuses %s', (name, count, why) => {
     expect(of(name)).toHaveLength(count);
     for (const finding of of(name)) expect(finding).toMatch(why);
@@ -359,6 +390,10 @@ export async function judgedCalls(h: Domain, runner: IRunner) {
 
   it('passes a const options object nothing changes: read, copied, passed to the member', () => {
     expect(of('__guardCleanConst.ts')).toEqual([]);
+  });
+
+  it("passes an abapGit new form judged by helpers/abapGitFacts.ts's analyseAbapGitFacts, and no lookalike", () => {
+    expect(of('__guardAbapGitFacts.ts')).toEqual([]);
   });
 });
 

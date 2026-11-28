@@ -1,4 +1,9 @@
-import type { AdtReadVersion } from '@mcp-abap-adt/interfaces-adt';
+import type {
+  AdtReadVersion,
+  AdtRequiredUpdateOptions,
+  IAdtLockedWrite,
+  IAnalyse,
+} from '@mcp-abap-adt/interfaces-adt';
 /**
  * AdtFunctionGroup - CRUD for `FUGR/F` function groups.
  *
@@ -16,6 +21,7 @@ import type { AdtReadVersion } from '@mcp-abap-adt/interfaces-adt';
  */
 
 import type {
+  AdtObjectIdentity,
   AdtVariant,
   IAdtActivatable,
   IAdtActivationOptions,
@@ -44,7 +50,6 @@ import type {
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import type { ILogger } from '@mcp-abap-adt/interfaces-utils';
 import type { AdtModernVariant, AdtPerformedBy } from '../../clients/variant';
-import { answeringActivation } from '../../utils/activationUtils';
 import { answering } from '../../utils/adtResponse';
 import { withCallTimeout } from '../../utils/callTimeout';
 import { lockHandleOf } from '../../utils/lockHandle';
@@ -56,7 +61,12 @@ import {
 import { createLanguage } from '../../utils/xml';
 import { inStatefulSession } from '../shared/capabilities/statefulSession';
 import type { AdtHandlerOptions } from '../shared/handlerOptions';
-import { createLockTracker, type LockTracker } from '../shared/LockRegistry';
+import {
+  createLockTracker,
+  failedWireStatus,
+  grantedLockIsSuccess,
+  type LockTracker,
+} from '../shared/LockRegistry';
 import type { IReadOptions } from '../shared/types';
 import { activateFunctionGroup } from './activation';
 import { checkFunctionGroup } from './check';
@@ -89,19 +99,43 @@ export class AdtFunctionGroup<
     IAdtEnhancementHost<
       IFunctionGroupConfig,
       T['enhancementElements'],
-      T['enhancementOptions']
+      T['enhancementOptions'],
+      'functionGroupName'
     >,
     IAdtCreatable<IFunctionGroupConfig, T['created']>,
-    IAdtReadable<IFunctionGroupConfig, T['source']>,
-    IAdtMetadataReadable<IFunctionGroupConfig, T['metadata']>,
-    IAdtUpdatable<Partial<IFunctionGroupConfig>, T['updated']>,
-    IAdtMetadataUpdatable<Partial<IFunctionGroupConfig>, T['metadataUpdated']>,
-    IAdtDeletable<IFunctionGroupConfig, T['deletion'], T['deletionCheck']>,
-    IAdtValidatable<IFunctionGroupConfig, T['validation']>,
-    IAdtCheckable<IFunctionGroupConfig, T['check']>,
-    IAdtActivatable<IFunctionGroupConfig, T['activation']>,
-    IAdtLockable<IFunctionGroupConfig>,
-    IAdtTransportAware<IFunctionGroupConfig, T['transport']>
+    IAdtReadable<IFunctionGroupConfig, T['source'], 'functionGroupName'>,
+    IAdtMetadataReadable<
+      IFunctionGroupConfig,
+      T['metadata'],
+      'functionGroupName'
+    >,
+    IAdtUpdatable<
+      Partial<IFunctionGroupConfig>,
+      T['updated'],
+      'functionGroupName',
+      'source'
+    >,
+    IAdtMetadataUpdatable<
+      Partial<IFunctionGroupConfig>,
+      T['metadataUpdated'],
+      'functionGroupName',
+      'source'
+    >,
+    IAdtDeletable<
+      IFunctionGroupConfig,
+      T['deletion'],
+      'functionGroupName',
+      T['deletionCheck']
+    >,
+    IAdtValidatable<IFunctionGroupConfig, T['validation'], 'functionGroupName'>,
+    IAdtCheckable<IFunctionGroupConfig, T['check'], 'functionGroupName'>,
+    IAdtActivatable<IFunctionGroupConfig, T['activation'], 'functionGroupName'>,
+    IAdtLockable<IFunctionGroupConfig, 'functionGroupName'>,
+    IAdtTransportAware<
+      IFunctionGroupConfig,
+      T['transport'],
+      'functionGroupName'
+    >
 {
   /**
    * The release variant this serves, as a type only — never set. The
@@ -139,16 +173,24 @@ export class AdtFunctionGroup<
   }
 
   /** Read the host's enhancement elements. */
+  readEnhancementElements<E extends IAdtError>(
+    config: AdtObjectIdentity<IFunctionGroupConfig, 'functionGroupName'>,
+    options: IAdtOperationOptions<E> & { analyse: IAnalyse<E> },
+  ): Promise<IAdtResponse<T['enhancementElements'], E | IAdtError>>;
+  readEnhancementElements(
+    config: AdtObjectIdentity<IFunctionGroupConfig, 'functionGroupName'>,
+    options?: IAdtOperationOptions<IAdtError>,
+  ): Promise<IAdtResponse<T['enhancementElements'], IAdtError>>;
   async readEnhancementElements<E extends IAdtError = IAdtError>(
-    config: Partial<IFunctionGroupConfig>,
+    config: AdtObjectIdentity<IFunctionGroupConfig, 'functionGroupName'>,
     options?: IAdtOperationOptions<E>,
-  ): Promise<IAdtResponse<T['enhancementElements'], E>> {
+  ): Promise<IAdtResponse<T['enhancementElements'], E | IAdtError>> {
     const connection = withCallTimeout(this.connection, options?.timeout);
     return answering(
       () =>
         getFunctionGroupEnhancementElements(
           connection,
-          config.functionGroupName as string,
+          config.functionGroupName,
         ),
       this.results.enhancementElements,
       options?.analyse,
@@ -156,16 +198,24 @@ export class AdtFunctionGroup<
   }
 
   /** Read the host's enhancement options. */
+  readEnhancementOptions<E extends IAdtError>(
+    config: AdtObjectIdentity<IFunctionGroupConfig, 'functionGroupName'>,
+    options: IAdtOperationOptions<E> & { analyse: IAnalyse<E> },
+  ): Promise<IAdtResponse<T['enhancementOptions'], E | IAdtError>>;
+  readEnhancementOptions(
+    config: AdtObjectIdentity<IFunctionGroupConfig, 'functionGroupName'>,
+    options?: IAdtOperationOptions<IAdtError>,
+  ): Promise<IAdtResponse<T['enhancementOptions'], IAdtError>>;
   async readEnhancementOptions<E extends IAdtError = IAdtError>(
-    config: Partial<IFunctionGroupConfig>,
+    config: AdtObjectIdentity<IFunctionGroupConfig, 'functionGroupName'>,
     options?: IAdtOperationOptions<E>,
-  ): Promise<IAdtResponse<T['enhancementOptions'], E>> {
+  ): Promise<IAdtResponse<T['enhancementOptions'], E | IAdtError>> {
     const connection = withCallTimeout(this.connection, options?.timeout);
     return answering(
       () =>
         getFunctionGroupEnhancementOptions(
           connection,
-          config.functionGroupName as string,
+          config.functionGroupName,
         ),
       this.results.enhancementOptions,
       options?.analyse,
@@ -173,10 +223,18 @@ export class AdtFunctionGroup<
   }
 
   /** Validate a function group name before creating it. */
+  validate<E extends IAdtError>(
+    config: AdtObjectIdentity<IFunctionGroupConfig, 'functionGroupName'>,
+    options: IAdtOperationOptions<E> & { analyse: IAnalyse<E> },
+  ): Promise<IAdtResponse<T['validation'], E | IAdtError>>;
+  validate(
+    config: AdtObjectIdentity<IFunctionGroupConfig, 'functionGroupName'>,
+    options?: IAdtOperationOptions<IAdtError>,
+  ): Promise<IAdtResponse<T['validation'], IAdtError>>;
   async validate<E extends IAdtError = IAdtError>(
-    config: Partial<IFunctionGroupConfig>,
+    config: AdtObjectIdentity<IFunctionGroupConfig, 'functionGroupName'>,
     options?: IAdtOperationOptions<E>,
-  ): Promise<IAdtResponse<T['validation'], E>> {
+  ): Promise<IAdtResponse<T['validation'], E | IAdtError>> {
     // The caller's deadline, if they set one, on every request below.
     const connection = withCallTimeout(this.connection, options?.timeout);
 
@@ -184,7 +242,7 @@ export class AdtFunctionGroup<
       () =>
         validateFunctionGroupName(
           connection,
-          config.functionGroupName as string,
+          config.functionGroupName,
           config.packageName,
           config.description,
         ),
@@ -194,13 +252,35 @@ export class AdtFunctionGroup<
   }
 
   /** Create the function group. */
+  create<E extends IAdtError>(
+    config: Omit<IFunctionGroupConfig, 'source'> & {
+      source?: never;
+      packageName: string;
+      // Read by the request builder, so required (#304, D4).
+      description: string;
+    },
+    options: { headers: IAdtHeaders } & IAdtCreateOptions<E> & {
+        analyse: IAnalyse<E>;
+      },
+  ): Promise<IAdtResponse<T['created'], E | IAdtError>>;
+  create(
+    config: Omit<IFunctionGroupConfig, 'source'> & {
+      source?: never;
+      packageName: string;
+      // Read by the request builder, so required (#304, D4).
+      description: string;
+    },
+    options: { headers: IAdtHeaders } & IAdtCreateOptions<IAdtError>,
+  ): Promise<IAdtResponse<T['created'], IAdtError>>;
   async create<E extends IAdtError = IAdtError>(
     config: Omit<IFunctionGroupConfig, 'source'> & {
       source?: never;
       packageName: string;
+      // Read by the request builder, so required (#304, D4).
+      description: string;
     },
     options: { headers: IAdtHeaders } & IAdtCreateOptions<E>,
-  ): Promise<IAdtResponse<T['created'], E>> {
+  ): Promise<IAdtResponse<T['created'], E | IAdtError>> {
     // **The one guard this package keeps, and only on a create.**
     //
     // The type requires a package; this refuses an empty one, which the type
@@ -218,7 +298,7 @@ export class AdtFunctionGroup<
     // The caller's deadline, if they set one, on every request below.
     const connection = withCallTimeout(this.connection, options?.timeout);
 
-    const name = config.functionGroupName as string;
+    const name = config.functionGroupName;
     return answering(
       () =>
         createFunctionGroup(
@@ -228,7 +308,7 @@ export class AdtFunctionGroup<
             functionGroupName: name,
             packageName: config.packageName,
             transportRequest: config.transportRequest,
-            description: config.description as string,
+            description: config.description,
             masterSystem:
               config.masterSystem ?? this.systemContext.masterSystem,
             responsible: config.responsible ?? this.systemContext.responsible,
@@ -245,12 +325,24 @@ export class AdtFunctionGroup<
   }
 
   /** Read the group's source — the function pool's main program. */
+  read<E extends IAdtError>(
+    this: this & AdtPerformedBy<'functionGroup', 'read'>,
+    config: AdtObjectIdentity<IFunctionGroupConfig, 'functionGroupName'>,
+    version: AdtReadVersion | undefined,
+    options: IReadOptions & IAdtOperationOptions<E> & { analyse: IAnalyse<E> },
+  ): Promise<IAdtResponse<T['source'], E | IAdtError>>;
+  read(
+    this: this & AdtPerformedBy<'functionGroup', 'read'>,
+    config: AdtObjectIdentity<IFunctionGroupConfig, 'functionGroupName'>,
+    version?: AdtReadVersion,
+    options?: IReadOptions & IAdtOperationOptions<IAdtError>,
+  ): Promise<IAdtResponse<T['source'], IAdtError>>;
   async read<E extends IAdtError = IAdtError>(
     this: this & AdtPerformedBy<'functionGroup', 'read'>,
-    config: Partial<IFunctionGroupConfig>,
+    config: AdtObjectIdentity<IFunctionGroupConfig, 'functionGroupName'>,
     version?: AdtReadVersion,
     options?: IReadOptions & IAdtOperationOptions<E>,
-  ): Promise<IAdtResponse<T['source'], E>> {
+  ): Promise<IAdtResponse<T['source'], E | IAdtError>> {
     // The caller's deadline, if they set one, on every request below.
     const connection = withCallTimeout(this.connection, options?.timeout);
 
@@ -258,7 +350,7 @@ export class AdtFunctionGroup<
       () =>
         getFunctionGroupSource(
           connection,
-          config.functionGroupName as string,
+          config.functionGroupName,
           version,
           options,
         ),
@@ -271,31 +363,46 @@ export class AdtFunctionGroup<
    * Read the group's metadata: the group's own document, beside `read`,
    * which reads its source (the function pool's main program).
    */
+  readMetadata<E extends IAdtError>(
+    config: AdtObjectIdentity<IFunctionGroupConfig, 'functionGroupName'>,
+    options: IReadOptions & IAdtOperationOptions<E> & { analyse: IAnalyse<E> },
+  ): Promise<IAdtResponse<T['metadata'], E | IAdtError>>;
+  readMetadata(
+    config: AdtObjectIdentity<IFunctionGroupConfig, 'functionGroupName'>,
+    options?: IReadOptions & IAdtOperationOptions<IAdtError>,
+  ): Promise<IAdtResponse<T['metadata'], IAdtError>>;
   async readMetadata<E extends IAdtError = IAdtError>(
-    config: Partial<IFunctionGroupConfig>,
+    config: AdtObjectIdentity<IFunctionGroupConfig, 'functionGroupName'>,
     options?: IReadOptions & IAdtOperationOptions<E>,
-  ): Promise<IAdtResponse<T['metadata'], E>> {
+  ): Promise<IAdtResponse<T['metadata'], E | IAdtError>> {
     // The caller's deadline, if they set one, on every request below.
     const connection = withCallTimeout(this.connection, options?.timeout);
 
     return answering(
-      () =>
-        getFunctionGroup(
-          connection,
-          config.functionGroupName as string,
-          options,
-        ),
+      () => getFunctionGroup(connection, config.functionGroupName, options),
       this.results.metadata,
       options?.analyse,
     );
   }
 
   /** The transport request the group belongs to. */
+  readTransport<E extends IAdtError>(
+    this: this & AdtPerformedBy<'functionGroup', 'transport'>,
+    config: AdtObjectIdentity<IFunctionGroupConfig, 'functionGroupName'>,
+    options: ({ withLongPolling?: boolean } & IAdtOperationOptions<E>) & {
+      analyse: IAnalyse<E>;
+    },
+  ): Promise<IAdtResponse<T['transport'], E | IAdtError>>;
+  readTransport(
+    this: this & AdtPerformedBy<'functionGroup', 'transport'>,
+    config: AdtObjectIdentity<IFunctionGroupConfig, 'functionGroupName'>,
+    options?: { withLongPolling?: boolean } & IAdtOperationOptions<IAdtError>,
+  ): Promise<IAdtResponse<T['transport'], IAdtError>>;
   async readTransport<E extends IAdtError = IAdtError>(
     this: this & AdtPerformedBy<'functionGroup', 'transport'>,
-    config: Partial<IFunctionGroupConfig>,
+    config: AdtObjectIdentity<IFunctionGroupConfig, 'functionGroupName'>,
     options?: { withLongPolling?: boolean } & IAdtOperationOptions<E>,
-  ): Promise<IAdtResponse<T['transport'], E>> {
+  ): Promise<IAdtResponse<T['transport'], E | IAdtError>> {
     // The caller's deadline, if they set one, on every request below.
     const connection = withCallTimeout(this.connection, options?.timeout);
 
@@ -303,7 +410,7 @@ export class AdtFunctionGroup<
       () =>
         getFunctionGroupTransport(
           connection,
-          config.functionGroupName as string,
+          config.functionGroupName,
           options?.withLongPolling !== undefined
             ? { withLongPolling: options.withLongPolling }
             : undefined,
@@ -322,11 +429,27 @@ export class AdtFunctionGroup<
    * what the object holds, change what you mean to change, and pass the result:
    * anything left out is gone, because nothing is read here to keep it.
    */
+  update<E extends IAdtError>(
+    this: this & AdtPerformedBy<'functionGroup', 'update'>,
+    config: AdtObjectIdentity<IFunctionGroupConfig, 'functionGroupName'>,
+    options: { headers: IAdtHeaders } & IAdtUpdateOptions<E> &
+      IAdtLockedWrite &
+      AdtRequiredUpdateOptions<'source'> & { analyse: IAnalyse<E> },
+  ): Promise<IAdtResponse<T['updated'], E | IAdtError>>;
+  update(
+    this: this & AdtPerformedBy<'functionGroup', 'update'>,
+    config: AdtObjectIdentity<IFunctionGroupConfig, 'functionGroupName'>,
+    options: { headers: IAdtHeaders } & IAdtUpdateOptions<IAdtError> &
+      IAdtLockedWrite &
+      AdtRequiredUpdateOptions<'source'>,
+  ): Promise<IAdtResponse<T['updated'], IAdtError>>;
   async update<E extends IAdtError = IAdtError>(
     this: this & AdtPerformedBy<'functionGroup', 'update'>,
-    config: Partial<IFunctionGroupConfig>,
-    options: { headers: IAdtHeaders } & IAdtUpdateOptions<E>,
-  ): Promise<IAdtResponse<T['updated'], E>> {
+    config: AdtObjectIdentity<IFunctionGroupConfig, 'functionGroupName'>,
+    options: { headers: IAdtHeaders } & IAdtUpdateOptions<E> &
+      IAdtLockedWrite &
+      AdtRequiredUpdateOptions<'source'>,
+  ): Promise<IAdtResponse<T['updated'], E | IAdtError>> {
     // The caller's deadline, if they set one, on every request below.
     const connection = withCallTimeout(this.connection, options?.timeout);
 
@@ -336,9 +459,9 @@ export class AdtFunctionGroup<
           connection,
           options.headers,
           options.ifMatch,
-          config.functionGroupName as string,
-          options?.source as string,
-          options?.lockHandle as string,
+          config.functionGroupName,
+          options?.source,
+          options?.lockHandle,
           config.transportRequest,
         ),
       this.results.updated,
@@ -349,22 +472,39 @@ export class AdtFunctionGroup<
   /**
    * Write the group's metadata document — its description is what it holds.
    *
-   * With `options.lockHandle` the caller holds the lock and owns the chain, so
-   * this is one request.
+   * One request: the write, under the lock the caller holds
+   * (`options.lockHandle`, required). The lock, the check and the unlock are
+   * the caller's own calls of `lock`, `check` and `unlock`.
    *
    * **The whole content, every time.** This is a replace, never a merge. Read
    * what the object holds, change what you mean to change, and pass the result:
    * anything left out is gone, because nothing is read here to keep it.
    */
+  updateMetadata<E extends IAdtError>(
+    this: this & AdtPerformedBy<'functionGroup', 'updateMetadata'>,
+    config: AdtObjectIdentity<IFunctionGroupConfig, 'functionGroupName'>,
+    options: { headers: IAdtHeaders } & IAdtUpdateOptions<E> &
+      IAdtLockedWrite &
+      AdtRequiredUpdateOptions<'source'> & { analyse: IAnalyse<E> },
+  ): Promise<IAdtResponse<T['metadataUpdated'], E | IAdtError>>;
+  updateMetadata(
+    this: this & AdtPerformedBy<'functionGroup', 'updateMetadata'>,
+    config: AdtObjectIdentity<IFunctionGroupConfig, 'functionGroupName'>,
+    options: { headers: IAdtHeaders } & IAdtUpdateOptions<IAdtError> &
+      IAdtLockedWrite &
+      AdtRequiredUpdateOptions<'source'>,
+  ): Promise<IAdtResponse<T['metadataUpdated'], IAdtError>>;
   async updateMetadata<E extends IAdtError = IAdtError>(
     this: this & AdtPerformedBy<'functionGroup', 'updateMetadata'>,
-    config: Partial<IFunctionGroupConfig>,
-    options: { headers: IAdtHeaders } & IAdtUpdateOptions<E>,
-  ): Promise<IAdtResponse<T['metadataUpdated'], E>> {
+    config: AdtObjectIdentity<IFunctionGroupConfig, 'functionGroupName'>,
+    options: { headers: IAdtHeaders } & IAdtUpdateOptions<E> &
+      IAdtLockedWrite &
+      AdtRequiredUpdateOptions<'source'>,
+  ): Promise<IAdtResponse<T['metadataUpdated'], E | IAdtError>> {
     // The caller's deadline, if they set one, on every request below.
     const connection = withCallTimeout(this.connection, options?.timeout);
 
-    const name = config.functionGroupName as string;
+    const name = config.functionGroupName;
 
     return answering(
       () =>
@@ -374,16 +514,16 @@ export class AdtFunctionGroup<
           options.ifMatch,
           {
             function_group_name: name,
-            lock_handle: options?.lockHandle as string,
+            lock_handle: options?.lockHandle,
             transport_request: config.transportRequest,
-          } as Parameters<typeof updateFunctionGroup>[3],
+          },
           // The document the caller built, from the options — see
           // `AdtDomain.updateMetadata` for why that is the only channel.
           //
           // The description used to be merged
           // into a document read here, inside a lock window opened here; both
           // the read and the window are theirs now.
-          options?.source as string,
+          options?.source,
         ),
       this.results.metadataUpdated,
       options?.analyse,
@@ -397,15 +537,27 @@ export class AdtFunctionGroup<
    * it: a consumer that wants the check runs this first and decides what a
    * refusal means.
    */
+  checkDeletion<E extends IAdtError>(
+    this: this & AdtPerformedBy<'functionGroup', 'deletionCheck'>,
+    config: AdtObjectIdentity<IFunctionGroupConfig, 'functionGroupName'>,
+    options: { headers: IAdtHeaders } & IAdtOperationOptions<E> & {
+        analyse: IAnalyse<E>;
+      },
+  ): Promise<IAdtResponse<T['deletionCheck'], E | IAdtError>>;
+  checkDeletion(
+    this: this & AdtPerformedBy<'functionGroup', 'deletionCheck'>,
+    config: AdtObjectIdentity<IFunctionGroupConfig, 'functionGroupName'>,
+    options: { headers: IAdtHeaders } & IAdtOperationOptions<IAdtError>,
+  ): Promise<IAdtResponse<T['deletionCheck'], IAdtError>>;
   async checkDeletion<E extends IAdtError = IAdtError>(
     this: this & AdtPerformedBy<'functionGroup', 'deletionCheck'>,
-    config: Partial<IFunctionGroupConfig>,
+    config: AdtObjectIdentity<IFunctionGroupConfig, 'functionGroupName'>,
     options: { headers: IAdtHeaders } & IAdtOperationOptions<E>,
-  ): Promise<IAdtResponse<T['deletionCheck'], E>> {
+  ): Promise<IAdtResponse<T['deletionCheck'], E | IAdtError>> {
     // The caller's deadline, if they set one, on every request below.
     const connection = withCallTimeout(this.connection, options?.timeout);
 
-    const name = config.functionGroupName as string;
+    const name = config.functionGroupName;
     return answering(
       () =>
         checkDeletion(connection, options.headers, {
@@ -422,14 +574,24 @@ export class AdtFunctionGroup<
    *
    * The deletion check is read, not merely performed — see AdtProgram.delete.
    */
+  delete<E extends IAdtError>(
+    config: AdtObjectIdentity<IFunctionGroupConfig, 'functionGroupName'>,
+    options: { headers: IAdtHeaders } & IAdtOperationOptions<E> & {
+        analyse: IAnalyse<E>;
+      },
+  ): Promise<IAdtResponse<T['deletion'], E | IAdtError>>;
+  delete(
+    config: AdtObjectIdentity<IFunctionGroupConfig, 'functionGroupName'>,
+    options: { headers: IAdtHeaders } & IAdtOperationOptions<IAdtError>,
+  ): Promise<IAdtResponse<T['deletion'], IAdtError>>;
   async delete<E extends IAdtError = IAdtError>(
-    config: Partial<IFunctionGroupConfig>,
+    config: AdtObjectIdentity<IFunctionGroupConfig, 'functionGroupName'>,
     options: { headers: IAdtHeaders } & IAdtOperationOptions<E>,
-  ): Promise<IAdtResponse<T['deletion'], E>> {
+  ): Promise<IAdtResponse<T['deletion'], E | IAdtError>> {
     // The caller's deadline, if they set one, on every request below.
     const connection = withCallTimeout(this.connection, options?.timeout);
 
-    const name = config.functionGroupName as string;
+    const name = config.functionGroupName;
     return answering(
       () =>
         deleteFunctionGroup(connection, options.headers, {
@@ -442,20 +604,29 @@ export class AdtFunctionGroup<
   }
 
   /** Activate the function group. Needs no stateful session. */
+  activate<E extends IAdtError>(
+    config: AdtObjectIdentity<IFunctionGroupConfig, 'functionGroupName'>,
+    options: { headers: IAdtHeaders } & IAdtActivationOptions<E> & {
+        analyse: IAnalyse<E>;
+      },
+  ): Promise<IAdtResponse<T['activation'], E | IAdtError>>;
+  activate(
+    config: AdtObjectIdentity<IFunctionGroupConfig, 'functionGroupName'>,
+    options: { headers: IAdtHeaders } & IAdtActivationOptions<IAdtError>,
+  ): Promise<IAdtResponse<T['activation'], IAdtError>>;
   async activate<E extends IAdtError = IAdtError>(
-    config: Partial<IFunctionGroupConfig>,
+    config: AdtObjectIdentity<IFunctionGroupConfig, 'functionGroupName'>,
     options: { headers: IAdtHeaders } & IAdtActivationOptions<E>,
-  ): Promise<IAdtResponse<T['activation'], E>> {
+  ): Promise<IAdtResponse<T['activation'], E | IAdtError>> {
     // The caller's deadline, if they set one, on every request below.
     const connection = withCallTimeout(this.connection, options?.timeout);
 
-    return answeringActivation(
-      connection,
-      (sent) =>
+    return answering(
+      () =>
         activateFunctionGroup(
-          sent,
+          connection,
           options.headers,
-          config.functionGroupName as string,
+          config.functionGroupName,
           options.preauditRequested ?? true,
         ),
       this.results.activation,
@@ -464,11 +635,23 @@ export class AdtFunctionGroup<
   }
 
   /** Check the function group. */
+  check<E extends IAdtError>(
+    config: AdtObjectIdentity<IFunctionGroupConfig, 'functionGroupName'>,
+    status: string | undefined,
+    options: { headers: IAdtHeaders } & IAdtOperationOptions<E> & {
+        analyse: IAnalyse<E>;
+      },
+  ): Promise<IAdtResponse<T['check'], E | IAdtError>>;
+  check(
+    config: AdtObjectIdentity<IFunctionGroupConfig, 'functionGroupName'>,
+    status: string | undefined,
+    options: { headers: IAdtHeaders } & IAdtOperationOptions<IAdtError>,
+  ): Promise<IAdtResponse<T['check'], IAdtError>>;
   async check<E extends IAdtError = IAdtError>(
-    config: Partial<IFunctionGroupConfig>,
+    config: AdtObjectIdentity<IFunctionGroupConfig, 'functionGroupName'>,
     status: string | undefined,
     options: { headers: IAdtHeaders } & IAdtOperationOptions<E>,
-  ): Promise<IAdtResponse<T['check'], E>> {
+  ): Promise<IAdtResponse<T['check'], E | IAdtError>> {
     // The caller's deadline, if they set one, on every request below.
     const connection = withCallTimeout(this.connection, options?.timeout);
 
@@ -480,7 +663,7 @@ export class AdtFunctionGroup<
         checkFunctionGroup(
           connection,
           options.headers,
-          config.functionGroupName as string,
+          config.functionGroupName,
           version,
         ),
       this.results.check,
@@ -493,32 +676,56 @@ export class AdtFunctionGroup<
    * 200 carrying no handle reads as `''`; whether that is a refusal is the
    * caller's `analyse` to say.
    */
+  lock<E extends IAdtError>(
+    config: AdtObjectIdentity<IFunctionGroupConfig, 'functionGroupName'>,
+    options: IAdtAnalyseOptions<E> & { analyse: IAnalyse<E> },
+  ): Promise<IAdtResponse<string, E | IAdtError>>;
+  lock(
+    config: AdtObjectIdentity<IFunctionGroupConfig, 'functionGroupName'>,
+    options?: IAdtAnalyseOptions<IAdtError>,
+  ): Promise<IAdtResponse<string, IAdtError>>;
   async lock<E extends IAdtError = IAdtError>(
-    config: Partial<IFunctionGroupConfig>,
+    config: AdtObjectIdentity<IFunctionGroupConfig, 'functionGroupName'>,
     options?: IAdtAnalyseOptions<E>,
-  ): Promise<IAdtResponse<string, E>> {
-    const name = config.functionGroupName as string;
-    const answer = await answering(
-      () =>
-        inStatefulSession(this.connection, () =>
+  ): Promise<IAdtResponse<string, E | IAdtError>> {
+    const name = config.functionGroupName;
+    return answering(
+      async () => {
+        const locked = await inStatefulSession(this.connection, () =>
           lockFunctionGroup(this.connection, name),
-        ),
+        );
+        // The registry records SAP's state, not the caller's verdict: a lock
+        // SAP granted (a 2xx carrying a handle) is recorded here, before any
+        // `analyse` runs, so one it reports as a failure, or throws over, is
+        // still released by `unlockAll`.
+        const handle = lockHandleOf(locked);
+        if (!failedWireStatus(locked) && handle) {
+          this.lockTracker.track(name, handle);
+        }
+        return locked;
+      },
       lockHandleOf,
-      options?.analyse,
+      grantedLockIsSuccess(options?.analyse),
     );
-    if (answer.ok && answer.getResult().value) {
-      this.lockTracker.track(name, answer.getResult().value);
-    }
-    return answer;
   }
 
   /** Unlock the function group. */
+  unlock<E extends IAdtError>(
+    config: AdtObjectIdentity<IFunctionGroupConfig, 'functionGroupName'>,
+    lockHandle: string,
+    options: IAdtAnalyseOptions<E> & { analyse: IAnalyse<E> },
+  ): Promise<IAdtResponse<void, E | IAdtError>>;
+  unlock(
+    config: AdtObjectIdentity<IFunctionGroupConfig, 'functionGroupName'>,
+    lockHandle: string,
+    options?: IAdtAnalyseOptions<IAdtError>,
+  ): Promise<IAdtResponse<void, IAdtError>>;
   async unlock<E extends IAdtError = IAdtError>(
-    config: Partial<IFunctionGroupConfig>,
+    config: AdtObjectIdentity<IFunctionGroupConfig, 'functionGroupName'>,
     lockHandle: string,
     options?: IAdtAnalyseOptions<E>,
-  ): Promise<IAdtResponse<void, E>> {
-    const name = config.functionGroupName as string;
+  ): Promise<IAdtResponse<void, E | IAdtError>> {
+    const name = config.functionGroupName;
 
     return answering(
       async () => {
@@ -526,7 +733,10 @@ export class AdtFunctionGroup<
         const result = await inStatefulSession(this.connection, () =>
           unlockFunctionGroup(this.connection, name, lockHandle),
         );
-        this.lockTracker.untrack(name);
+        // The registry records SAP's state, not the caller's verdict: the lock
+        // leaves it only when SAP answered the UNLOCK with a 2xx, before any
+        // `analyse` runs; a refused or unanswered one may leave it held.
+        if (!failedWireStatus(result)) this.lockTracker.untrack(name);
         return result;
       },
       nothing,

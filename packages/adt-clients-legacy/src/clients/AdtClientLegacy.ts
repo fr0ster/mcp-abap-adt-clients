@@ -23,36 +23,48 @@
 import {
   ACCESS_CONTROL,
   type AccessControlValues,
-  AdtAccessControl,
-  AdtAppendStructure,
-  AdtAuthorizationField,
-  AdtBehaviorDefinition,
-  AdtBehaviorImplementation,
+  type AdtAccessControl,
+  type AdtAppendStructure,
+  type AdtAuthorizationField,
+  type AdtBehaviorDefinition,
+  type AdtBehaviorImplementation,
   AdtClient,
   AdtContentTypesBase,
-  AdtDataElement,
-  AdtDdicTableType,
-  AdtDomain,
-  AdtEnhancement,
-  AdtFeatureToggle,
-  AdtMetadataExtension,
-  AdtScalarFunction,
-  AdtScalarFunctionImplementation,
+  type AdtDataElement,
+  type AdtDdicTableType,
+  type AdtDomain,
+  type AdtEnhancement,
+  type AdtFeatureToggle,
+  type AdtMetadataExtension,
+  type AdtModernVariant,
+  type AdtScalarFunction,
+  type AdtScalarFunctionImplementation,
   type AdtServedBy,
-  AdtServiceBinding,
-  AdtServiceDefinition,
-  AdtStructure,
-  AdtTable,
-  AdtTransformation,
+  type AdtServiceBinding,
+  type AdtServiceDefinition,
+  type AdtStructure,
+  type AdtTable,
+  type AdtTableSettings,
+  type AdtTextElements,
+  type AdtTransformation,
+  type AdtTypeGroup,
+  type AdtUtilResults,
   type AppendStructureValues,
+  type ApplicationJobCatalog,
+  type ApplicationJobTemplate,
+  type ApplicationJobValues,
+  type ApplicationLog,
+  type ApplicationLogValues,
   AUTHORIZATION_FIELD,
   type AuthorizationFieldValues,
-  type accessControlDocuments,
-  type appendStructureDocuments,
-  type authorizationFieldDocuments,
+  accessControlDocuments,
+  appendStructureDocuments,
+  applicationJobDocuments,
+  applicationLogDocuments,
+  authorizationFieldDocuments,
   BEHAVIOR_DEFINITION,
   type BehaviorDefinitionValues,
-  type behaviorDefinitionDocuments,
+  behaviorDefinitionDocuments,
   type ClassValues,
   classDocuments,
   DATA_ELEMENT,
@@ -60,21 +72,23 @@ import {
   type DdlValues,
   DOMAIN,
   type DomainValues,
-  type dataElementDocuments,
+  dataElementDocuments,
   ddlDocuments,
-  type domainDocuments,
+  domainDocuments,
   ENHANCEMENT,
   type EnhancementValues,
-  type enhancementDocuments,
+  enhancementDocuments,
   FEATURE_TOGGLE,
   type FeatureToggleValues,
   type FunctionGroupValues,
   type FunctionIncludeValues,
   type FunctionModuleValues,
-  type featureToggleDocuments,
+  featureToggleDocuments,
   functionGroupDocuments,
   functionIncludeDocuments,
   functionModuleDocuments,
+  type IApplicationJobResults,
+  type IApplicationLogResults,
   type IncludeValues,
   type InterfaceValues,
   includeDocuments,
@@ -83,7 +97,7 @@ import {
   type MessageClassValues,
   type MetadataExtensionValues,
   messageClassDocuments,
-  type metadataExtensionDocuments,
+  metadataExtensionDocuments,
   type PackageValues,
   type ProgramValues,
   packageDocuments,
@@ -99,22 +113,30 @@ import {
   type ServiceValues,
   STRUCTURE,
   type StructureValues,
-  type scalarFunctionDocuments,
-  type scalarFunctionImplementationDocuments,
-  type serviceDefinitionDocuments,
-  type serviceDocuments,
-  type structureDocuments,
+  scalarFunctionDocuments,
+  scalarFunctionImplementationDocuments,
+  serviceDefinitionDocuments,
+  serviceDocuments,
+  structureDocuments,
   TABLE,
+  TABLE_SETTINGS,
   TABLE_TYPE,
+  type TableSettingsValues,
   type TableTypeValues,
   type TableValues,
+  TEXT_ELEMENTS,
+  type TextElementsValues,
   TRANSFORMATION,
   type TransformationValues,
   type TransportValues,
-  type tableDocuments,
-  type tableTypeDocuments,
-  type transformationDocuments,
+  type TypeGroupValues,
+  tableDocuments,
+  tableSettingsDocuments,
+  tableTypeDocuments,
+  textElementsDocuments,
+  transformationDocuments,
   transportDocuments,
+  typeGroupDocuments,
   type UtilValues,
   utilDocuments,
 } from '@mcp-abap-adt/adt-clients';
@@ -145,9 +167,12 @@ import type {
   IServiceResults,
   IStructureResults,
   ITableResults,
+  ITableSettingsResults,
   ITableTypeResults,
+  ITextElementsResults,
   ITransformationResults,
   ITransportResults,
+  ITypeGroupResults,
   IUtilResults,
 } from '@mcp-abap-adt/interfaces-adt';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
@@ -168,7 +193,33 @@ import { AdtPackageLegacy } from '../core/package/AdtPackageLegacy';
 import { AdtProgramLegacy } from '../core/program/AdtProgramLegacy';
 import { AdtUtilsLegacy } from '../core/shared/AdtUtilsLegacy';
 import { AdtRequestLegacy } from '../core/transport/AdtRequestLegacy';
-import { absentOnLegacy } from './absentOnLegacy';
+import {
+  AdtAccessControlAbsentLegacy,
+  AdtAppendStructureAbsentLegacy,
+  AdtAuthorizationFieldAbsentLegacy,
+  AdtBehaviorDefinitionAbsentLegacy,
+  AdtBehaviorImplementationAbsentLegacy,
+  AdtDataElementAbsentLegacy,
+  AdtDdicTableTypeAbsentLegacy,
+  AdtDomainAbsentLegacy,
+  AdtEnhancementAbsentLegacy,
+  AdtFeatureToggleAbsentLegacy,
+  AdtMetadataExtensionAbsentLegacy,
+  AdtScalarFunctionAbsentLegacy,
+  AdtScalarFunctionImplementationAbsentLegacy,
+  AdtServiceBindingAbsentLegacy,
+  AdtServiceDefinitionAbsentLegacy,
+  AdtStructureAbsentLegacy,
+  AdtTableAbsentLegacy,
+  AdtTableSettingsAbsentLegacy,
+  AdtTextElementsAbsentLegacy,
+  AdtTransformationAbsentLegacy,
+  AdtTypeGroupAbsentLegacy,
+  ApplicationJobCatalogAbsentLegacy,
+  ApplicationJobTemplateAbsentLegacy,
+  ApplicationLogAbsentLegacy,
+  type LegacySettingsKind,
+} from './absentHandlers';
 
 export class AdtClientLegacy extends AdtClient<'basis740'> {
   constructor(
@@ -268,6 +319,7 @@ export class AdtClientLegacy extends AdtClient<'basis740'> {
       contentTypes: this.contentTypes,
       results,
       systemContext: this.systemContext,
+      lockRegistry: this.lockRegistry,
     });
   }
 
@@ -537,11 +589,11 @@ export class AdtClientLegacy extends AdtClient<'basis740'> {
    * be told about a refusal differently.
    */
   override getUtils(): AdtUtilsLegacy<ResultValuesOf<typeof utilDocuments>>;
-  override getUtils<R extends IUtilResults>(
+  override getUtils<R extends AdtUtilResults>(
     results: R,
   ): AdtUtilsLegacy<ResultValuesOf<R>>;
   override getUtils(
-    results: IUtilResults = utilDocuments,
+    results: AdtUtilResults = utilDocuments,
   ): AdtUtilsLegacy<UtilValues> {
     this.assertConnected();
     return new AdtUtilsLegacy<UtilValues>(this.connection, {
@@ -553,7 +605,7 @@ export class AdtClientLegacy extends AdtClient<'basis740'> {
   // --- Types absent from legacy /sap/bc/adt/discovery ---
   //
   // Handed out all the same: every member answers a refusal and sends no
-  // request (see absentOnLegacy).
+  // request (see the `*AbsentLegacy` classes in ./absentHandlers).
 
   override getDomain(
     this: this & AdtServedBy<'domain'>,
@@ -564,15 +616,15 @@ export class AdtClientLegacy extends AdtClient<'basis740'> {
   ): AdtDomain<ResultValuesOf<R>>;
   override getDomain(
     this: this & AdtServedBy<'domain'>,
-    _results?: IDomainResults,
+    results: IDomainResults = domainDocuments,
   ): AdtDomain<DomainValues> {
     this.assertConnected();
-    return absentOnLegacy<AdtDomain<DomainValues>>(
-      AdtDomain,
-      'Domain',
-      DOMAIN.collection,
-      'measured',
-    );
+    return new AdtDomainAbsentLegacy(this.connection, {
+      logger: this.logger,
+      systemContext: this.systemContext,
+      lockRegistry: this.lockRegistry,
+      results,
+    });
   }
 
   override getDataElement(
@@ -584,15 +636,15 @@ export class AdtClientLegacy extends AdtClient<'basis740'> {
   ): AdtDataElement<ResultValuesOf<R>>;
   override getDataElement(
     this: this & AdtServedBy<'dataElement'>,
-    _results?: IDataElementResults,
+    results: IDataElementResults = dataElementDocuments,
   ): AdtDataElement<DataElementValues> {
     this.assertConnected();
-    return absentOnLegacy<AdtDataElement<DataElementValues>>(
-      AdtDataElement,
-      'DataElement',
-      DATA_ELEMENT.collection,
-      'measured',
-    );
+    return new AdtDataElementAbsentLegacy(this.connection, {
+      logger: this.logger,
+      systemContext: this.systemContext,
+      lockRegistry: this.lockRegistry,
+      results,
+    });
   }
 
   override getStructure(
@@ -604,15 +656,15 @@ export class AdtClientLegacy extends AdtClient<'basis740'> {
   ): AdtStructure<ResultValuesOf<R>, 'basis740'>;
   override getStructure(
     this: this & AdtServedBy<'structure'>,
-    _results?: IStructureResults,
+    results: IStructureResults = structureDocuments,
   ): AdtStructure<StructureValues, 'basis740'> {
     this.assertConnected();
-    return absentOnLegacy<AdtStructure<StructureValues, 'basis740'>>(
-      AdtStructure,
-      'Structure',
-      STRUCTURE.collection,
-      'measured',
-    );
+    return new AdtStructureAbsentLegacy(this.connection, {
+      logger: this.logger,
+      systemContext: this.systemContext,
+      lockRegistry: this.lockRegistry,
+      results,
+    });
   }
 
   override getTable(
@@ -624,15 +676,56 @@ export class AdtClientLegacy extends AdtClient<'basis740'> {
   ): AdtTable<ResultValuesOf<R>, 'basis740'>;
   override getTable(
     this: this & AdtServedBy<'table'>,
-    _results?: ITableResults,
+    results: ITableResults = tableDocuments,
   ): AdtTable<TableValues, 'basis740'> {
     this.assertConnected();
-    return absentOnLegacy<AdtTable<TableValues, 'basis740'>>(
-      AdtTable,
-      'Table',
-      TABLE.collection,
-      'measured',
-    );
+    return new AdtTableAbsentLegacy(this.connection, {
+      logger: this.logger,
+      systemContext: this.systemContext,
+      lockRegistry: this.lockRegistry,
+      results,
+    });
+  }
+
+  override getTableSettings(
+    this: this & AdtServedBy<'tableSettings'>,
+  ): AdtTableSettings<
+    ResultValuesOf<typeof tableSettingsDocuments>,
+    LegacySettingsKind
+  >;
+  override getTableSettings<R extends ITableSettingsResults>(
+    this: this & AdtServedBy<'tableSettings'>,
+    results: R,
+  ): AdtTableSettings<ResultValuesOf<R>, LegacySettingsKind>;
+  override getTableSettings(
+    this: this & AdtServedBy<'tableSettings'>,
+    results: ITableSettingsResults = tableSettingsDocuments,
+  ): AdtTableSettings<TableSettingsValues, LegacySettingsKind> {
+    this.assertConnected();
+    return new AdtTableSettingsAbsentLegacy(this.connection, {
+      logger: this.logger,
+      lockRegistry: this.lockRegistry,
+      results,
+    });
+  }
+
+  override getTextElements(
+    this: this & AdtServedBy<'textElements'>,
+  ): AdtTextElements<ResultValuesOf<typeof textElementsDocuments>, 'basis740'>;
+  override getTextElements<R extends ITextElementsResults>(
+    this: this & AdtServedBy<'textElements'>,
+    results: R,
+  ): AdtTextElements<ResultValuesOf<R>, 'basis740'>;
+  override getTextElements(
+    this: this & AdtServedBy<'textElements'>,
+    results: ITextElementsResults = textElementsDocuments,
+  ): AdtTextElements<TextElementsValues, 'basis740'> {
+    this.assertConnected();
+    return new AdtTextElementsAbsentLegacy(this.connection, {
+      logger: this.logger,
+      lockRegistry: this.lockRegistry,
+      results,
+    });
   }
 
   override getTableType(
@@ -644,15 +737,15 @@ export class AdtClientLegacy extends AdtClient<'basis740'> {
   ): AdtDdicTableType<ResultValuesOf<R>>;
   override getTableType(
     this: this & AdtServedBy<'tableType'>,
-    _results?: ITableTypeResults,
+    results: ITableTypeResults = tableTypeDocuments,
   ): AdtDdicTableType<TableTypeValues> {
     this.assertConnected();
-    return absentOnLegacy<AdtDdicTableType<TableTypeValues>>(
-      AdtDdicTableType,
-      'TableType',
-      TABLE_TYPE.collection,
-      'not-advertised',
-    );
+    return new AdtDdicTableTypeAbsentLegacy(this.connection, {
+      logger: this.logger,
+      systemContext: this.systemContext,
+      lockRegistry: this.lockRegistry,
+      results,
+    });
   }
 
   override getAccessControl(
@@ -667,15 +760,15 @@ export class AdtClientLegacy extends AdtClient<'basis740'> {
   ): AdtAccessControl<ResultValuesOf<R>, 'basis740'>;
   override getAccessControl(
     this: this & AdtServedBy<'accessControl'>,
-    _results?: IAccessControlResults,
+    results: IAccessControlResults = accessControlDocuments,
   ): AdtAccessControl<AccessControlValues, 'basis740'> {
     this.assertConnected();
-    return absentOnLegacy<AdtAccessControl<AccessControlValues, 'basis740'>>(
-      AdtAccessControl,
-      'AccessControl',
-      ACCESS_CONTROL.collection,
-      'not-advertised',
-    );
+    return new AdtAccessControlAbsentLegacy(this.connection, {
+      logger: this.logger,
+      systemContext: this.systemContext,
+      lockRegistry: this.lockRegistry,
+      results,
+    });
   }
 
   override getServiceDefinition(
@@ -690,17 +783,15 @@ export class AdtClientLegacy extends AdtClient<'basis740'> {
   ): AdtServiceDefinition<ResultValuesOf<R>, 'basis740'>;
   override getServiceDefinition(
     this: this & AdtServedBy<'serviceDefinition'>,
-    _results?: IServiceDefinitionResults,
+    results: IServiceDefinitionResults = serviceDefinitionDocuments,
   ): AdtServiceDefinition<ServiceDefinitionValues, 'basis740'> {
     this.assertConnected();
-    return absentOnLegacy<
-      AdtServiceDefinition<ServiceDefinitionValues, 'basis740'>
-    >(
-      AdtServiceDefinition,
-      'ServiceDefinition',
-      SERVICE_DEFINITION.collection,
-      'not-advertised',
-    );
+    return new AdtServiceDefinitionAbsentLegacy(this.connection, {
+      logger: this.logger,
+      systemContext: this.systemContext,
+      lockRegistry: this.lockRegistry,
+      results,
+    });
   }
 
   override getServiceBinding(
@@ -712,15 +803,15 @@ export class AdtClientLegacy extends AdtClient<'basis740'> {
   ): AdtServiceBinding<ResultValuesOf<R>, 'basis740'>;
   override getServiceBinding(
     this: this & AdtServedBy<'serviceBinding'>,
-    _results?: IServiceResults,
+    results: IServiceResults = serviceDocuments,
   ): AdtServiceBinding<ServiceValues, 'basis740'> {
     this.assertConnected();
-    return absentOnLegacy<AdtServiceBinding<ServiceValues, 'basis740'>>(
-      AdtServiceBinding,
-      'ServiceBinding',
-      SERVICE_BINDING.collection,
-      'not-advertised',
-    );
+    return new AdtServiceBindingAbsentLegacy(this.connection, {
+      logger: this.logger,
+      systemContext: this.systemContext,
+      lockRegistry: this.lockRegistry,
+      results,
+    });
   }
 
   override getBehaviorDefinition(
@@ -735,17 +826,15 @@ export class AdtClientLegacy extends AdtClient<'basis740'> {
   ): AdtBehaviorDefinition<ResultValuesOf<R>, 'basis740'>;
   override getBehaviorDefinition(
     this: this & AdtServedBy<'behaviorDefinition'>,
-    _results?: IBehaviorDefinitionResults,
+    results: IBehaviorDefinitionResults = behaviorDefinitionDocuments,
   ): AdtBehaviorDefinition<BehaviorDefinitionValues, 'basis740'> {
     this.assertConnected();
-    return absentOnLegacy<
-      AdtBehaviorDefinition<BehaviorDefinitionValues, 'basis740'>
-    >(
-      AdtBehaviorDefinition,
-      'BehaviorDefinition',
-      BEHAVIOR_DEFINITION.collection,
-      'not-advertised',
-    );
+    return new AdtBehaviorDefinitionAbsentLegacy(this.connection, {
+      logger: this.logger,
+      systemContext: this.systemContext,
+      lockRegistry: this.lockRegistry,
+      results,
+    });
   }
 
   override getBehaviorImplementation(
@@ -757,15 +846,15 @@ export class AdtClientLegacy extends AdtClient<'basis740'> {
   ): AdtBehaviorImplementation<ResultValuesOf<R>>;
   override getBehaviorImplementation(
     this: this & AdtServedBy<'behaviorImplementation'>,
-    _results?: IClassResults,
+    results: IClassResults = classDocuments,
   ): AdtBehaviorImplementation<ClassValues> {
     this.assertConnected();
-    return absentOnLegacy<AdtBehaviorImplementation<ClassValues>>(
-      AdtBehaviorImplementation,
-      'BehaviorImplementation',
-      BEHAVIOR_DEFINITION.collection,
-      'not-advertised',
-    );
+    return new AdtBehaviorImplementationAbsentLegacy(this.connection, {
+      logger: this.logger,
+      lockRegistry: this.lockRegistry,
+      results,
+      systemContext: this.systemContext,
+    });
   }
 
   override getMetadataExtension(
@@ -780,17 +869,15 @@ export class AdtClientLegacy extends AdtClient<'basis740'> {
   ): AdtMetadataExtension<ResultValuesOf<R>, 'basis740'>;
   override getMetadataExtension(
     this: this & AdtServedBy<'metadataExtension'>,
-    _results?: IMetadataExtensionResults,
+    results: IMetadataExtensionResults = metadataExtensionDocuments,
   ): AdtMetadataExtension<MetadataExtensionValues, 'basis740'> {
     this.assertConnected();
-    return absentOnLegacy<
-      AdtMetadataExtension<MetadataExtensionValues, 'basis740'>
-    >(
-      AdtMetadataExtension,
-      'MetadataExtension',
-      METADATA_EXTENSION.collection,
-      'not-advertised',
-    );
+    return new AdtMetadataExtensionAbsentLegacy(this.connection, {
+      logger: this.logger,
+      systemContext: this.systemContext,
+      lockRegistry: this.lockRegistry,
+      results,
+    });
   }
 
   override getEnhancement(
@@ -802,15 +889,15 @@ export class AdtClientLegacy extends AdtClient<'basis740'> {
   ): AdtEnhancement<ResultValuesOf<R>, 'basis740'>;
   override getEnhancement(
     this: this & AdtServedBy<'enhancement'>,
-    _results?: IEnhancementResults,
+    results: IEnhancementResults = enhancementDocuments,
   ): AdtEnhancement<EnhancementValues, 'basis740'> {
     this.assertConnected();
-    return absentOnLegacy<AdtEnhancement<EnhancementValues, 'basis740'>>(
-      AdtEnhancement,
-      'Enhancement',
-      ENHANCEMENT.root,
-      'measured',
-    );
+    return new AdtEnhancementAbsentLegacy(this.connection, {
+      logger: this.logger,
+      systemContext: this.systemContext,
+      lockRegistry: this.lockRegistry,
+      results,
+    });
   }
 
   override getAuthorizationField(
@@ -822,15 +909,15 @@ export class AdtClientLegacy extends AdtClient<'basis740'> {
   ): AdtAuthorizationField<ResultValuesOf<R>>;
   override getAuthorizationField(
     this: this & AdtServedBy<'authorizationField'>,
-    _results?: IAuthorizationFieldResults,
+    results: IAuthorizationFieldResults = authorizationFieldDocuments,
   ): AdtAuthorizationField<AuthorizationFieldValues> {
     this.assertConnected();
-    return absentOnLegacy<AdtAuthorizationField<AuthorizationFieldValues>>(
-      AdtAuthorizationField,
-      'AuthorizationField',
-      AUTHORIZATION_FIELD.collection,
-      'not-advertised',
-    );
+    return new AdtAuthorizationFieldAbsentLegacy(this.connection, {
+      logger: this.logger,
+      systemContext: this.systemContext,
+      lockRegistry: this.lockRegistry,
+      results,
+    });
   }
 
   override getFeatureToggle(
@@ -842,15 +929,89 @@ export class AdtClientLegacy extends AdtClient<'basis740'> {
   ): AdtFeatureToggle<ResultValuesOf<R>>;
   override getFeatureToggle(
     this: this & AdtServedBy<'featureToggle'>,
-    _results?: IFeatureToggleResults,
+    results: IFeatureToggleResults = featureToggleDocuments,
   ): AdtFeatureToggle<FeatureToggleValues> {
     this.assertConnected();
-    return absentOnLegacy<AdtFeatureToggle<FeatureToggleValues>>(
-      AdtFeatureToggle,
-      'FeatureToggle',
-      FEATURE_TOGGLE.collection,
-      'not-advertised',
-    );
+    return new AdtFeatureToggleAbsentLegacy(this.connection, {
+      logger: this.logger,
+      systemContext: this.systemContext,
+      lockRegistry: this.lockRegistry,
+      results,
+    });
+  }
+
+  override getTypeGroup(
+    this: this & AdtServedBy<'typeGroup'>,
+  ): AdtTypeGroup<ResultValuesOf<typeof typeGroupDocuments>, 'basis740'>;
+  override getTypeGroup<R extends ITypeGroupResults>(
+    this: this & AdtServedBy<'typeGroup'>,
+    results: R,
+  ): AdtTypeGroup<ResultValuesOf<R>, 'basis740'>;
+  override getTypeGroup(
+    this: this & AdtServedBy<'typeGroup'>,
+    results: ITypeGroupResults = typeGroupDocuments,
+  ): AdtTypeGroup<TypeGroupValues, 'basis740'> {
+    this.assertConnected();
+    return new AdtTypeGroupAbsentLegacy(this.connection, {
+      logger: this.logger,
+      systemContext: this.systemContext,
+      lockRegistry: this.lockRegistry,
+      results,
+    });
+  }
+
+  override getApplicationLog(
+    this: this & AdtServedBy<'applicationLog'>,
+  ): ApplicationLog<ResultValuesOf<typeof applicationLogDocuments>>;
+  override getApplicationLog<R extends IApplicationLogResults>(
+    this: this & AdtServedBy<'applicationLog'>,
+    results: R,
+  ): ApplicationLog<ResultValuesOf<R>>;
+  override getApplicationLog(
+    this: this & AdtServedBy<'applicationLog'>,
+    results: IApplicationLogResults = applicationLogDocuments,
+  ): ApplicationLog<ApplicationLogValues> {
+    this.assertConnected();
+    return new ApplicationLogAbsentLegacy(this.connection, {
+      logger: this.logger,
+      results,
+    });
+  }
+
+  override getApplicationJobCatalog(
+    this: this & AdtServedBy<'applicationJobCatalog'>,
+  ): ApplicationJobCatalog<ResultValuesOf<typeof applicationJobDocuments>>;
+  override getApplicationJobCatalog<R extends IApplicationJobResults>(
+    this: this & AdtServedBy<'applicationJobCatalog'>,
+    results: R,
+  ): ApplicationJobCatalog<ResultValuesOf<R>>;
+  override getApplicationJobCatalog(
+    this: this & AdtServedBy<'applicationJobCatalog'>,
+    results: IApplicationJobResults = applicationJobDocuments,
+  ): ApplicationJobCatalog<ApplicationJobValues> {
+    this.assertConnected();
+    return new ApplicationJobCatalogAbsentLegacy(this.connection, {
+      logger: this.logger,
+      results,
+    });
+  }
+
+  override getApplicationJobTemplate(
+    this: this & AdtServedBy<'applicationJobTemplate'>,
+  ): ApplicationJobTemplate<ResultValuesOf<typeof applicationJobDocuments>>;
+  override getApplicationJobTemplate<R extends IApplicationJobResults>(
+    this: this & AdtServedBy<'applicationJobTemplate'>,
+    results: R,
+  ): ApplicationJobTemplate<ResultValuesOf<R>>;
+  override getApplicationJobTemplate(
+    this: this & AdtServedBy<'applicationJobTemplate'>,
+    results: IApplicationJobResults = applicationJobDocuments,
+  ): ApplicationJobTemplate<ApplicationJobValues> {
+    this.assertConnected();
+    return new ApplicationJobTemplateAbsentLegacy(this.connection, {
+      logger: this.logger,
+      results,
+    });
   }
 
   override getTransformation(
@@ -865,15 +1026,15 @@ export class AdtClientLegacy extends AdtClient<'basis740'> {
   ): AdtTransformation<ResultValuesOf<R>, 'basis740'>;
   override getTransformation(
     this: this & AdtServedBy<'transformation'>,
-    _results?: ITransformationResults,
+    results: ITransformationResults = transformationDocuments,
   ): AdtTransformation<TransformationValues, 'basis740'> {
     this.assertConnected();
-    return absentOnLegacy<AdtTransformation<TransformationValues, 'basis740'>>(
-      AdtTransformation,
-      'Transformation',
-      TRANSFORMATION.collection,
-      'measured',
-    );
+    return new AdtTransformationAbsentLegacy(this.connection, {
+      logger: this.logger,
+      systemContext: this.systemContext,
+      lockRegistry: this.lockRegistry,
+      results,
+    });
   }
 
   override getScalarFunction(
@@ -888,15 +1049,15 @@ export class AdtClientLegacy extends AdtClient<'basis740'> {
   ): AdtScalarFunction<ResultValuesOf<R>, 'basis740'>;
   override getScalarFunction(
     this: this & AdtServedBy<'scalarFunction'>,
-    _results?: IScalarFunctionResults,
+    results: IScalarFunctionResults = scalarFunctionDocuments,
   ): AdtScalarFunction<ScalarFunctionValues, 'basis740'> {
     this.assertConnected();
-    return absentOnLegacy<AdtScalarFunction<ScalarFunctionValues, 'basis740'>>(
-      AdtScalarFunction,
-      'ScalarFunction',
-      SCALAR_FUNCTION.collection,
-      'measured',
-    );
+    return new AdtScalarFunctionAbsentLegacy(this.connection, {
+      logger: this.logger,
+      systemContext: this.systemContext,
+      lockRegistry: this.lockRegistry,
+      results,
+    });
   }
 
   override getScalarFunctionImplementation(
@@ -912,17 +1073,15 @@ export class AdtClientLegacy extends AdtClient<'basis740'> {
   ): AdtScalarFunctionImplementation<ResultValuesOf<R>>;
   override getScalarFunctionImplementation(
     this: this & AdtServedBy<'scalarFunctionImplementation'>,
-    _results?: IScalarFunctionImplementationResults,
+    results: IScalarFunctionImplementationResults = scalarFunctionImplementationDocuments,
   ): AdtScalarFunctionImplementation<ScalarFunctionImplementationValues> {
     this.assertConnected();
-    return absentOnLegacy<
-      AdtScalarFunctionImplementation<ScalarFunctionImplementationValues>
-    >(
-      AdtScalarFunctionImplementation,
-      'ScalarFunctionImplementation',
-      SCALAR_FUNCTION_IMPLEMENTATION.collection,
-      'not-advertised',
-    );
+    return new AdtScalarFunctionImplementationAbsentLegacy(this.connection, {
+      logger: this.logger,
+      systemContext: this.systemContext,
+      lockRegistry: this.lockRegistry,
+      results,
+    });
   }
 
   override getAppendStructure(
@@ -934,14 +1093,14 @@ export class AdtClientLegacy extends AdtClient<'basis740'> {
   ): AdtAppendStructure<ResultValuesOf<R>>;
   override getAppendStructure(
     this: this & AdtServedBy<'appendStructure'>,
-    _results?: IAppendStructureResults,
+    results: IAppendStructureResults = appendStructureDocuments,
   ): AdtAppendStructure<AppendStructureValues> {
     this.assertConnected();
-    return absentOnLegacy<AdtAppendStructure<AppendStructureValues>>(
-      AdtAppendStructure,
-      'AppendStructure',
-      STRUCTURE.collection,
-      'measured',
-    );
+    return new AdtAppendStructureAbsentLegacy(this.connection, {
+      logger: this.logger,
+      systemContext: this.systemContext,
+      lockRegistry: this.lockRegistry,
+      results,
+    });
   }
 }

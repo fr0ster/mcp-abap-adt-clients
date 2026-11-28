@@ -13,6 +13,7 @@ import { AdtObjectErrorCodes } from '@mcp-abap-adt/interfaces-adt';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import type { ILogger } from '@mcp-abap-adt/interfaces-utils';
 import { AdtClientLegacy } from '../../../clients/AdtClientLegacy';
+import { PRIVATE_HELPERS } from '../../helpers/absentHandlers';
 
 const logger = {
   log: jest.fn(),
@@ -48,6 +49,9 @@ const absent = [
   'getScalarFunction',
   'getScalarFunctionImplementation',
   'getAppendStructure',
+  'getTableSettings',
+  'getTextElements',
+  'getTypeGroup',
 ] as const;
 
 /** The endpoint each type's refusal names (its collection). */
@@ -56,6 +60,9 @@ const endpointOf: Record<string, string> = {
   getScalarFunction: '/sap/bc/adt/ddic/dsfd/sources',
   getScalarFunctionImplementation: '/sap/bc/adt/ddic/dsfi',
   getAppendStructure: '/sap/bc/adt/ddic/structures',
+  getTableSettings: '/sap/bc/adt/ddic/db/settings',
+  getTextElements: '/sap/bc/adt/textelements/programs',
+  getTypeGroup: '/sap/bc/adt/ddic/typegroups',
 };
 
 /**
@@ -128,7 +135,8 @@ describe('AdtClientLegacy: object types absent on legacy', () => {
     '%s answers a refusal from every member, without a request',
     async (getter) => {
       const handler = handlerOf(legacy, getter);
-      const members = membersOf(handler);
+      // The public operations: the private helpers stay the modern ones (C5).
+      const members = membersOf(handler).filter((m) => !PRIVATE_HELPERS.has(m));
       expect(members.length).toBeGreaterThan(0);
 
       for (const member of members) {

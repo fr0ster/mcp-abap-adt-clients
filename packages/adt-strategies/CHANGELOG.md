@@ -14,6 +14,689 @@ Tags follow the same rule: these releases are tagged
 The tags made before the packages moved under `packages/` are
 `adt-strategies@<version>`.
 
+## [Unreleased]
+
+For adt-clients 49.0.0 (C7: one member, one endpoint, one request), whose
+activation members no longer read the inactive list (to be released as
+0.30.0).
+
+The readings of the support reads (fr0ster/mcp-abap-adt#404).
+
+### Added
+
+- **`docuPage`** (`readDocuPage`, `IDocuPage`, `DocuLink`, `IDocuTopicLink`,
+  `IDocuOtherLink`): a keyword documentation page's title, text, every `a`
+  element with an `href` (topic links with `object`, `version`, `language`)
+  and its version choices. A tokenizer of plain code, no regex and no DOM; an
+  input with no `html` element reads as `undefined`. Held to the recorded
+  pages' links element by element.
+- **`jsonDocument`** and **`bluesMetadata`** (`IBluesMetadata`, `IBluesLink`):
+  a definition's JSON source and its `blue:blueSource` object document, every
+  field optional, `undefined` for a body that is not one.
+- **`utilDiscoveryTemplates`**: each discovery collection with the parameter
+  names its templates declare.
+- **`readNavigationTarget` / `navigationTarget`** — the include a navigation answer leads to and
+  its `start`; a refusal or a reference without a readable start reads as `undefined`
+  (fr0ster/mcp-abap-adt#401).
+- **`readUnstatedActivation(answer)`** and its type `AdtUnstatedActivation`:
+  whether a 2xx `chkl:messages` leaves the activation's outcome to the inactive
+  list — `silent` (`activationExecuted="false"`, no message) or `unstated` (no
+  `activationExecuted`, `W`/`I`/`S` messages alone) — `undefined` otherwise. It
+  is the one predicate `readActivationRefusal` decides by (no second copy), so
+  it answers a kind exactly when that reading, without a list, answers "could
+  not be decided". It answers what adt-clients 48.0.0's private reading
+  answered on every recorded activation answer.
+
+### Fixed
+
+- **The settings reading takes a count only as a safe integer**:
+  `tableSettings` / `cloudTableSettings` throw for an `areaKeyFields` past
+  `Number.MAX_SAFE_INTEGER` (`not a count`), which would read as another
+  number and be written back. adt-clients' own reading for `patchMetadata`
+  refused it; since that reading is gone, the strategy is the read.
+
+### Docs
+
+- `analyseActivation`, `readActivationRefusal` and the README say the caller
+  hands the inactive list, not the member.
+
+## [0.29.0] - 2026-11-27
+
+The source rules of fr0ster/mcp-abap-adt-clients#304: this package's `src`
+holds no cast but `as const`, no `any`, no value narrowed by hand after it
+was widened to `unknown`, no regular expression and no type predicate over a
+typed value — a guard test (`sourceRules.test.ts`, over
+`tools/sourceRules.js`) refuses each. Breaking for one reason: the trace
+readings.
+
+### Changed (breaking)
+
+- **A trace reading throws on a missing required field.**
+  `profilerTraceEntries`, `profilerHitList`, `profilerStatements`,
+  `profilerDbAccesses`, `traceSchedulingTypes` and `traceSchedulingRequests`
+  throw `traces: <field> is missing` for an answer that lacks a field their
+  result type requires; before, the field read as `undefined` under a type
+  that said `string` or `number`. The on-premise trace feed the reading was
+  transcribed from carries every such field; the other documents and the
+  cloud's answers are not recorded, so that SAP always sends them is not
+  measured. See the README's "Migrating to 0.29.0".
+- **`ITraceProgramRef.name` and `uri` are optional.** The #333 live run's
+  onprem hit list carried references with neither (the "Runtime analysis"
+  root, an object's creation, a call from the kernel); they read as absent.
+  The recorded views are a fixture (`src/__tests__/fixtures/traces/`), and
+  each field kept required is on every one of their rows.
+
+### Changed
+
+- **Every regular expression is a scanner** (`src/scan.ts`): the `/runs/`
+  ids, the `aunit:run` uri and its fallback, the `T100KEY-V` keys, the
+  message class long-text link (with the regex's own `/i` folding) and
+  `&amp;`, trailing slashes, the trace id, the sub-millisecond digits and the
+  leap second. Each answers what its regex answered, held to it by a
+  differential test over SAP's recorded texts, edge cases, every short string
+  over the pattern's characters and seeded random ones.
+- **Parsed documents are read through the parsed readers** (`field`, `at`,
+  `isElement`) instead of being cast to records; a parser's `any` result is
+  bound to `unknown` at once. A parsed item that is no element (text where
+  an element was expected) reads as nothing, as it did.
+- **A type code is looked up in a typed map** (`answeredObject`), built from
+  the tables' own keys; every text reads as before.
+- **`@mcp-abap-adt/interfaces-adt` is `^33.0.0`** (was `^31.0.0`): 32.0.0 is
+  #304's contract, 33.0.0 requires a create's fields in its configs. This
+  package's declarations (`dist/index.d.ts`) are unchanged by either.
+
+## [0.28.3] - 2026-11-25
+
+An on-premise gateway error's own document was refused: `feedGatewayErrorDetail`
+threw "the answer names no gateway error" for every error the on-premise
+viewer rendered (mcp-abap-adt's live test of the gateway error detail failed
+on premise only). Recorded on premise, 2026-11-25, read-only, scrubbed:
+`onprem-gatewayerror-detail.body.txt`.
+
+### Fixed
+
+- **The `Header Information` section is read under both headings SAP
+  writes**: `<h4 id="HEADER_INFO">` on the cloud, `<h4 id="HEADER">` on
+  premise (measured on both). Only the cloud's was read, so an on-premise
+  document carried no header field and was refused; the on-premise feed's
+  summaries, also headed `HEADER`, lost their header cells to
+  `feedGatewayErrors` the same way.
+- **The service section's on-premise labels are read**: `Group ID` and
+  `Destination` beside the cloud's `Service Group` and `RFC Destination`
+  (measured), into `serviceInfo.groupId` and `serviceInfo.destination`.
+
+## [0.28.2] - 2026-11-23
+
+A transport entry SAP lists without a name was dropped from the readings,
+found by the server team's review (mcp-abap-adt #378): the entry vanished
+from a task's answer, and its count went down. Released with
+`@mcp-abap-adt/adt-clients` 47.0.2, a documentation patch (its shipped
+ERRATA and API reference describe these entries); none of its default sets
+uses either reading, so its behaviour does not change.
+
+**Which test documents are recorded, which written.** Recorded: the
+server's cloud task document `EMPTY_TASK`. Reduced from a recording:
+`TASK_WITH_OBJECTS`, the server's reconstruction of the measured on-premise
+task document. Written: the server's `REQUEST`. Built in the tests from
+those: each with one entry's `tm:name` (or `tm:type`) removed, `EMPTY_TASK`
+with a nameless entry added, and an entry with no attribute at all.
+
+### Fixed
+
+- **No entry SAP lists is dropped silently any more.** A `tm:abap_object`
+  without `tm:name` or `tm:type` was skipped by every transport entry
+  reading; one without `tm:position` was already kept. It is now answered
+  in `incompleteEntries` (`ITransportIncompleteEntry`: every field of an
+  entry, each present only when the entry carries it, the task's number
+  included), in document order, present only when the document holds one.
+  **Both complete readings below answer the same field values for a task's
+  entries** (which entries each reads is its own: `transportObjectEntryList`
+  reads every entry of the document, `transportItem` the asked item's):
+  every field
+  and the task's number decoded and trimmed, literal and entity-encoded
+  padding alike (`&#32;ZCL_ONE&#x20;` is `ZCL_ONE`), a blank one absent; a
+  name or a type is missing when it is absent, empty, or blank once
+  decoded and trimmed (`&#32;&#x20;`):
+  - **`transportObjectEntryList`, new: the complete entry reading.** It
+    answers `ITransportObjectEntryList`, `{ entries, incompleteEntries? }`
+    — `entries` the entries `transportItem` answers for a task's document,
+    with the same values. A plain object, so a copy or JSON of it keeps
+    both lists.
+  - **`transportObjectEntries` / `parseObjectEntries` are unchanged and
+    leave out an entry without a name or a type**, as they always did: the
+    answer is still the plain `ITransportObjectEntry[]` and keeps its 0.28.1
+    output exactly: values as decoded, untrimmed, and an entry whose name or
+    type is blank only after decoding still in it. A caller who must see
+    every entry SAP lists, trimmed, moves to `transportObjectEntryList`.
+  - **`transportItem` / `readTransportItem`: `ITransportTaskItem` (a task's
+    document) gains `incompleteEntries`.**
+
+  `ITransportObjectEntry` is unchanged: `name` and `type` stay required,
+  and `transportItem`'s `objects` hold the same entries with the same
+  values as in 0.28.1.
+
+  **The count includes them.** A task holds `objects.length +
+  (incompleteEntries?.length ?? 0)` entries (`entries.length + …` in the
+  list reading) — the number its request's document gives as the task's
+  `objectCount`, which has counted every `tm:abap_object`, complete or not,
+  since 0.28.0 (now stated on the field and pinned).
+
+  The new names, exported from the package root: `transportObjectEntryList`,
+  `ITransportObjectEntryList`, `ITransportIncompleteEntry` (the pure
+  function underneath, like `parseObjectEntries`, is not). Nothing existing
+  changes type; the one consumer an added key reaches is an exhaustive
+  mapping over the interface's keys (`Record<keyof ITransportTaskItem, …>`),
+  which now needs `incompleteEntries`.
+
+## [0.28.1] - 2026-11-23
+
+Two readings the server team still worked around after 0.28.0 (mcp-abap-adt
+`GetTransport` and its package walks), fixed on the documents they were found
+with. Released with `@mcp-abap-adt/adt-clients` 47.0.1, a documentation
+patch (its shipped ERRATA describes these readings); none of its default sets
+uses either reading (every slot is `rawDocument`), so its behaviour does not
+change.
+
+**Which test documents are recorded, which written.** Recorded: the
+adt-clients corpus case `read-object-tree-structure` (its step 02, and
+variants of it with one element left out or an empty row added, each test
+says which), and the server's cloud task document `EMPTY_TASK`. Reduced
+from a recording: `TASK_WITH_OBJECTS`, the server's reconstruction of the
+measured on-premise response (its shape, two entries in place of 1647), not
+a recording itself. Built in the tests from those two: the variants without
+the marker, with another number, with padded numbers, and with a duplicate
+under another prefix. Written: the server's two package-walk levels
+(`NODE_NOT_LOADED`, `NODE_NAME_ONLY`, `serverDocuments.ts`, shaped after
+the measured on-premise answer).
+
+### Fixed
+
+- **`readTransportItem` / `transportItem(number)` picks the item by the
+  number asked.** The root's `tm:task` or `tm:request` whose own number is
+  the one asked is the item; exactly one may name it, and `tm:object_type`
+  must confirm what the number found (`T` a task, `R` a request). Without the
+  marker the number decides, and a root that holds a `tm:task` of its own is
+  a task's document, whose `tm:request` is only the parent's header. SAP
+  marks every task document
+  (`CL_CTS_ADT_TM_RES_REQUEST_CONT->prepare_tm_root_for_task`, on premise and
+  on the cloud), so the markerless case is defensive. Refused now, in the
+  fixed words of `TRANSPORT_ITEM_REFUSAL`:
+  - a task's document without the marker, asked for by its parent's number —
+    until now read as the parent request, from the parent's header alone;
+  - a document in which a `tm:task` and a `tm:request` both name the number;
+  - a document whose marker contradicts the element found (a task element
+    under `R`, a request element under `T`).
+  - a document with two root `task` elements, or two root `request`
+    elements, naming the number — counted by the tm namespace URI and local
+    name, whatever the prefix (`<tm:task>` beside a bare `<task>` in the tm
+    default namespace, or beside `<t2:task>` with `t2` bound to tm);
+  - a number asked for, or written in `tm:number`, that is blank after
+    trimming — `tm:number`, `tm:object_type` and the number asked are trimmed
+    after decoding, so padding written `&#32;` reads as literal padding does.
+
+  A caller who relied on reading such a document as the parent now gets the
+  refusal. Every field of the item — its header, its parent's header, a
+  request's tasks and their counts, a task's entries — is read by the tm
+  namespace URI and local name, so an item written under another prefix
+  bound to tm reads in full; a `tm:`-qualified attribute wins over a bare one
+  of the same name. Every value the reading returns — the item's header, the
+  parent's, the task summaries, each entry's `task` and fields — is trimmed
+  after decoding, so a number padded with `&#32;` gives the same item as one
+  padded literally (the parser already trimmed literal padding). Every
+  document SAP answers reads as before.
+- **`utilNodeContents` drops no node SAP lists.** An object node without
+  `OBJECT_NAME`, `TECH_NAME` or `OBJECT_URI` was dropped; it is now answered
+  in `incompleteObjects` (`IRepositoryIncompleteNode`: every field the node
+  carries, the ones it lacks absent), present only when the level lists one.
+  `objects` and `IRepositoryObjectNode` are unchanged: the same nodes, the
+  same required fields, the same values. An empty row
+  (`<SEU_ADT_REPOSITORY_OBJ_NODE/>`), which `readNodeStructure` dropped, is
+  now a node with no fields (in `readNodeStructure`'s `nodes` too), answered
+  in `notLoaded`, since it has no `OBJECT_TYPE`.
+- **A node SAP could not load is answered as such.** SAP answers a tree line
+  it cannot resolve with an entry of no `OBJECT_TYPE`, its message `SEU_ADT
+  101` "Error loading node:" in `OBJECT_NAME` and an explanation in
+  `TECH_NAME` (`CL_SEU_ADT_RES_REPO_STRUCTURE->create_tree_content`; measured
+  on premise, 2026-11-22, for a package's `VIEW/DV` node). The level answers
+  each such entry in `notLoaded` (`IRepositoryNotLoadedNode`,
+  `{ notLoaded: true }`), with none of SAP's text; `notLoaded` is present only
+  when the level lists one. The entry carries no type (that is how it is
+  known); the node's type is the child node the level was asked for by. Until
+  now the entry was dropped, and the level said nothing.
+
+### Added
+
+- `IRepositoryIncompleteNode` and `IRepositoryNotLoadedNode`, and
+  `IRepositoryNodeContents.incompleteObjects` and `.notLoaded`, each present
+  only when the level lists such a node. Nothing existing changes type; the
+  one consumer an added key reaches is an exhaustive mapping over the
+  interface's keys (`Record<keyof IRepositoryNodeContents, …>`), which now
+  needs the two new keys.
+
+## [0.28.0] - 2026-11-22
+
+Released with `@mcp-abap-adt/adt-clients` 47.0.0, on
+`@mcp-abap-adt/interfaces-adt` `^31.0.0` (was `^30.2.0`; no type this package
+uses changed — the range follows adt-clients', so the tree holds one version).
+The readings the server
+team found reading something other than what the document holds, fixed on
+the documents they were found with, and one new reading.
+
+**Which test documents are recorded, which written.** Recorded: the
+adt-clients corpus cases each test names (where-used, the 7.40 and S/4HANA
+2025 inactive lists, the node structure, the transport lists), the 7.40
+empty transport list (a probe over RFC), the server's task documents
+(`EMPTY_TASK` recorded on the cloud; `TASK_WITH_OBJECTS` cut from an
+on-premise recording) and the feed list cut, and the gateway-error and
+system-message feeds and an error's document (`fixtures/feeds/`, the cloud
+and on premise, 2026-11-22). Written: the server's `REQUEST` (shaped after a
+measured request), the created-task documents — `TASK_CREATED`, the
+nested-parent `TASK_UNDER_PARENT`, `TRANSPORT_CREATED` —, the numeric
+character reference in a search hit (`SEARCH_ENTITY`), the named items with
+an omitted description (`NAMED_ITEMS`), and every variant a test builds from
+a recording (each says so); `src/__tests__/serverDocuments.ts` names each
+server document's source. Every recorded document is scrubbed: users, hosts,
+clients (the task documents' `tm:source_client` is `CLIENT1`), application
+servers and other users' object names replaced.
+
+### Added
+
+- **`transportItem(number)` / `readTransportItem(document, number)`** — the
+  document `GET /cts/transportrequests/{n}` answers, read as `ITransportItem`:
+  `{ kind: 'request', header, tasks }` (each task's `header` and
+  `objectCount`) or `{ kind: 'task', header, parent, objects }` (the parent's
+  header from `tm:request`, the task's entries as `ITransportObjectEntry`).
+  SAP answers a task's number with the task's own document
+  (`CL_CTS_ADT_TM_RES_REQUEST_CONT->fetch_request_data` →
+  `prepare_tm_root_for_task`, on premise and on the cloud). `kind` is read
+  from `tm:root/@tm:object_type` (`R`, `T`), or — without it — from a
+  `tm:task` naming the number. A header (`ITransportItemHeader`) is
+  `number`, `parent`, `description`, `type`, `status`, `statusText`,
+  `owner`, `target`, `client`, `ctsProject`, `lastChanged`, each attribute as
+  written. A document whose selected element is missing, names no number or
+  another one, or that is no `tm:root` document is refused in fixed words.
+  The strategy is made per number, since the document does not say what was
+  asked.
+- `ITransportObjectEntry.task` (the entry's `tm:task/@tm:number`) and `.info`
+  (`tm:obj_info`); `IWhereUsedReference.kind` (`'package' | 'object'`,
+  `WhereUsedReferenceKind`) and `.description`; `IRepositoryObjectNode.description`.
+
+### Fixed — what an existing caller now sees differently
+
+- **`transportObjectEntries`** answers entries per task, each once, each with
+  its task number. It read every `tm:abap_object` wherever it sat, so a
+  request's entries came twice (its tasks' and `tm:all_objects`') and none
+  named its task. A task document yields that task's entries.
+- **`utilWhereUsedReferences`** keeps every reference the document holds,
+  package nodes (`DEVC/K`) included, with `kind`: the recorded
+  `read-where-used-list-structure` answer reads 4 references, not 1. A caller
+  that wants the places of use alone filters `kind === 'object'`.
+- **`utilInactiveObjects`** reads the SAP_BASIS 7.40 form
+  (`adtcore:objectReferences`, which answered no objects) and every
+  `ioc:object` / `ioc:ref` of an entry, and **throws** for any other answer —
+  an empty body, an exception, a logon page, text that is not XML — instead
+  of answering no objects: an activation is confirmed off this list.
+- **`transportCreated`** (`parseCreatedTransport`) answers the root's own
+  number as the created item and a `tm:request` beside it as `parent`; it
+  preferred the nested `tm:request`, so a created task under a named parent
+  read as the parent (`SIDK907073` under `SIDK907071` read `SIDK907071`). A
+  document naming no number now throws instead of answering
+  `transportNumber: ''`. Its values are no longer coerced: a numeric
+  attribute (a description `007`) keeps its text.
+- **`utilSearchHits`** / `readSearchHits` decode character references:
+  `&#x26;` reads `&` (it read `&#x26;`), as do decimal references and the
+  five predefined entities — in one pass, so `&amp;#x26;` is `&#x26;`. A
+  reference XML does not define (`&nbsp;`) stays as written.
+- **`utilNamedItems`** / `readNamedItems` coerce nothing (`007` stayed `7`)
+  and leave an absent description absent (`description` is optional now; it
+  was `''`) — adt-clients' own `INamedItem` follows in 47.0.0.
+- **`transportTree`** (`parseTransportTree`) refuses in fixed words —
+  `parseTransportTree: the answer is no transport list` — with nothing of the
+  body (it quoted up to 200 characters and the root it found), and refuses a
+  root that carries nothing (`<tm:root/>`, a bare root with only its
+  namespace), which it read as an empty list. A list that names its search
+  (`adtcore:name` on the root, the recorded empty list) reads as before.
+  `tm:long_desc` text is no longer coerced.
+- **`utilNodeContents`** keeps each object's `DESCRIPTION`.
+- **One reader of the inactive list for both readings** (`utilInactiveObjects`
+  and the activation verdict): names by namespace URI, not prefix, the same
+  reference decoding, and **fail closed** — an entry, object or reference of
+  another name, a reference without `adtcore:name` or without both
+  `adtcore:uri` and `adtcore:parentUri` (what an activation is matched by),
+  or text where the list
+  has elements refuses the whole list (`utilInactiveObjects` throws,
+  `stillInactiveAmong` answers `null`, which the verdict reads as not
+  decided), never an empty one.
+- **`stillInactiveAmong`** (the activation verdict's reading of the inactive
+  list) reads every `ioc:ref` of every `ioc:object` of an entry, as
+  `utilInactiveObjects` does; it read one, and none when either repeated —
+  an object listed that way was not found still inactive.
+- **The feed readings** (`feedEntries`, `feedDescriptors`, `feedVariants`,
+  `feedSystemMessages`, `feedGatewayErrors`, `feedGatewayErrorDetail`) coerce
+  nothing: element text that looked numeric read as the number's text
+  (`0042` read `42`, in a title, content, id, client or source line) and now
+  reads as written. References decode (an `href` holding `&amp;` read
+  `&amp;`, it reads `&`). The fields typed as numbers — a call-stack entry's
+  `number` and `line`, a source line's `number`, `errorLine` — are converted
+  from their text, as before. An entry with several `link`, `author` or
+  `category` elements (Atom allows them) read `''` / `undefined`; it now
+  reads the entry's own link (`rel` absent or `alternate`, else the first),
+  and the first author and category.
+- **`feedGatewayErrors`** and **`feedGatewayErrorDetail`** read what SAP
+  answers. Grounded in SAP's code, read on premise and on the cloud
+  (`/IWBEP/CL_ERROR_LOG_FEED_PROV->build_feed`,
+  `/IWBEP/CL_ERROR_LOG_FORMATTER->build_html` / `build_for_header`,
+  `/IWBEP/CL_ERROR_LOG_VIEWER->get`), and measured on the cloud (2026-11-22,
+  115 entries): an entry holds `atom:id`, `title`, `updated`, `author/name`
+  and an HTML `summary`; every other field is a cell of the summary's
+  `Header Information` table; the error's own document is HTML on both
+  systems, not the XML `errorEntry` the detail reading parsed. Pinned on the
+  scrubbed recordings (`fixtures/feeds/`) and on variants written from the
+  code. What a caller sees:
+  - `type`, `package`, `applicationComponent`, `client`, `requestKind` read
+    `''`; they carry the cells now.
+  - `transactionId` was the `atom:id`; it is the `Transaction ID` cell, without
+    the `(Replay in GW Client)` link or `(Not replayable in GW Client)` note
+    SAP may append. The `atom:id` is the new `id`.
+  - `shortText` kept the title's `Frontend Error: ` prefix; it is the
+    `Short Text` cell (the title's remainder when there is none), and the
+    prefix is the new `kind`.
+  - `username` was `name (id)`; it is the name, the id the new `userId`.
+  - New: `opid` (the id's second segment; the id is `Kind/opid` on premise,
+    `Kind/opid/timestamp` on the cloud, the kind's spaces removed) and
+    `detailUri`, built from the entry's own id: the viewer looks an error up
+    by its OPID, not its transaction id, and reads the Backend log for
+    `BackendError` on premise and `Backend Error` on the cloud.
+  - Every field of `IGatewayErrorEntry` is optional now and absent when the
+    entry does not carry it, never `''` (a Backend entry measured with no
+    short text). A caller that read them as `string` checks for absence.
+  - `feedGatewayErrorDetail` read every field empty; it reads the header, the
+    service information (its fields optional now), the error context
+    (`errorInfo`, `resolution`, each exception with `text`, `raiseLocation`,
+    `attributes` — `text` optional now — and, new, the whole `tree`), the
+    source extract (the highlighted line numbered after the one before it,
+    or before the one after it when it comes first; `errorLine` optional
+    now) and the call stack, numbers converted from their text. Its
+    `dateTime` is the `Date/Time` cell as written. It **refuses** an answer
+    that names no error — the empty skeleton SAP renders for an unknown id
+    (no 404 path), an empty body.
+  - The on-premise feed answered no entry, so its entry shape is from the
+    code alone.
+- **`feedSystemMessages`** reads what SAP writes
+  (`CL_STSK_ADT_RES_SYSTEM_MESSAGE->get_feed`, `lcl_atom_service->
+  map_feed_entry`, the same on both systems): a plain Atom entry with an HTML
+  summary — no `sm:` element. `ISystemMessageEntry` is now `id`, `messageId`,
+  `title`, `text` (every line as SAP writes it, blank lines and leading
+  spaces kept, the `</BR>` breaks as `\n` — built from SAP's code,
+  `map_feed_entry` / `convert_textlines_to_html`, not measured; it read
+  `content`, which SAP never writes),
+  `createdOn`, `updated`, `createdBy` and `author`, each optional;
+  **`severity`, `validFrom` and `validTo` are removed** — SAP writes none of
+  them (the expiry only filters the rows). Not measured: both systems held no
+  message; the test entry is built from the code.
+- `parseSearchConfigurations`' parser no longer coerces (no field it reads
+  was affected).
+- **A CDATA section is kept as written** (`XML_TEXT_OPTIONS` parses it apart
+  with the parser's own `cdataPropName`; references decode in text and
+  attribute values only).
+- **Reference decoding is one linear pass** (the XML and the HTML decoder
+  alike): a text of many `&` and one late `;` was read once per `&`.
+- **A parser's own error never reaches a reading's caller**: every parse is
+  caught, and the reading answers its empty shape or its fixed-word refusal
+  (an entity name the parser refuses in a DTD, nesting past its limit).
+- **`featureToggleRuntimeState` / `featureToggleCheckState`** refuse a body
+  that is no JSON in fixed words (`featureToggle: the answer is no JSON
+  document`); `JSON.parse`'s message quoted the body.
+- Every parser in the package now shares one set of options
+  (`XML_TEXT_OPTIONS`, internal) or turns both coercions off, pinned by a
+  source check: no tag or attribute value is coerced, and in the readings
+  named above references decode as an XML parser decodes them.
+
+## [0.27.0] - 2026-11-22
+
+Released with `@mcp-abap-adt/adt-clients` 46.2.0, on
+`@mcp-abap-adt/interfaces-adt` `^30.2.0` (was `^30.1.0`: the facts contracts
+`IAbapGitFactsResponse`, `IAbapGitErrorFacts`, `IAbapGitPullSelection` and
+`IAbapGitStagedObject` are its), and `@mcp-abap-adt/interfaces-adt-connection`
+`^5.3.0` (was `^5.0.0`; no new type of it is used: the range follows
+adt-clients', so the two declare the same range for what they share and the
+tree holds one copy).
+
+### Added
+
+- **The facts are strict** (review of adt-clients#326): a document is read
+  only when it is a string and well-formed XML (the parser's `XMLValidator`;
+  a mismatched closing tag no longer yields usable fields); R7's fact is SAP's
+  fixed `DEMO STATUS` and nothing else; R12's content is a text body
+  (exactly `text/plain`, optionally with `;` parameters, or no
+  `Content-Type`; `text/plain+xml` or an array value is refused); `messageNumber` is exactly three
+  digits, else absent; `abapGitErrorFacts(answer, route?)` reads
+  `http_status` for `checked` (R11) alone; `appLogKey` is the decoded segment
+  of the `log_link` (`A%2FB` is `A/B`), an empty, `.` or `..` one none.
+
+- **`abapGitFacts`**, the facts reducer of `AdtAbapGitClient`'s new forms: one
+  reducer per new-form slot (`reposFacts`, `linkedFacts`, `repoPulled`,
+  `repoPulledInDialog`, `modifiedObjects`, `status`, `runLog`, `staging`,
+  `pushed`, `checked`, `file`, `externalRepoFacts`, `branchInfo`, `switched`),
+  each answering `IAbapGitFactsResponse<F>`: the HTTP status and the fields its
+  route keeps, built field by field, and nothing else — no body, header, status
+  text, message text, exception text, message variable, property or link. No
+  redactor: names, paths, branches and people pass as data. `file` takes the
+  call's `filename` and `version`, which the answer does not name. A success
+  that is not the route's document throws
+  `ABAPGIT_ERROR_MESSAGES.unreadableAnswer`, never the parser's message (which
+  quotes the document). The README's table lists each slot's kept fields.
+- **`abapGitErrorFacts`**: a failed answer's status and, from an
+  `exc:exception` document, `T100KEY-ID` / `T100KEY-NO` and R11's
+  `http_status` as an integer (`IAbapGitErrorFacts`); `T100KEY-V1`…`V4`,
+  `LONGTEXT` and the texts are not read.
+- **`abapGitRepoRunStates`**: each repository's `runStatus`, `statusText` and
+  `appLogKey`, `undefined` when absent (onprem R1 writes no status; a blank
+  status is present and blank). `appLogKey` comes from the `log_link` path
+  `/sap/bc/adt/abapgit/repos/{key}/log/{appLogKey}` only; a `status_link`
+  alone, or a link of another shape, yields none.
+- **`abapGitStaging`**, **`abapGitModifiedObjects`**, **`abapGitBranchInfo`**,
+  **`abapGitObjectResults`**: every field SAP sends for R9, R6, R13/R14 and
+  R2/R4/R8 (Code: the simple transformations that write them). A branch's hash
+  is read from `sha1` or `sha` into `sha1`. Each reads its route's root element
+  and throws `ABAPGIT_ERROR_MESSAGES.unreadableAnswer` for any other answer.
+- **`abapGitRepos`** gains `folderLogic`, `createdEmail`, `deserializedBy`,
+  `deserializedEmail`, `deserializedAt` and `links` (every link with its
+  `rel`; onprem writes its pull link without a `type`, so `pullLink` misses it
+  there and `links` has it). `status` and `statusText` keep their contract:
+  `''` when SAP writes none. The six keys are optional, so an existing
+  value of `IAbapGitRepo` still fits; the one edge case is a type built from
+  its keys — a `Record<keyof IAbapGitRepo, …>` now needs the six new keys too.
+  Adding optional properties is a minor (the owner's ruling, as for
+  interfaces-adt-connection 5.2.0 and 5.3.0).
+
+## [0.26.0] - 2026-11-19
+
+Released with `@mcp-abap-adt/adt-clients` 46.1.0, on
+`@mcp-abap-adt/interfaces-adt` `^30.1.0`.
+
+### Added
+
+- **`utilInactiveObjects` carries each entry's `uri` and `parentUri`.** SAP
+  listed a class's text elements as `PROG/PX` named after the class pool
+  (`ZCL_…====CP`) at `/textelements/classes/{class}` (measured on premise),
+  and a function group's as `PROG/PX` `SAPL{GROUP}` at
+  `/textelements/functiongroups/{group}` (measured on the cloud), each with
+  its object as `parentUri`; the pool name comes from
+  `CL_SEDX_ADT_SRC_UTIL=>get_type_and_name_from_uri` (Code). The entry's
+  name is not the object's: a `PROG/PX` reference without a `uri` is
+  addressed `/textelements/programs/{name}`. The `uri` is now there for a
+  caller building its own references; the cloud capture activated the group
+  through the synchronous `/activation` naming the group, not by passing the
+  listed entry on. `IInactiveObject` gains the two optional fields.
+
+- **`cloudTableSettings`**, the settings reading for a cloud system: the
+  settings carry `isWritableByAMDP` as a `boolean`
+  (`ITableSettingsReadOf<'cloud'>`), so a cloud client's write takes them
+  back as they are, and a read without `ts:isWritableByAMDP` throws, naming
+  it (the cloud answered it on every read measured; a write without it reset
+  it, measured). On premise `tableSettings` reads as before.
+
+### Checked
+
+- `analyseActivation` refuses an executed activation that carries `E`
+  messages (`activationExecuted="true"`, the object left inactive; recorded
+  on both systems), and `stillInactiveAmong` matches a class's text elements
+  by `uri` / `parentUri`, whatever the class-pool name: tests over the
+  recorded answers, no change of behaviour.
+
+## [0.25.0] - 2026-11-19
+
+Released with `@mcp-abap-adt/adt-clients` 46.0.0, on
+`@mcp-abap-adt/interfaces-adt` `^30.0.0`. 0.24.0 was tagged
+(`adt-strategies-v0.24.0`) but never published: this release carries its
+`tableSettings` reading and adds the text elements readings.
+
+### Added
+
+- **`textSymbols`, `selectionTexts`, `textHeadings`**: the readings of a text
+  elements part — `getTextElements().read` and `update`'s answer — and
+  `readTextSymbols`, `readSelectionTexts`, `readTextHeadings` for the text
+  alone. Each answers the part with its list in the shape of the contract's
+  `TextElementsDocument`: symbols `{ key, text, maxLength }` from
+  `@MaxLength:N` and `KEY=text` blocks; selection texts
+  `{ name, text, ddicReference }`, an empty line between entries and
+  `@DDICReference` before a dictionary text; headings `listHeader` and
+  `columnHeader1`–`4` from their six lines. Everything is read as SAP wrote
+  it — a leading space kept, a selection name's padding kept — so a write
+  sends back the bytes it read. A line out of the grammar throws, naming the
+  part and the line: a part is written back whole, and a skipped line would
+  be a deleted entry. Tested over the recorded answers, on premise and on
+  the cloud.
+- **`tableSettings`**, as 0.24.0 describes below: the settings read, every
+  setting or a throw naming the one missing, with the ETag.
+
+### Changed
+
+- **`@mcp-abap-adt/interfaces-adt` is `^30.0.0`** (was `^29.0.0` in the
+  unpublished 0.24.0, `^27.4.0` in 0.23.5). No existing reading or verdict
+  changes.
+
+## [0.24.0] - 2026-11-19 (tagged, not published)
+
+Tagged as `adt-strategies-v0.24.0` and never published; its content ships in
+0.25.0. Released with `@mcp-abap-adt/adt-clients` 45.6.0.
+
+### Added
+
+- **`tableSettings`**: the reading of `getTableSettings().readMetadata`'s
+  answer — `{ name, description, version, settings, etag }`, `settings` an
+  `ITableSettingsRead` with every setting the full-replacement write needs,
+  the translation's four attributes included, and the cloud's
+  `isWritableByAMDP` where the read has it. An element or attribute the read
+  lacks throws, naming it: the write would otherwise store a value SAP never
+  sent. Values are read as SAP wrote them: character references and entities
+  decoded (`Caf&#xE9;` is `Café`), in attributes and text, and nothing
+  trimmed, so a write sends back exactly what was read. The ETag header is
+  read whatever the case of its name. `readTableSettings(xml)` reads the text
+  alone.
+
+### Changed
+
+- **`@mcp-abap-adt/interfaces-adt` is `^29.0.0`** (was `^27.4.0`), so a
+  consumer of adt-clients 45.6.0 holds one copy of the contract. No existing
+  reading or verdict changes.
+
+## [0.23.5] - 2026-11-18
+
+The same code as 0.23.3, released together with adt-clients 45.5.5 from one
+commit. 0.23.4 was tagged (`adt-strategies-v0.23.4`) but never published: a
+release publishes every package from main's HEAD, and adt-clients 45.5.4's tag
+was no longer there. Everything 0.23.3 lists below is in 0.23.5.
+
+## [0.23.4] - 2026-11-18 (tagged, not published)
+
+The same code as 0.23.3, released from the repository's current HEAD.
+0.23.3 was tagged (`adt-strategies-v0.23.3`) but never published: adt-clients
+45.5.4 landed on main before it was published, and a release is published only
+from main's HEAD. Everything 0.23.3 lists below is in 0.23.4.
+
+## [0.23.3] - 2026-11-18 (tagged, not published)
+
+For `mcp-abap-adt` 24.0.1.
+
+### Fixed
+
+- **A check or an activation refused with a non-2xx status keeps its
+  messages' positions.** Every analyser read an answer whose status the
+  library had already refused with the exception reading alone
+  (`readExceptionRefusal`), so a check-run report or an activation checklist
+  on a `400` became one `E` carrying the library's sentence: `position`,
+  `uri`, `object`, `code` and the deprecated `line`, which the `200` readings
+  give, survived only in the raw body (mcp-abap-adt's `CheckClassLow`
+  replaying the recorded syntax check as a `400` lost `{ line: 15, column: 24 }`).
+  When the answer's own status is not 2xx, its body is not an
+  `exc:exception`, and it is a well-formed document with exactly one
+  top-level element as the parser reports it, that element — by namespace URI and local
+  name, never by prefix — picks the reading, and it is the very reading of a
+  `200`: `checkRunReports` or `checkReport` in `http://www.sap.com/adt/checkrun`
+  goes through `readCheckRunRefusal`, `messages` in
+  `http://www.sap.com/abapxml/checklist` through `readActivationRefusal` with
+  the member's inactive-list facts. The `400` therefore carries exactly the
+  messages the `200` reading gives for the same body (a warning-only report
+  beside an error report contributes nothing, as on a `200`; a warning-only
+  checklist without `activationExecuted` gives the undecided `E` and the
+  warning), and `analyseActivation` carries that reading's `stillInactive`.
+  A bare empty `checkReport` gives the `200` reading's "Check did not run
+  (status: unstated)". A body the `200` reading does not refuse — an empty
+  `checkRunReports`, a processed report without an error, an activated
+  checklist — gives one `E` with the verdict's message, as in 0.23.2. So does a
+  body that only looks like one: another namespace, no namespace, or more
+  than one top-level element. A failure verdict handed beside
+  a 2xx answer — the inactive-list read that failed after an activation's
+  `200` checklist — reads no body and answers as in 0.23.2, the read's
+  failure in the message. An `exc:exception` body answers as before,
+  byte for byte. This holds for every analyser that enriches a verdict
+  (`analyseCheck`, `analyseActivation`, `analyseException`, `analyseAny` and
+  the rest built the same way); the verdict itself (`origin`, `code`,
+  `message`, `response`) is kept.
+- **Not changed.** On the client's normal path a `400` activation carries no
+  inactive-list facts, so `stillInactive` is `[]`: adt-clients reads
+  `GET /activation/inactiveobjects` only after a 2xx activation. The analyser
+  fills `stillInactive` only when the caller passes `context.activation`.
+  Text after the root element, which the parser drops, is not looked for: the
+  document is read as its one element (SAP does not send such text). A
+  namespace URI written with character references (`checkru&#110;`) is not
+  resolved and does not match (SAP does not send it either).
+
+## [0.23.2] - 2026-11-18
+
+Released with `@mcp-abap-adt/adt-clients` 45.5.3 (fr0ster/mcp-abap-adt#351).
+
+### Fixed
+
+- **An activation message states where it stands; its ordinal is no longer
+  read as a line.** `readActivationRefusal` (and with it `analyseActivation`
+  and `analyseAny`) read a checklist `msg`'s `line` attribute as the message's
+  line. Measured on SAP_BASIS 751 (fr0ster/mcp-abap-adt#351, its comment of
+  2026-11-18), that attribute is the message's ordinal — 1, 2, 3… — and the
+  position is only in `href`'s fragment, `#start=<line>,<col>[;end=<line>,<col>]`.
+  The reading also dropped `href` and `objDescr`. Each `AdtMessage` now
+  carries, where SAP states them, `object` (from `objDescr`), `uri` (the
+  `href` without its fragment), `position: { line, column, end?: { line,
+  column } }` (from the fragment; lines from 1, columns from 0, `end`
+  exclusive), `code`, and `line` (deprecated: `String(position.line)`).
+  An `href` with no fragment, or with one whose `start` does not read, gives the `uri`
+  alone; an `end` that does not read is dropped and the start kept; an empty
+  `href` gives neither. The fragment
+  is read by plain string code, shared with `readObjectOutline`.
+- **`readCheckRunRefusal` (`analyseCheck`) reads the same reference** from a
+  `chkrun:checkMessage`'s `uri`, which it dropped: `uri` and `position`, as
+  above.
+
+### Changed
+
+- **`AdtMessage.line` carries the real source line, and is deprecated.** It
+  held a checklist `msg`'s ordinal; it is now `String(position.line)` — still
+  a string, as published — and absent when the message has no position. Use
+  `position.line`. Added: `AdtMessage.position`, `object`, and the exported
+  types `AdtSourcePosition`, `AdtSourcePoint`.
+
 ## [0.23.1] - 2026-11-16
 
 Released with `@mcp-abap-adt/adt-clients` 45.5.2 (fr0ster/mcp-abap-adt#360,

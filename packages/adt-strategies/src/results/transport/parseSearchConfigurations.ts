@@ -8,16 +8,28 @@
 
 import type { ITransportSearchConfiguration } from '@mcp-abap-adt/interfaces-adt';
 import { XMLParser } from 'fast-xml-parser';
+import {
+  field,
+  isElement,
+  type ParsedElement,
+  parsedText,
+  XML_TEXT_OPTIONS,
+} from '../../parsed';
 
+// Values as written (`XML_TEXT_OPTIONS`, since 0.28.0): its tag values were
+// coerced by the parser's default, though no reading took one.
 const xmlParser = new XMLParser({
+  ...XML_TEXT_OPTIONS,
   ignoreAttributes: false,
   attributeNamePrefix: '@_',
-  parseAttributeValue: false,
 });
 
-const asArray = (value: unknown): Record<string, unknown>[] => {
+const asArray = (value: unknown): ParsedElement[] => {
   if (!value) return [];
-  return (Array.isArray(value) ? value : [value]) as Record<string, unknown>[];
+  const list: readonly unknown[] = Array.isArray(value) ? value : [value];
+  // An item that is no element names no configuration and no link: it read
+  // as nothing before and is left out now, with the same result.
+  return list.filter(isElement);
 };
 
 /**
@@ -63,10 +75,13 @@ export function parseSearchConfigurations(
     return [];
   }
 
-  const parsed = xmlParser.parse(xml) as Record<string, unknown>;
-  const root = (parsed['configurations:configurations'] ??
-    parsed.configurations) as Record<string, unknown> | undefined;
-  if (!root) {
+  const parsed = parsedText(xmlParser, xml);
+  if (!isElement(parsed)) return [];
+  const root =
+    field(parsed, 'configurations:configurations') ??
+    field(parsed, 'configurations');
+  // No element (absent, or text) carries no configuration: `[]`, as before.
+  if (!isElement(root)) {
     return [];
   }
 

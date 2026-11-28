@@ -130,7 +130,10 @@ const ALLOWED_OVERLAY_KEYS = Object.freeze(
     ['environment.default_transport', { required: true, empty: true }],
     ['environment.default_master_system', { required: true, empty: true }],
     // The wire: stated, never guessed (absent was HTTP until 44.0.0).
-    ['environment.connection_type', { required: true, values: ['rfc', 'http'] }],
+    [
+      'environment.connection_type',
+      { required: true, values: ['rfc', 'http'] },
+    ],
     // Checks whose outcome depends on how the system routes sessions: stated
     // per system, required, never defaulted. On, any refusal fails; off, the
     // check is not made and the run says so.
@@ -194,6 +197,10 @@ const ALLOWED_OVERLAY_KEYS = Object.freeze(
       'create_function_include.test_cases[adt_function_include].params.function_group_route',
       { values: ['shared', 'default_package'] },
     ],
+    // The system whose abapGit checkRepo handler fault was measured (its
+    // default_master_system): check_repo asserts that fault there and expects
+    // success everywhere else. Optional; "" or absent names none.
+    ['abapgit.check_repo_fault_system', { empty: true }],
     // ATC needs a check variant the system can run.
     [`${ATC_RUN}.enabled`, { type: 'boolean' }],
     [`${ATC_RUN}.params.check_variant`, { empty: true }],
@@ -205,7 +212,10 @@ const ALLOWED_OVERLAY_KEYS = Object.freeze(
     // with the local package its objects go into (a `$` package on premise).
     // The request's object list needs a package that takes a transport; a
     // system whose test package is local turns the case off.
-    ['create_transport.test_cases[transport_object_list].enabled', { type: 'boolean' }],
+    [
+      'create_transport.test_cases[transport_object_list].enabled',
+      { type: 'boolean' },
+    ],
     [`${ABAP_UNIT}[adt_abap_unit_class_run].enabled`, { type: 'boolean' }],
     [`${ABAP_UNIT}[adt_abap_unit_class_run].params.package_name`, {}],
     [`${ABAP_UNIT}[adt_abap_unit_cds_run].enabled`, { type: 'boolean' }],
@@ -229,6 +239,13 @@ const ALLOWED_OVERLAY_KEYS = Object.freeze(
     [`${IF_MATCH}[if_match_structure].params.package_name`, {}],
     [`${IF_MATCH}[if_match_domain].enabled`, { type: 'boolean' }],
     [`${IF_MATCH}[if_match_domain].params.package_name`, {}],
+    // The type group cycle's package and transport: a transportable package
+    // and its request make the create, the write and the delete carry corrNr.
+    ['type_groups.test_cases[adt_type_group].params.package_name', {}],
+    [
+      'type_groups.test_cases[adt_type_group].params.transport_request',
+      { empty: true },
+    ],
     // Standard objects the enhancement hosts expect, if the system lacks them.
     [`${ENHANCEMENT}[program_host].params.program_name`, {}],
     [`${ENHANCEMENT}[function_group_host].params.function_group_name`, {}],

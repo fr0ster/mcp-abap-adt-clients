@@ -38,9 +38,41 @@ export interface IDivergence {
 const MESSAGE_OWN_URI =
   'the message\'s own address answers a GET with an empty <msg:message msg:msgno="" msg:msgtext=""/> even for a message number that does not exist; the message\'s content is only in the class document; measured on S/4HANA 2025 and ABAP cloud 2026-10-29 (owner: the library reads it from the class); by code: the route /messageclass/{mc_name}/messages/{msg_no} is CL_ADT_MSG_ATOM_RES_CONT, whose do_get reads only the short text (CL_ADT_MESSAGE_CLASS_API=>READ, no IV_FETCH_ALL) and serialises it with ST_ADT_MESSAGE, whose template writes msg:msgno and msg:msgtext with no tt:value — always empty; message 000 is initial as symsgno, so no body';
 
+const TABLE_SETTINGS_SAMPLE =
+  "open: no TABL/DTT sample is recorded: the live conformance run builds each sample's template, urimapper and metadata reads from that sample's recorded files, so a code with none cannot be recorded until a sample is seeded; seeding it (SFLIGHT on premise, Z0001FLIGHT on cloud) is a separate tooling task";
+
+const TEXT_ELEMENTS_SAMPLE =
+  "open: no PROG/PX or CLAS/OCX sample is recorded: the live conformance run builds each sample's template, urimapper and metadata reads from that sample's recorded files, so a code with none cannot be recorded until a sample is seeded (RSPARAM's text elements on premise and on the cloud, a class's); seeding them is a separate tooling task";
+
+/** The text elements' two codes, with no sample on either release. */
+const TEXT_ELEMENTS_DIVERGENCES: IDivergence[] = [
+  {
+    rule: 'sample',
+    api: 'textElements',
+    code: 'CLAS/OCX',
+    detail: 'no sample is recorded',
+    reason: TEXT_ELEMENTS_SAMPLE,
+  },
+  {
+    rule: 'sample',
+    api: 'textElements',
+    code: 'PROG/PX',
+    detail: 'no sample is recorded',
+    reason: TEXT_ELEMENTS_SAMPLE,
+  },
+];
+
 /** Per release, every conflict the check reports against its recorded answers. */
 export const DIVERGENCES: { readonly [R in RecordedRelease]: IDivergence[] } = {
   's4-2025': [
+    {
+      rule: 'sample',
+      api: 'tableSettings',
+      code: 'TABL/DTT',
+      detail: 'no sample is recorded',
+      reason: TABLE_SETTINGS_SAMPLE,
+    },
+    ...TEXT_ELEMENTS_DIVERGENCES,
     {
       rule: 'address',
       api: 'messageClassMessage',
@@ -51,6 +83,14 @@ export const DIVERGENCES: { readonly [R in RecordedRelease]: IDivergence[] } = {
     },
   ],
   'abap-cloud': [
+    {
+      rule: 'sample',
+      api: 'tableSettings',
+      code: 'TABL/DTT',
+      detail: 'no sample is recorded',
+      reason: TABLE_SETTINGS_SAMPLE,
+    },
+    ...TEXT_ELEMENTS_DIVERGENCES,
     {
       rule: 'address',
       api: 'messageClassMessage',
@@ -67,7 +107,9 @@ export const DIVERGENCES: { readonly [R in RecordedRelease]: IDivergence[] } = {
  * Rule 7, listed apart: the codes an entry creates whose type does not list
  * `CREATE`. `CREATE` reflects what ADT's own create resource offers; these
  * types are created through their own collection (spec 1.2), so the list
- * explains, it does not fill.
+ * explains, it does not fill. A message (`MSAG/NN`) is no longer among them:
+ * since interfaces-adt 32 (C7 of #304) its entry lists no create at all, the
+ * message being written through `update` under the class's lock.
  */
 export const CREATE_WITHOUT_CAPABILITY: {
   readonly [R in RecordedRelease]: readonly string[];
@@ -83,7 +125,6 @@ export const CREATE_WITHOUT_CAPABILITY: {
     'ENHO/XHH',
     'ENHS/XSB',
     'FTG2/FT',
-    'MSAG/NN',
     'SRVB/SVB',
     'SRVD/SRV',
   ],
@@ -97,11 +138,10 @@ export const CREATE_WITHOUT_CAPABILITY: {
     'ENHO/XHB',
     'ENHO/XHH',
     'ENHS/XSB',
-    'MSAG/NN',
     'SRVB/SVB',
     'SRVD/SRV',
   ],
-  'basis-740': ['DDLS/DF', 'MSAG/NN'],
+  'basis-740': ['DDLS/DF'],
 };
 
 /**

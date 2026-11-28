@@ -48,7 +48,7 @@ export const TABLE_ACTIVATING_APIS: string[] = [
   ...new Set(
     TABLES.flatMap((table) =>
       Object.entries(table)
-        .filter(([, entry]) => activates(entry))
+        .filter(([api, entry]) => activates(entry))
         .map(([api]) => api),
     ),
   ),
@@ -91,6 +91,7 @@ const ACTIVATING = {
   table: (c: AdtClient): IActivating => c.getTable(),
   tableType: (c: AdtClient): IActivating => c.getTableType(),
   transformation: (c: AdtClient): IActivating => c.getTransformation(),
+  typeGroup: (c: AdtClient): IActivating => c.getTypeGroup(),
 };
 
 export type ActivatingApi = keyof typeof ACTIVATING;

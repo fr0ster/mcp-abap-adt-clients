@@ -4,6 +4,7 @@ import {
 } from '@mcp-abap-adt/interfaces-adt';
 import type { IAdtWireResponse } from '@mcp-abap-adt/interfaces-adt-connection';
 import { XMLParser, XMLValidator } from 'fast-xml-parser';
+import { readInactiveList } from '../inactiveList';
 import {
   at,
   field,
@@ -11,7 +12,10 @@ import {
   leafText,
   listOf,
   type ParsedElement,
+  parsedOrNothing,
 } from '../parsed';
+import { isT100ValueKey, messageClassKey, unescapedAmpersands } from '../scan';
+import { type AdtSourcePosition, readSourceReference } from '../sourcePosition';
 
 /**
  * Reading a refusal out of the document SAP sent.
@@ -81,8 +85,50 @@ export interface AdtMessage {
     readonly no: string;
     readonly values?: ReadonlyArray<string>;
   };
-  readonly line?: string;
+  /**
+   * What the message is about, as SAP described it — a checklist `msg`'s
+   * `objDescr` (`Class ZCL_X, Method GET_VALUE`), where SAP gave one.
+   */
+  readonly object?: string;
+  /**
+   * The resource the message points into: a checklist `msg`'s `href` or a
+   * check run's `uri`, without its fragment; a unit test alert's method.
+   */
   readonly uri?: string;
+  /**
+   * Where the message stands in that resource, read from the reference's
+   * fragment `#start=<line>,<col>[;end=<line>,<col>]` — lines from 1,
+   * columns from 0, `end` exclusive. Absent when the reference has no
+   * fragment or one that is not a position.
+   *
+   * A checklist `msg`'s `line` attribute is not this: it is the message's
+   * ordinal (1, 2, 3…), measured on SAP_BASIS 751
+   * (fr0ster/mcp-abap-adt#351), and is not read.
+   */
+  readonly position?: AdtSourcePosition;
+  /**
+   * The source line the message stands on, as text: `String(position.line)`,
+   * present exactly when `position` is. Until 0.23.2 this held a checklist
+   * `msg`'s `line` attribute, the message's ordinal.
+   *
+   * @deprecated Use `position.line`.
+   */
+  readonly line?: string;
+}
+
+/**
+ * A message's reference read into `uri`, `position` and the deprecated
+ * `line`, which repeats `position.line`.
+ */
+function located(reference: string | undefined): {
+  uri?: string;
+  position?: AdtSourcePosition;
+  line?: string;
+} {
+  const read = readSourceReference(reference);
+  return read.position === undefined
+    ? read
+    : { ...read, line: String(read.position.line) };
 }
 
 /** SAP spells severity three ways. One letter out. */
@@ -186,6 +232,50 @@ function parseXml(document: unknown): ParsedElement | null {
   }
 }
 
+/**
+ * The parser for a document's root element: namespace prefixes kept, so the
+ * root's name and its `xmlns` declarations can be read as written.
+ */
+const namespacedParser = new XMLParser({
+  ignoreAttributes: false,
+  attributeNamePrefix: '@',
+  parseAttributeValue: false,
+  parseTagValue: false,
+});
+
+/** A document's one top-level element: its namespace URI and local name. */
+export interface IAdtRootElement {
+  /** The namespace URI the element is in; absent when it is in none. */
+  readonly namespace?: string;
+  readonly local: string;
+}
+
+/**
+ * The root element of a well-formed document with exactly one top-level
+ * element, by namespace URI and local name — never by prefix, which the
+ * sender chooses. `null` for anything else: not a string, not well-formed,
+ * no element or more than one at the top.
+ */
+export function readRootElement(document: unknown): IAdtRootElement | null {
+  if (typeof document !== 'string') return null;
+  if (XMLValidator.validate(document) !== true) return null;
+  // A parser that throws reads as nothing, which is no element.
+  const parsed = parsedOrNothing(namespacedParser, document);
+  if (!isElement(parsed)) return null;
+  const names = Object.keys(parsed).filter(
+    (key) => !key.startsWith('?') && !key.startsWith('#'),
+  );
+  const [name] = names;
+  if (names.length !== 1 || name === undefined) return null;
+  const element = parsed[name];
+  if (Array.isArray(element)) return null;
+  const colon = name.indexOf(':');
+  const local = colon < 0 ? name : name.slice(colon + 1);
+  const declaration = colon < 0 ? '@xmlns' : `@xmlns:${name.slice(0, colon)}`;
+  const namespace = leafText(field(element, declaration));
+  return namespace === undefined ? { local } : { namespace, local };
+}
+
 // ---------------------------------------------------------------------------
 // Form 1 — the HTTP status carries it, the document explains it
 // ---------------------------------------------------------------------------
@@ -233,7 +323,7 @@ export function readExceptionRefusal(document: unknown): AdtRefusal | null {
   const id = properties.get('T100KEY-ID');
   const no = properties.get('T100KEY-NO');
   const values = [...properties.entries()]
-    .filter(([key]) => /^T100KEY-V\d+$/.test(key))
+    .filter(([key]) => isT100ValueKey(key))
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([, value]) => value);
   const text =
@@ -287,7 +377,7 @@ export interface AdtActivationRefusal extends AdtRefusal {
   readonly stillInactive: ReadonlyArray<IAdtStillInactive>;
 }
 
-/** The facts an activation member hands beside a silent checklist. */
+/** The facts a caller hands beside a checklist the inactive list decides. */
 export type AdtActivationFacts = NonNullable<IAdtAnalyseContext['activation']>;
 
 /** A well-formed XML document, parsed; `null` for anything else. */
@@ -302,40 +392,15 @@ function rootIs(parsed: ParsedElement | null, name: string): boolean {
   return parsed !== null && Object.hasOwn(parsed, name);
 }
 
-/** A reference's attributes, when it carries a name; nothing otherwise. */
-function stillInactiveOf(ref: unknown): IAdtStillInactive[] {
-  const name = leafText(field(ref, '@name'));
-  if (!name) return [];
-  const uri = leafText(field(ref, '@uri')) ?? '';
-  const type = leafText(field(ref, '@type')) ?? '';
-  const parentUri = leafText(field(ref, '@parentUri'));
-  return parentUri === undefined
-    ? [{ uri, type, name }]
-    : [{ uri, type, name, parentUri }];
-}
-
-/**
- * The objects an inactive-objects list names, in either shape it is answered
- * in: `ioc:inactiveObjects` (an entry's `ioc:object/ioc:ref`; a transport's
- * `ioc:ref` is never read, so the transport-only entry contributes nothing)
- * and the flat `adtcore:objectReferences` of SAP_BASIS 7.40. `null` for a
- * document that is neither.
- */
-function listedObjects(
-  parsed: ParsedElement | null,
-): IAdtStillInactive[] | null {
-  if (parsed === null) return null;
-  if (rootIs(parsed, 'inactiveObjects')) {
-    return listOf(at(parsed, 'inactiveObjects', 'entry')).flatMap((entry) =>
-      stillInactiveOf(at(entry, 'object', 'ref')),
-    );
-  }
-  if (rootIs(parsed, 'objectReferences')) {
-    return listOf(at(parsed, 'objectReferences', 'objectReference')).flatMap(
-      stillInactiveOf,
-    );
-  }
-  return null;
+/** The objects an inactive-objects list names, as `IAdtStillInactive`; `null` for no list. */
+function listedObjects(document: unknown): IAdtStillInactive[] | null {
+  const listed = readInactiveList(document);
+  if (listed === null) return null;
+  return listed.map(({ name, type, uri, parentUri }) =>
+    parentUri === undefined
+      ? { uri: uri ?? '', type: type ?? '', name }
+      : { uri: uri ?? '', type: type ?? '', name, parentUri },
+  );
 }
 
 /**
@@ -346,7 +411,7 @@ function listedObjects(
  *
  * The one judgement both activation paths make after a silent checklist
  * (`activationExecuted="false"`, no message):
- * `readActivationRefusal` calls it with the list the member read, and a
+ * `readActivationRefusal` calls it with the list the caller read, and a
  * consumer of the run sequence calls it with the list it read after
  * `getActivationResults`. An empty array: none of the named objects is still
  * inactive. `null`: the answer is no `2xx` inactive-objects list, so nothing
@@ -359,7 +424,7 @@ export function stillInactiveAmong(
   if (inactiveObjects.status < 200 || inactiveObjects.status >= 300) {
     return null;
   }
-  const listed = listedObjects(wellFormed(inactiveObjects.data));
+  const listed = listedObjects(inactiveObjects.data);
   if (listed === null) return null;
   const names = new Set(named.map(sameEscapes));
   return listed.filter(
@@ -431,7 +496,7 @@ const LIST_DECIDES_BESIDE: ReadonlySet<string> = new Set(['W', 'I', 'S']);
 
 /**
  * The judgement of a checklist the document alone cannot decide, by the
- * inactive list the member read after it: an object the activation named
+ * inactive list the caller read after it: an object the activation named
  * still listed is not activated; none is activated. Without the list, or
  * with one that cannot be read, the outcome is not decided. `answered` is
  * what SAP answered, in the words the undecided sentences begin with;
@@ -470,6 +535,88 @@ function byInactiveList(
 }
 
 /**
+ * The two checklists whose outcome the inactive list decides, and nothing
+ * else: `silent` — `activationExecuted="false"` and no message (S/4HANA 2025,
+ * fr0ster/mcp-abap-adt#351) — and `unstated` — no `activationExecuted`, and
+ * messages of {@link LIST_DECIDES_BESIDE} alone (SAP_BASIS 7.52,
+ * fr0ster/mcp-abap-adt#360).
+ */
+export type AdtUnstatedActivation = 'silent' | 'unstated';
+
+/**
+ * The one predicate behind both {@link readActivationRefusal} and
+ * {@link readUnstatedActivation}, over a checklist's root and its messages.
+ */
+function unstatedChecklist(
+  root: unknown,
+  messages: ReadonlyArray<AdtMessage>,
+): AdtUnstatedActivation | undefined {
+  const executed = at(root, 'properties', '@activationExecuted');
+  if ((executed === 'false' || executed === false) && messages.length === 0) {
+    return 'silent';
+  }
+  // SAP sets the verdict attributes only when its activation run starts
+  // (CL_SEU_ADT_RES_ACTIVATION, `lif_phased_activation~run`), so a checklist
+  // without one and with warnings alone says nothing about the object:
+  // SAP_BASIS 7.52 answered it for a program it activated
+  // (fr0ster/mcp-abap-adt#360). The inactive list decides.
+  if (
+    executed === undefined &&
+    messages.length > 0 &&
+    messages.every((m) => LIST_DECIDES_BESIDE.has(m.type))
+  ) {
+    return 'unstated';
+  }
+  return undefined;
+}
+
+/**
+ * Whether an activation's answer leaves its outcome to the inactive list, and
+ * how ({@link AdtUnstatedActivation}); `undefined` for every other answer — a
+ * non-2xx status, a document that is no `chkl:messages`, a checklist that
+ * states its outcome.
+ *
+ * **For the caller who reads the list** (adt-clients 49.0.0: an activation
+ * member sends the activation alone). After `silent` or `unstated`, read
+ * `GET /sap/bc/adt/activation/inactiveobjects` (`getUtils().getInactiveObjects()`)
+ * and hand it with the uris the activation named to
+ * {@link readActivationRefusal} — or to `analyseActivation` as
+ * `context.activation`. It is the predicate {@link readActivationRefusal}
+ * decides by, so it answers a kind exactly when that reading, without a list,
+ * answers that the outcome could not be decided.
+ */
+export function readUnstatedActivation(
+  answer: IAdtWireResponse,
+): AdtUnstatedActivation | undefined {
+  if (answer.status < 200 || answer.status >= 300) return undefined;
+  const parsed = wellFormed(answer.data);
+  if (!rootIs(parsed, 'messages')) return undefined;
+  const root = field(parsed, 'messages');
+  return unstatedChecklist(root, checklistMessagesOf(root));
+}
+
+/** A checklist's `msg` elements, each read into one message. */
+function checklistMessagesOf(root: unknown): AdtMessage[] {
+  return asArray(field(root, 'msg')).map((msg) => {
+    const object = textOf(field(msg, '@objDescr'));
+    const code = leafText(field(msg, '@code'));
+    return {
+      type: severity(field(msg, '@type')),
+      text:
+        textOf(at(msg, 'shortText', 'txt')) ||
+        textOf(field(msg, 'shortText')) ||
+        object ||
+        'activation message',
+      ...(object ? { object } : {}),
+      // `@line` is the message's ordinal, not a source line: the position is
+      // only in `href`'s fragment (fr0ster/mcp-abap-adt#351).
+      ...located(leafText(field(msg, '@href'))),
+      ...(code !== undefined ? { code } : {}),
+    };
+  });
+}
+
+/**
  * What `POST /activation` answered, judged (fr0ster/mcp-abap-adt#351; the measurements by release: ERRATA.md).
  *
  * Fixtures: `refusal-activation-fails` (200, `activationExecuted="false"` plus
@@ -497,9 +644,10 @@ function byInactiveList(
  * **The silent checklist** (`activationExecuted="false"`, no message) answered
  * the re-activation of an object already active (ABAP cloud, S/4HANA 2025) and
  * an activation that left a function group inactive (S/4HANA 2025): the
- * document alone cannot tell them apart. The member that sent the activation
- * reads `GET /activation/inactiveobjects` once after it and hands the list as
- * `activation`: an object the activation named still listed (by
+ * document alone cannot tell them apart. The caller reads
+ * `GET /activation/inactiveobjects` after it ({@link readUnstatedActivation}
+ * says when; adt-clients 49.0.0 sends the activation alone) and hands the list
+ * as `activation`: an object the activation named still listed (by
  * `uri` or `parentUri`, {@link stillInactiveAmong}) is not activated; none is
  * nothing to activate. Without the list, or with a list that cannot be read,
  * the outcome is not decided and is answered as not activated.
@@ -548,38 +696,24 @@ export function readActivationRefusal(
   if (rootIs(parsed, 'inactiveObjects')) {
     return notActivated(
       'SAP answered the objects still inactive; nothing was activated',
-      listedObjects(parsed) ?? [],
+      listedObjects(document) ?? [],
     );
   }
   if (!rootIs(parsed, 'messages')) {
     return notActivated('the answer does not state the activation');
   }
   const root = field(parsed, 'messages');
-
-  const messages: AdtMessage[] = asArray(field(root, 'msg')).map((msg) => {
-    const line = field(msg, '@line');
-    const code = field(msg, '@code');
-    return {
-      type: severity(field(msg, '@type')),
-      text:
-        textOf(at(msg, 'shortText', 'txt')) ||
-        textOf(field(msg, 'shortText')) ||
-        textOf(field(msg, '@objDescr')) ||
-        'activation message',
-      line: line !== undefined ? String(line) : undefined,
-      code: code !== undefined ? String(code) : undefined,
-    };
-  });
+  const messages = checklistMessagesOf(root);
 
   const errors = messages.filter((m) => m.type.toUpperCase() === 'E');
   const executed = at(root, 'properties', '@activationExecuted');
   const activated = executed === 'true' || executed === true;
-  const declaredNotActivated = executed === 'false' || executed === false;
-  const unstated = executed === undefined;
 
   if (activated && errors.length === 0) return null;
 
-  if (declaredNotActivated && messages.length === 0) {
+  const listDecides = unstatedChecklist(root, messages);
+
+  if (listDecides === 'silent') {
     return byInactiveList(
       'SAP answered that no activation ran and gave no message',
       'SAP answered that no activation ran',
@@ -588,16 +722,9 @@ export function readActivationRefusal(
     );
   }
 
-  // SAP sets the verdict attributes only when its activation run starts
-  // (CL_SEU_ADT_RES_ACTIVATION, `lif_phased_activation~run`), so a checklist
-  // without one and with warnings alone says nothing about the object:
-  // SAP_BASIS 7.52 answered it for a program it activated
-  // (fr0ster/mcp-abap-adt#360). The inactive list decides.
-  if (
-    unstated &&
-    messages.length > 0 &&
-    messages.every((m) => LIST_DECIDES_BESIDE.has(m.type))
-  ) {
+  // A checklist with no verdict and warnings alone: the inactive list decides
+  // (see `unstatedChecklist`).
+  if (listDecides === 'unstated') {
     return byInactiveList(
       'SAP answered no activationExecuted verdict and only warnings',
       'SAP answered no activationExecuted verdict and only warnings',
@@ -697,7 +824,7 @@ export function readDeletionRefusal(document: unknown): AdtRefusal | null {
           t100: t100FromLongtext(field(message, 'link')),
         };
       })
-      .filter((m): m is AdtMessage => m !== null);
+      .filter((m) => m !== null);
 
     // Only an `E` SAP actually typed overturns an explicit "true". An untyped
     // message reads as `E` by default, which is right for explaining a refusal
@@ -756,16 +883,16 @@ function t100FromLongtext(link: unknown): AdtMessage['t100'] {
   for (const candidate of asArray(link)) {
     const href = field(candidate, '@href');
     if (typeof href !== 'string') continue;
-    const key = /\/messageclass\/([^/]+)\/messages\/([^/?]+)/i.exec(href);
+    const key = messageClassKey(href);
     if (!key) continue;
     const query = href.includes('?') ? href.slice(href.indexOf('?') + 1) : '';
-    const params = new URLSearchParams(query.replace(/&amp;/g, '&'));
+    const params = new URLSearchParams(unescapedAmpersands(query));
     const values = [1, 2, 3, 4]
       .map((n) => params.get(`msgv${n}`))
-      .filter((v): v is string => v !== null);
+      .filter((v) => v !== null);
     return {
-      id: decodeURIComponent(key[1]),
-      no: decodeURIComponent(key[2]),
+      id: decodeURIComponent(key.id),
+      no: decodeURIComponent(key.no),
       values: values.length ? values : undefined,
     };
   }
@@ -775,6 +902,36 @@ function t100FromLongtext(link: unknown): AdtMessage['t100'] {
 // ---------------------------------------------------------------------------
 // Form 3 — check runs: the status attribute, then the messages
 // ---------------------------------------------------------------------------
+
+/** A check report's `checkMessage` elements, each read into one message. */
+function checkMessagesOf(report: unknown): AdtMessage[] {
+  return asArray(at(report, 'checkMessageList', 'checkMessage')).map((msg) => {
+    const code = leafText(field(msg, '@code'));
+    return {
+      type: String(field(msg, '@type') ?? 'I'),
+      text:
+        textOf(field(msg, '@shortText')) ||
+        textOf(field(msg, 'shortText')) ||
+        'check message',
+      ...located(leafText(field(msg, '@uri'))),
+      ...(code !== undefined ? { code } : {}),
+    };
+  });
+}
+
+/**
+ * The one message of a report that never ran: such a report carries no
+ * message list at all, the reason sits in an attribute and no severity is
+ * stated anywhere. One is supplied, so this form reduces to {severity, text}
+ * like every other.
+ */
+function notRunMessage(report: unknown): AdtMessage {
+  const status = String(field(report, '@status') ?? '');
+  const statusText = String(field(report, '@statusText') ?? '');
+  const text =
+    statusText || `Check did not run (status: ${status || 'unstated'})`;
+  return { type: 'E', text, code: status };
+}
 
 /**
  * `chkrun:checkRunReports`, what `POST /checkruns` answers.
@@ -818,31 +975,12 @@ export function readCheckRunRefusal(document: unknown): AdtRefusal | null {
   for (const report of reports) {
     const status = String(field(report, '@status') ?? '');
     const statusText = String(field(report, '@statusText') ?? '');
-
-    const reported: AdtMessage[] = asArray(
-      at(report, 'checkMessageList', 'checkMessage'),
-    ).map((msg) => {
-      const code = field(msg, '@code');
-      return {
-        type: String(field(msg, '@type') ?? 'I'),
-        text:
-          textOf(field(msg, '@shortText')) ||
-          textOf(field(msg, 'shortText')) ||
-          'check message',
-        code: code !== undefined ? String(code) : undefined,
-      };
-    });
+    const reported = checkMessagesOf(report);
 
     if (status !== 'processed') {
-      // A check that never ran carries no message list at all: the reason sits
-      // in an attribute and no severity is stated anywhere. One is supplied, so
-      // this form reduces to {severity, text} like every other.
-      const text =
-        statusText || `Check did not run (status: ${status || 'unstated'})`;
-      explanations.push(text);
-      messages.push(
-        ...(reported.length ? reported : [{ type: 'E', text, code: status }]),
-      );
+      const notRun = notRunMessage(report);
+      explanations.push(notRun.text);
+      messages.push(...(reported.length ? reported : [notRun]));
       continue;
     }
 
@@ -1165,7 +1303,7 @@ export function isIndeterminateWalkAnswer(document: unknown): boolean {
  * not written for — the failure mode that makes `deletionRefusal` report every
  * successful delete as refused when it meets a `deletionResult`.
  *
- * `activation` is the facts an activation member read beside its answer, handed
+ * `activation` is the facts the caller read beside an activation's answer, handed
  * to the activation reading for a checklist.
  *
  * Returns `null` for a document that is not a refusal **and** for one that is

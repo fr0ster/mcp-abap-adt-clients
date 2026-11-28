@@ -39,19 +39,21 @@ import type {
   IAdtCreatable,
   IAdtCreateOptions,
   IAdtDeletable,
+  IAdtError,
+  IAdtHeaders,
   IAdtLockable,
   IAdtMetadataReadable,
-  IAdtMetadataUpdatable,
   IAdtOperationOptions,
   IAdtReadable,
   IAdtResponse,
-  IAdtUpdatable,
   IAdtValidatable,
+  IAnalyse,
 } from '@mcp-abap-adt/interfaces-adt';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import type { ILogger } from '@mcp-abap-adt/interfaces-utils';
 import { LogLevel } from '@mcp-abap-adt/interfaces-utils';
 import type { AdtClient } from '../../clients/AdtClient';
+import { expectActivated, watchActivations } from './activationOrList';
 import { integrationHeadersOf } from './adtHeaders';
 import { configuredCase, missingCaseMessage } from './caseGate';
 import { expectResult, failureOf } from './contract';
@@ -219,7 +221,10 @@ export interface IBaseTesterSetupOptions {
  * one consumer among several. It reads the values through `expectResult`, which
  * fails the test with SAP's own sentence when there is no value.
  */
-export type TestableObject<TConfig> = IAdtCreatable<TConfig, unknown> &
+export type TestableObject<TConfig extends object> = IAdtCreatable<
+  TConfig,
+  unknown
+> &
   // **Both pairs are optional, and a type has at least one.** Since interfaces
   // 36.0.0 a member is named for the resource it addresses, and eight types
   // have no source at all — a domain, a package, a transport request *are*
@@ -228,20 +233,44 @@ export type TestableObject<TConfig> = IAdtCreatable<TConfig, unknown> &
   // something a TypeScript type can say, so both are optional here and
   // `readWhatItHas`/`writeWhatItHas` below fail loudly when an object turns out
   // to offer neither, which is a defect in that object rather than in a test.
-  Partial<IAdtReadable<TConfig, unknown>> &
-  Partial<IAdtMetadataReadable<TConfig, unknown>> &
-  Partial<IAdtUpdatable<Partial<TConfig>, unknown>> &
-  Partial<IAdtMetadataUpdatable<Partial<TConfig>, unknown>> &
-  IAdtDeletable<TConfig, unknown, unknown> &
-  IAdtValidatable<TConfig, unknown> &
-  Partial<IAdtActivatable<TConfig, unknown>> &
+  Partial<IAdtReadable<TConfig, unknown, never>> &
+  Partial<IAdtMetadataReadable<TConfig, unknown, never>> &
+  // The writes in the harness's own terms: it writes under the lock it took,
+  // and without one where a type has no lock (since #304 the contract's write
+  // requires the handle, so the contract's type cannot say that case).
+  HarnessWrites<TConfig> &
+  IAdtDeletable<TConfig, unknown, never, unknown> &
+  IAdtValidatable<TConfig, unknown, never> &
+  Partial<IAdtActivatable<TConfig, unknown, never>> &
   // Since 18.0.0 `update` takes the handle it is given and issues one request.
   // Acquiring and releasing that handle is the caller's, and this harness is a
   // caller — so the pair belongs in the shape it depends on. Optional because
   // some objects have no lock at all (a message class row, a feature toggle's
   // runtime switch), and the call site falls back to an unlocked write, which
   // is a thing ADT is free to refuse and say why.
-  Partial<IAdtLockable<TConfig>>;
+  Partial<IAdtLockable<TConfig, never>>;
+
+/** The writes the harness calls, typed by what it passes. */
+interface HarnessWrites<TConfig> {
+  update?(
+    config: Partial<TConfig>,
+    options: IHarnessWriteOptions,
+  ): Promise<IAdtResponse<unknown, IAdtMessageFailure>>;
+  updateMetadata?(
+    config: Partial<TConfig>,
+    options: IHarnessWriteOptions,
+  ): Promise<IAdtResponse<unknown, IAdtMessageFailure>>;
+}
+
+interface IHarnessWriteOptions {
+  headers: IAdtHeaders;
+  // Optional here so a member's own options (where it is optional) match;
+  // the harness always passes it.
+  analyse?: IAnalyse<IAdtMessageFailure>;
+  lockHandle?: string;
+  source?: string;
+  timeout?: number;
+}
 
 /** What a write after the update addresses: the flow's config with the update's own fields. */
 function updateTargetOf<TConfig>(
@@ -269,7 +298,7 @@ function describeObject(config: unknown): string {
   return names.length ? names.join('/') : '(unnamed)';
 }
 
-export class BaseTester<TConfig, TState = unknown> {
+export class BaseTester<TConfig extends object, TState = unknown> {
   private adtObject: TestableObject<TConfig>;
   private readonly loggerPrefix: string;
   private readonly testCaseKey: string;
@@ -335,6 +364,7 @@ export class BaseTester<TConfig, TState = unknown> {
     logger?: ILogger,
   ) {
     this.adtObject = adtObject;
+    watchActivations(BaseTester.connectionOf(adtObject));
     this.loggerPrefix = loggerPrefix;
     this.testCaseKey = testCaseKey;
     this.testCaseName = testCaseName;
@@ -702,6 +732,29 @@ export class BaseTester<TConfig, TState = unknown> {
     // SAP's answer, by `failureOf`: the request's query is the lock handle,
     // which no log line may hold.
     return `${failureOf(released, 'unlock after update')}; the handle may still be held`;
+  }
+
+  /**
+   * An activation expected to succeed: since adt-clients 49.0.0 a checklist
+   * the inactive list decides is read here, by the caller
+   * (`activationOrList.ts`).
+   */
+  /** The connection a handler sends through (a protected field, read as data). */
+  private static connectionOf(handler: object): IAbapConnection | undefined {
+    return (handler as { connection?: IAbapConnection }).connection;
+  }
+
+  private async expectActivated(
+    answer: IAdtResponse<unknown>,
+    config: object,
+    what: string,
+  ): Promise<void> {
+    if (answer.ok) return;
+    // The handler's own connection, which `watchActivations` records the
+    // activation POST on.
+    const connection = BaseTester.connectionOf(this.adtObject);
+    if (!connection) throw new Error(failureOf(answer, what));
+    await expectActivated(answer, connection, config, what, this.logger);
   }
 
   /**
@@ -1195,11 +1248,12 @@ export class BaseTester<TConfig, TState = unknown> {
 
       if (options?.activateOnCreate && this.adtObject.activate) {
         logTestStep('activate (after create)', this.logger);
-        expectResult(
+        await this.expectActivated(
           await this.adtObject.activate(config as Partial<TConfig>, {
             headers: integrationHeadersOf(this.adtObject, 'activate'),
             analyse: judged(analyseActivation),
           }),
+          config as Partial<TConfig>,
           'activate after create',
         );
       }
@@ -1304,11 +1358,12 @@ export class BaseTester<TConfig, TState = unknown> {
 
         if (options?.activateOnUpdate && this.adtObject.activate) {
           logTestStep('activate (after update)', this.logger);
-          expectResult(
+          await this.expectActivated(
             await this.adtObject.activate(config as Partial<TConfig>, {
               headers: integrationHeadersOf(this.adtObject, 'activate'),
               analyse: judged(analyseActivation),
             }),
+            config as Partial<TConfig>,
             'activate after update',
           );
         }
@@ -1338,11 +1393,12 @@ export class BaseTester<TConfig, TState = unknown> {
         logTestStep(currentStep, this.logger);
         // A refused activation is a failure in the answer: `analyseActivation`
         // reads `activationExecuted="false"` and `<msg type="E">` inside the 200.
-        expectResult(
+        await this.expectActivated(
           await this.adtObject.activate(config as Partial<TConfig>, {
             headers: integrationHeadersOf(this.adtObject, 'activate'),
             analyse: judged(analyseActivation),
           }),
+          config as Partial<TConfig>,
           'activate',
         );
         // Delay after activate
@@ -1485,11 +1541,12 @@ export class BaseTester<TConfig, TState = unknown> {
         );
         if (this.adtObject.activate) {
           logTestStep('activate (after metadata update)', this.logger);
-          expectResult(
+          await this.expectActivated(
             await this.adtObject.activate(config as Partial<TConfig>, {
               headers: integrationHeadersOf(this.adtObject, 'activate'),
               analyse: judged(analyseActivation),
             }),
+            config as Partial<TConfig>,
             'activate after metadata update',
           );
         }
@@ -1517,11 +1574,12 @@ export class BaseTester<TConfig, TState = unknown> {
               'updateMetadata (after update)',
             );
             if (this.adtObject.activate) {
-              expectResult(
+              await this.expectActivated(
                 await this.adtObject.activate(config, {
                   headers: integrationHeadersOf(this.adtObject, 'activate'),
                   analyse: judged(analyseActivation),
                 }),
+                config,
                 'activate (after update)',
               );
             }
@@ -1709,6 +1767,7 @@ export class BaseTester<TConfig, TState = unknown> {
     this.adtObject = (
       client as unknown as Record<string, () => TestableObject<TConfig>>
     )[factory]();
+    watchActivations(BaseTester.connectionOf(this.adtObject));
     this.client = client;
     return { connection, client };
   }
@@ -2136,11 +2195,12 @@ export class BaseTester<TConfig, TState = unknown> {
         logTestStep(currentStep, this.logger);
         // A refused activation is a failure in the answer; the status this
         // read off a state bag is not on a returned failure.
-        expectResult(
+        await this.expectActivated(
           await this.adtObject.activate(config as Partial<TConfig>, {
             headers: integrationHeadersOf(this.adtObject, 'activate'),
             analyse: judged(analyseActivation),
           }),
+          config as Partial<TConfig>,
           'activate',
         );
         await this.waitDelay(

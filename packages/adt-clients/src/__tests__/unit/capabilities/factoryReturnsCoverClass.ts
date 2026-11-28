@@ -24,8 +24,10 @@ import type {
   IAdtLockable,
   IAdtMetadataReadable,
   IAdtMetadataUpdatable,
+  IAdtNavigationTargetReadable,
   IAdtObjectAccess,
   IAdtObjectActivation,
+  IAdtObjectOutlineReadable,
   IAdtObjectProperties,
   IAdtReadable,
   IAdtRepositoryStructure,
@@ -62,14 +64,14 @@ const serviceBinding = client.getServiceBinding();
 type U = unknown;
 
 type LifecycleAtoms = IAdtCreatable<U, U> &
-  IAdtReadable<U, U> &
-  IAdtMetadataReadable<U, U> &
-  IAdtUpdatable<U, U> &
-  IAdtDeletable<U, U, U> &
-  IAdtValidatable<U, U> &
-  IAdtCheckable<U, U> &
-  IAdtActivatable<U, U> &
-  IAdtLockable<U>;
+  IAdtReadable<U, U, never> &
+  IAdtMetadataReadable<U, U, never> &
+  IAdtUpdatable<U, U, never> &
+  IAdtDeletable<U, U, never, U> &
+  IAdtValidatable<U, U, never> &
+  IAdtCheckable<U, U, never> &
+  IAdtActivatable<U, U, never> &
+  IAdtLockable<U, never>;
 
 type UtilsAtoms = IAdtInformationSystem<U, U, U, U, U> &
   IAdtRepositoryStructure<U, U> &
@@ -78,10 +80,12 @@ type UtilsAtoms = IAdtInformationSystem<U, U, U, U, U> &
   IAdtDataPreview<U, U, U> &
   IAdtDiscovery<U> &
   IAdtObjectAccess<U, U, U> &
-  IAdtObjectProperties<U>;
+  IAdtObjectProperties<U> &
+  IAdtObjectOutlineReadable<U> &
+  IAdtNavigationTargetReadable<U>;
 
 type FeatureToggleAtoms = LifecycleAtoms &
-  IAdtMetadataUpdatable<U, U> &
+  IAdtMetadataUpdatable<U, U, never> &
   IFeatureToggleObject<{
     switched: U;
     runtimeState: U;
@@ -90,16 +94,15 @@ type FeatureToggleAtoms = LifecycleAtoms &
   }>;
 
 type ServiceBindingAtoms = LifecycleAtoms &
-  IAdtMetadataUpdatable<U, U> &
-  IAdtTransportAware<U, U> &
+  IAdtMetadataUpdatable<U, U, never> &
+  IAdtTransportAware<U, U, never> &
   IAdtServiceBindingTypes<U> &
   IAdtServiceGroupReadable<U>;
 
 /**
  * The members of `AdtUtils` no atom of interfaces-adt declares:
  * `getTypeStructure`, added for the conformance check of the ADT type tables,
- * which calls it on the class, `getObjectOutline`, an object's outline
- * (`<object uri>/objectstructure`), and the element infos of a structure and
+ * which calls it on the class, and the element infos of a structure and
  * of a service definition (`getStructureElementInfo`,
  * `getServiceDefinitionElementInfo`). Named here, not hidden: until the
  * contract package carries their atoms, a consumer's composed contract cannot
@@ -107,7 +110,6 @@ type ServiceBindingAtoms = LifecycleAtoms &
  */
 type AwaitingItsAtom =
   | 'getTypeStructure'
-  | 'getObjectOutline'
   | 'getStructureElementInfo'
   | 'getServiceDefinitionElementInfo';
 

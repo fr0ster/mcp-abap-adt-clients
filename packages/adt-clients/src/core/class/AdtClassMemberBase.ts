@@ -14,6 +14,7 @@
  */
 
 import type {
+  AdtObjectIdentity,
   AdtVariant,
   IAdtActivationOptions,
   IAdtAnalyseOptions,
@@ -23,12 +24,12 @@ import type {
   IAdtOperationOptions,
   IAdtResponse,
   IAdtSystemContext,
+  IAnalyse,
   IClassResults,
 } from '@mcp-abap-adt/interfaces-adt';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import type { ILogger } from '@mcp-abap-adt/interfaces-utils';
 import type { AdtModernVariant, AdtPerformedBy } from '../../clients/variant';
-import { answeringActivation } from '../../utils/activationUtils';
 import { answering } from '../../utils/adtResponse';
 import { withCallTimeout } from '../../utils/callTimeout';
 import { lockHandleOf } from '../../utils/lockHandle';
@@ -40,6 +41,8 @@ import {
 import { inStatefulSession } from '../shared/capabilities/statefulSession';
 import {
   createLockTracker,
+  failedWireStatus,
+  grantedLockIsSuccess,
   type LockRegistry,
   type LockTracker,
 } from '../shared/LockRegistry';
@@ -125,26 +128,40 @@ export abstract class AdtClassMemberBase<
    * `/oo/classes/{name}`, never the include, and the PUT that writes the
    * include carries the class's handle.
    */
+  lock<E extends IAdtError>(
+    config: AdtObjectIdentity<IClassConfig, 'className'>,
+    options: IAdtAnalyseOptions<E> & { analyse: IAnalyse<E> },
+  ): Promise<IAdtResponse<string, E | IAdtError>>;
+  lock(
+    config: AdtObjectIdentity<IClassConfig, 'className'>,
+    options?: IAdtAnalyseOptions<IAdtError>,
+  ): Promise<IAdtResponse<string, IAdtError>>;
   async lock<E extends IAdtError = IAdtError>(
-    config: Partial<IClassConfig>,
+    config: AdtObjectIdentity<IClassConfig, 'className'>,
     options?: IAdtAnalyseOptions<E>,
-  ): Promise<IAdtResponse<string, E>> {
-    const name = config.className as string;
+  ): Promise<IAdtResponse<string, E | IAdtError>> {
+    const name = config.className;
     // One LOCK, its handle read by `lockHandleOf`. A 200 carrying no handle
     // reads as `''`; whether that is a refusal is the caller's `analyse` to say.
     // LOCK must run stateful (older BASIS #106); stateless after.
-    const answer = await answering(
-      () =>
-        inStatefulSession(this.connection, () =>
+    return answering(
+      async () => {
+        const locked = await inStatefulSession(this.connection, () =>
           lockClass(this.connection, name),
-        ),
+        );
+        // The registry records SAP's state, not the caller's verdict: a lock
+        // SAP granted (a 2xx carrying a handle) is recorded here, before any
+        // `analyse` runs, so one it reports as a failure, or throws over, is
+        // still released by `unlockAll`.
+        const handle = lockHandleOf(locked);
+        if (!failedWireStatus(locked) && handle) {
+          this.lockTracker.track(name, handle);
+        }
+        return locked;
+      },
       lockHandleOf,
-      options?.analyse,
+      grantedLockIsSuccess(options?.analyse),
     );
-    if (answer.ok && answer.getResult().value) {
-      this.lockTracker.track(name, answer.getResult().value);
-    }
-    return answer;
   }
 
   /**
@@ -152,21 +169,35 @@ export abstract class AdtClassMemberBase<
    *
    * Until 23.0.0 this built an empty answer of its own and dropped SAP's.
    */
+  unlock<E extends IAdtError>(
+    config: AdtObjectIdentity<IClassConfig, 'className'>,
+    lockHandle: string,
+    options: IAdtAnalyseOptions<E> & { analyse: IAnalyse<E> },
+  ): Promise<IAdtResponse<void, E | IAdtError>>;
+  unlock(
+    config: AdtObjectIdentity<IClassConfig, 'className'>,
+    lockHandle: string,
+    options?: IAdtAnalyseOptions<IAdtError>,
+  ): Promise<IAdtResponse<void, IAdtError>>;
   async unlock<E extends IAdtError = IAdtError>(
-    config: Partial<IClassConfig>,
+    config: AdtObjectIdentity<IClassConfig, 'className'>,
     lockHandle: string,
     options?: IAdtAnalyseOptions<E>,
-  ): Promise<IAdtResponse<void, E>> {
-    const name = config.className as string;
+  ): Promise<IAdtResponse<void, E | IAdtError>> {
+    const name = config.className;
     return answering(
       async () => {
         // UNLOCK must run stateful (older BASIS #106); stateless after.
         this.connection.setSessionType('stateful');
         try {
-          return await unlockClass(this.connection, name, lockHandle);
+          const unlocked = await unlockClass(this.connection, name, lockHandle);
+          // The registry records SAP's state, not the caller's verdict: the lock
+          // leaves it only when SAP answered the UNLOCK with a 2xx, before any
+          // `analyse` runs; a refused or unanswered one may leave it held.
+          if (!failedWireStatus(unlocked)) this.lockTracker.untrack(name);
+          return unlocked;
         } finally {
           this.connection.setSessionType('stateless');
-          this.lockTracker.untrack(name);
         }
       },
       nothing,
@@ -180,23 +211,32 @@ export abstract class AdtClassMemberBase<
    * An include has no activation of its own — activating the class publishes
    * whatever its includes now contain.
    */
+  activate<E extends IAdtError>(
+    config: AdtObjectIdentity<IClassConfig, 'className'>,
+    options: { headers: IAdtHeaders } & IAdtActivationOptions<E> & {
+        analyse: IAnalyse<E>;
+      },
+  ): Promise<IAdtResponse<T['activation'], E | IAdtError>>;
+  activate(
+    config: AdtObjectIdentity<IClassConfig, 'className'>,
+    options: { headers: IAdtHeaders } & IAdtActivationOptions<IAdtError>,
+  ): Promise<IAdtResponse<T['activation'], IAdtError>>;
   async activate<E extends IAdtError = IAdtError>(
-    config: Partial<IClassConfig>,
+    config: AdtObjectIdentity<IClassConfig, 'className'>,
     options: { headers: IAdtHeaders } & IAdtActivationOptions<E>,
-  ): Promise<IAdtResponse<T['activation'], E>> {
+  ): Promise<IAdtResponse<T['activation'], E | IAdtError>> {
     // The caller's deadline, if they set one, on every request below.
     const connection = withCallTimeout(this.connection, options?.timeout);
 
     // No server was asked anything, so there is no answer to describe. A missing
     // required argument is the caller's mistake, and it throws.
 
-    return answeringActivation(
-      connection,
-      (sent) =>
+    return answering(
+      () =>
         activateClass(
-          sent,
+          connection,
           options.headers,
-          config.className as string,
+          config.className,
           options.preauditRequested ?? true,
         ),
       this.results.activation,
@@ -211,10 +251,18 @@ export abstract class AdtClassMemberBase<
    * responsible are the class's. This reads the class, and says so rather than
    * implying the include carries any of it.
    */
+  readMetadata<E extends IAdtError>(
+    config: AdtObjectIdentity<IClassConfig, 'className'>,
+    options: IReadOptions & IAdtOperationOptions<E> & { analyse: IAnalyse<E> },
+  ): Promise<IAdtResponse<T['metadata'], E | IAdtError>>;
+  readMetadata(
+    config: AdtObjectIdentity<IClassConfig, 'className'>,
+    options?: IReadOptions & IAdtOperationOptions<IAdtError>,
+  ): Promise<IAdtResponse<T['metadata'], IAdtError>>;
   async readMetadata<E extends IAdtError = IAdtError>(
-    config: Partial<IClassConfig>,
+    config: AdtObjectIdentity<IClassConfig, 'className'>,
     options?: IReadOptions & IAdtOperationOptions<E>,
-  ): Promise<IAdtResponse<T['metadata'], E>> {
+  ): Promise<IAdtResponse<T['metadata'], E | IAdtError>> {
     // The caller's deadline, if they set one, on every request below.
     const connection = withCallTimeout(this.connection, options?.timeout);
 
@@ -227,8 +275,7 @@ export abstract class AdtClassMemberBase<
         : options;
 
     return answering(
-      () =>
-        getClassMetadata(connection, config.className as string, readOptions),
+      () => getClassMetadata(connection, config.className, readOptions),
       this.results.metadata,
       options?.analyse,
     );
@@ -240,26 +287,46 @@ export abstract class AdtClassMemberBase<
    * An include is never in a transport of its own — it travels inside its
    * class, so this reads the class's.
    */
+  readTransport<E extends IAdtError>(
+    this: this & AdtPerformedBy<A, 'transport'>,
+    config: AdtObjectIdentity<IClassConfig, 'className'>,
+    options: ({ withLongPolling?: boolean } & IAdtOperationOptions<E>) & {
+      analyse: IAnalyse<E>;
+    },
+  ): Promise<IAdtResponse<T['transport'], E | IAdtError>>;
+  readTransport(
+    this: this & AdtPerformedBy<A, 'transport'>,
+    config: AdtObjectIdentity<IClassConfig, 'className'>,
+    options?: { withLongPolling?: boolean } & IAdtOperationOptions<IAdtError>,
+  ): Promise<IAdtResponse<T['transport'], IAdtError>>;
   async readTransport<E extends IAdtError = IAdtError>(
     this: this & AdtPerformedBy<A, 'transport'>,
-    config: Partial<IClassConfig>,
+    config: AdtObjectIdentity<IClassConfig, 'className'>,
     options?: { withLongPolling?: boolean } & IAdtOperationOptions<E>,
-  ): Promise<IAdtResponse<T['transport'], E>> {
+  ): Promise<IAdtResponse<T['transport'], E | IAdtError>> {
     // The caller's deadline, if they set one, on every request below.
     const connection = withCallTimeout(this.connection, options?.timeout);
 
     return answering(
-      () => getClassTransport(connection, config.className as string, options),
+      () => getClassTransport(connection, config.className, options),
       this.results.transport,
       options?.analyse,
     );
   }
 
   /** Source of one version, by the `contentUri` its entry carried. */
+  getVersionSource<E extends IAdtError>(
+    contentUri: string,
+    options: IAdtAnalyseOptions<E> & { analyse: IAnalyse<E> },
+  ): Promise<IAdtResponse<T['versionSource'], E | IAdtError>>;
+  getVersionSource(
+    contentUri: string,
+    options?: IAdtAnalyseOptions<IAdtError>,
+  ): Promise<IAdtResponse<T['versionSource'], IAdtError>>;
   async getVersionSource<E extends IAdtError = IAdtError>(
     contentUri: string,
     options?: IAdtAnalyseOptions<E>,
-  ): Promise<IAdtResponse<T['versionSource'], E>> {
+  ): Promise<IAdtResponse<T['versionSource'], E | IAdtError>> {
     return answering(
       () => getClassVersionSource(this.connection, contentUri),
       this.results.versionSource,
@@ -271,11 +338,21 @@ export abstract class AdtClassMemberBase<
    * Version history of one include, or of `main` for the class itself — the
    * Atom feed read by the `versions` strategy.
    */
+  protected includeVersions<E extends IAdtError>(
+    className: string,
+    includeType: ClassIncludeType,
+    options: IAdtAnalyseOptions<E> & { analyse: IAnalyse<E> },
+  ): Promise<IAdtResponse<T['versions'], E | IAdtError>>;
+  protected includeVersions(
+    className: string,
+    includeType: ClassIncludeType,
+    options?: IAdtAnalyseOptions<IAdtError>,
+  ): Promise<IAdtResponse<T['versions'], IAdtError>>;
   protected includeVersions<E extends IAdtError = IAdtError>(
     className: string,
     includeType: ClassIncludeType,
     options?: IAdtAnalyseOptions<E>,
-  ): Promise<IAdtResponse<T['versions'], E>> {
+  ): Promise<IAdtResponse<T['versions'], E | IAdtError>> {
     return answering(
       () => getClassIncludeVersions(this.connection, className, includeType),
       this.results.versions,
@@ -284,8 +361,12 @@ export abstract class AdtClassMemberBase<
   }
 
   /** Version history of whatever the concrete implementation's subject is. */
-  abstract getVersions<E extends IAdtError = IAdtError>(
-    config: Partial<IClassConfig>,
-    options?: IAdtAnalyseOptions<E>,
-  ): Promise<IAdtResponse<T['versions'], E>>;
+  abstract getVersions<E extends IAdtError>(
+    config: AdtObjectIdentity<IClassConfig, 'className'>,
+    options: IAdtAnalyseOptions<E> & { analyse: IAnalyse<E> },
+  ): Promise<IAdtResponse<T['versions'], E | IAdtError>>;
+  abstract getVersions(
+    config: AdtObjectIdentity<IClassConfig, 'className'>,
+    options?: IAdtAnalyseOptions<IAdtError>,
+  ): Promise<IAdtResponse<T['versions'], IAdtError>>;
 }

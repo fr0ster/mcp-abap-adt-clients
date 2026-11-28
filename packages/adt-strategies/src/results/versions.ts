@@ -1,6 +1,6 @@
 import type { IResultStrategy } from '@mcp-abap-adt/interfaces-adt';
 import { XMLParser } from 'fast-xml-parser';
-import { field } from '../parsed';
+import { field, parsedOrNothing } from '../parsed';
 import { rawOf } from '../result';
 
 /** One entry of an object's version history. */
@@ -29,7 +29,7 @@ function transportOf(entry: unknown): {
   description?: string;
 } {
   const raw = field(entry, 'atom:link') ?? field(entry, 'link');
-  const links = Array.isArray(raw) ? raw : raw ? [raw] : [];
+  const links: readonly unknown[] = Array.isArray(raw) ? raw : raw ? [raw] : [];
   const link = links.find((l: unknown) => field(l, '@_rel') === TRANSPORT_REL);
   if (!link) return {};
   return {
@@ -51,7 +51,7 @@ function transportOf(entry: unknown): {
 export const objectVersions: IResultStrategy<IObjectVersion[]> = (answer) => {
   const text = rawOf(answer);
   if (!text.trim()) return [];
-  const root: unknown = parser.parse(text);
+  const root: unknown = parsedOrNothing(parser, text);
   const feed = field(root, 'atom:feed') ?? field(root, 'feed');
   if (!feed) return [];
   const title = field(feed, 'atom:title') ?? field(feed, 'title');

@@ -1,13 +1,17 @@
 /**
  * SystemMessages - Domain object for SM02 system messages
  *
- * Provides list and detail access to system messages.
+ * Provides the list of system messages. SAP routes no single message
+ * (`CL_STSK_ADT_RES_APP->register_resources`, l. 31-48), so there is no
+ * `getById` (removed in 47.0.0), and since interfaces-adt 31.0.0
+ * `ISystemMessages<TList>` declares none.
  */
 
 import type {
   IAdtAnalyseOptions,
   IAdtError,
   IAdtResponse,
+  IAnalyse,
   IFeedQueryOptions,
   IResultStrategy,
   ISystemMessages,
@@ -21,12 +25,11 @@ import {
   type ResultValuesOf,
   rawDocument,
 } from '../../utils/resultStrategy';
-import { getSystemMessage, listSystemMessages } from './read';
+import { listSystemMessages } from './read';
 
 /** One strategy per member of the system messages. */
 export interface ISystemMessagesResults {
   readonly list: IResultStrategy<unknown>;
-  readonly message: IResultStrategy<unknown>;
 }
 
 /**
@@ -36,7 +39,6 @@ export interface ISystemMessagesResults {
  */
 export const systemMessagesDocuments = {
   list: rawDocument,
-  message: rawDocument,
 } satisfies ISystemMessagesResults;
 
 /** What each slot of the result set answers. */
@@ -49,7 +51,7 @@ export class SystemMessages<
   T extends SystemMessagesValues = ResultValuesOf<
     typeof systemMessagesDocuments
   >,
-> implements ISystemMessages<T['list'], T['message']>
+> implements ISystemMessages<T['list']>
 {
   readonly kind = 'systemMessages' as const;
   private readonly results: ResultStrategiesOf<T>;
@@ -63,23 +65,19 @@ export class SystemMessages<
     this.results = options.results;
   }
 
+  list<E extends IAdtError>(
+    options: IFeedQueryOptions &
+      IAdtAnalyseOptions<E> & { analyse: IAnalyse<E> },
+  ): Promise<IAdtResponse<T['list'], E | IAdtError>>;
+  list(
+    options?: IFeedQueryOptions & IAdtAnalyseOptions<IAdtError>,
+  ): Promise<IAdtResponse<T['list'], IAdtError>>;
   async list<E extends IAdtError = IAdtError>(
     options?: IFeedQueryOptions & IAdtAnalyseOptions<E>,
-  ): Promise<IAdtResponse<T['list'], E>> {
+  ): Promise<IAdtResponse<T['list'], E | IAdtError>> {
     return answering(
       () => listSystemMessages(this.connection, options),
       this.results.list,
-      options?.analyse,
-    );
-  }
-
-  async getById<E extends IAdtError = IAdtError>(
-    messageId: string,
-    options?: IAdtAnalyseOptions<E>,
-  ): Promise<IAdtResponse<T['message'], E>> {
-    return answering(
-      () => getSystemMessage(this.connection, messageId),
-      this.results.message,
       options?.analyse,
     );
   }

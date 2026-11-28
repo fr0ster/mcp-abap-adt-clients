@@ -1,5 +1,7 @@
 import type {
+  AdtObjectIdentity,
   AdtReadVersion,
+  AdtRequiredUpdateOptions,
   AdtVariant,
   IAdtActivatable,
   IAdtActivationOptions,
@@ -11,6 +13,8 @@ import type {
   IAdtError,
   IAdtHeaders,
   IAdtLockable,
+  IAdtLockedWrite,
+  IAdtLockFreeUpdatable,
   IAdtMetadataReadable,
   IAdtMetadataUpdatable,
   IAdtOperationOptions,
@@ -20,9 +24,9 @@ import type {
   IAdtServiceGroupReadable,
   IAdtSystemContext,
   IAdtTransportAware,
-  IAdtUpdatable,
   IAdtUpdateOptions,
   IAdtValidatable,
+  IAnalyse,
   IServiceBindingPublicationConfig,
   IServiceGroupParams,
   IServiceResults,
@@ -40,7 +44,6 @@ import {
 } from '../../constants/contentTypes';
 import { TYPE_CODE } from '../../constants/typeCodes';
 import { SERVICE_BINDING } from '../../endpoints/objects';
-import { answeringActivation } from '../../utils/activationUtils';
 import { answering } from '../../utils/adtResponse';
 import { withCallTimeout } from '../../utils/callTimeout';
 import { buildQueryString, limitDescription } from '../../utils/internalUtils';
@@ -63,6 +66,12 @@ import {
 import { inStatefulSession } from '../shared/capabilities/statefulSession';
 import { writeObjectDocument } from '../shared/documentWrite';
 import type { AdtHandlerOptions } from '../shared/handlerOptions';
+import {
+  createLockTracker,
+  failedWireStatus,
+  grantedLockIsSuccess,
+  type LockTracker,
+} from '../shared/LockRegistry';
 import { lockServiceBinding, unlockServiceBinding } from './lock';
 import type {
   IActivateServiceBindingParams,
@@ -86,16 +95,31 @@ export class AdtServiceBinding<
   V extends AdtVariant = AdtModernVariant,
 > implements
     IAdtCreatable<IServiceBindingConfig, T['created']>,
-    IAdtReadable<IServiceBindingConfig, T['source']>,
-    IAdtMetadataReadable<IServiceBindingConfig, T['metadata']>,
-    IAdtUpdatable<IServiceBindingPublicationConfig, T['updated']>,
-    IAdtMetadataUpdatable<Partial<IServiceBindingConfig>, T['metadataUpdated']>,
-    IAdtDeletable<IServiceBindingConfig, T['deletion'], T['deletionCheck']>,
-    IAdtValidatable<IServiceBindingConfig, T['validation']>,
-    IAdtCheckable<IServiceBindingConfig, T['check']>,
-    IAdtActivatable<IServiceBindingConfig, T['activation']>,
-    IAdtTransportAware<IServiceBindingConfig, T['transport']>,
-    IAdtLockable<IServiceBindingConfig>,
+    IAdtReadable<IServiceBindingConfig, T['source'], 'bindingName'>,
+    IAdtMetadataReadable<IServiceBindingConfig, T['metadata'], 'bindingName'>,
+    // A publication takes no lock (C7 of #304).
+    IAdtLockFreeUpdatable<
+      IServiceBindingPublicationConfig,
+      T['updated'],
+      'bindingName'
+    >,
+    IAdtMetadataUpdatable<
+      Partial<IServiceBindingConfig>,
+      T['metadataUpdated'],
+      'bindingName',
+      'source'
+    >,
+    IAdtDeletable<
+      IServiceBindingConfig,
+      T['deletion'],
+      'bindingName',
+      T['deletionCheck']
+    >,
+    IAdtValidatable<IServiceBindingConfig, T['validation'], 'bindingName'>,
+    IAdtCheckable<IServiceBindingConfig, T['check'], 'bindingName'>,
+    IAdtActivatable<IServiceBindingConfig, T['activation'], 'bindingName'>,
+    IAdtTransportAware<IServiceBindingConfig, T['transport'], 'bindingName'>,
+    IAdtLockable<IServiceBindingConfig, 'bindingName'>,
     IAdtServiceBindingTypes<T['bindingTypes']>,
     IAdtServiceGroupReadable<T['odata']>
 {
@@ -119,24 +143,33 @@ export class AdtServiceBinding<
   public readonly objectType: string = 'ServiceBinding';
 
   private readonly results: ResultStrategiesOf<T>;
+  private readonly lockTracker: LockTracker;
 
   constructor(
     connection: IAbapConnection,
     options: AdtHandlerOptions<
       ResultStrategiesOf<T>,
-      'logger' | 'systemContext'
+      'logger' | 'systemContext' | 'lockRegistry'
     >,
   ) {
-    const { logger, systemContext } = options;
+    const { logger, systemContext, lockRegistry } = options;
     this.results = options.results;
     this.connection = connection;
     this.logger = logger;
     this.systemContext = systemContext ?? {};
+    this.lockTracker = createLockTracker(
+      lockRegistry,
+      this.objectType,
+      (name, lockHandle) =>
+        unlockServiceBinding(this.connection, name, lockHandle),
+    );
   }
 
   /** The binding name, or the caller's mistake. */
-  private name(config: Partial<IServiceBindingConfig>): string {
-    return config.bindingName as string;
+  private name(
+    config: AdtObjectIdentity<IServiceBindingConfig, 'bindingName'>,
+  ): string {
+    return config.bindingName;
   }
 
   private buildServiceBindingCreateXml(
@@ -307,10 +340,18 @@ export class AdtServiceBinding<
    * the system's own catalogue, and posting a variant the system does not offer
    * produces a failure the caller cannot interpret.
    */
+  validate<E extends IAdtError>(
+    config: AdtObjectIdentity<IServiceBindingConfig, 'bindingName'>,
+    options: IAdtOperationOptions<E> & { analyse: IAnalyse<E> },
+  ): Promise<IAdtResponse<T['validation'], E | IAdtError>>;
+  validate(
+    config: AdtObjectIdentity<IServiceBindingConfig, 'bindingName'>,
+    options?: IAdtOperationOptions<IAdtError>,
+  ): Promise<IAdtResponse<T['validation'], IAdtError>>;
   async validate<E extends IAdtError = IAdtError>(
-    config: Partial<IServiceBindingConfig>,
+    config: AdtObjectIdentity<IServiceBindingConfig, 'bindingName'>,
     options?: IAdtOperationOptions<E>,
-  ): Promise<IAdtResponse<T['validation'], E>> {
+  ): Promise<IAdtResponse<T['validation'], E | IAdtError>> {
     // The caller's deadline, if they set one, on every request below.
     const connection = withCallTimeout(this.connection, options?.timeout);
 
@@ -338,13 +379,47 @@ export class AdtServiceBinding<
    * order they choose. (Until 27.0.0 this comment described a chain that had
    * already gone, and a consumer built on that reading.)
    */
+  create<E extends IAdtError>(
+    config: Omit<IServiceBindingConfig, 'source'> & {
+      source?: never;
+      packageName: string;
+      // Read by the request builder, so required (#304, D4).
+      description: string;
+      serviceName: string;
+      serviceDefinitionName: string;
+      serviceVersion: string;
+      bindingVariant: NonNullable<IServiceBindingConfig['bindingVariant']>;
+    },
+    options: { headers: IAdtHeaders } & IAdtCreateOptions<E> & {
+        analyse: IAnalyse<E>;
+      },
+  ): Promise<IAdtResponse<T['created'], E | IAdtError>>;
+  create(
+    config: Omit<IServiceBindingConfig, 'source'> & {
+      source?: never;
+      packageName: string;
+      // Read by the request builder, so required (#304, D4).
+      description: string;
+      serviceName: string;
+      serviceDefinitionName: string;
+      serviceVersion: string;
+      bindingVariant: NonNullable<IServiceBindingConfig['bindingVariant']>;
+    },
+    options: { headers: IAdtHeaders } & IAdtCreateOptions<IAdtError>,
+  ): Promise<IAdtResponse<T['created'], IAdtError>>;
   async create<E extends IAdtError = IAdtError>(
     config: Omit<IServiceBindingConfig, 'source'> & {
       source?: never;
       packageName: string;
+      // Read by the request builder, so required (#304, D4).
+      description: string;
+      serviceName: string;
+      serviceDefinitionName: string;
+      serviceVersion: string;
+      bindingVariant: NonNullable<IServiceBindingConfig['bindingVariant']>;
     },
     options: { headers: IAdtHeaders } & IAdtCreateOptions<E>,
-  ): Promise<IAdtResponse<T['created'], E>> {
+  ): Promise<IAdtResponse<T['created'], E | IAdtError>> {
     // **The one guard this package keeps, and only on a create.**
     //
     // The type requires a package; this refuses an empty one, which the type
@@ -365,20 +440,20 @@ export class AdtServiceBinding<
     const name = this.name(config);
     const packageName = config.packageName;
     const description = config.description;
-    const serviceName = config.serviceName as string;
+    const serviceName = config.serviceName;
     const serviceVersion = config.serviceVersion;
-    const serviceDefinitionName = config.serviceDefinitionName as string;
+    const serviceDefinitionName = config.serviceDefinitionName;
     const bindingVariant = config.bindingVariant;
     return answering(
       () =>
         this.createRequest(connection, options.headers, {
           bindingName: name,
           packageName,
-          description: description as string,
+          description,
           serviceDefinitionName,
           serviceName,
-          serviceVersion: serviceVersion as string,
-          bindingVariant: bindingVariant as ServiceBindingVariant,
+          serviceVersion,
+          bindingVariant,
           masterLanguage: config.masterLanguage,
           masterSystem: config.masterSystem,
           responsible: config.responsible,
@@ -390,11 +465,23 @@ export class AdtServiceBinding<
   }
 
   /** Read the binding document. */
+  read<E extends IAdtError>(
+    config: AdtObjectIdentity<IServiceBindingConfig, 'bindingName'>,
+    version: AdtReadVersion | undefined,
+    options: ({ withLongPolling?: boolean } & IAdtOperationOptions<E>) & {
+      analyse: IAnalyse<E>;
+    },
+  ): Promise<IAdtResponse<T['source'], E | IAdtError>>;
+  read(
+    config: AdtObjectIdentity<IServiceBindingConfig, 'bindingName'>,
+    version?: AdtReadVersion,
+    options?: { withLongPolling?: boolean } & IAdtOperationOptions<IAdtError>,
+  ): Promise<IAdtResponse<T['source'], IAdtError>>;
   async read<E extends IAdtError = IAdtError>(
-    config: Partial<IServiceBindingConfig>,
+    config: AdtObjectIdentity<IServiceBindingConfig, 'bindingName'>,
     version?: AdtReadVersion,
     options?: { withLongPolling?: boolean } & IAdtOperationOptions<E>,
-  ): Promise<IAdtResponse<T['source'], E>> {
+  ): Promise<IAdtResponse<T['source'], E | IAdtError>> {
     // The caller's deadline, if they set one, on every request below.
     const connection = withCallTimeout(this.connection, options?.timeout);
 
@@ -415,13 +502,27 @@ export class AdtServiceBinding<
    * The same resource `read` fetches — a binding has one document — declared
    * separately because the contract asks both of a readable.
    */
+  readMetadata<E extends IAdtError>(
+    config: AdtObjectIdentity<IServiceBindingConfig, 'bindingName'>,
+    options: ({
+      withLongPolling?: boolean;
+      version?: AdtReadVersion;
+    } & IAdtOperationOptions<E>) & { analyse: IAnalyse<E> },
+  ): Promise<IAdtResponse<T['metadata'], E | IAdtError>>;
+  readMetadata(
+    config: AdtObjectIdentity<IServiceBindingConfig, 'bindingName'>,
+    options?: {
+      withLongPolling?: boolean;
+      version?: AdtReadVersion;
+    } & IAdtOperationOptions<IAdtError>,
+  ): Promise<IAdtResponse<T['metadata'], IAdtError>>;
   async readMetadata<E extends IAdtError = IAdtError>(
-    config: Partial<IServiceBindingConfig>,
+    config: AdtObjectIdentity<IServiceBindingConfig, 'bindingName'>,
     options?: {
       withLongPolling?: boolean;
       version?: AdtReadVersion;
     } & IAdtOperationOptions<E>,
-  ): Promise<IAdtResponse<T['metadata'], E>> {
+  ): Promise<IAdtResponse<T['metadata'], E | IAdtError>> {
     // The caller's deadline, if they set one, on every request below.
     const connection = withCallTimeout(this.connection, options?.timeout);
 
@@ -455,6 +556,16 @@ export class AdtServiceBinding<
    * what the object holds, change what you mean to change, and pass the result:
    * anything left out is gone, because nothing is read here to keep it.
    */
+  update<E extends IAdtError>(
+    config: IServiceBindingPublicationConfig,
+    options: { headers: IAdtHeaders } & IAdtOperationOptions<E> & {
+        analyse: IAnalyse<E>;
+      },
+  ): Promise<IAdtResponse<T['updated'], E | IAdtError>>;
+  update(
+    config: IServiceBindingPublicationConfig,
+    options: { headers: IAdtHeaders } & IAdtOperationOptions<IAdtError>,
+  ): Promise<IAdtResponse<T['updated'], IAdtError>>;
   async update<E extends IAdtError = IAdtError>(
     // **Narrower than `IAdtUpdatable` gives every other type, on purpose.**
     // A binding's update is its publication, and two of its fields are not
@@ -465,7 +576,7 @@ export class AdtServiceBinding<
     // still satisfies `IAdtUpdatable`.
     config: IServiceBindingPublicationConfig,
     options: { headers: IAdtHeaders } & IAdtOperationOptions<E>,
-  ): Promise<IAdtResponse<T['updated'], E>> {
+  ): Promise<IAdtResponse<T['updated'], E | IAdtError>> {
     // The caller's deadline, if they set one, on every request below.
     const connection = withCallTimeout(this.connection, options?.timeout);
 
@@ -478,7 +589,7 @@ export class AdtServiceBinding<
     // Checked here, where the config makes it optional, so the params type
     // below can require it: the demand belongs in one place, and a type is the
     // place a caller sees it.
-    const serviceType = config.serviceType as string;
+    const serviceType = config.serviceType;
     const desiredPublicationState = config.desiredPublicationState;
 
     // **V2 needs the service name and version; V4 does not.** Measured — see
@@ -541,10 +652,18 @@ export class AdtServiceBinding<
    * that locks and unlocks around its own operation decides that for everyone.
    * See `docs/usage/CLIENT_API_REFERENCE.md` for the shape a consumer writes.
    */
+  lock<E extends IAdtError>(
+    config: AdtObjectIdentity<IServiceBindingConfig, 'bindingName'>,
+    options: IAdtAnalyseOptions<E> & { analyse: IAnalyse<E> },
+  ): Promise<IAdtResponse<string, E | IAdtError>>;
+  lock(
+    config: AdtObjectIdentity<IServiceBindingConfig, 'bindingName'>,
+    options?: IAdtAnalyseOptions<IAdtError>,
+  ): Promise<IAdtResponse<string, IAdtError>>;
   async lock<E extends IAdtError = IAdtError>(
-    config: Partial<IServiceBindingConfig>,
+    config: AdtObjectIdentity<IServiceBindingConfig, 'bindingName'>,
     options?: IAdtAnalyseOptions<E>,
-  ): Promise<IAdtResponse<string, E>> {
+  ): Promise<IAdtResponse<string, E | IAdtError>> {
     const name = this.name(config);
     // Stateful for the LOCK request alone: on older BASIS a handle is only
     // issued inside a stateful request. The switch used to sit outside
@@ -554,12 +673,22 @@ export class AdtServiceBinding<
     // The handle is read by `lockHandleOf`; a 200 carrying none reads as `''`,
     // and whether that is a refusal is the caller's `analyse` to say.
     return answering(
-      () =>
-        inStatefulSession(this.connection, () =>
+      async () => {
+        const locked = await inStatefulSession(this.connection, () =>
           lockServiceBinding(this.connection, name),
-        ),
+        );
+        // The registry records SAP's state, not the caller's verdict: a lock
+        // SAP granted (a 2xx carrying a handle) is recorded here, before any
+        // `analyse` runs, so one it reports as a failure, or throws over, is
+        // still released by `unlockAll`.
+        const handle = lockHandleOf(locked);
+        if (!failedWireStatus(locked) && handle) {
+          this.lockTracker.track(name, handle);
+        }
+        return locked;
+      },
       lockHandleOf,
-      options?.analyse,
+      grantedLockIsSuccess(options?.analyse),
     );
   }
 
@@ -571,19 +700,34 @@ export class AdtServiceBinding<
    * else — another session, another process, the same user — is answered
    * `403 ExceptionResourceNoAccess`.
    */
+  unlock<E extends IAdtError>(
+    config: AdtObjectIdentity<IServiceBindingConfig, 'bindingName'>,
+    lockHandle: string,
+    options: IAdtAnalyseOptions<E> & { analyse: IAnalyse<E> },
+  ): Promise<IAdtResponse<void, E | IAdtError>>;
+  unlock(
+    config: AdtObjectIdentity<IServiceBindingConfig, 'bindingName'>,
+    lockHandle: string,
+    options?: IAdtAnalyseOptions<IAdtError>,
+  ): Promise<IAdtResponse<void, IAdtError>>;
   async unlock<E extends IAdtError = IAdtError>(
-    config: Partial<IServiceBindingConfig>,
+    config: AdtObjectIdentity<IServiceBindingConfig, 'bindingName'>,
     lockHandle: string,
     options?: IAdtAnalyseOptions<E>,
-  ): Promise<IAdtResponse<void, E>> {
+  ): Promise<IAdtResponse<void, E | IAdtError>> {
     const name = this.name(config);
     return answering(
       // The UNLOCK reaches the context the LOCK opened only if it is sent
       // stateful; stateless, it releases nothing and still answers 200.
-      () =>
-        inStatefulSession(this.connection, () =>
+      async () => {
+        const unlocked = await inStatefulSession(this.connection, () =>
           unlockServiceBinding(this.connection, name, lockHandle),
-        ),
+        );
+        // The lock leaves the registry only when SAP answered the UNLOCK with
+        // a 2xx, before any `analyse` runs.
+        if (!failedWireStatus(unlocked)) this.lockTracker.untrack(name);
+        return unlocked;
+      },
       nothing,
       options?.analyse,
     );
@@ -613,11 +757,27 @@ export class AdtServiceBinding<
    * and pass the result: anything left out is gone, because nothing is read
    * here to keep it.
    */
+  updateMetadata<E extends IAdtError>(
+    this: this & AdtPerformedBy<'serviceBinding', 'updateMetadata'>,
+    config: AdtObjectIdentity<IServiceBindingConfig, 'bindingName'>,
+    options: { headers: IAdtHeaders } & IAdtUpdateOptions<E> &
+      IAdtLockedWrite &
+      AdtRequiredUpdateOptions<'source'> & { analyse: IAnalyse<E> },
+  ): Promise<IAdtResponse<T['metadataUpdated'], E | IAdtError>>;
+  updateMetadata(
+    this: this & AdtPerformedBy<'serviceBinding', 'updateMetadata'>,
+    config: AdtObjectIdentity<IServiceBindingConfig, 'bindingName'>,
+    options: { headers: IAdtHeaders } & IAdtUpdateOptions<IAdtError> &
+      IAdtLockedWrite &
+      AdtRequiredUpdateOptions<'source'>,
+  ): Promise<IAdtResponse<T['metadataUpdated'], IAdtError>>;
   async updateMetadata<E extends IAdtError = IAdtError>(
     this: this & AdtPerformedBy<'serviceBinding', 'updateMetadata'>,
-    config: Partial<IServiceBindingConfig>,
-    options: { headers: IAdtHeaders } & IAdtUpdateOptions<E>,
-  ): Promise<IAdtResponse<T['metadataUpdated'], E>> {
+    config: AdtObjectIdentity<IServiceBindingConfig, 'bindingName'>,
+    options: { headers: IAdtHeaders } & IAdtUpdateOptions<E> &
+      IAdtLockedWrite &
+      AdtRequiredUpdateOptions<'source'>,
+  ): Promise<IAdtResponse<T['metadataUpdated'], E | IAdtError>> {
     // The caller's deadline, if they set one, on every request below.
     const connection = withCallTimeout(this.connection, options?.timeout);
 
@@ -628,7 +788,7 @@ export class AdtServiceBinding<
           options.headers,
           options.ifMatch,
           SERVICE_BINDING.uri(this.name(config)),
-          options?.source as string,
+          options?.source,
           options?.lockHandle,
           config.transportRequest,
         ),
@@ -645,10 +805,20 @@ export class AdtServiceBinding<
    * with `update({ desiredPublicationState: 'unpublished' })`, which is a call
    * the consumer makes and can see the answer to.
    */
+  checkDeletion<E extends IAdtError>(
+    config: AdtObjectIdentity<IServiceBindingConfig, 'bindingName'>,
+    options: { headers: IAdtHeaders } & IAdtOperationOptions<E> & {
+        analyse: IAnalyse<E>;
+      },
+  ): Promise<IAdtResponse<T['deletionCheck'], E | IAdtError>>;
+  checkDeletion(
+    config: AdtObjectIdentity<IServiceBindingConfig, 'bindingName'>,
+    options: { headers: IAdtHeaders } & IAdtOperationOptions<IAdtError>,
+  ): Promise<IAdtResponse<T['deletionCheck'], IAdtError>>;
   async checkDeletion<E extends IAdtError = IAdtError>(
-    config: Partial<IServiceBindingConfig>,
+    config: AdtObjectIdentity<IServiceBindingConfig, 'bindingName'>,
     options: { headers: IAdtHeaders } & IAdtOperationOptions<E>,
-  ): Promise<IAdtResponse<T['deletionCheck'], E>> {
+  ): Promise<IAdtResponse<T['deletionCheck'], E | IAdtError>> {
     // The caller's deadline, if they set one, on every request below.
     const connection = withCallTimeout(this.connection, options?.timeout);
 
@@ -661,10 +831,20 @@ export class AdtServiceBinding<
     );
   }
 
+  delete<E extends IAdtError>(
+    config: AdtObjectIdentity<IServiceBindingConfig, 'bindingName'>,
+    options: { headers: IAdtHeaders } & IAdtOperationOptions<E> & {
+        analyse: IAnalyse<E>;
+      },
+  ): Promise<IAdtResponse<T['deletion'], E | IAdtError>>;
+  delete(
+    config: AdtObjectIdentity<IServiceBindingConfig, 'bindingName'>,
+    options: { headers: IAdtHeaders } & IAdtOperationOptions<IAdtError>,
+  ): Promise<IAdtResponse<T['deletion'], IAdtError>>;
   async delete<E extends IAdtError = IAdtError>(
-    config: Partial<IServiceBindingConfig>,
+    config: AdtObjectIdentity<IServiceBindingConfig, 'bindingName'>,
     options: { headers: IAdtHeaders } & IAdtOperationOptions<E>,
-  ): Promise<IAdtResponse<T['deletion'], E>> {
+  ): Promise<IAdtResponse<T['deletion'], E | IAdtError>> {
     // The caller's deadline, if they set one, on every request below.
     const connection = withCallTimeout(this.connection, options?.timeout);
 
@@ -687,19 +867,28 @@ export class AdtServiceBinding<
    * Judged by the messages, never by the status: ADT answers 200 with a
    * `<msg type="E">` when it refuses.
    */
+  activate<E extends IAdtError>(
+    config: AdtObjectIdentity<IServiceBindingConfig, 'bindingName'>,
+    options: { headers: IAdtHeaders } & IAdtActivationOptions<E> & {
+        analyse: IAnalyse<E>;
+      },
+  ): Promise<IAdtResponse<T['activation'], E | IAdtError>>;
+  activate(
+    config: AdtObjectIdentity<IServiceBindingConfig, 'bindingName'>,
+    options: { headers: IAdtHeaders } & IAdtActivationOptions<IAdtError>,
+  ): Promise<IAdtResponse<T['activation'], IAdtError>>;
   async activate<E extends IAdtError = IAdtError>(
-    config: Partial<IServiceBindingConfig>,
+    config: AdtObjectIdentity<IServiceBindingConfig, 'bindingName'>,
     options: { headers: IAdtHeaders } & IAdtActivationOptions<E>,
-  ): Promise<IAdtResponse<T['activation'], E>> {
+  ): Promise<IAdtResponse<T['activation'], E | IAdtError>> {
     // The caller's deadline, if they set one, on every request below.
     const connection = withCallTimeout(this.connection, options?.timeout);
 
     const name = this.name(config);
 
-    return answeringActivation(
-      connection,
-      (sent) =>
-        this.activateRequest(sent, options.headers, {
+    return answering(
+      () =>
+        this.activateRequest(connection, options.headers, {
           bindingName: name,
           preauditRequested: options.preauditRequested ?? true,
         }),
@@ -709,11 +898,23 @@ export class AdtServiceBinding<
   }
 
   /** Check the binding. */
+  check<E extends IAdtError>(
+    config: AdtObjectIdentity<IServiceBindingConfig, 'bindingName'>,
+    status: string | undefined,
+    options: { headers: IAdtHeaders } & IAdtOperationOptions<E> & {
+        analyse: IAnalyse<E>;
+      },
+  ): Promise<IAdtResponse<T['check'], E | IAdtError>>;
+  check(
+    config: AdtObjectIdentity<IServiceBindingConfig, 'bindingName'>,
+    status: string | undefined,
+    options: { headers: IAdtHeaders } & IAdtOperationOptions<IAdtError>,
+  ): Promise<IAdtResponse<T['check'], IAdtError>>;
   async check<E extends IAdtError = IAdtError>(
-    config: Partial<IServiceBindingConfig>,
+    config: AdtObjectIdentity<IServiceBindingConfig, 'bindingName'>,
     status: string | undefined,
     options: { headers: IAdtHeaders } & IAdtOperationOptions<E>,
-  ): Promise<IAdtResponse<T['check'], E>> {
+  ): Promise<IAdtResponse<T['check'], E | IAdtError>> {
     // The caller's deadline, if they set one, on every request below.
     const connection = withCallTimeout(this.connection, options?.timeout);
 
@@ -737,10 +938,20 @@ export class AdtServiceBinding<
    * A binding has no `objectstates` resource: what stands in for it is the CTS
    * transport check, sent with the name and, when given, the package.
    */
+  readTransport<E extends IAdtError>(
+    config: AdtObjectIdentity<IServiceBindingConfig, 'bindingName'>,
+    options: ({ withLongPolling?: boolean } & IAdtOperationOptions<E>) & {
+      analyse: IAnalyse<E>;
+    },
+  ): Promise<IAdtResponse<T['transport'], E | IAdtError>>;
+  readTransport(
+    config: AdtObjectIdentity<IServiceBindingConfig, 'bindingName'>,
+    options?: { withLongPolling?: boolean } & IAdtOperationOptions<IAdtError>,
+  ): Promise<IAdtResponse<T['transport'], IAdtError>>;
   async readTransport<E extends IAdtError = IAdtError>(
-    config: Partial<IServiceBindingConfig>,
+    config: AdtObjectIdentity<IServiceBindingConfig, 'bindingName'>,
     options?: { withLongPolling?: boolean } & IAdtOperationOptions<E>,
-  ): Promise<IAdtResponse<T['transport'], E>> {
+  ): Promise<IAdtResponse<T['transport'], E | IAdtError>> {
     // The caller's deadline, if they set one, on every request below.
     const connection = withCallTimeout(this.connection, options?.timeout);
 
@@ -765,9 +976,15 @@ export class AdtServiceBinding<
   }
 
   /** The binding types this system offers. */
+  getServiceBindingTypes<E extends IAdtError>(
+    options: IAdtAnalyseOptions<E> & { analyse: IAnalyse<E> },
+  ): Promise<IAdtResponse<T['bindingTypes'], E | IAdtError>>;
+  getServiceBindingTypes(
+    options?: IAdtAnalyseOptions<IAdtError>,
+  ): Promise<IAdtResponse<T['bindingTypes'], IAdtError>>;
   async getServiceBindingTypes<E extends IAdtError = IAdtError>(
     options?: IAdtAnalyseOptions<E>,
-  ): Promise<IAdtResponse<T['bindingTypes'], E>> {
+  ): Promise<IAdtResponse<T['bindingTypes'], E | IAdtError>> {
     return answering(
       () => this.bindingTypesRequest(this.connection),
       this.results.bindingTypes,
@@ -912,7 +1129,7 @@ export class AdtServiceBinding<
     // second request. `ODATA_V4_*` and `ODATA_V2_*` binding variants map to the
     // two service types, so a caller that knows its binding knows this, and the
     // params type requires it rather than this function checking again.
-    const serviceType = params.serviceType as string;
+    const serviceType = params.serviceType;
 
     this.logger?.info?.(
       `ServiceBinding ${params.desiredPublicationState}: ${params.bindingName}`,
@@ -929,14 +1146,14 @@ export class AdtServiceBinding<
     return params.desiredPublicationState === 'published'
       ? this.publishByServiceType(
           headers,
-          serviceType as 'odatav2' | 'odatav4',
+          serviceType,
           params.bindingName,
           params.timeout,
           service,
         )
       : this.unpublishByServiceType(
           headers,
-          serviceType as 'odatav2' | 'odatav4',
+          serviceType,
           params.bindingName,
           params.timeout,
           service,
@@ -1008,10 +1225,18 @@ export class AdtServiceBinding<
    * sends it — a system that only serves v1 answered 406 to the v2-only header
    * this used to send.
    */
+  getServiceGroup<E extends IAdtError>(
+    params: IServiceGroupParams,
+    options: IAdtAnalyseOptions<E> & { analyse: IAnalyse<E> },
+  ): Promise<IAdtResponse<T['odata'], E | IAdtError>>;
+  getServiceGroup(
+    params: IServiceGroupParams,
+    options?: IAdtAnalyseOptions<IAdtError>,
+  ): Promise<IAdtResponse<T['odata'], IAdtError>>;
   async getServiceGroup<E extends IAdtError = IAdtError>(
     params: IServiceGroupParams,
     options?: IAdtAnalyseOptions<E>,
-  ): Promise<IAdtResponse<T['odata'], E>> {
+  ): Promise<IAdtResponse<T['odata'], E | IAdtError>> {
     return answering(
       () => this.serviceGroupRequest(this.connection, params),
       this.results.odata,

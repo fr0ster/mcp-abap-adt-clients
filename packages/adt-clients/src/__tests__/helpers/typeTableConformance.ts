@@ -266,7 +266,7 @@ class NoRequests implements IAbapConnection {
   }
 }
 
-/** Each API's handler, from the client's own factory. */
+/** Each API's handler, from the client's own factory — but the ones not served yet. */
 const HANDLER: {
   readonly [A in AdtApiName]: (client: AdtClient<'onprem'>) => object;
 } = {
@@ -280,6 +280,8 @@ const HANDLER: {
   package: (c) => c.getPackage(),
   ddl: (c) => c.getDdl(),
   table: (c) => c.getTable(),
+  tableSettings: (c) => c.getTableSettings(),
+  textElements: (c) => c.getTextElements(),
   structure: (c) => c.getStructure(),
   appendStructure: (c) => c.getAppendStructure(),
   tableType: (c) => c.getTableType(),
@@ -294,9 +296,13 @@ const HANDLER: {
   scalarFunction: (c) => c.getScalarFunction(),
   scalarFunctionImplementation: (c) => c.getScalarFunctionImplementation(),
   transformation: (c) => c.getTransformation(),
+  typeGroup: (c) => c.getTypeGroup(),
   messageClass: (c) => c.getMessageClass(),
   messageClassMessage: (c) => c.getMessageClassMessage(),
   featureToggle: (c) => c.getFeatureToggle(),
+  applicationLog: (c) => c.getApplicationLog(),
+  applicationJobCatalog: (c) => c.getApplicationJobCatalog(),
+  applicationJobTemplate: (c) => c.getApplicationJobTemplate(),
   authorizationField: (c) => c.getAuthorizationField(),
   enhancement: (c) => c.getEnhancement(),
   localTestClass: (c) => c.getLocalTestClass(),
@@ -306,7 +312,7 @@ const HANDLER: {
   request: (c) => c.getRequest(),
 };
 
-/** Whether a table key is an API name: every key of a typed table is. */
+/** Whether a table key is an API name this package serves. */
 function isApiName(key: string): key is AdtApiName {
   return Object.hasOwn(HANDLER, key);
 }
@@ -410,10 +416,18 @@ const SOURCE_READ: {
       ),
   transformation: (c, name) =>
     c.getTransformation().read({ transformationName: name }, undefined, JUDGED),
+  typeGroup: (c, name) =>
+    c.getTypeGroup().read({ typeGroupName: name }, undefined, JUDGED),
   featureToggle: (c, name) =>
     c
       .getFeatureToggle()
       .readSource({ featureToggleName: name }, undefined, JUDGED),
+  // A definition's source is its JSON (`getSource`, `/source/main`).
+  applicationLog: (c, name) => c.getApplicationLog().getSource(name, JUDGED),
+  applicationJobCatalog: (c, name) =>
+    c.getApplicationJobCatalog().getSource(name, JUDGED),
+  applicationJobTemplate: (c, name) =>
+    c.getApplicationJobTemplate().getSource(name, JUDGED),
   // Only a source-code plugin has a source the library reads.
   enhancement: async (c, name, code) =>
     code === 'ENHO/XHH'
@@ -556,6 +570,32 @@ export type ConformanceRule =
   | 'metadata-type'
   /** A code of the table on a release with samples has a readable record. */
   | 'sample';
+
+/**
+ * The codes whose record keeps the name as the caller gave it, never
+ * case-folded (`TYPE_GROUP.uri`). urimapper answers their address in lower
+ * case, and the address in the name's own case is served too (measured on
+ * S/4HANA 2025 and ABAP Cloud: `GET /sap/bc/adt/ddic/typegroups/ABAP`, `200`,
+ * corpus `type-group-reads-abap-cloud--15`, `type-group-cycle-s4-2025--08`),
+ * so for them the two addresses agree when they differ in case alone.
+ */
+const NAME_KEPT_AS_GIVEN: ReadonlySet<string> = new Set([
+  'TYPE/DG',
+  // Measured on ABAP cloud and on premise (2026-11-28, ERRATA "The urimapper
+  // names a definition by its lowercase address").
+  'APLO/TYP',
+  'SAJC',
+  'SAJT',
+]);
+
+/** Whether the library's address is urimapper's (rule 5). */
+function sameAddress(code: string, built: string, answered: string): boolean {
+  if (built === answered) return true;
+  return (
+    NAME_KEPT_AS_GIVEN.has(code) &&
+    built.toLowerCase() === answered.toLowerCase()
+  );
+}
 
 /** One conflict: its rule, where, and what was found. */
 export interface IConflict {
@@ -814,7 +854,7 @@ export function checkTypeTable(
           addressNotRun.push([code, sample.urimapper.reason]);
         } else {
           const built = libraryAddress(code, sample.name, sample.parent);
-          if (built !== sample.urimapper.uri) {
+          if (!sameAddress(code, built, sample.urimapper.uri)) {
             conflict(
               'address',
               api,

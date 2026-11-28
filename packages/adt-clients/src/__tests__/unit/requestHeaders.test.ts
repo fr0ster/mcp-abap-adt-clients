@@ -20,9 +20,14 @@ import { AdtBatchConnection } from '../../batch';
 import { AdtAbapGitClient } from '../../clients/AdtAbapGitClient';
 import { AdtClient } from '../../clients/AdtClient';
 import { AdtExecutor } from '../../clients/AdtExecutor';
-import { abapGitDocuments } from '../../clients/abapGit/types';
+import {
+  abapGitDocuments,
+  abapGitFactsDefaults,
+} from '../../clients/abapGit/types';
 import { AdtUtils } from '../../core/shared/AdtUtils';
 import { utilDocuments } from '../../core/shared/utilResultSet';
+import { AdtTextElements } from '../../core/textElements/AdtTextElements';
+import { textElementsDocuments } from '../../core/textElements/types';
 import { TraceScheduling } from '../../executors/traceScheduling';
 import { traceSchedulingDocuments } from '../../index.executors';
 import {
@@ -33,6 +38,7 @@ import {
   AmdpDebugger,
   amdpDebuggerDocuments,
 } from '../../runtime/debugger/AmdpDebugger';
+import type { ResultValuesOf } from '../../utils/resultStrategy';
 import { createLibraryLogger } from '../helpers/testLogger';
 import {
   expectCarriesItsPair,
@@ -67,16 +73,34 @@ function SCAN(): ReturnType<typeof scanImplementations> {
 
 function otherRows(): Row[] {
   const git = (connection: IAbapConnection) =>
-    new AdtAbapGitClient(connection, {
+    new AdtAbapGitClient<ResultValuesOf<typeof abapGitDocuments>>(connection, {
       logger: createLibraryLogger(),
-      results: abapGitDocuments,
+      results: { ...abapGitFactsDefaults, ...abapGitDocuments },
     });
   const abap = (connection: IAbapConnection) =>
     new AbapDebugger(connection, { results: abapDebuggerDocuments });
   const amdp = (connection: IAbapConnection) =>
     new AmdpDebugger(connection, { results: amdpDebuggerDocuments });
   const trace = { description: 'guard' };
+  // Constructed directly: the factory arrives with interfaces-adt 30.0.0.
+  const texts = (connection: IAbapConnection) =>
+    new AdtTextElements(connection, { results: textElementsDocuments });
   return [
+    {
+      name: 'textElements',
+      member: 'update',
+      build: texts,
+      call: (h, headers) =>
+        m(h, 'update')(
+          {
+            objectKind: 'program',
+            objectName: 'ZGUARD_PROG',
+            part: 'symbols',
+            symbols: [{ key: '001', text: 'guard', maxLength: 5 }],
+          },
+          { headers, lockHandle: 'GUARD-HANDLE' },
+        ),
+    },
     {
       name: 'abapGit',
       member: 'link',

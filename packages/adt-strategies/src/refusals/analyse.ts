@@ -4,8 +4,12 @@ import {
   AdtObjectErrorCodes,
 } from '@mcp-abap-adt/interfaces-adt';
 import type { IAdtWireResponse } from '@mcp-abap-adt/interfaces-adt-connection';
+import { type AdtHeaderMap, firstOf } from '../headers';
+import { field, propertyOf } from '../parsed';
+import { aunitRunUriHasRunId, runIdAfter } from '../scan';
 import {
   type AdtActivationFacts,
+  type AdtActivationRefusal,
   type AdtMessage,
   type AdtRefusal,
   type IAdtStillInactive,
@@ -19,6 +23,7 @@ import {
   readMessageClassMessageAbsence,
   readObjectPropertiesAbsence,
   readPublicationRefusal,
+  readRootElement,
   readUnitTestRefusal,
   readValidationRefusal,
 } from './read';
@@ -95,15 +100,12 @@ function sessionLostOn(
 function requestOf(
   answer: IAdtWireResponse | undefined,
 ): { method?: string; url?: string } | undefined {
-  const carried = (answer as { request?: { method?: unknown; url?: unknown } })
-    ?.request;
-  const config = (answer as { config?: { method?: unknown; url?: unknown } })
-    ?.config;
-
-  for (const source of [carried, config]) {
-    const method =
-      typeof source?.method === 'string' ? source.method : undefined;
-    const url = typeof source?.url === 'string' ? source.url : undefined;
+  // Both are `unknown` in the contract: whatever the transport put there.
+  for (const source of [answer?.request, answer?.config]) {
+    const sourceMethod = propertyOf(source, 'method');
+    const sourceUrl = propertyOf(source, 'url');
+    const method = typeof sourceMethod === 'string' ? sourceMethod : undefined;
+    const url = typeof sourceUrl === 'string' ? sourceUrl : undefined;
     if (method || url) return { method, url };
   }
   return undefined;
@@ -122,18 +124,79 @@ function requestOf(
 function enrich(
   verdict: IAdtError,
   answer: IAdtWireResponse | undefined,
+  activation?: AdtActivationFacts,
 ): IAdtMessageFailure {
-  const refusal = readExceptionRefusal(
-    (answer as { data?: unknown } | undefined)?.data,
-  );
+  const refusal = readExceptionRefusal(answer?.data);
   if (!refusal) {
-    return { ...verdict, messages: [{ type: 'E', text: verdict.message }] };
+    const document = refusedDocument(answer);
+    return withBody(
+      verdict,
+      checkRunBody(document) ?? checklistBody(document, activation),
+    );
   }
   return {
     ...verdict,
     adtType: verdict.adtType ?? refusal.adtType,
     namespace: verdict.namespace ?? refusal.namespace,
     messages: refusal.messages,
+  };
+}
+
+/**
+ * The answer's body when the answer itself was refused — its own status is
+ * not 2xx — and `undefined` otherwise. A verdict may come from another
+ * request than the answer: after an activation's `200` checklist the client
+ * hands the failure of the inactive-list read beside it, and that checklist
+ * was not refused.
+ */
+function refusedDocument(answer: IAdtWireResponse | undefined): unknown {
+  if (answer === undefined) return undefined;
+  return answer.status >= 200 && answer.status < 300 ? undefined : answer.data;
+}
+
+/** The namespace of a check run's report, `chkrun:`. */
+const CHECKRUN_NS = 'http://www.sap.com/adt/checkrun';
+/** The namespace of an activation's checklist, `chkl:`. */
+const CHECKLIST_NS = 'http://www.sap.com/abapxml/checklist';
+
+/**
+ * A check run refused with a non-2xx status explains itself in its report,
+ * and the report is read by the very reading of a 200 — the same messages,
+ * position, uri and code included. The root decides, by namespace URI and
+ * local name: a document that only looks like a report is not read.
+ */
+function checkRunBody(document: unknown): AdtRefusal | null {
+  const root = readRootElement(document);
+  const isReport =
+    root?.namespace === CHECKRUN_NS &&
+    (root.local === 'checkRunReports' || root.local === 'checkReport');
+  return isReport ? readCheckRunRefusal(document) : null;
+}
+
+/** An activation's checklist on a non-2xx status, read as on a 200. */
+function checklistBody(
+  document: unknown,
+  activation: AdtActivationFacts | undefined,
+): AdtActivationRefusal | null {
+  const root = readRootElement(document);
+  const isChecklist =
+    root?.namespace === CHECKLIST_NS && root.local === 'messages';
+  return isChecklist ? readActivationRefusal(document, activation) : null;
+}
+
+/**
+ * The verdict, with the messages of the body's own refusal; with one `E`
+ * carrying the verdict's sentence when the body gave none.
+ */
+function withBody(
+  verdict: IAdtError,
+  body: AdtRefusal | null,
+): IAdtMessageFailure {
+  return {
+    ...verdict,
+    messages: body?.messages.length
+      ? body.messages
+      : [{ type: 'E', text: verdict.message }],
   };
 }
 
@@ -153,14 +216,12 @@ function analyser(
     activation?: AdtActivationFacts,
   ) => AdtRefusal | null,
 ): IAnalyse<IAdtMessageFailure> {
-  // The facts a member read beside the answer travel to the reading: a
+  // The facts a caller read beside the answer travel to the reading: a
   // dispatcher that dropped them would judge an activation without its list.
   return (verdict, answer, context) => {
-    if (verdict !== ADT_NO_FAILURE) return enrich(verdict, answer);
-    const refusal = read(
-      (answer as { data?: unknown } | undefined)?.data,
-      context?.activation,
-    );
+    if (verdict !== ADT_NO_FAILURE)
+      return enrich(verdict, answer, context?.activation);
+    const refusal = read(answer?.data, context?.activation);
     return refusal ? asFailure(refusal, answer) : ADT_NO_FAILURE;
   };
 }
@@ -180,13 +241,13 @@ export interface IAdtActivationFailure extends IAdtMessageFailure {
  *
  * A silent checklist (`activationExecuted="false"`, no message), and a
  * checklist with no `activationExecuted` and only `W`/`I`/`S` messages
- * (fr0ster/mcp-abap-adt#360), are judged by the inactive list the member read
+ * (fr0ster/mcp-abap-adt#360), are judged by the inactive list the caller read
  * after it, handed as `context.activation`; without it the outcome is not
  * decided, and that is a failure too.
  *
  * The verdict is this strategy's — the consumer's choice of strategy, not
- * the client's: adt-clients hands the answer and the list and judges
- * neither.
+ * the client's: adt-clients hands the answer, the caller the list, and
+ * neither judges.
  */
 export const analyseActivation: IAnalyse<IAdtActivationFailure> = (
   verdict,
@@ -194,7 +255,22 @@ export const analyseActivation: IAnalyse<IAdtActivationFailure> = (
   context,
 ) => {
   if (verdict !== ADT_NO_FAILURE) {
-    return { ...enrich(verdict, answer), stillInactive: [] };
+    // A checklist refused with a non-2xx status: its messages and what it
+    // lists as still inactive, as on a 200.
+    const checklist =
+      readExceptionRefusal(answer?.data) === null
+        ? checklistBody(refusedDocument(answer), context?.activation)
+        : null;
+    if (checklist) {
+      return {
+        ...withBody(verdict, checklist),
+        stillInactive: checklist.stillInactive,
+      };
+    }
+    return {
+      ...enrich(verdict, answer, context?.activation),
+      stillInactive: [],
+    };
   }
   const refusal = readActivationRefusal(answer?.data, context?.activation);
   return refusal
@@ -265,10 +341,10 @@ function headerOf(
   answer: IAdtWireResponse | undefined,
   name: string,
 ): string | undefined {
-  const headers = (answer?.headers ?? {}) as Record<string, unknown>;
+  const headers: AdtHeaderMap = answer?.headers ?? {};
   const key = Object.keys(headers).find((k) => k.toLowerCase() === name);
   const value = key ? headers[key] : undefined;
-  const first = Array.isArray(value) ? value[0] : value;
+  const first = Array.isArray(value) ? firstOf(value) : value;
   return typeof first === 'string' ? first : undefined;
 }
 
@@ -367,16 +443,18 @@ export const analyseUnitTestStart: IAnalyse<IAdtMessageFailure> = (
   answer,
 ) => {
   if (verdict !== ADT_NO_FAILURE) return enrich(verdict, answer);
-  const headers = (answer?.headers ?? {}) as Record<string, unknown>;
+  const headers: AdtHeaderMap = answer?.headers ?? {};
   const header = [
     headers.location,
     headers['content-location'],
     headers['sap-adt-location'],
   ]
-    .map((v) => (Array.isArray(v) ? v[0] : v))
-    .find((v) => typeof v === 'string' && /\/runs\/[^/]+/.test(v));
+    .map((v) => (Array.isArray(v) ? firstOf(v) : v))
+    .find(
+      (v) => typeof v === 'string' && runIdAfter(v, '/runs/') !== undefined,
+    );
   const body = typeof answer?.data === 'string' ? answer.data : '';
-  const inBody = /<aunit:run[^>]*uri="[^"]*\/runs\/[^/"]+/.test(body);
+  const inBody = aunitRunUriHasRunId(body);
   if (header || inBody) return ADT_NO_FAILURE;
   const message = 'Failed to start unit test run: run ID not returned';
   return {

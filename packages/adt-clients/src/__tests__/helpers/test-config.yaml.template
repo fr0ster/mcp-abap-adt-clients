@@ -1491,6 +1491,56 @@ create_table:
             last_changed_on    : abap.dats;
           }
 
+# A table's technical settings (TABL/DTT): a fresh table in the test package,
+# its settings written to non-default values under their own lock, the table
+# activated, the active settings read back, the table deleted.
+# The table name is fresh per run (ZAC_TS + 6 characters).
+type_groups:
+  test_cases:
+    - name: "adt_type_group"
+      enabled: true
+      # The cycle of writes: the cloud row lists none of them.
+      available_in: ["onprem"]
+      description: "A type group of the run's own (a fresh name of five characters): create, write, activate, versions, delete"
+      params:
+        description: "ADT type group"
+        # package_name: uses environment.default_package if omitted
+        # transport_request: uses environment.default_transport if omitted; given, the create, the write and the delete carry it as corrNr
+    - name: "adt_type_group_reads"
+      enabled: true
+      available_in: ["onprem", "cloud"]
+      description: "Validation, and the reads and versions of an SAP type group"
+      params:
+        sap_type_group: "ABAP"
+
+table_settings:
+  test_cases:
+    - name: "adt_table_settings"
+      enabled: true
+      available_in: ["onprem", "cloud"]
+      description: "Technical settings of a fresh table: APPL1, size 1, buffering allowed, logging on"
+      params: {}
+        # package_name: "ZAC_PKG01"
+        # transport_request: ""
+
+text_elements:
+  test_cases:
+    - name: "adt_text_elements"
+      enabled: true
+      available_in: ["onprem", "cloud"]
+      description: "Text elements of a fresh program (on premise) or class (cloud): symbols 001/002 and P_TEST written, activated with the object, 002 deleted"
+      params: {}
+        # package_name: "ZAC_PKG01"
+        # transport_request: ""
+    - name: "adt_text_elements_function_group"
+      enabled: true
+      # On premise and on the cloud: ABAP cloud serves function groups and their
+      # text elements (FUGR/F + PROG/PX activated together, measured 2026-11-19).
+      description: "Text elements of a fresh function group: symbols written, activated with the group (FUGR/F + PROG/PX under functiongroups), read back active, found by where-used with container functionGroup"
+      params: {}
+        # package_name: "ZAC_PKG01"
+        # transport_request: ""
+
 # Create TableType (DDIC Table Type)
 # TableType is XML-based entity (like Domain/DataElement)
 # Create: creates empty TableType (rowType added via update)
@@ -2657,6 +2707,37 @@ object_structure:
         # object_name: Uses standard_objects.classes if not specified
         # class_name: Optional alias; uses standard_objects.classes if omitted
 
+# Navigation target (getNavigationTarget): read only, on objects SAP delivers.
+# Each case names an object whose outline (getObjectOutline) carries name
+# fragments; the test navigates the first element of each kind it finds.
+navigation_target:
+  test_cases:
+    - name: "navigate_outline_elements_cloud"
+      enabled: true
+      description: "Navigate a delivered function group include's elements (forms, modules, local classes, types, local methods)"
+      available_in: ["cloud"]
+      params:
+        object_type: "PROG/I"
+        object_name: "LSEWORKINGAREAFAC"
+    - name: "navigate_outline_elements_onprem"
+      enabled: true
+      description: "Navigate a delivered function group include's elements (forms, modules, local classes, types, local methods)"
+      available_in: ["onprem"]
+      params:
+        # The same delivered ADT function group include as on the cloud: its
+        # group has local classes with methods (a local method's two links).
+        object_type: "PROG/I"
+        object_name: "LSEWORKINGAREAFAC"
+    - name: "navigate_program_elements_onprem"
+      enabled: true
+      description: "Navigate a one-include program's elements: its local methods' definition links answer a start"
+      available_in: ["onprem"]
+      params:
+        # A program of one include with local classes, present on the on-premise
+        # test system (measured 2026-11-28); not delivered by SAP.
+        object_type: "PROG/P"
+        object_name: "ZABAPGIT_STANDALONE"
+
 # Node Structure (fetchNodeStructure)
 node_structure:
   test_cases:
@@ -2888,7 +2969,8 @@ sql_query:
         # sql_query: Uses standard_objects.tables (T000 for onprem) if not specified - will be "SELECT * FROM T000"
 
     # mcp-abap-adt#350: the freestyle preview keeps 255 characters of a line and
-    # drops the rest; getSqlQuery wraps a long line at 72. The statements are
+    # drops the rest; getSqlQuery wraps a line longer than 255 (mcp-abap-adt#363:
+    # a shorter one goes as it is, since SAP_BASIS 751 refuses any line break). The statements are
     # built in the test, over TDEVC (package names, read-only).
     - name: "execute_sql_query_long_line"
       enabled: true
@@ -2989,6 +3071,25 @@ runtime_system_messages:
       description: "Read system messages feed"
       params:
         max_results: 10
+
+# Application log objects (APLO), job catalogs (SAJC) and job templates (SAJT),
+# read as definitions (AdtClient). Names come from the system's quick search.
+runtime_application_definitions:
+  test_cases:
+    - name: "adt_application_definitions"
+      enabled: true
+      available_in: ["onprem", "cloud"]
+      description: "Definition reads: object document and source per type, an absent name, an over-long APLO name"
+
+# The ABAP keyword documentation (AdtRuntimeClient.getKeywordDocumentation)
+runtime_keyword_documentation:
+  test_cases:
+    - name: "adt_keyword_documentation"
+      enabled: true
+      available_in: ["onprem", "cloud"]
+      description: "Query, no-hit query, topic followed from a link, link fidelity, version matrix, 406, position measurement"
+      params:
+        keyword: "SELECT"   # a keyword with hits on every system kind
 
 # Gateway error log - /IWFND/ERROR_LOG (AdtRuntimeClient)
 runtime_gateway_errors:
@@ -3154,26 +3255,115 @@ execute_class:
 # abapGit client — only on systems that activate the ADT abapGit app
 # (ABAP Platform 2022+ or SAP BTP ABAP Environment / Steampunk).
 abapgit:
+  # The abapGit live suite (integration/clients/abapGit/AbapGit.test.ts), one
+  # case per member, available where its route is served. It runs
+  # only with ~/.config/mcp-abap-adt/sessions/abapgit-live.env and where
+  # discovery lists /sap/bc/adt/abapgit/repos; it creates and deletes its own
+  # branches, package and interface. Its package: onprem a local $ZAGL_<run>
+  # (software component LOCAL, no request), so it deletes completely; cloud
+  # ZAGL_<run>, a child of create_package[adt_package].package_name in that
+  # case's software component.
+  # The system whose checkRepo handler fault was measured (its
+  # environment.default_master_system): there check_repo asserts the fault
+  # exactly as measured; everywhere else it must succeed. Set in that
+  # system's overlay; empty: checkRepo succeeds everywhere.
+  check_repo_fault_system: ""
   test_cases:
     - name: "list_repos"
       enabled: true
       available_in: ["onprem", "cloud"]
-      description: "List all linked abapGit repositories"
+      description: "R1 listRepos (the 46.1 form): the repository list, read by abapGitRepos"
       params: {}
     - name: "check_external_repo"
       enabled: true
       available_in: ["onprem", "cloud"]
-      description: "Probe a public read-only git repo"
-      params:
-        url: "https://github.com/SAP-samples/cloud-abap-rap.git"
-    - name: "link_pull_unlink_flow"
-      enabled: false   # disabled by default: mutates the target system
+      description: "R13 checkExternalRepo, new form with the test credential: the run's branch is listed"
+      params: {}
+    - name: "branch_info"
+      enabled: true
+      available_in: ["cloud"]
+      description: "R14 getBranchInfo: the run's branch for the run's package, with its folder logic"
+      params: {}
+    - name: "link"
+      enabled: true
       available_in: ["onprem", "cloud"]
-      description: "Full link → pull → unlink cycle against a disposable package"
-      params:
-        package: "ZAC_SHR_ABAPGIT_TEST"
-        url: "https://github.com/SAP-samples/cloud-abap-rap.git"
-        branch: "refs/heads/main"
+      description: "R2 link, new form: the run's package to the run's branch"
+      params: {}
+    - name: "list_repos_quiet"
+      enabled: true
+      available_in: ["onprem", "cloud"]
+      description: "R1 listReposQuiet: the linked key with its package, URL and branch"
+      params: {}
+    - name: "staging"
+      enabled: true
+      available_in: ["onprem", "cloud"]
+      description: "R9 getStaging: the run-owned interface shows unstaged"
+      params: {}
+    - name: "push"
+      enabled: true
+      available_in: ["onprem", "cloud"]
+      description: "R10 push with explicit author and committer; cloud waits for its job; the remote holds the file"
+      params: {}
+    - name: "run_log"
+      enabled: true
+      available_in: ["cloud"]
+      description: "R8 getRunLog by the key and the selective pull's new log key: the run's interface, imported (a push's log names no object)"
+      params: {}
+    - name: "check_repo"
+      enabled: true
+      available_in: ["onprem", "cloud"]
+      description: "R11 checkRepo: cloud answers, its success status logged; onprem asserts the measured SAP handler fault (500, SYNTAX_ERROR in ZCL_ABAPGIT_RES_REPO_CHECKS)"
+      params: {}
+    - name: "modified_objects"
+      enabled: true
+      available_in: ["cloud"]
+      description: "R6 getModifiedObjects after the remote changed: the run-owned interface is listed"
+      params: {}
+    - name: "pull_repo"
+      enabled: true
+      available_in: ["onprem", "cloud"]
+      description: "R4 pullRepo: onprem answers when it ran; cloud 202, its job submitted with R6's selection"
+      params: {}
+    - name: "cancelled_wait"
+      enabled: true
+      available_in: ["cloud"]
+      description: "The wait on the cloud pull, cancelled: the fixtures and the ledger entry with its pre-submit log key stay"
+      params: {}
+    - name: "recovery"
+      enabled: true
+      available_in: ["cloud"]
+      description: "The ledger read afresh: the wait ends only on a new log key and a terminal status; the pull imported inactive, activated"
+      params: {}
+    - name: "pull_repo_in_dialog"
+      enabled: true
+      available_in: ["cloud"]
+      description: "R5 pullRepoInDialog: 202 when it ran; imported inactive, activated"
+      params: {}
+    - name: "status"
+      enabled: true
+      available_in: ["cloud"]
+      description: "R7 getStatus: answers its fixed text"
+      params: {}
+    - name: "switch_branch"
+      enabled: true
+      available_in: ["onprem"]
+      description: "R15 switchBranch to the run's second branch and back; R1's branch follows; success status logged"
+      params: {}
+    - name: "file"
+      enabled: true
+      available_in: ["onprem", "cloud"]
+      description: "R12 getFile, local and remote: the interface's current source"
+      params: {}
+    - name: "t100_refusal"
+      enabled: true
+      available_in: ["onprem", "cloud"]
+      description: "T100 gate: getFile of the remote without a credential — the private remote refused, answered with T100KEY-ID / T100KEY-NO"
+      params: {}
+    - name: "unlink"
+      enabled: true
+      available_in: ["onprem", "cloud"]
+      description: "R3 unlink, then the run's interface, package and branches deleted (cloud: after every run is terminal)"
+      params: {}
 
 # Run Program (direct runProgram call)
 # Requires: program must already exist and be activated

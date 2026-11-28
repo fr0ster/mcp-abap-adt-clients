@@ -477,6 +477,45 @@ await toggle.activate({ featureToggleName: 'ZMY_FEATURE' }, { headers });
 // bind to transports through the /toggle and /check endpoints instead.
 ```
 
+### Type groups (`getTypeGroup()`)
+
+Type groups (`TYPE/DG`, `/sap/bc/adt/ddic/typegroups`). Each member sends one
+request; the name is sent **as given** — never case-folded, never checked (at
+most 5 characters is SAP's rule, and SAP refuses a longer one) — and the
+description whole (the metadata advertises `descriptionTextLimit="70"`; what
+SAP does beyond it is SAP's answer).
+
+| Member | Request |
+|---|---|
+| `validate` | `POST …/typegroups/validation?objtype=TYPE%2FDG&objname=…[&packagename=…][&description=…]` — an empty `200` when valid, `400 InvalidTypeGroupName` when not |
+| `create` | `POST …/typegroups[?corrNr=…]`, the `atypgr:abapTypeGroup` document — the type group is inactive until activated |
+| `readMetadata` | `GET …/typegroups/{name}`, `Accept` v3 by default (the read is refused without one) |
+| `read` | `GET …/{name}/source/main` |
+| `update` | `PUT …/{name}/source/main?lockHandle=…[&corrNr=…]`, the whole source |
+| `lock` / `unlock` | `POST …/{name}?_action=LOCK&accessMode=MODIFY` / `?_action=UNLOCK&lockHandle=…`, each stateful for its request alone |
+| `activate` | `POST /sap/bc/adt/activation`, the checklist as it came |
+| `getVersions` / `getVersionSource` | `GET …/{name}/source/main/versions` / the entry's content uri |
+| `delete` | `DELETE …/{name}?lockHandle=…[&corrNr=…]`, under the caller's lock (`IAdtLockedDeletable`); there is no deletion check |
+
+On ABAP Cloud only `validate`, the reads and the versions are served: the
+cloud row lists no write (a create answered `403` `S_DEVELOP`, which decides
+nothing), so `create`, `update`, `lock`, `unlock`, `activate` and `delete` do
+not compile on `AdtClientCloud`.
+
+Compiled as written by `src/__tests__/typechecks/exact/typeGroupExample.ts`.
+
+```typescript
+const client = await createAdtClient(connection, { variant: 'onprem' });
+const tg = client.getTypeGroup();
+await tg.create({ typeGroupName: 'ZTG1', packageName: '$TMP', description: 'Types' }, { headers });
+const locked = await tg.lock({ typeGroupName: 'ZTG1' });
+if (!locked.ok) throw new Error(locked.getError().message);
+const lockHandle = locked.getResult().value;
+await tg.update({ typeGroupName: 'ZTG1' }, { headers: writeHeaders, lockHandle, source: 'TYPE-POOL ztg1 .' });
+await tg.unlock({ typeGroupName: 'ZTG1' }, lockHandle);
+await tg.activate({ typeGroupName: 'ZTG1' }, { headers: activationHeaders });
+```
+
 ### Standalone `PROG/I` includes (`getInclude()`)
 
 Since 13.0.0. An include is **not** a program and **not** a function-group
@@ -564,7 +603,6 @@ import {
 } from '@mcp-abap-adt/adt-clients';
 import {
   abapGitErrorLog,
-  abapGitExternalRepo,
   abapGitRepos,
 } from '@mcp-abap-adt/adt-strategies';
 
@@ -598,18 +636,22 @@ const abapGit = AdtAbapGitClient.create(connection, {
     ...abapGitDocuments,
     repos: abapGitRepos,
     errorLog: abapGitErrorLog,
-    externalRepo: abapGitExternalRepo,
+    // `checkExternalRepo` answers through its facts slot, `externalRepoFacts`
+    // (the `externalRepo` document slot left in 48.0.0).
   },
 });
 // `AdtAbapGitClient.create(connection)` answers the documents as they arrived.
 
 // Probe a remote repo before linking
+// (`credentials` is required since 48.0.0: a credential, or `null` for an
+// anonymous call; the answer is the facts, `{ status, facts }`.)
 const info = await abapGit.checkExternalRepo({
   url: 'https://github.com/SAP-samples/cloud-abap-rap.git',
-}, { headers });
+}, { headers, credentials: null });
 if (info.ok) {
-  console.log(info.getResult().value.accessMode);                    // 'PUBLIC' | 'PRIVATE' | ...
-  console.log(info.getResult().value.branches.map((b) => b.name));   // ['HEAD', 'refs/heads/main', ...]
+  const { facts } = info.getResult().value;
+  console.log(facts.accessMode);                    // 'PUBLIC' | 'PRIVATE' | ...
+  console.log(facts.branches.map((b) => b.name));   // ['HEAD', 'refs/heads/main', ...]
 }
 
 // Link a package to a remote repo
@@ -617,7 +659,7 @@ await abapGit.link({
   package: 'ZMY_PKG',
   url: 'https://github.com/SAP-samples/cloud-abap-rap.git',
   branchName: 'refs/heads/main',
-}, { headers });
+}, { headers, credentials: null });
 
 // Every member is addressed by what `listRepos` reported: the pull link, the
 // log link, the repository key. A member never looks them up for you.
@@ -644,15 +686,25 @@ if (!started.ok) throw new Error(started.getError().message);
 // finish. Until 19.0.0 `pull` ran this loop, and an AbortSignal passed to it
 // stopped only this loop — never the server's job. Written here, that is
 // visible instead of explained.
-// Read once before testing the condition: `linked` was fetched before the POST,
-// so its status says nothing about this pull.
+// A run is this pull's only once the repository shows a log link — present,
+// and other than the one it had before the POST (`linked`, read before it) AND a terminal
+// status: blank (initial) and `R` mean waiting, and a terminal status under the
+// old log link is the previous run's (onprem reports neither, and its pull has
+// already run when `pull` answers).
+const before = linked.logLink;
+const terminal = (status: string) => ['S', 'W', 'E', 'A'].includes(status);
 const deadline = Date.now() + 600_000;
 let repo = await findRepo();
-while (repo.status === 'R' && Date.now() < deadline) {
+// A log link that is there AND not the one before, with a terminal status.
+const fresh = (r: typeof repo) =>
+  r.logLink !== undefined && r.logLink !== before && terminal(r.status);
+while (!fresh(repo) && Date.now() < deadline) {
   await new Promise((resolve) => setTimeout(resolve, 2000));
   repo = await findRepo();
   console.log(`status: ${repo.status} — ${repo.statusText}`);
 }
+const finished = fresh(repo);
+if (!finished) throw new Error('the pull has not finished: nothing is unlinked');
 
 // The error log is read from the link the repository reports — on a failed
 // pull, or any time.
@@ -661,8 +713,9 @@ if ((repo.status === 'E' || repo.status === 'A') && repo.logLink) {
   console.error('pull failed:', log.ok ? log.getResult().value : log.getError());
 }
 
-// Remove the binding: DELETE /sap/bc/adt/abapgit/repos/{repositoryId}, by the
-// key `listRepos` reported.
+// Remove the binding — only after the run is terminal under its own log link:
+// DELETE /sap/bc/adt/abapgit/repos/{repositoryId}, by the key `listRepos`
+// reported.
 if (repo.repositoryId) {
   await abapGit.unlink({ repositoryId: repo.repositoryId });
 }
@@ -670,11 +723,87 @@ if (repo.repositoryId) {
 
 **Availability.** ADT-integrated abapGit ships with SAP BTP ABAP Environment (Steampunk) and modern on-prem from ABAP Platform 2022+. SAP_BASIS 7.40 SP04 does not advertise `/sap/bc/adt/abapgit/*`. This is **not** the community abapGit that installs via SE38 — that one is a separate ABAP program with its own UI and does not go through ADT.
 
-**Async pull contract.** `pull` starts the server-side job and answers. The job then runs on its own, and nothing you do on this side stops it — which is why the wait above is written in your code rather than hidden in a member with a timeout option. Poll `listRepos()` until the repository's `status !== 'R'` before re-issuing `pull` or `unlink`: starting a second pull while the first is still `R` is unsupported and fails fast.
+**Async pull contract.** `pull` starts the server-side job and answers. The job then runs on its own, and nothing you do on this side stops it — which is why the wait above is written in your code rather than hidden in a member with a timeout option. Poll `listRepos()` until the repository shows a new log link and a terminal status (`S`, `W`, `E`, `A`) before re-issuing `pull` or `unlink`: starting a second pull while the first is still `R` is unsupported and fails fast.
 
 **No `getRepo`, since 23.0.0.** It listed every repository and picked one for a package — a filter over a document, which is a reading, and a "not found" the library composed from its own search. `listRepos` and your own `find` are the same request. For the same reason `unlink` takes the `repositoryId` and `getErrorLog` the `logLink` that `listRepos` reports, instead of a package name each looked up on its own. `abapGitRepos` reads the key verbatim: the reading it replaces turned `000001` into `1`, which is not the key `unlink` is addressed by.
 
 **Content-type version.** `link` and `pull` send the `headers` you pass (since 36.0.0). Until then the client chose `application/abapgit.adt.repo.v3+xml` (sapcli parity), or `v4` through a `contentTypeVersion` option that is gone; cloud MDD advertises `v4`.
+
+#### abapGit new forms (46.2.0)
+
+`pull`, `unlink`, `listRepos` and `getErrorLog` above are the legacy forms: they keep 46.1.0's requests, callbacks and answers, and are deprecated. `link` and `checkExternalRepo` have only their new forms since 48.0.0 (the calls above pass `credentials`); their legacy forms were removed — see [MIGRATION-48](MIGRATION-48.md#abapgit-the-old-form-is-gone-the-facts-readers-are-complete). `pull` and `getErrorLog` send their link only when it is exactly the path a key would build (`/sap/bc/adt/abapgit/repos/{key}/pull`, `…/log/{id}`); anything else — an absolute URL, another host, a query, a fragment, an empty, `.` or `..` segment — is refused in fixed words with nothing sent.
+
+The new forms are addressed by the repository's key, which `listRepos` / `listReposQuiet` report, and each builds its path from it, one encoded segment at a time (an empty, `.` or `..` key or segment is refused, nothing sent). No member takes a URL to send to.
+
+| Member | Route | Credential (`options.credentials`) | Facts slot |
+|---|---|---|---|
+| `listReposQuiet()` | `GET /repos` | none (refused by type) | `reposFacts` |
+| `link(args, { headers, credentials })` | `POST /repos` | body `remoteUser` / `remotePassword` | `linkedFacts` |
+| `checkExternalRepo({ url }, { headers, credentials })` | `POST /externalrepoinfo` | body `user` / `password` | `externalRepoFacts` |
+| `getBranchInfo({ url, branch, package }, { headers })` | `POST /externalrepoinfo/branchinfo` (cloud) | body `user` / `password` | `branchInfo` |
+| `pullRepo({ key, branchName, transportRequest?, selection? }, { headers })` | `POST /repos/{key}/pull` | body `remoteUser` / `remotePassword`; with a selection `user` / `password` | `repoPulled` |
+| `pullRepoInDialog(…)` | `POST /repos/{key}/pull/v2` (cloud) | as `pullRepo` | `repoPulledInDialog` |
+| `getModifiedObjects({ key })` | `GET /repos/{key}/pull/modifiedobjects` (cloud) | headers `Username` / `Password` (base64) | `modifiedObjects` |
+| `getStatus({ key })` | `GET /repos/{key}/status` (cloud) | none: SAP reads none | `status` |
+| `getRunLog({ key, appLogKey })` | `GET /repos/{key}/log/{appLogKey}` | none: SAP reads none | `runLog` |
+| `getStaging({ key })` | `GET /repos/{key}/stage` | headers | `staging` |
+| `push({ key, staged, comment })` | `POST /repos/{key}/push` | headers | `pushed` |
+| `checkRepo({ key })` | `POST /repos/{key}/checks` | headers | `checked` |
+| `getFile({ key, filename, version })` | `GET /repos/{key}/files?filename=…&version=…` | headers | `file` |
+| `switchBranch({ key, branch, create })` | `POST /repos/{key}/branches/{branch}[?create=true]` (onprem) | headers | `switched` |
+
+**What SAP does with them** — read from its handlers and measured on both systems — is in [ERRATA.md](ERRATA.md#abapgit-what-an-answer-says). Three things a caller meets first: before 46.2.0 a push with an attribute present and empty was refused (measured on premise: 400, T100 `00`/`001`; a selective pull falls under the same rule by its transformation, not measured); a cloud pull imports inactive, so activating is the caller's; and on the on-premise test system `checkRepo` cannot succeed — SAP's handler `ZCL_ABAPGIT_RES_REPO_CHECKS` does not compile (its syntax check: no value for the mandatory parameter `IV_SERVICE`, L53), every call ends in `SYNTAX_ERROR` and is answered `500` with no T100 key. The member returns that answer as it is: a failure with `facts.status` `500`.
+
+`link` and `checkExternalRepo` take `options.credentials`, required: a credential, or `null` for an anonymous call. Their legacy forms were removed in 48.0.0 (interfaces-adt 32; [MIGRATION-48](MIGRATION-48.md#abapgit-the-old-form-is-gone-the-facts-readers-are-complete)): the legacy `checkExternalRepo` wrote `remoteUser` / `remotePassword`, which SAP does not read on R13, so a private repository was checked anonymously; the form left writes `user` / `password`.
+
+**Facts, not documents.** Every new form goes through the facts exchange: SAP's answer is reduced by `abapGitFacts` (`@mcp-abap-adt/adt-strategies`) to the route's kept fields before the result strategy, the analyser or the client's logger sees it. A result slot is optional: left out, the member answers `IAbapGitFactsResponse<F>` (`{ status, facts }`); given, it is a facts reader `(answer: IAbapGitFactsResponse<F>) => T` — a wire reader (`IResultStrategy`) does not fit it. A failure is an `IAbapGitStructuredError`: `message` one of `ABAPGIT_ERROR_MESSAGES`, `facts` the status, `messageClass` / `messageNumber` (the T100 key) and R11's `gitHttpStatus`, `request` the method and the path without the query — no response, no SAP text, no thrown message. Strict by default: every non-2xx is the error; an analyser `(verdict, answer?)` may judge, and clears a failure only where there are facts to read. With no answer at all the message is `noResponse`, status `0`.
+
+**On the wire.** Each new form sends `timeout: 0`, `noLog`, `noResend` and `stateless` (interfaces-adt-connection 5.2.0, implemented by connection 25.1.0 and later): nothing of the request is logged by the connection, nothing is replayed (SAP may already have run a write), and the request goes stateless whatever the session mode, so no git credential stays in an ABAP session. The legacy forms (`pull`, `listRepos`, `getErrorLog`) and `unlink` send none of them. `getFile` also sends `rawText` (interfaces-adt-connection 5.3.0): its file is the exact text SAP sent only over a connection that honours it — `@mcp-abap-adt/connection` 25.2.0 or later; an older HTTP wire parses a JSON-looking file and strips a BOM. An `AdtBatchConnection` refuses any request carrying `noLog` or `noResend` with a synchronous throw ("this request cannot be recorded into a batch"), before anything is queued.
+
+```typescript
+import { AdtAbapGitClient, abapGitDocuments } from '@mcp-abap-adt/adt-clients';
+import type { IAbapGitReposFacts } from '@mcp-abap-adt/adt-strategies';
+import type { IAbapGitFactsResponse } from '@mcp-abap-adt/interfaces-adt';
+
+const git = AdtAbapGitClient.create(connection, {
+  results: {
+    ...abapGitDocuments,
+    // A facts reader: handed the facts, never the document.
+    reposFacts: (answer: IAbapGitFactsResponse<IAbapGitReposFacts>) =>
+      answer.facts.repos,
+  },
+});
+const credentials = { user: 'git-user', password: process.env.GIT_TOKEN! };
+
+const repos = await git.listReposQuiet();
+const repo = repos.ok
+  ? repos.getResult().value.find((r) => r.package === 'ZMY_PKG')
+  : undefined;
+if (repo) {
+  const staging = await git.getStaging({ key: repo.key }, { credentials });
+  if (staging.ok) {
+    const { facts } = staging.getResult().value;
+    await git.push(
+      {
+        key: repo.key,
+        staged: facts.unstaged,
+        comment: {
+          text: 'Change ZCL_DEMO',
+          author: { name: 'Ada', email: 'ada@example.com' },
+          committer: { name: 'Ada', email: 'ada@example.com' },
+        },
+      },
+      { credentials },
+    );
+  } else {
+    // Fixed words, the status and the T100 key — never SAP's text.
+    const { facts } = staging.getError();
+    console.error(facts.status, facts.messageClass, facts.messageNumber);
+  }
+}
+```
+
+What SAP's answers mean — a cloud `202` from `pullRepo` / `push` is an accepted job, from `pullRepoInDialog` a finished pull; a `switchBranch` without `create` on a missing branch changes nothing and answers success — is in [ERRATA.md](ERRATA.md#abapgit-what-an-answer-says). Waiting on a cloud run is the caller's: poll `listReposQuiet` until the entry shows a new `appLogKey` and a terminal `runStatus`.
 
 ### Transport Requests (getRequest())
 
@@ -687,11 +816,45 @@ import type { IAdtRequest } from '@mcp-abap-adt/interfaces-adt';
 const requests: IAdtRequest<unknown> = client.getRequest();
 ```
  `create()` and `read()` behave as any
-other handler; `list()` is the one method worth reading closely, because the
-endpoint it calls is a **saved-configuration search**, not a filtered query —
-sending `user`/`status`/`dateRange`/`targetSystem` as query parameters has
-never worked, on any system this was probed against, and the endpoint answers
-that shape with the same 309-byte empty root every time.
+other handler; `list()` is the one method worth reading closely. It is one
+`GET /sap/bc/adt/cts/transportrequests` in one of two forms (since 45.5.3):
+
+- **a saved search** — `list({ configUri })`, the href of one of the
+  configurations `searchConfigurations()` answers, sent verbatim;
+- **the query by user** — `list({ user, requestStatus, requestType?,
+  targets?, releasedFromDate?, releasedToDate? })` (`IListTransportsQuery`,
+  exported by this package), the query parameters SAP's handler reads
+  (`CL_CTS_ADT_TM_RES_COLL_CONT`, `GET_QUERY_PARAMETER`; measured on premise
+  2026-11-18). No saved configuration is needed.
+
+| parameter | what SAP does with it |
+|---|---|
+| `user` | any user: matches the request owner or a task owner |
+| `requestStatus` | required, letters `D` (modifiable) and/or `R` (released) — `['D']`, `['D', 'R']`; without a letter nothing is selected |
+| `requestType` | letters `K` (workbench), `W` (customizing), `T` (transport of copies); **required beside `targets`** |
+| `targets` | `true`: each request under its target system |
+| `releasedFromDate`, `releasedToDate` | `YYYYMMDD`, applied to released requests only; SAP's default is the last 14 days |
+
+The rules are in the type, not checked at run time: `targets: true` without a
+`requestType` does not compile, because SAP answers that query with an empty
+`<tm:root/>`; `requestStatus` takes one letter or more; `configUri` and the
+query are exclusive. Exactly the parameters given are sent, each value
+encoded, the letters joined in the order given — the library adds no default.
+With `requestType: ['K', 'W']` the query answers byte-identically to the saved
+configuration Eclipse uses (measured). The names the library sent before
+23.0.0 — `status`, `dateRange`, `targetSystem` — were never read by the
+endpoint, and the deprecated `status=D` selects nothing.
+
+```typescript
+const mine = await request.list({
+  user: 'DEVELOPER',
+  requestStatus: ['D'],
+  requestType: ['K', 'W'],
+  targets: true,
+});
+```
+
+The saved-search form:
 
 ```typescript
 import { AdtClient, transportDocuments } from '@mcp-abap-adt/adt-clients';
@@ -724,7 +887,10 @@ for (const { uri } of configurations.getResult().value) {
 #### `searchConfigurations()` — where a `configUri` comes from
 
 **`list()` requires a `configUri` since 23.0.0** (`IListTransportsOptions` in
-`@mcp-abap-adt/interfaces-adt` 11). Until then `list()` with no argument read
+`@mcp-abap-adt/interfaces-adt` 11), **or, since 45.5.3, the query by user**
+above, which needs no configuration. `AdtRequest.list()` is wider than the
+contract's `IListTransportsOptions`; a caller that types what it holds as
+`IAdtRequest` keeps the `configUri` form. Until then `list()` with no argument read
 the configurations itself and chose: one was used, several were refused with
 `TransportSearchConfigurationMissing`. That was two requests behind one member,
 the first of them out of reach of any `analyse` or reading, and a choice about
@@ -812,8 +978,16 @@ had:
   removed every one. `readObjects()` is where the number comes from.
 - **`readObjects()` exists for the parsing, not for the representation.** With
   `transportObjectEntries` it answers the entries as values, each with the
-  `position` `removeObject()` needs, rather than a document to dig through (its
-  default, like every member's, is the document). The header it
+  `position` `removeObject()` needs and the number of the task it is on
+  (`task`), each entry once — a request's `tm:all_objects`, which repeats its
+  tasks' entries, is not read beside them (adt-strategies 0.28.0; before, a
+  request's entries came twice and none named its task) —, rather than a
+  document to dig through (its
+  default, like every member's, is the document). `transportObjectEntries`
+  leaves out an entry SAP lists without a name or a type; the complete
+  reading is `transportObjectEntryList` (adt-strategies 0.28.2), which
+  answers `{ entries, incompleteEntries? }`, such an entry in
+  `incompleteEntries`, present only when there is one. The header it
   sends changes nothing: measured against an on-premise system, 2026-09-21,
   the same URL with and without
   `application/vnd.sap.adt.transportorganizer.v1+xml` came back byte for byte
@@ -938,17 +1112,53 @@ const request = client.getRequest({
 
 The `readObjects()` and `createTask()` examples above assume that set.
 
+**A request or a task, read as what it is.** SAP answers
+`GET /cts/transportrequests/{n}` for a task's number with the task's own
+document (`tm:object_type="T"`: the task and its entries in `tm:task`, the
+parent's header alone in `tm:request`). `transportItem(number)` from
+adt-strategies (0.28.0) reads either kind — the request's header and its tasks
+with their object counts, or the task's header, its parent's header and its
+entries. Since 0.28.1 the number asked selects the item: the root's `task` or
+`request` element (by the tm namespace, whatever the prefix) whose own
+`tm:number`, trimmed, is `number`, the root's `tm:object_type` confirming it.
+A document where no element or more than one names `number`, whose marker
+contradicts the element found, or — unmarked — a task's document asked for by
+its parent's number, is refused. A task's entry without a name or a type is in
+`item.incompleteEntries` (0.28.2; dropped before), present only when there is
+one; a request's `objectCount` counts every entry, those included:
+
+```typescript
+import { transportItem } from '@mcp-abap-adt/adt-strategies';
+
+const read = await client
+  .getRequest({ ...transportDocuments, objects: transportItem('DEVK907073') })
+  .readObjects('DEVK907073');
+if (read.ok) {
+  const item = read.getResult().value;
+  if (item.kind === 'task') item.parent?.number; // the request it is on
+  else item.tasks.map((t) => [t.header.number, t.objectCount]);
+}
+```
+
+**`createTask()`'s answer names the task on its root** (`tm:number`), and a
+`tm:request` beside it names the parent: `transportCreated` answers the root's
+number as `transportNumber` and the parent as `parent` (since adt-strategies
+0.28.0; before, a nested `tm:request` was preferred and the parent was reported
+as the task).
+
 **On a batch connection** (an `AdtClient` built on `AdtBatchConnection`, see
 [BATCH.md](BATCH.md)) `list({ configUri })` records normally and resolves after
 `batch.execute()`, like any other member: it is one request now, so there is no
 first answer a batch would have to deliver early.
 
-**Migration from filter parameters.** There is no server-side filtering to
-lose — the five parameters (`user`, `status`, `date_range`, `target_system`,
-`request_type`) were never read by the endpoint. Pass the `configUri` of the
-saved search you mean — Eclipse's own is among those `searchConfigurations()`
-answers. See [CHANGELOG.md](../../CHANGELOG.md) (11.0.0 entry) for the
-before/after low-level signature.
+**Migration from filter parameters.** The five parameters the low level took
+until 11.0.0 (`user`, `status`, `date_range`, `target_system`, `request_type`)
+were sent under names the endpoint does not read. Since 45.5.3 the query by
+user sends the names it does read (`user`, `requestStatus`, `requestType`,
+`targets`, `releasedFromDate`, `releasedToDate`); a saved search's
+`configUri` — Eclipse's own is among those `searchConfigurations()` answers —
+is the other form. See [CHANGELOG.md](../../CHANGELOG.md) (11.0.0 and 45.5.3
+entries) for the low-level signatures.
 
 #### `list()` — the transport tree
 
@@ -984,7 +1194,7 @@ neither. It lives beside the reading that builds it, in
 `@mcp-abap-adt/adt-strategies` since 23.0.0.
 
 **Containers are a list because the nesting is not fixed.** `?configUri=`
-alone answers `tm:workbench > tm:modifiable > tm:request`; `?targets=true`
+alone answers `tm:workbench > tm:modifiable > tm:request`; `targets=true`
 inserts a `tm:target` level in between, and that level carries a human name
 (`"Local Change Requests"`) the request itself does not have — `tm:target`
 alone. A parser that assumed one fixed chain would silently return zero
@@ -1013,14 +1223,18 @@ const requests = client.getRequest({
 XML — and the default, `rawDocument`, is there for a caller who wants exactly
 that.
 
-**A body `transportTree` does not recognise throws.** That is what stops
-`list()`'s original defect (an empty root read as success) from recurring: a
-reading that cannot read is the reading failing, not the server refusing, and
-it surfaces as itself rather than as a verdict about SAP. An empty `tm:root` is
-different — that is **not** an error, and the answer succeeds with
-`requests: []` and whatever attributes the root itself carried. A system with no
-transport requests must be able to say so without being reported as broken; the
-distinction is the root element and the nesting, never a count.
+**A body `transportTree` does not recognise throws**, in fixed words with
+nothing of the body (`parseTransportTree: the answer is no transport list`,
+since adt-strategies 0.28.0). That is what stops `list()`'s original defect (an
+empty root read as success) from recurring: a reading that cannot read is the
+reading failing, not the server refusing, and it surfaces as itself rather than
+as a verdict about SAP. A list with no request is different — that is **not** an
+error: the recorded empty list is a `tm:root` that names the search it ran
+(`adtcore:name` and the created/changed stamps), and the answer succeeds with
+`requests: []` and those attributes. A system with no transport requests must be
+able to say so without being reported as broken. A root that carries nothing —
+`<tm:root/>`, or one with only its namespace — names no search and is refused
+(since 0.28.0; before, it read as an empty list).
 
 **Legacy systems answer the same member** — `AdtRequestLegacy` in `@mcp-abap-adt/adt-clients-legacy`. Its `list()` reads
 `/sap/bc/cts/transportrequests` — measured on 7.40 SP04 over RFC: `200`, a
@@ -1028,17 +1242,16 @@ distinction is the root element and the nesting, never a count.
 the legacy package, `LegacyTransportable`): after a write with `corrNr`, the list
 and `readMetadata` name the request. That endpoint is not a saved search, so its
 `list()` keeps `configUri` optional and refuses one that is
-given. `readMetadata` sends the same GET; every other member of the legacy
+given, and refuses the query by user (since 0.9.6) — it reads no query. `readMetadata` sends the same GET; every other member of the legacy
 transport handler, `create` included, refuses without a request.
 
-**Known limitation — `?targets=true` is not sent.** This library requests
-`?configUri=` alone; Eclipse requests `?targets=true&configUri=`. With
-`targets=true` the server inserts an extra `tm:target` container carrying a
-human name (`"Local Change Requests"`) that the request itself does not
-have — its own `tm:target` attribute is `""`. Not sending it costs nothing in
-the type: `containers` is already an ordered list, so `tm:target` can be
-added later without a breaking change. Whether to send it — always, never, or
-behind a flag — is an open decision, not an oversight.
+**`targets=true` is the caller's.** The saved-search form sends `?configUri=`
+alone; Eclipse requests `?targets=true&configUri=`. The query by user sends
+`targets=true` when it is given (with the `requestType` SAP needs beside it).
+With it the server inserts an extra `tm:target` container carrying a human
+name (`"Local Change Requests"`) that the request itself does not have — its
+own `tm:target` attribute is `""`; `containers` is an ordered list, so both
+shapes read.
 
 **A response obtained some other way** (a batch result, a fixture, anything
 already held) is read by the same strategy — it is a function of the wire
@@ -1129,9 +1342,10 @@ complete depends on what your system accepts, which is a question it answers
 itself, on the write, in its own words. So there is no guard here to catch a
 short document — which is exactly why a caller has to know the rule.
 
-One read-modify-write stays, and it is the one no endpoint can replace:
-`AdtMessageClassMessage` writes a message that is a row inside its class's
-document.
+A message class message is a row inside its class's document, so its write
+is a read-modify-write — and since 48.0.0 the caller's: `update` PUTs the class
+document the caller read, with the message upserted or removed. See "Message
+class (MSAG) and its messages".
 
 ### `update()` writes only if unchanged, when given `ifMatch`
 
@@ -1143,8 +1357,8 @@ One place builds the header (`updateRequestHeaders`, beside `requestHeaders`),
 so every such member sends it the same way. Reads and creates never send it,
 and the service binding's `update` — its publication job, which writes no
 document — keeps `IAdtOperationOptions` and sends none. The message class
-message's `update` sends it on the `PUT` of the class document, not on the
-chain's read, locks or unlocks.
+message's `update` sends it on its one request, the `PUT` of the class
+document.
 
 The ETag is a header of the read's answer (`etag`): read with a result strategy
 that keeps the answer (`wireItself` in the slot), then pass it on.
@@ -1381,7 +1595,10 @@ that second request is the caller's: no member takes a second step.
 
 ```typescript
 const first = await client.getClass().activate(config, { headers, analyse: analyseActivation });
-if (!first.ok && first.getError().stillInactive.length > 0) {
+// The failure is analyseActivation's, or the library's own when no answer came
+// back (48.0.0: the union): narrow before reading its fields.
+const failure = first.ok ? undefined : first.getError();
+if (failure && 'stillInactive' in failure && failure.stillInactive.length > 0) {
   // The objects SAP listed may include ones you did not name: choose what to send.
   await client.getClass().activate(config, {
     headers,
@@ -1391,28 +1608,31 @@ if (!first.ok && first.getError().stillInactive.length > 0) {
 }
 ```
 
-**The one read after a silent checklist.** `chkl:messages` with
-`activationExecuted="false"` and no message answers both a re-activation that
-had nothing to do and an activation that left a function group inactive
-(S/4HANA 2025): the document alone cannot tell them apart. After that answer,
-and only that one, the member reads `GET /sap/bc/adt/activation/inactiveobjects`
-once (the `Accept` `getInactiveObjects` sends) and hands the list to `analyse`
-as its third parameter, `context.activation` (`IAdtAnalyseContext` of
-`@mcp-abap-adt/interfaces-adt`): `named`, the uris of the references the
-activation request sent, and `inactiveObjects`, the answer. `analyseActivation`
-judges by it: a named object still listed (by `uri` or `parentUri`) is not
-activated; none is nothing to activate. A read that fails is the call's
-failure ("the activation's outcome could not be decided"), carrying the read's
-response. This is the one exception to "a member issues one request"; every
-other answer is handed on with no second request.
+**The read after a silent checklist is the caller's** (49.0.0). `chkl:messages`
+with `activationExecuted="false"` and no message answers both a re-activation
+that had nothing to do and an activation that left a function group inactive
+(S/4HANA 2025): the document alone cannot tell them apart. The member sends
+the activation alone, one request, and calls `analyse` with the verdict and
+the answer. When `readUnstatedActivation` (adt-strategies) answers `silent`,
+the caller reads `getUtils().getInactiveObjects()` (over `wireItself`, the
+answer as it came) and hands it to `analyseActivation` as its third
+parameter, `context.activation` (`IAdtAnalyseContext` of
+`@mcp-abap-adt/interfaces-adt`): `named`, the uris the activation request sent
+(`buildObjectUri` of each object; a function group names its `source/main`
+too), and `inactiveObjects`, the answer. `analyseActivation` judges by it: a
+named object still listed (by `uri` or `parentUri`) is not activated; none is
+nothing to activate. A read that fails makes the verdict the read's failure
+("the activation's outcome could not be decided"), carrying its response. The
+recipe, and what 48.0.0 did, are in [MIGRATION-49.md](MIGRATION-49.md).
 
 **And after a checklist with no verdict and warnings alone** (45.5.2,
 fr0ster/mcp-abap-adt#360). `chkl:messages` with no `activationExecuted` and
 only `W`/`I`/`S` messages answered, on SAP_BASIS 7.52, a program SAP
-activated: SAP sets the attribute only once its activation run starts. The
-member reads the inactive list after it too, the same way. The client judges
-nothing: a read that fails here leaves the answer as it was and hands the
-refusal's response, if any, as `inactiveObjects`. `analyseActivation`
+activated: SAP sets the attribute only once its activation run starts.
+`readUnstatedActivation` answers `unstated` for it, and the caller reads the
+inactive list after it too, the same way. A read that fails here leaves the
+starting verdict as it was and the refusal's response, if any, is
+`inactiveObjects`. `analyseActivation`
 (adt-strategies 0.23.1) judges it like the silent checklist, SAP's warnings
 kept beside its sentence; with no readable list the outcome is not decided.
 
@@ -1569,20 +1789,45 @@ On a legacy system (`@mcp-abap-adt/adt-clients-legacy`) `getSqlQuery` and `getTa
 without a request (`origin: 'refusal'`, `UNSUPPORTED_OPERATION`) — the endpoint
 is not there.
 
-**`getSqlQuery` sends a long line wrapped at 72 characters.** The freestyle
-preview (`/datapreview/freestyle`) keeps the first 255 characters of each line
-of the statement and drops the rest without a word (measured on premise): a
-string literal crossing the mark is refused as "longer than 255 characters",
-and a condition past it is silently lost — the query answers rows you did not
-ask for. So a line whose code is longer than 72 characters is broken at a run of
-blanks (replaced by one line feed) or right after a comma, never inside a `'…'`
-or `` `…` `` literal, never inside a `"` comment, never before a `*` or a
-comment; a token with no such point within 72 characters goes whole on a line of
-its own. Only where whitespace stands changes. A statement whose lines all fit
-is sent as given, and nothing is refused by the library: a literal longer than
-255 characters, or a `"` inside a literal, is sent as it is and SAP's answer is
-yours. `getTableContents` (`/datapreview/ddic`, which reads a long line whole,
-measured) sends its statement as given.
+**`getSqlQuery` sends `row_number` as given, and none when none is given.**
+`rowNumber` carries the caller's bound exactly, `0` included; without one the
+URL carries no `rowNumber` and SAP's own bound applies: 100 records, measured on
+the BTP ABAP environment (2026-11-27). There SAP refused `0`, a negative number
+and 2147483647 with `400` ("If UP TO or OFFSET is used, … cannot be
+specified"); 2147483646 was the largest accepted. Until 48.0.0 a missing or `0`
+bound was sent as 100.
+
+**`getTableContents` sends `max_rows` as given, and none when none is given.**
+`/datapreview/ddic` gets `rowNumber` exactly as given; without one the URL
+carries none, and SAP answered 101 records (its 100 and one more) and ignored
+`0` the same way (BTP ABAP environment, 2026-11-27). Until 48.0.0 a missing or
+`0` bound was sent as 100.
+
+**`getAllTypes` sends `maxItemCount` as given, and none when none is given.**
+It answers what SAP answers for that count: without one 100 of 375 object types
+(`0` and `-1` the same), 999 to 2147483647 all 375, 2147483648 refused `400`
+(BTP ABAP environment, 2026-11-27). A caller that wants every type passes a
+count, e.g. 2147483647. Until 48.0.0 a missing one was sent as 999.
+
+**`getSqlQuery` sends a line longer than 255 characters wrapped.** The
+freestyle preview (`/datapreview/freestyle`) keeps the first 255 characters of
+each line of the statement and drops the rest without a word (measured on
+premise): a string literal crossing the mark is refused as "longer than 255
+characters", and a condition past it is silently lost — the query answers rows
+you did not ask for. So a line whose code is longer than 255 characters as
+written is broken at the last run of blanks (replaced by one line feed) or
+comma within 255 characters, never inside a `'…'` or `` `…` `` literal, never
+inside a `"` comment, never before a `*` or a comment. A token with no such point within 255
+characters goes whole on a line of its own, as it is: that line is longer than
+255, and SAP's answer is yours. Only where whitespace stands changes. A line of
+up to 255 characters is sent as it is (a length is counted in UTF-16 code units,
+as ABAP counts characters: a character outside the BMP, such as an emoji, counts
+two): SAP_BASIS 751 refuses a line break
+anywhere inside the statement (`400`, mcp-abap-adt#363). A statement whose
+lines all fit is sent as given, and nothing is refused by the library: a
+literal longer than 255 characters, or a `"` inside a literal, is sent as it is
+and SAP's answer is yours. `getTableContents` (`/datapreview/ddic`, which reads
+a long line whole, measured) sends its statement as given.
 
 ### The reading is injected once
 
@@ -1838,10 +2083,15 @@ Gone in 27.0.0, with what to call instead:
 
 Message classes and their individual messages are two separate handlers.
 `getMessageClass()` manages the class shell (name, description, package,
-`masterLanguage`); `getMessageClassMessage()` manages a single message, which is
-read-modify-write over the parent class (a message has no independent write
-endpoint — the one exception to "one member, one request"). Message classes are
-**not activated**, and the handler carries no `activate()` or `check()` at all.
+`masterLanguage`); `getMessageClassMessage()` addresses a single message. A
+message has no write endpoint of its own: it is a row of its class's document.
+Since 48.0.0 its members are one request each — `lockMessage`,
+`lockClassForMessage`, `update` (the `PUT` of the class document, the message
+upserted or, with `removeMessage: true`, removed) and `unlockMessages`, beside
+`read` and `readMetadata` — and the write's sequence is the caller's (the recipe
+is in [MIGRATION-48.md](MIGRATION-48.md#a-message-class-message-is-four-members)).
+Message classes are **not activated**, and the handler carries no `activate()`
+or `check()` at all.
 
 `getMessageClass().updateMetadata()` is one `PUT` of the document you pass in
 `options.source`, under your `options.lockHandle`. Until 23.0.0 it read the
@@ -1858,19 +2108,28 @@ await client.getMessageClass().create({
   packageName: 'ZMY_PKG',
 }, { headers });
 
-await client.getMessageClassMessage().create({
-  className: 'ZMY_MSG',
-  msgno: '001',
-  msgtext: 'Order &1 not found',
-  selfExplanatory: true,
-}, { headers });
-
-// Update only the text (other message attributes round-trip unchanged).
-await client.getMessageClassMessage().update({
-  className: 'ZMY_MSG',
-  msgno: '001',
-  msgtext: 'Order &1 does not exist',
-}, { headers });
+// Add or change a message: the class document read, both locks taken, one PUT,
+// both released (the 403 fallbacks and the cleanup on every way out of
+// MIGRATION-48.md left out here).
+const message = client.getMessageClassMessage();
+const address = { className: 'ZMY_MSG', msgno: '001' };
+const read = await client.getMessageClass().readMetadata({ name: 'ZMY_MSG' }, { version: 'workingArea' });
+const messageLock = await message.lockMessage(address);
+const classLock = await message.lockClassForMessage(address);
+if (read.ok && messageLock.ok && classLock.ok) {
+  // Fields not named round-trip unchanged from the document.
+  await message.update(
+    { ...address, msgtext: 'Order &1 not found', selfExplanatory: true },
+    {
+      headers,
+      classDocument: String(read.getResult().value),
+      classLockHandle: classLock.getResult().value,
+      messageLockHandle: messageLock.getResult().value,
+    },
+  );
+  await client.getMessageClass().unlock({ name: 'ZMY_MSG' }, classLock.getResult().value);
+}
+await message.unlockMessages(address);
 
 // Read one message. The answer is the class's document — there is no resource
 // for a single message. analyseMessageClassMessage (@mcp-abap-adt/adt-strategies)
@@ -1884,9 +2143,8 @@ const msg = await client.getMessageClassMessage().read(
 );
 if (msg.ok) console.log(msg.getResult().value);   // the class document
 
-// Remove a single message, then delete the whole class.
-// `getMessageClassMessage()` answers the class, `delete` included.
-await client.getMessageClassMessage().delete({ className: 'ZMY_MSG', msgno: '001' }, { headers });
+// Remove a single message: the same sequence, with
+// `message.update({ ...address, removeMessage: true }, …)`. Then delete the class.
 await client.getMessageClass().delete({ name: 'ZMY_MSG' }, { headers });
 ```
 
@@ -1958,7 +2216,9 @@ if (!listed.ok) {
 
 `search(criteria, options?)` is one `GET
 /sap/bc/adt/repository/informationsystem/search?operation=quickSearch&query=…&maxResults=…`
-(`maxResults` 100 when not given), `Accept: application/xml`, with
+(`maxResults` exactly as given, `0` included, and none when not given: SAP's
+own bound then applies — 200 hits, measured on the BTP ABAP environment
+2026-11-27, where `maxResults=0` answered 200 too), `Accept: application/xml`, with
 `&objectType=<name>` when `criteria.objectType` is given. The default `search`
 slot answers the `adtcore:objectReferences` document as it came;
 `utilSearchHits` from `@mcp-abap-adt/adt-strategies` reads it into hits.
@@ -2131,9 +2391,10 @@ interface each link names a position, `<include>#start=l,c;end=l,c` (lines from
 1, columns from 0, `end` exclusive); a program's links name their target, a
 function group's a source URI. No element carries a signature.
 
-`IUtilResults` of interfaces-adt has no slot for this member, so it answers the
-document as it came, as `getTypeStructure` does; `readObjectOutline` /
-`objectOutline` of `@mcp-abap-adt/adt-strategies` read it into a tree.
+Its answer goes through the result set's `objectOutline` slot (`rawDocument` in
+`utilDocuments`, so the document as it came by default); `objectOutline` of
+`@mcp-abap-adt/adt-strategies` is a reading for the slot, and `readObjectOutline`
+the same over a document.
 
 ```typescript
 import { readObjectOutline } from '@mcp-abap-adt/adt-strategies';
@@ -2142,6 +2403,43 @@ const answer = await client.getUtils().getObjectOutline('CLAS/OC', 'ZCL_X');
 if (answer.ok) {
   const { root } = readObjectOutline(answer.getResult().value);
   root?.children.map((c) => [c.name, c.visibility, c.links[0]?.start]);
+}
+```
+
+### AdtUtils (Navigation target)
+
+`getNavigationTarget(uri, options?)` is one `POST /sap/bc/adt/navigation/target`
+with `uri` as the query value, encoded once, and no body; `options.filter` and
+`options.fullname` (the discovery template's other parameters) are sent only
+when given, `options.accept` replaces the default `application/xml`. Given an
+outline's name fragment — `<include>/source/main#type=PROG%2FPU;name=…`, as
+`getObjectOutline` links a program's or a function group's element — SAP
+answers an `adtcore:objectReference` whose `uri` is `<include>#start=l,c`: the
+line of the element's statement and the column of its name (measured on
+premise and on ABAP cloud, 2026-11-28). The end is not given.
+
+A function group's local method's definition link is refused (`400`,
+`uriMappingError`, EU/061) on ABAP cloud and on premise; a one-include
+program's (on premise) answers a start. The start may lie in
+another include of the same object than the one the link names: on premise a
+function group's local method, linked into its class-definition include,
+answered its start in the implementation include. Independent navigations
+share one
+`AdtBatchConnection('communication')` envelope on both, each part answered as
+alone.
+
+Its answer goes through the result set's `navigationTarget` slot (`rawDocument`
+in `utilDocuments`); `navigationTarget` of `@mcp-abap-adt/adt-strategies` is a
+reading for the slot, and `readNavigationTarget` the same over a document.
+
+```typescript
+import { readNavigationTarget } from '@mcp-abap-adt/adt-strategies';
+
+const answer = await client
+  .getUtils()
+  .getNavigationTarget('/sap/bc/adt/programs/programs/zprog/source/main#type=PROG%2FPU;name=F');
+if (answer.ok) {
+  readNavigationTarget(answer.getResult().value); // { include, start: { line, column } }
 }
 ```
 
@@ -2232,7 +2530,9 @@ const result = await utils.getWhereUsed({
 if (result.ok) {
   const found = result.getResult().value;
   console.log(`Found ${found.totalReferences} references`);
-  for (const ref of found.references) {
+  // Every reference the document holds, package nodes included (`kind`,
+  // since adt-strategies 0.28.0): keep `object` for the places of use alone.
+  for (const ref of found.references.filter((r) => r.kind === 'object')) {
     console.log(`${ref.name} (${ref.type ?? ref.unknownType}) in ${ref.packageName}`);
   }
 }
@@ -2323,6 +2623,13 @@ if (hitList.ok && dbAccesses.ok) {
 // And take it back out when done — since 15.0.0.
 await profiler.delete(newest.id);
 ```
+
+**A reading throws on a missing required field** (adt-strategies 0.29.0): a
+trace entry or a view row that lacks a field its result type requires — an
+entry's `id`, a row's `index`, a timing's `time` — throws
+`traces: <field> is missing`, and the throw surfaces from `list` or `read` as
+itself, not as a failure. What is measured of these fields, and what is not,
+is in [ERRATA.md](ERRATA.md#a-trace-document-that-lacks-a-field-its-reading-requires).
 
 Configuring and scheduling live on the executors:
 
@@ -2612,8 +2919,9 @@ document; no finding model is published, because none has been confirmed
 against more than one system.
 
 `maximumVerdicts` (an option of `startRun`) is a **cap on results**, not a page
-size. Defaults to 100; a caller wanting everything raises it rather than
-paging. It must be a positive integer, and the object set must not be empty —
+size. Not given, the run payload carries none, and the cap is SAP's (SAP
+accepted such a run on the BTP ABAP environment, 2026-11-27; until 48.0.0 the
+library sent 100). Given, it must be a positive integer, and the object set must not be empty —
 both thrown before the request, because the argument is what is wrong.
 
 **Nothing here turns a missing value into a verdict.** Until 23.0.0 the chain
@@ -2737,8 +3045,12 @@ allowed could not work. Required since `@mcp-abap-adt/interfaces@26.0.0`.
 const sysMsgs = runtime.getSystemMessages();
 
 const list = await sysMsgs.list();
-const msg = await sysMsgs.getById(id);
 ```
+
+There is no read of one message: SAP routes `/runtime/systemmessages` alone
+(`CL_STSK_ADT_RES_APP->register_resources`), and `getById`, which asked for
+`/{id}`, left in 47.0.0. Each message of the list carries its text, id,
+creation and author; `feedSystemMessages` reads them.
 
 ### Gateway Error Log
 
@@ -2746,7 +3058,10 @@ const msg = await sysMsgs.getById(id);
 const gwLog = runtime.getGatewayErrorLog();
 
 const list = await gwLog.list();
-const entry = await gwLog.getById(type, id);
+// The kind as this system's viewer takes it and the error's OPID — not its
+// transaction id. feedGatewayErrors answers both in an entry's `detailUri`
+// (and `opid`); the answer is HTML, read by feedGatewayErrorDetail.
+const entry = await gwLog.getById(type, opid);
 ```
 
 ## Debugging

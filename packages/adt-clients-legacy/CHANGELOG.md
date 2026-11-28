@@ -4,6 +4,160 @@ All notable changes to this package are documented here. The package follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html); the repository keeps
 one changelog per package.
 
+## [Unreleased]
+
+For adt-clients 49.0.0 (C7: one member, one endpoint, one request; to be
+released as 0.13.0 on `@mcp-abap-adt/adt-clients` `^49.0.0`).
+
+### Added
+
+- **`AdtTypeGroupAbsentLegacy`** and `getTypeGroup()` on `AdtClientLegacy`
+  (adt-clients #305): 7.40 SP04's discovery lists no type group collection,
+  so the getter does not compile on the legacy client, and called from outside
+  the type system every member is refused with no request (not measured, not
+  advertised).
+
+### Changed (breaking)
+
+- **`AdtFunctionGroupLegacy.activate` sends the activation alone**, through
+  `answering`: after a silent checklist it no longer reads the inactive list
+  (`answeringActivation` is gone from adt-clients). The caller reads it; the
+  group's reference is `buildObjectUri(name, 'FUGR/F')`.
+- **The absent table settings handler has no `patchMetadata`**, as adt-clients
+  has none.
+
+### Added
+
+- **`getApplicationLog()`, `getApplicationJobCatalog()` and
+  `getApplicationJobTemplate()`** on `AdtClientLegacy` answer handlers whose
+  every operation refuses with no request: the recorded 7.40 SP04 discovery
+  lists none of their collections and its typestructure none of their codes.
+- `getNavigationTarget`, inherited from adt-clients' `AdtUtils`, is decided in the member
+  inventory and in `docs/LEGACY.md`: not measured on 7.40, sent as the modern client sends it
+  (fr0ster/mcp-abap-adt#401).
+- `getUtils(results)` takes adt-clients' `AdtUtilResults`, which names the `objectOutline` and
+  `navigationTarget` slots, as adt-clients' does.
+
+## [0.12.0] - 2026-11-27
+
+Released with `@mcp-abap-adt/adt-clients` 48.0.0 (fr0ster/mcp-abap-adt-clients#304),
+on `@mcp-abap-adt/interfaces-adt` `^33.0.0`. This package's `src` holds no
+cast, `any`, hand-narrowed value, regular expression or type predicate: the
+source-rules guard asserts none. The migration note is the README's
+"Migrating to 0.12.0".
+
+### Changed (breaking)
+
+- **D1**: every override takes the modern identity types; a write requires
+  its `lockHandle`, and its `source` where it sends one.
+- **D3**: every override is the overload pair (generic with `analyse`
+  required, then plain); the 20 refusing overrides of `AdtPackageLegacy`,
+  `AdtRequestLegacy` and the test runners declare the base's parameters
+  (unused).
+- **C3**: a legacy refusal is the library's `IAdtError`, typed
+  `E | IAdtError` under a generic call, with no cast: no request, and
+  `analyse` is never called.
+- **C5**: the 20 absent types' handlers are `*AbsentLegacy` subclasses of the
+  modern handlers (`clients/absentHandlers.ts`) instead of plain objects
+  `absentOnLegacy` built: `instanceof` the modern class is true; the
+  refusals' words are unchanged.
+- A message class message is the four members of adt-clients 48.
+
+### Changed
+
+- The upcasts are deleted (K1); the parented reads (`readObjectSource`,
+  `readObjectMetadata`) declare the overload pair.
+- Ranges: the peer range on `@mcp-abap-adt/adt-clients` is `^48.0.0` (was
+  `^46.1.0 || ^47.0.0`: the identity types and overload pairs above are
+  48's), and the dev ranges are `@mcp-abap-adt/adt-clients` `^48.0.0`,
+  `@mcp-abap-adt/adt-strategies` `^0.29.0`.
+
+## [0.11.2] - 2026-11-22
+
+Released with `@mcp-abap-adt/adt-clients` 47.0.0, on
+`@mcp-abap-adt/interfaces-adt` `^31.0.0` (was `^30.1.0`; the range follows
+adt-clients', so the tree holds one version). Its peer range is
+`^46.1.0 || ^47.0.0` (it was `^46.1.0`): this package uses none of what
+47.0.0 removes or changes (the system-message read by id, `INamedItem`, the
+feed readings), so both majors serve it. No code changed; its tests run on
+the workspace's 47.0.0 and adt-strategies 0.28.0, and the legacy transport
+list's test answers the empty list 7.40 SP04 was measured to send (a root that
+names whose list it is).
+
+## [0.11.1] - 2026-11-19
+
+Released with `@mcp-abap-adt/adt-clients` 46.1.0, on
+`@mcp-abap-adt/interfaces-adt` `^30.1.0`; `@mcp-abap-adt/adt-clients`
+`^46.1.0`.
+
+### Changed
+
+- `getTableSettings()`'s new `patchMetadata` is refused on 7.40 like the
+  handler's other members (`absentOnLegacy`, no request): the member
+  inventory decides it.
+
+## [0.11.0] - 2026-11-19
+
+Released with `@mcp-abap-adt/adt-clients` 46.0.0, on
+`@mcp-abap-adt/interfaces-adt` `^30.0.0`. 0.10.0 was tagged
+(`adt-clients-legacy-v0.10.0`) but never published: this release carries its
+`getTableSettings()` refusal and adds the text elements'.
+
+### Added
+
+- **`getTextElements()` is refused on 7.40** — `absentOnLegacy`, every member
+  answers `UNSUPPORTED_OPERATION` without a request, not measured: 7.40
+  SP04's discovery has no `/sap/bc/adt/textelements` collection.
+  `ADT_TYPES_BASIS_740` has no `textElements`, so the getter does not compile
+  on `AdtClientLegacy`.
+- **`getTableSettings()` is refused on 7.40**, as 0.10.0 describes below.
+
+### Changed
+
+- **`@mcp-abap-adt/interfaces-adt` is `^30.0.0`** (was `^29.0.0` in the
+  unpublished 0.10.0), and the `@mcp-abap-adt/adt-clients` range `^46.0.0`
+  (peer and dev), `@mcp-abap-adt/adt-strategies` `^0.25.0`.
+
+## [0.10.0] - 2026-11-19 (tagged, not published)
+
+Tagged as `adt-clients-legacy-v0.10.0` and never published; its content ships
+in 0.11.0. Released with `@mcp-abap-adt/adt-clients` 45.6.0.
+
+### Added
+
+- **`getTableSettings()` is refused on 7.40** — `absentOnLegacy`, every member
+  answers `UNSUPPORTED_OPERATION` without a request, not measured: the
+  `/sap/bc/adt/ddic/db/settings` collection is absent from 7.40 SP04's
+  discovery (its `typestructure` lists `TABL/DTT`, a workbench type, not an
+  ADT service). `ADT_TYPES_BASIS_740` has no `tableSettings`, so the getter
+  does not compile on `AdtClientLegacy`.
+
+### Changed
+
+- **`@mcp-abap-adt/interfaces-adt` is `^29.0.0`** (was `^27.4.0`), and the
+  `@mcp-abap-adt/adt-clients` range `^45.6.0` (was `^45.5.3`), peer and dev:
+  the factory this release overrides comes from 45.6.0.
+
+## [0.9.6] - 2026-11-18
+
+Released with `@mcp-abap-adt/adt-clients` 45.5.3.
+
+### Changed
+
+- **The `@mcp-abap-adt/adt-clients` range is `^45.5.3`** (was `^45.5.1`),
+  peer and dev: the root `list()` option type this release accepts
+  (`ListTransportsParams`) comes from 45.5.3.
+
+### Fixed
+
+- **`AdtRequestLegacy.list()` takes every argument the root `list()` takes,
+  and refuses the query by user.** adt-clients 45.5.3 lists transports by
+  user (`{ user, requestStatus, … }`); `/sap/bc/cts/transportrequests`
+  reads no query, so the query is refused `UNSUPPORTED_OPERATION` without a
+  request, as a `configUri` is — never sent and never ignored. The override
+  accepting what its root accepts is what
+  `typechecks/exact/legacyOverrides.ts` holds.
+
 ## [0.9.5] - 2026-11-13
 
 Released with `@mcp-abap-adt/adt-clients` 45.5.1.

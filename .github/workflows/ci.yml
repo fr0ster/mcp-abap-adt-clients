@@ -6,6 +6,12 @@ on:
   pull_request:
     branches: [ main, develop, master ]
 
+# A newer push to a pull request cancels that PR's older, now obsolete run;
+# each push has a group of its own, so no push run is ever cancelled.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   lint-and-build:
     # A hung step is capped here instead of by GitHub's 6-hour default; a
@@ -35,11 +41,13 @@ jobs:
       - name: Install dependencies
         run: npm ci --ignore-scripts
 
-      # Any known advisory of moderate severity or above fails the run, dev
-      # dependencies included: they run here and on every developer's
-      # machine. The root lockfile is the one tree of every package.
+      # Any known advisory of moderate severity or above in what the packages
+      # ship (production dependencies) fails the run. Dev dependencies are
+      # audited again once the test runner leaves Jest (fr0ster/mcp-abap-adt-clients#317):
+      # the picomatch advisory GHSA-fc5q-39xc-vjpf has no fixed release and
+      # reaches the tree only through jest and lint-staged (owner, 2026-11-18).
       - name: Security audit (moderate+)
-        run: npm audit --audit-level=moderate
+        run: npm audit --omit=dev --audit-level=moderate
 
       # Every package, each with its own build: adt-clients lints its `src`
       # (errors only) and compiles it, the strategies package writes its
@@ -57,6 +65,12 @@ jobs:
       # package's documentation imports.
       - name: Lint and documentation imports
         run: npm run lint:check
+
+      # The forbidden forms of #304 (casts, any, hand-narrowed values, regular
+      # expressions, predicates): the checker's own cases. Each package's unit
+      # suite runs it over that package's src.
+      - name: Source rules
+        run: npm run check:rules
 
       # No SAP system here, so the integration suites are out of reach — but
       # the unit suites are not, and they carry every invariant this release

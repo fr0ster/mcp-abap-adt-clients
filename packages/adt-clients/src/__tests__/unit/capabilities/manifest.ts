@@ -30,6 +30,7 @@ export const ATOM_METHODS = {
   updatable: ['update'],
   metadataUpdatable: ['updateMetadata'],
   deletable: ['delete', 'checkDeletion'],
+  lockedDeletable: ['delete'],
   validatable: ['validate'],
   checkable: ['check'],
   activatable: ['activate'],
@@ -115,6 +116,12 @@ export interface HandlerEntry {
   capabilities: readonly Atom[];
   /** Why this set, when the set is not the full one. */
   why?: string;
+  /**
+   * What the entry's `update` takes beyond `source` and `lockHandle`, for a
+   * write whose options name more than those two (a message: the class
+   * document it is written into and both handles, C7 of #304).
+   */
+  updateOptions?: Readonly<Record<string, unknown>>;
 }
 
 /**
@@ -349,6 +356,67 @@ export const HANDLERS = {
       readTransport: '/sap/bc/adt/ddic/tables/ZGUARD_TAB/transport',
     },
     capabilities: [...FULL, 'metadataUpdatable'],
+  },
+  tableSettings: {
+    factory: (c: AdtClient) => c.getTableSettings(),
+    subject: '/sap/bc/adt/ddic/db/settings/ZGUARD_TAB',
+    config: {
+      tableName: 'ZGUARD_TAB',
+      description: 'guard',
+      settings: {
+        dataClassCategory: 'APPL0',
+        sizeCategory: '0',
+        buffering: { allowed: 'N', type: '', areaKeyFields: 0 },
+        storageType: 'C',
+        sharingType: '',
+        loadUnit: '',
+        translation: {
+          value: '',
+          isVisible: false,
+          isEditable: false,
+          granularity: '2',
+        },
+        loggingEnabled: false,
+      },
+    },
+    requests: {
+      readMetadata: '/sap/bc/adt/ddic/db/settings/zguard_tab',
+      updateMetadata: '/sap/bc/adt/ddic/db/settings/zguard_tab',
+      lock: '/sap/bc/adt/ddic/db/settings/zguard_tab',
+      unlock: '/sap/bc/adt/ddic/db/settings/zguard_tab',
+    },
+    // The write is `IAdtTableSettingsUpdatable.updateMetadata`, not
+    // `IAdtMetadataUpdatable`: its body is the config and its lock handle is
+    // required. No atom here names it, because the method compares
+    // bivariantly — every metadata writer would "offer" it too — so it is
+    // checked by its own tests (`unit/core/tableSettings`), and `requests`
+    // still names its address.
+    capabilities: ['metadataReadable', 'lockable'],
+    why: "a table's technical settings (TABL/DTT): their own resource and lock, created, activated and deleted with the table; the write takes its body from the config (interfaces-adt 28.0.0, decision 49)",
+  },
+  textElements: {
+    factory: (c: AdtClient) => c.getTextElements(),
+    subject: '/sap/bc/adt/textelements/programs/ZGUARD_PROG',
+    config: {
+      objectKind: 'program',
+      objectName: 'ZGUARD_PROG',
+      part: 'symbols',
+      symbols: [{ key: '001', text: 'guard', maxLength: 5 }],
+    },
+    requests: {
+      read: '/sap/bc/adt/textelements/programs/zguard_prog/source/symbols',
+      update: '/sap/bc/adt/textelements/programs/zguard_prog/source/symbols',
+      lock: '/sap/bc/adt/textelements/programs/zguard_prog',
+      unlock: '/sap/bc/adt/textelements/programs/zguard_prog',
+    },
+    // The read is `IAdtTextElementsReadable.read` and the write
+    // `IAdtTextElementsUpdatable.update`, not `IAdtReadable` / `IAdtUpdatable`:
+    // the config names the part, a class only `symbols`, and the write's body
+    // is the config with its lock handle required. They are checked by their
+    // own tests (`unit/core/textElements`), and `requests` still names their
+    // addresses.
+    capabilities: ['lockable'],
+    why: "a program's, a class's or a function group's text elements (PROG/PX, CLAS/OCX): their own resource and TEXT lock, one part per write, activated together with the object (interfaces-adt 30.0.0, decision 50)",
   },
   structure: {
     factory: (c: AdtClient) => c.getStructure(),
@@ -795,6 +863,43 @@ export const HANDLERS = {
       readTransport: '/sap/bc/adt/xslt/transformations/zguard_xslt/transport',
     },
     capabilities: [...FULL, 'metadataUpdatable'],
+  },
+  typeGroup: {
+    factory: (c: AdtClient) => c.getTypeGroup(),
+    // The name is kept as given in every address: no case folding.
+    subject: '/sap/bc/adt/ddic/typegroups/ZGRD',
+    config: {
+      source: 'TYPE-POOL zgrd .',
+      typeGroupName: 'ZGRD',
+      packageName: '$TMP',
+      description: 'guard',
+    },
+    requests: {
+      create: '/sap/bc/adt/ddic/typegroups',
+      read: '/sap/bc/adt/ddic/typegroups/ZGRD/source/main',
+      readMetadata: '/sap/bc/adt/ddic/typegroups/ZGRD',
+      update: '/sap/bc/adt/ddic/typegroups/ZGRD/source/main',
+      // A DELETE on its own address under the caller's lock (measured), with
+      // no deletion check beside it.
+      delete: [{ method: 'DELETE', path: '/sap/bc/adt/ddic/typegroups/ZGRD' }],
+      validate: '/sap/bc/adt/ddic/typegroups/validation',
+      activate: '/sap/bc/adt/activation',
+      lock: '/sap/bc/adt/ddic/typegroups/ZGRD',
+      unlock: '/sap/bc/adt/ddic/typegroups/ZGRD',
+      getVersions: '/sap/bc/adt/ddic/typegroups/ZGRD/source/main/versions',
+    },
+    capabilities: [
+      'creatable',
+      'readable',
+      'metadataReadable',
+      'updatable',
+      'lockedDeletable',
+      'validatable',
+      'activatable',
+      'lockable',
+      'versionable',
+    ],
+    why: "a type group (TYPE/DG): its delete is a DELETE under the caller's lock with no deletion check (IAdtLockedDeletable), and the check run, the metadata write and the transport read are not offered for it (fr0ster/mcp-abap-adt-clients#305)",
   },
   // ── Objects with no version history ──────────────────────────────────────
   domain: {
@@ -1304,12 +1409,16 @@ export const HANDLERS = {
     subject: '/sap/bc/adt/messageclass/ZGUARD_MSG',
     config: { className: 'ZGUARD_MSG', msgno: '001', msgtext: 'guard' },
     requests: {
-      create: '/sap/bc/adt/messageclass/zguard_msg',
       read: '/sap/bc/adt/messageclass/zguard_msg',
-      update: '/sap/bc/adt/messageclass/zguard_msg',
     },
-    capabilities: ['creatable', 'readable', 'updatable'],
-    why: 'A message is created, read, changed and removed through its class’s XML, and is nothing else in its own right.',
+    capabilities: ['readable'],
+    updateOptions: {
+      classDocument:
+        '<?xml version="1.0"?><mc:messageClass xmlns:mc="http://www.sap.com/adt/MessageClass" xmlns:adtcore="http://www.sap.com/adt/core" adtcore:name="ZGUARD_MSG" adtcore:type="MSAG/N"><adtcore:packageRef adtcore:name="$TMP"/><mc:messages mc:msgno="001" mc:msgtext="guard"/></mc:messageClass>',
+      classLockHandle: 'GUARD-LOCK',
+      messageLockHandle: 'GUARD-MESSAGE-LOCK',
+    },
+    why: 'A message is read through its class’s XML and written by a PUT of it, under its own locks (C7 of #304: lockMessage, lockClassForMessage, update, unlockMessages), and is nothing else in its own right.',
   },
   transport: {
     factory: (c: AdtClient) => c.getRequest(),
@@ -1355,4 +1464,10 @@ export const HANDLERS = {
 export const NOT_HANDLERS: Record<string, string> = {
   getUtils:
     'AdtUtils — search, where-used, package hierarchy, SQL. Not an object handler and has no capability matrix.',
+  getApplicationLog:
+    'ApplicationLog — an application log object read as its definition (getObject, getSource, validateName): no atom of the matrix; its contract is IApplicationLog.',
+  getApplicationJobCatalog:
+    'ApplicationJobCatalog — a job catalog read as its definition (getObject, getSource): no atom of the matrix; its contract is IApplicationJobCatalog.',
+  getApplicationJobTemplate:
+    'ApplicationJobTemplate — a job template read as its definition (getObject, getSource): no atom of the matrix; its contract is IApplicationJobTemplate.',
 };

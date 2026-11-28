@@ -14,6 +14,9 @@ import {
 import { PARENTED_SEGMENT } from '../../../endpoints/codes';
 import {
   ACCESS_CONTROL,
+  APPLICATION_JOB_CATALOG,
+  APPLICATION_JOB_TEMPLATE,
+  APPLICATION_LOG,
   AUTHORIZATION_FIELD,
   BEHAVIOR_DEFINITION,
   CLASS,
@@ -37,8 +40,11 @@ import {
   SERVICE_DEFINITION,
   STRUCTURE,
   TABLE,
+  TABLE_SETTINGS,
   TABLE_TYPE,
+  TEXT_ELEMENTS,
   TRANSFORMATION,
+  TYPE_GROUP,
 } from '../../../endpoints/objects';
 import { buildObjectUri } from '../../../utils/activationUtils';
 
@@ -57,6 +63,12 @@ const EXPECTED: Readonly<Record<Exclude<AdtTypeCode, 'MSAG/NN'>, string>> = {
   'DEVC/K': PACKAGE.uri(NAME),
   'DDLS/DF': DDL_SOURCE.uri(NAME),
   'TABL/DT': TABLE.uri(NAME),
+  'TABL/DTT': TABLE_SETTINGS.uri(NAME),
+  // The code's address is a program's text elements; a function group's are
+  // the same code under `functiongroups`, named by the where-used container or
+  // the activation reference's uri.
+  'PROG/PX': TEXT_ELEMENTS.uri('program', NAME),
+  'CLAS/OCX': TEXT_ELEMENTS.uri('class', NAME),
   'TABL/DS': STRUCTURE.uri(NAME),
   'TTYP/DA': TABLE_TYPE.uri(NAME),
   'DOMA/DD': DOMAIN.uri(NAME),
@@ -69,8 +81,13 @@ const EXPECTED: Readonly<Record<Exclude<AdtTypeCode, 'MSAG/NN'>, string>> = {
   'DSFD/SCF': SCALAR_FUNCTION.uri(NAME),
   'DSFI/SFI': SCALAR_FUNCTION_IMPLEMENTATION.uri(NAME),
   'XSLT/VT': TRANSFORMATION.uri(NAME),
+  // Kept as given, not case-folded: the type group's record.
+  'TYPE/DG': TYPE_GROUP.uri(NAME),
   'MSAG/N': MESSAGE_CLASS.uri(NAME),
   'FTG2/FT': FEATURE_TOGGLE.uri(NAME),
+  'APLO/TYP': APPLICATION_LOG.uri(NAME),
+  SAJC: APPLICATION_JOB_CATALOG.uri(NAME),
+  SAJT: APPLICATION_JOB_TEMPLATE.uri(NAME),
   AUTH: AUTHORIZATION_FIELD.uri(NAME),
   'ENHO/XHH': ENHANCEMENT.uri('enhoxhh', NAME),
   'ENHO/XHB': ENHANCEMENT.uri('enhoxhb', NAME),

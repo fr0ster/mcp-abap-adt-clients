@@ -170,6 +170,11 @@ export const ACCEPT_TABLE =
   'application/vnd.sap.adt.blues.v1+xml, application/vnd.sap.adt.tables.v2+xml';
 export const CT_TABLE = 'application/vnd.sap.adt.tables.v2+xml';
 
+// Table technical settings (TABL/DTT). Only v2 is served: a v1 Accept is
+// answered 406 (measured on premise, 2026-11-19).
+export const CT_TABLE_SETTINGS =
+  'application/vnd.sap.adt.table.settings.v2+xml';
+
 // Table Types
 export const CT_TABLE_TYPE = 'application/vnd.sap.adt.tabletype.v1+xml';
 
@@ -235,6 +240,12 @@ export const CT_METADATA_EXTENSION = 'application/vnd.sap.adt.ddic.ddlx.v1+xml';
 // Access Controls
 export const CT_ACCESS_CONTROL = 'application/vnd.sap.adt.dclSource+xml';
 
+// Type groups (TYPE/DG): v3 is the newest media type on-premise discovery
+// lists; v2 answers the same document. The metadata read is refused without an
+// Accept (400, measured), so the library always sends one.
+export const ACCEPT_TYPE_GROUP =
+  'application/vnd.sap.adt.ddic.typegroups.v3+xml';
+
 // Transformations (XSLT)
 export const ACCEPT_TRANSFORMATION =
   'application/vnd.sap.adt.transformations+xml';
@@ -277,6 +288,23 @@ export const ACCEPT_APPLICATION_LOG_OBJECT =
   'application/vnd.sap.adt.blues.v1+xml';
 export const ACCEPT_APPLICATION_LOG_SOURCE = 'application/json';
 
+/**
+ * Application job catalog (`SAJC`) and template (`SAJT`) reads. Measured on
+ * ABAP cloud and on premise (2026-11-28): the object document answers `200`
+ * `application/vnd.sap.adt.blues.v2+xml`, the source `200` `application/json`.
+ */
+export const ACCEPT_APPLICATION_JOB_OBJECT =
+  'application/vnd.sap.adt.blues.v2+xml';
+export const ACCEPT_APPLICATION_JOB_SOURCE = 'application/json';
+
+/**
+ * The ABAP keyword documentation (`/sap/bc/adt/docu/abap/langu`). Measured on
+ * ABAP cloud and on premise (2026-11-28): every form answers this type, and a
+ * request with `Accept: application/xml` answered `406` naming it.
+ */
+export const ACCEPT_KEYWORD_DOCUMENTATION =
+  'application/vnd.sap.adt.docu.v1+html';
+
 // Feature Toggles (FTG2/FT) — metadata uses the shared blues envelope
 // same as APS IAM; state and domain endpoints use dedicated JSON types.
 export const ACCEPT_FEATURE_TOGGLE_METADATA =
@@ -316,6 +344,16 @@ export const CT_ABAPGIT_EXTERNAL_REPO_INFO_REQUEST_V2 =
   'application/abapgit.adt.repo.info.ext.request.v2+xml';
 export const ACCEPT_ABAPGIT_EXTERNAL_REPO_INFO_RESPONSE_V2 =
   'application/abapgit.adt.repo.info.ext.response.v2+xml';
+
+// The key-addressed routes of the new forms (46.2.0); spec §2.2, Code.
+// R6 answers 400 to any other Accept (cloud `RES_PULL_MOD_OBJS` L66).
+export const ACCEPT_ABAPGIT_PULL_MODIFIED_OBJECTS_V1 =
+  'application/abapgit.adt.repo.pull.modified.objs.v1+xml';
+// R9's answer and R10's request: the staging document.
+export const CT_ABAPGIT_REPO_STAGE_V1 =
+  'application/abapgit.adt.repo.stage.v1+xml';
+// R12: the file as text.
+export const ACCEPT_ABAPGIT_FILE = 'text/plain';
 
 // ATC (ABAP Test Cockpit) — captured against one system, not taken from
 // documentation. Two of these are the resource rather than a detail: the

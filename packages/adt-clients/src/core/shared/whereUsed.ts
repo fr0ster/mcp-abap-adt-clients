@@ -2,16 +2,27 @@
  * Where-used operations for ABAP objects
  */
 
-import type { IAdtHeaders } from '@mcp-abap-adt/interfaces-adt';
+import type {
+  IAdtHeaders,
+  TextElementsWhereUsedContainer,
+} from '@mcp-abap-adt/interfaces-adt';
 import type {
   IAbapConnection,
   IAdtWireResponse,
 } from '@mcp-abap-adt/interfaces-adt-connection';
 import type { AdtAddressableCode } from '../../endpoints/codes';
+import { TEXT_ELEMENTS } from '../../endpoints/objects';
 import { buildObjectUri } from '../../utils/activationUtils';
 import { requestHeaders } from '../../utils/requestHeaders';
+import {
+  isSelectedAttribute,
+  nameAttribute,
+  replaceTypeTags,
+  scopeResultAsScope,
+  typeTagNameEnd,
+  withoutXmlDeclaration,
+} from '../../utils/scan';
 import type { AdtCodes } from './codeSets';
-import type { IGetWhereUsedParams, IGetWhereUsedScopeParams } from './types';
 
 /**
  * Modify where-used scope to enable/disable specific object types
@@ -58,11 +69,8 @@ export function modifyWhereUsedScope(
   // <ns:payload> blob or attribute ordering — SAP emits attributes as
   // `isDefault isSelected name`, so logic must read `name` wherever it appears,
   // not assume it precedes isSelected.
-  const typeTagRegex = /<[A-Za-z][\w-]*:type\b[^>]*?\/>/g;
-
-  return scopeXml.replace(typeTagRegex, (tag) => {
-    const nameMatch = tag.match(/\bname="([^"]*)"/);
-    const name = nameMatch ? nameMatch[1] : '';
+  return replaceTypeTags(scopeXml, (tag) => {
+    const name = nameAttribute(tag) ?? '';
 
     let selected: boolean | undefined;
     if (options.enableAll) {
@@ -86,16 +94,13 @@ export function modifyWhereUsedScope(
  */
 function setIsSelected(typeTag: string, selected: boolean): string {
   const value = selected ? 'true' : 'false';
-  if (/\bisSelected="(?:true|false)"/.test(typeTag)) {
-    return typeTag.replace(
-      /\bisSelected="(?:true|false)"/,
-      `isSelected="${value}"`,
-    );
+  const present = isSelectedAttribute(typeTag);
+  if (present) {
+    return `${typeTag.slice(0, present.index)}isSelected="${value}"${typeTag.slice(present.index + present.length)}`;
   }
-  return typeTag.replace(
-    /<([A-Za-z][\w-]*:type)\b/,
-    `<$1 isSelected="${value}"`,
-  );
+  const name = typeTagNameEnd(typeTag);
+  if (!name) return typeTag;
+  return `${typeTag.slice(0, name.end)} isSelected="${value}"${typeTag.slice(name.end)}`;
 }
 
 /**
@@ -108,14 +113,20 @@ export type WhereUsedAddressCode = Exclude<
   AdtCodes<'FUGR/I'>
 >;
 
-/** What the where-used requests take: their params, `object_type` addressable. */
-export type IWhereUsedScopeRequest = Omit<
-  IGetWhereUsedScopeParams,
-  'object_type'
-> & { object_type: WhereUsedAddressCode };
-export type IWhereUsedRequest = Omit<IGetWhereUsedParams, 'object_type'> & {
-  object_type: WhereUsedAddressCode;
-};
+/**
+ * What the where-used requests take: the object's name, an addressable code
+ * and, for `PROG/PX`, the container its text elements belong to — the typed
+ * parameters (`IAdtWhereUsedParamsOf<V>`) require it there and refuse it
+ * elsewhere (interfaces-adt 30.0.0).
+ */
+export interface IWhereUsedScopeRequest {
+  readonly object_name: string;
+  readonly object_type: WhereUsedAddressCode;
+  readonly container?: TextElementsWhereUsedContainer | undefined;
+}
+export interface IWhereUsedRequest extends IWhereUsedScopeRequest {
+  readonly scopeXml?: string | undefined;
+}
 
 /**
  * The address a where-used request asks about.
@@ -133,7 +144,14 @@ export type IWhereUsedRequest = Omit<IGetWhereUsedParams, 'object_type'> & {
 export function whereUsedObjectUri(
   objectName: string,
   objectType: WhereUsedAddressCode,
+  container?: TextElementsWhereUsedContainer,
 ): string {
+  // `PROG/PX` is a program's text elements and a function group's: both
+  // resolve to `PROG/PX` and both are served (measured on premise), and the
+  // container says which address. The tables keep one collection per code.
+  if (objectType === 'PROG/PX' && container === 'functionGroup') {
+    return TEXT_ELEMENTS.uri('functionGroup', objectName);
+  }
   if (objectType === 'FUGR/FF') {
     const [group, fm] = objectName.split('|');
     if (!group || !fm) {
@@ -179,7 +197,11 @@ export async function getWhereUsedScope(
   headers: IAdtHeaders,
   params: IWhereUsedScopeRequest,
 ): Promise<IAdtWireResponse> {
-  const objectUri = whereUsedObjectUri(params.object_name, params.object_type);
+  const objectUri = whereUsedObjectUri(
+    params.object_name,
+    params.object_type,
+    params.container,
+  );
   const scopeUrl = `/sap/bc/adt/repository/informationsystem/usageReferences/scope?uri=${encodeURIComponent(objectUri)}`;
   const scopeRequestBody =
     '<?xml version="1.0" encoding="UTF-8"?><usagereferences:usageScopeRequest xmlns:usagereferences="http://www.sap.com/adt/ris/usageReferences"><usagereferences:affectedObjects/></usagereferences:usageScopeRequest>';
@@ -212,7 +234,11 @@ export async function getWhereUsed(
   headers: IAdtHeaders,
   params: IWhereUsedRequest,
 ): Promise<IAdtWireResponse> {
-  const objectUri = whereUsedObjectUri(params.object_name, params.object_type);
+  const objectUri = whereUsedObjectUri(
+    params.object_name,
+    params.object_type,
+    params.container,
+  );
 
   // Step 2: perform the actual where-used search.
   // We do NOT auto-fetch a default scope here. The Eclipse ADT client posts
@@ -230,10 +256,7 @@ export async function getWhereUsed(
   // open tag's attributes ($2, i.e. the xmlns declaration) on <scope> so the
   // re-wrapped element stays namespace-bound regardless of which prefix SAP used.
   const scopeContent = params.scopeXml
-    ? params.scopeXml
-        .replace(/<\?xml[^>]*\?>/, '')
-        .replace(/<([A-Za-z][\w-]*):usageScopeResult\b([^>]*)>/, '<$1:scope$2>')
-        .replace(/<\/([A-Za-z][\w-]*):usageScopeResult>/, '</$1:scope>')
+    ? scopeResultAsScope(withoutXmlDeclaration(params.scopeXml))
     : '';
 
   const searchRequestBody = `<?xml version="1.0" encoding="UTF-8"?><usagereferences:usageReferenceRequest xmlns:usagereferences="http://www.sap.com/adt/ris/usageReferences"><usagereferences:affectedObjects/>${scopeContent}</usagereferences:usageReferenceRequest>`;

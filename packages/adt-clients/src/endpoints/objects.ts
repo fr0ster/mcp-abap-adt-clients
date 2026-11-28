@@ -137,6 +137,34 @@ export const TABLE = {
   uri: (name: string) => `/sap/bc/adt/ddic/tables/${seg(name)}`,
 } as const;
 
+/**
+ * A table's technical settings (`TABL/DTT`): their own resource, beside the
+ * table's, with their own lock.
+ */
+export const TABLE_SETTINGS = {
+  collection: '/sap/bc/adt/ddic/db/settings',
+  uri: (name: string) => `/sap/bc/adt/ddic/db/settings/${seg(name)}`,
+} as const;
+
+/**
+ * The text elements of a program, a class or a function group: one address
+ * per object, one sub-resource per part (`source/symbols`,
+ * `source/selections`, `source/headings`). A function group goes by its plain
+ * name (`…/functiongroups/{group}`; the `sapl{group}` form answers 404,
+ * measured on premise).
+ */
+export const TEXT_ELEMENTS = {
+  programs: '/sap/bc/adt/textelements/programs',
+  classes: '/sap/bc/adt/textelements/classes',
+  functionGroups: '/sap/bc/adt/textelements/functiongroups',
+  uri: (kind: 'program' | 'class' | 'functionGroup', name: string) =>
+    kind === 'program'
+      ? `/sap/bc/adt/textelements/programs/${seg(name)}`
+      : kind === 'class'
+        ? `/sap/bc/adt/textelements/classes/${seg(name)}`
+        : `/sap/bc/adt/textelements/functiongroups/${seg(name)}`,
+} as const;
+
 /** Structures, append structures included — ADT keeps both in one collection. */
 export const STRUCTURE = {
   collection: '/sap/bc/adt/ddic/structures',
@@ -231,6 +259,19 @@ export const TRANSFORMATION = {
   uri: (name: string) => `/sap/bc/adt/xslt/transformations/${seg(name)}`,
 } as const;
 
+/**
+ * A type group (`TYPE/DG`). Its name goes into the path **as given**, encoded
+ * and never case-folded: the measured requests address it in upper case and in
+ * lower case alike, and the type group's own goal keeps every name as the
+ * caller sent it.
+ */
+export const TYPE_GROUP = {
+  collection: '/sap/bc/adt/ddic/typegroups',
+  validation: '/sap/bc/adt/ddic/typegroups/validation',
+  uri: (name: string) =>
+    `/sap/bc/adt/ddic/typegroups/${encodeURIComponent(name)}`,
+} as const;
+
 export const MESSAGE_CLASS = {
   collection: '/sap/bc/adt/messageclass',
   validation: '/sap/bc/adt/messageclass/validation',
@@ -246,6 +287,44 @@ export const FEATURE_TOGGLE = {
   toggle: (name: string) => `${FEATURE_TOGGLE.uri(name)}/toggle`,
 } as const;
 
+/**
+ * A name in a definition read's address: percent-encoded, its case as given —
+ * the name goes to SAP exactly as the caller wrote it (measured on ABAP cloud
+ * and on premise, 2026-11-28: the definitions answer 200 at an uppercase,
+ * a mixed-case and a lowercase address alike).
+ */
+function asGiven(name: string): string {
+  return encodeURIComponent(name);
+}
+
+/** An application log object (`APLO/TYP`), read as its definition. */
+export const APPLICATION_LOG = {
+  collection: '/sap/bc/adt/applicationlog/objects',
+  validation: '/sap/bc/adt/applicationlog/objects/validation',
+  uri: (name: string) => `/sap/bc/adt/applicationlog/objects/${asGiven(name)}`,
+} as const;
+
+/** An application job catalog (`SAJC`), read as its definition. */
+export const APPLICATION_JOB_CATALOG = {
+  collection: '/sap/bc/adt/applicationjob/catalogs',
+  uri: (name: string) => `/sap/bc/adt/applicationjob/catalogs/${asGiven(name)}`,
+} as const;
+
+/** An application job template (`SAJT`), read as its definition. */
+export const APPLICATION_JOB_TEMPLATE = {
+  collection: '/sap/bc/adt/applicationjob/templates',
+  uri: (name: string) =>
+    `/sap/bc/adt/applicationjob/templates/${asGiven(name)}`,
+} as const;
+
+/**
+ * The ABAP keyword documentation: one collection, its forms told apart by
+ * their query parameters (`query`, `object`, `uri`), none of them an address.
+ */
+export const KEYWORD_DOCUMENTATION = {
+  collection: '/sap/bc/adt/docu/abap/langu',
+} as const;
+
 export const AUTHORIZATION_FIELD = {
   collection: '/sap/bc/adt/aps/iam/auth',
   validation: '/sap/bc/adt/aps/iam/auth/validation',
@@ -255,8 +334,9 @@ export const AUTHORIZATION_FIELD = {
 /** The subtype is a path segment: `/enhancements/enhoxhb/<name>`. */
 export const ENHANCEMENT = {
   root: '/sap/bc/adt/enhancements',
-  collection: (type: EnhancementType) => `/sap/bc/adt/enhancements/${type}`,
-  uri: (type: EnhancementType, name: string) =>
+  collection: (type: EnhancementType | undefined) =>
+    `/sap/bc/adt/enhancements/${type}`,
+  uri: (type: EnhancementType | undefined, name: string) =>
     `/sap/bc/adt/enhancements/${type}/${seg(name)}`,
 } as const;
 
@@ -303,6 +383,8 @@ export const RECORDS = {
   DDL_SOURCE,
   DDIC_VIEW,
   TABLE,
+  TABLE_SETTINGS,
+  TEXT_ELEMENTS,
   STRUCTURE,
   DOMAIN,
   DATA_ELEMENT,
@@ -313,13 +395,27 @@ export const RECORDS = {
   ACCESS_CONTROL,
   METADATA_EXTENSION,
   TRANSFORMATION,
+  TYPE_GROUP,
   MESSAGE_CLASS,
   FEATURE_TOGGLE,
+  APPLICATION_LOG,
+  APPLICATION_JOB_CATALOG,
+  APPLICATION_JOB_TEMPLATE,
+  KEYWORD_DOCUMENTATION,
   AUTHORIZATION_FIELD,
   ENHANCEMENT,
   SCALAR_FUNCTION,
   SCALAR_FUNCTION_IMPLEMENTATION,
   TRANSPORT_REQUEST,
+} as const;
+
+/**
+ * Where a reference leads: `POST …?uri=<reference>` answers an
+ * `adtcore:objectReference` with the include and the start (`#start=l,c`).
+ * Its discovery template is `/sap/bc/adt/navigation/target{?uri,filter,fullname}`.
+ */
+export const NAVIGATION = {
+  target: '/sap/bc/adt/navigation/target',
 } as const;
 
 export const DEBUGGER = '/sap/bc/adt/debugger';

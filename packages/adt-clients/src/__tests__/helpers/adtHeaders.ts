@@ -952,6 +952,21 @@ const SENT_BEFORE_36: Record<string, IAdtHeaders> = {
     accept: 'application/vnd.sap.adt.tables.v2+xml',
     contentType: 'application/vnd.sap.adt.tables.v2+xml; charset=utf-8',
   },
+  // Not in 35.0.0: added with 46.0.0. The pair the settings write was measured
+  // with on S/4HANA 2025 and ABAP cloud (2026-11-19); v1 is answered 406.
+  'AdtTableSettings.updateMetadata': {
+    accept: 'application/vnd.sap.adt.table.settings.v2+xml',
+    contentType: 'application/vnd.sap.adt.table.settings.v2+xml; charset=utf-8',
+  },
+  // Not in 35.0.0: added with 46.0.0. The pair the symbols write
+  // was measured with on S/4HANA 2025 and ABAP cloud (2026-11-19); each part
+  // has its own media type (`TEXT_ELEMENTS_MEDIA_TYPES`), and its write sends
+  // that part's.
+  'AdtTextElements.update': {
+    accept: 'application/vnd.sap.adt.textelements.symbols.v1',
+    contentType:
+      'application/vnd.sap.adt.textelements.symbols.v1; charset=utf-8',
+  },
   'AdtTransformation.activate': {
     accept: 'application/xml',
     contentType: 'application/xml',
@@ -981,6 +996,24 @@ const SENT_BEFORE_36: Record<string, IAdtHeaders> = {
   'AdtTransformation.updateMetadata': {
     accept: 'application/vnd.sap.adt.transformations+xml',
     contentType: 'application/vnd.sap.adt.transformations+xml; charset=utf-8',
+  },
+  // Not in 35.0.0: the type group's pairs, as measured on S/4HANA 2025
+  // (corpus `type-group-cycle-s4-2025`).
+  'AdtTypeGroup.activate': {
+    accept: 'application/xml',
+    contentType: 'application/vnd.sap.adt.activation+xml',
+  },
+  'AdtTypeGroup.create': {
+    accept: 'application/vnd.sap.adt.ddic.typegroups.v3+xml',
+    contentType: 'application/vnd.sap.adt.ddic.typegroups.v3+xml',
+  },
+  'AdtTypeGroup.delete': {
+    accept: 'application/vnd.sap.adt.ddic.typegroups.v3+xml',
+    contentType: 'application/vnd.sap.adt.ddic.typegroups.v3+xml',
+  },
+  'AdtTypeGroup.update': {
+    accept: 'text/plain',
+    contentType: 'text/plain; charset=utf-8',
   },
   'AdtUtils.activateObjectsGroup': {
     accept: 'application/xml',

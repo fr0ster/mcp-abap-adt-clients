@@ -47,9 +47,12 @@ import type {
   IServiceResults,
   IStructureResults,
   ITableResults,
+  ITableSettingsResults,
   ITableTypeResults,
+  ITextElementsResults,
   ITransformationResults,
   ITransportResults,
+  ITypeGroupResults,
   IUtilResults,
 } from '@mcp-abap-adt/interfaces-adt';
 import type {
@@ -175,7 +178,11 @@ import {
   type ServiceDefinitionValues,
   serviceDefinitionDocuments,
 } from '../core/serviceDefinition';
-import { AdtUtils, type UtilValues } from '../core/shared/AdtUtils';
+import {
+  type AdtUtilResults,
+  AdtUtils,
+  type UtilValues,
+} from '../core/shared/AdtUtils';
 import { type LockFailure, LockRegistry } from '../core/shared/LockRegistry';
 import { utilDocuments } from '../core/shared/utilResultSet';
 import {
@@ -185,10 +192,20 @@ import {
 } from '../core/structure';
 import { AdtTable, type TableValues, tableDocuments } from '../core/table';
 import {
+  AdtTableSettings,
+  type TableSettingsValues,
+  tableSettingsDocuments,
+} from '../core/tableSettings';
+import {
   AdtDdicTableType,
   type TableTypeValues,
   tableTypeDocuments,
 } from '../core/tabletype';
+import {
+  AdtTextElements,
+  type TextElementsValues,
+  textElementsDocuments,
+} from '../core/textElements';
 import {
   AdtTransformation,
   type TransformationValues,
@@ -199,22 +216,37 @@ import {
   type TransportValues,
   transportDocuments,
 } from '../core/transport';
+import {
+  AdtTypeGroup,
+  type TypeGroupValues,
+  typeGroupDocuments,
+} from '../core/typeGroup';
+import {
+  ApplicationJobCatalog,
+  ApplicationJobTemplate,
+  type ApplicationJobValues,
+  applicationJobDocuments,
+  type IApplicationJobResults,
+} from '../runtime/applicationJob/ApplicationJob';
+import {
+  ApplicationLog,
+  type ApplicationLogValues,
+  applicationLogDocuments,
+  type IApplicationLogResults,
+} from '../runtime/applicationLog/ApplicationLog';
 import { withRequestTrace } from '../utils/requestTrace';
 import type { ResultValuesOf } from '../utils/resultStrategy';
 import type { AdtModernVariant, AdtServedBy } from './variant';
 
 /**
- * Whether the connection answers `isConnected()` — the one member of the
- * contract's `ISessionLifecycleAware` that `assertConnected` calls, and so the
- * one this checks and narrows to (see there for why not the whole atom).
+ * The settings handler's kind on a client that does not declare one system
+ * kind: both newer kinds, without the cloud declaration — whatever else `V`
+ * is stays (a subclass's own kind). `AdtClientOnPrem` and `AdtClientCloud`
+ * override the getter with their declared kind.
  */
-function answersIsConnected(
-  connection: IAbapConnection,
-): connection is IAbapConnection & Pick<ISessionLifecycleAware, 'isConnected'> {
-  return (
-    'isConnected' in connection && typeof connection.isConnected === 'function'
-  );
-}
+type UndeclaredSettingsVariant<V extends AdtVariant> =
+  | Exclude<V, AdtModernVariant>
+  | AdtModernVariant;
 
 export class AdtClient<V extends AdtVariant = AdtModernVariant> {
   /**
@@ -291,16 +323,25 @@ export class AdtClient<V extends AdtVariant = AdtModernVariant> {
    * the base's and so skip its call — run the same check first.
    */
   protected assertConnected(): void {
+    // Whether the connection answers `isConnected()` — the one member of the
+    // contract's `ISessionLifecycleAware` this calls, so the one it checks:
+    // `in` and `typeof`, which the compiler checks, not a predicate.
     const connection = this.connection;
-    if (!answersIsConnected(connection)) return;
+    if (
+      !('isConnected' in connection) ||
+      typeof connection.isConnected !== 'function'
+    )
+      return;
 
-    if (!connection.isConnected()) {
-      const error = new Error(
-        'AdtClient: the connection is not connected. Call connect() on it before ' +
-          'requesting a handler — this library does not connect on your behalf.',
-      ) as Error & { code: string };
-      error.code = ADT_SESSION_ERROR.NOT_CONNECTED;
-      throw error;
+    const connected: unknown = connection.isConnected();
+    if (!connected) {
+      throw Object.assign(
+        new Error(
+          'AdtClient: the connection is not connected. Call connect() on it before ' +
+            'requesting a handler — this library does not connect on your behalf.',
+        ),
+        { code: ADT_SESSION_ERROR.NOT_CONNECTED },
+      );
     }
   }
 
@@ -390,6 +431,7 @@ export class AdtClient<V extends AdtVariant = AdtModernVariant> {
       contentTypes: this.contentTypes,
       results,
       systemContext: this.systemContext,
+      lockRegistry: this.lockRegistry,
     });
   }
 
@@ -593,6 +635,69 @@ export class AdtClient<V extends AdtVariant = AdtModernVariant> {
   }
 
   /**
+   * A table's technical settings (`TABL/DTT`): read, lock, write and unlock,
+   * each one request; a change of some settings is the caller's read,
+   * `patchTableSettings` (no request) and write. Not part
+   * of `getTable()`: SAP keeps the settings at their own resource, under their
+   * own lock (ESDICT `TABT`, Code on both systems; held beside the table's,
+   * measured on both); activating the table alone activated them (measured on
+   * both).
+   */
+  getTableSettings(
+    this: this & AdtServedBy<'tableSettings'>,
+  ): AdtTableSettings<
+    ResultValuesOf<typeof tableSettingsDocuments>,
+    UndeclaredSettingsVariant<V>
+  >;
+  getTableSettings<R extends ITableSettingsResults>(
+    this: this & AdtServedBy<'tableSettings'>,
+    results: R,
+  ): AdtTableSettings<ResultValuesOf<R>, UndeclaredSettingsVariant<V>>;
+  getTableSettings(
+    this: this & AdtServedBy<'tableSettings'>,
+    results: ITableSettingsResults = tableSettingsDocuments,
+  ): AdtTableSettings<TableSettingsValues, UndeclaredSettingsVariant<V>> {
+    this.assertConnected();
+    // A client that declares no one system kind: the handler of both newer
+    // kinds, without the cloud declaration. AdtClientOnPrem and
+    // AdtClientCloud, the declarations, override this getter with their own.
+    return new AdtTableSettings<TableSettingsValues, AdtModernVariant>(
+      this.connection,
+      {
+        logger: this.logger,
+        lockRegistry: this.lockRegistry,
+        results,
+      },
+    );
+  }
+
+  /**
+   * The text elements of a program, a class or a function group (`PROG/PX`,
+   * `CLAS/OCX`): read, lock, write and unlock one part, each one request.
+   * Not part of `getProgram()` or `getClass()`: SAP keeps them at their own
+   * resource, under their own lock; one activation naming the object and
+   * them activates both (`textElementsActivationReferences`).
+   */
+  getTextElements(
+    this: this & AdtServedBy<'textElements'>,
+  ): AdtTextElements<ResultValuesOf<typeof textElementsDocuments>, V>;
+  getTextElements<R extends ITextElementsResults>(
+    this: this & AdtServedBy<'textElements'>,
+    results: R,
+  ): AdtTextElements<ResultValuesOf<R>, V>;
+  getTextElements(
+    this: this & AdtServedBy<'textElements'>,
+    results: ITextElementsResults = textElementsDocuments,
+  ): AdtTextElements<TextElementsValues, V> {
+    this.assertConnected();
+    return new AdtTextElements<TextElementsValues, V>(this.connection, {
+      logger: this.logger,
+      lockRegistry: this.lockRegistry,
+      results,
+    });
+  }
+
+  /**
    * Get high-level operations for TableType (DDIC Table Type) objects
    * @returns IAdtObject instance for TableType operations
    */
@@ -788,7 +893,7 @@ export class AdtClient<V extends AdtVariant = AdtModernVariant> {
     this.assertConnected();
     return new AdtMessageClassMessage<MessageClassMessageValues>(
       this.connection,
-      { logger: this.logger, results },
+      { logger: this.logger, lockRegistry: this.lockRegistry, results },
     );
   }
 
@@ -834,6 +939,30 @@ export class AdtClient<V extends AdtVariant = AdtModernVariant> {
   ): AdtTransformation<TransformationValues, V> {
     this.assertConnected();
     return new AdtTransformation<TransformationValues, V>(this.connection, {
+      logger: this.logger,
+      systemContext: this.systemContext,
+      lockRegistry: this.lockRegistry,
+      results,
+    });
+  }
+
+  /**
+   * Type groups (`TYPE/DG`). On ABAP Cloud only validation, the reads and the
+   * versions are offered; the writes are gated by the variant's row.
+   */
+  getTypeGroup(
+    this: this & AdtServedBy<'typeGroup'>,
+  ): AdtTypeGroup<ResultValuesOf<typeof typeGroupDocuments>, V>;
+  getTypeGroup<R extends ITypeGroupResults>(
+    this: this & AdtServedBy<'typeGroup'>,
+    results: R,
+  ): AdtTypeGroup<ResultValuesOf<R>, V>;
+  getTypeGroup(
+    this: this & AdtServedBy<'typeGroup'>,
+    results: ITypeGroupResults = typeGroupDocuments,
+  ): AdtTypeGroup<TypeGroupValues, V> {
+    this.assertConnected();
+    return new AdtTypeGroup<TypeGroupValues, V>(this.connection, {
       logger: this.logger,
       systemContext: this.systemContext,
       lockRegistry: this.lockRegistry,
@@ -963,6 +1092,7 @@ export class AdtClient<V extends AdtVariant = AdtModernVariant> {
     return new AdtServiceBinding<ServiceValues, V>(this.connection, {
       logger: this.logger,
       systemContext: this.systemContext,
+      lockRegistry: this.lockRegistry,
       results,
     });
   }
@@ -1103,6 +1233,68 @@ export class AdtClient<V extends AdtVariant = AdtModernVariant> {
   }
 
   /**
+   * An application log object (`APLO/TYP`), read as its definition: its
+   * object document and its source. The same handler
+   * `AdtRuntimeClient.getApplicationLog()` answers, gated here by the type
+   * tables.
+   */
+  getApplicationLog(
+    this: this & AdtServedBy<'applicationLog'>,
+  ): ApplicationLog<ResultValuesOf<typeof applicationLogDocuments>>;
+  getApplicationLog<R extends IApplicationLogResults>(
+    this: this & AdtServedBy<'applicationLog'>,
+    results: R,
+  ): ApplicationLog<ResultValuesOf<R>>;
+  getApplicationLog(
+    this: this & AdtServedBy<'applicationLog'>,
+    results: IApplicationLogResults = applicationLogDocuments,
+  ): ApplicationLog<ApplicationLogValues> {
+    this.assertConnected();
+    return new ApplicationLog<ApplicationLogValues>(this.connection, {
+      logger: this.logger,
+      results,
+    });
+  }
+
+  /** An application job catalog (`SAJC`), read as its definition. */
+  getApplicationJobCatalog(
+    this: this & AdtServedBy<'applicationJobCatalog'>,
+  ): ApplicationJobCatalog<ResultValuesOf<typeof applicationJobDocuments>>;
+  getApplicationJobCatalog<R extends IApplicationJobResults>(
+    this: this & AdtServedBy<'applicationJobCatalog'>,
+    results: R,
+  ): ApplicationJobCatalog<ResultValuesOf<R>>;
+  getApplicationJobCatalog(
+    this: this & AdtServedBy<'applicationJobCatalog'>,
+    results: IApplicationJobResults = applicationJobDocuments,
+  ): ApplicationJobCatalog<ApplicationJobValues> {
+    this.assertConnected();
+    return new ApplicationJobCatalog<ApplicationJobValues>(this.connection, {
+      logger: this.logger,
+      results,
+    });
+  }
+
+  /** An application job template (`SAJT`), read as its definition. */
+  getApplicationJobTemplate(
+    this: this & AdtServedBy<'applicationJobTemplate'>,
+  ): ApplicationJobTemplate<ResultValuesOf<typeof applicationJobDocuments>>;
+  getApplicationJobTemplate<R extends IApplicationJobResults>(
+    this: this & AdtServedBy<'applicationJobTemplate'>,
+    results: R,
+  ): ApplicationJobTemplate<ResultValuesOf<R>>;
+  getApplicationJobTemplate(
+    this: this & AdtServedBy<'applicationJobTemplate'>,
+    results: IApplicationJobResults = applicationJobDocuments,
+  ): ApplicationJobTemplate<ApplicationJobValues> {
+    this.assertConnected();
+    return new ApplicationJobTemplate<ApplicationJobValues>(this.connection, {
+      logger: this.logger,
+      results,
+    });
+  }
+
+  /**
    * Get high-level operations for Request (Transport Request) objects.
    *
    * Declared as `IAdtRequest`, not as the class, so the compiler checks the
@@ -1169,8 +1361,10 @@ export class AdtClient<V extends AdtVariant = AdtModernVariant> {
    * @returns The cross-cutting operations, `AdtUtils`
    */
   getUtils(): AdtUtils<ResultValuesOf<typeof utilDocuments>, V>;
-  getUtils<R extends IUtilResults>(results: R): AdtUtils<ResultValuesOf<R>, V>;
-  getUtils(results: IUtilResults = utilDocuments): AdtUtils<UtilValues, V> {
+  getUtils<R extends AdtUtilResults>(
+    results: R,
+  ): AdtUtils<ResultValuesOf<R>, V>;
+  getUtils(results: AdtUtilResults = utilDocuments): AdtUtils<UtilValues, V> {
     this.assertConnected();
     return new AdtUtils<UtilValues, V>(this.connection, {
       logger: this.logger,

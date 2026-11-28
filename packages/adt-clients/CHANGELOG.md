@@ -24,6 +24,930 @@ same consequence of independent versions.
   
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) and the package follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+C7 of the owner's rule — one member, one endpoint, one request: the two kinds
+of member that still sent two requests are split (to be released as 49.0.0,
+with `@mcp-abap-adt/adt-strategies` 0.30.0 and the interfaces-adt change of
+decision 53). See [MIGRATION-49.md](docs/usage/MIGRATION-49.md).
+
+The support reads (fr0ster/mcp-abap-adt#404): the definitions of application
+log objects, application job catalogs and templates, and the ABAP keyword
+documentation. On `@mcp-abap-adt/interfaces-adt` ^34.0.0.
+
+### Added
+
+- **Type groups (`TYPE/DG`): `getTypeGroup()`**, `AdtTypeGroup`,
+  `TypeGroupValues`, `typeGroupDocuments` and the address record `TYPE_GROUP`
+  (fr0ster/mcp-abap-adt-clients#305, interfaces-adt 34.0.0). One request per
+  member: `validate`, `create`, `readMetadata`, `read`, `update`, `lock`,
+  `unlock`, `activate`, `getVersions`, `getVersionSource` and `delete` — a
+  `DELETE` under the caller's lock with no deletion check
+  (`IAdtLockedDeletable`). The name goes into every address and body as the
+  caller gave it, never case-folded, and `buildObjectUri` keeps a `TYPE/DG`
+  name as given too; the description is sent whole. ABAP Cloud is served
+  `validate`, the reads and the versions: its row lists no write. See
+  [Type groups](docs/usage/CLIENT_API_REFERENCE.md#type-groups-gettypegroup)
+  and [ERRATA](docs/usage/ERRATA.md#type-groups-what-their-answers-say).
+- **`AdtClient.getApplicationJobCatalog()` and `getApplicationJobTemplate()`**
+  (`ApplicationJobCatalog`, `ApplicationJobTemplate`, `applicationJobDocuments`):
+  `getObject` (`application/vnd.sap.adt.blues.v2+xml`) and `getSource`
+  (`application/json`), one `GET` each, `version` and `accept` as given. Measured
+  `200` on ABAP cloud and on premise, an absent name `404` (2026-11-28).
+- **`AdtClient.getApplicationLog()`**, gated by the type tables, answering the
+  handler `AdtRuntimeClient.getApplicationLog()` answers.
+- **`AdtRuntimeClient.getKeywordDocumentation()`** (`KeywordDocumentation`,
+  `keywordDocumentationDocuments`): `query`, `topic` and `position`, one `GET`
+  each on `/sap/bc/adt/docu/abap/langu`, `language`, `version` and `format`
+  sent only when given, as given, `''` included. See ERRATA for the no-hit
+  `200`, the topic form missing from discovery and the `500` of an unknown
+  `version`.
+- **The address records** `APPLICATION_LOG`, `APPLICATION_JOB_CATALOG`,
+  `APPLICATION_JOB_TEMPLATE` and `KEYWORD_DOCUMENTATION`, exported.
+- **`accept`** on both application log reads.
+- **`AdtUtils.getNavigationTarget(uri, options?)`** — one `POST /sap/bc/adt/navigation/target`:
+  where a reference leads. `uri` is sent as the query value, encoded once; `filter`,
+  `fullname` only when given; `application/xml` by default; no body; its answer through the
+  `navigationTarget` slot (fr0ster/mcp-abap-adt#401).
+- **`AdtUtils` implements `IAdtObjectOutlineReadable` and `IAdtNavigationTargetReadable`**
+  (interfaces-adt 34.0.0): a consumer's contract composed from the atoms reaches both members.
+- Corpus: navigation answers recorded on ABAP cloud and on premise.
+- ERRATA: a source position's end stops before the period; a function group include's
+  outline answers the whole group; a local method's definition link by system; `HEAD` on a
+  source is refused.
+- **`patchTableSettings(read, changes, variant)`**, typed by the declared
+  system kind (on premise neither the change nor the answer carries
+  `isWritableByAMDP`), with `TableSettingsPatch`,
+  `TableSettingsPatchRefusal` and `ITableSettingsPatchRead`: the settings read
+  with `changes` overlaid — sends no request. Every setting not named as read,
+  `buffering` field by field, `translation` by its value, the cloud's
+  `isWritableByAMDP` as read unless named; refuses
+  (`area-key-fields-need-type-g`) an `areaKeyFields` change whose resulting
+  type is not `G`.
+
+### Fixed
+
+- **A lock leaves the client's registry only when SAP released it.** Every
+  handler's `unlock` drops the registry entry only when SAP answered the
+  UNLOCK with a 2xx, before any `analyse` runs; a refused (`403`), failed
+  (`500`) or unanswered UNLOCK keeps it, so `unlockAll` can still release a
+  lock SAP still holds. One request either way. Before, all but the table
+  settings and the text elements dropped the entry whatever SAP answered.
+- **A LOCK SAP granted is success.** A `LOCK` answered `2xx` with a handle is
+  answered as success without asking the caller's `analyse`, and recorded in
+  the registry: SAP builds the handle only from an enqueue entry it holds
+  ([ERRATA](docs/usage/ERRATA.md#a-lock-handle-means-sap-holds-the-lock)).
+- **The include, the service binding and a message's two locks are recorded**
+  in the client's registry, as every other lockable handler's; before, none
+  was. A message's own lock (`lockMessage`) leaves it on SAP's 2xx for
+  `unlockMessages`; its class's lock for the save (`lockClassForMessage`)
+  shares the class's key, so the class's `unlock` releases it.
+
+### Changed (breaking)
+
+- **Every activation member sends the activation alone.** Each handler's
+  `activate`, `getClass().activateTestClasses` and `getUtils().activateObjects`
+  send `POST /sap/bc/adt/activation` and call `analyse` with the verdict and the
+  answer, never a context. After a checklist that does not state its outcome
+  (`activationExecuted="false"` with no message, or no `activationExecuted` and
+  only `W`/`I`/`S` messages) they no longer read
+  `GET /sap/bc/adt/activation/inactiveobjects`: the caller reads it
+  (`getInactiveObjects`, adt-strategies' `readUnstatedActivation` says when)
+  and hands it to `analyseActivation` as `context.activation`. With
+  `analyseActivation` alone such an answer is now "not decided".
+
+- **A utilities result set names `objectOutline` and `navigationTarget`.**
+  `getUtils(results)` and `AdtUtils` take `AdtUtilResults` (exported):
+  interfaces-adt's `IUtilResults` with both slots required, since
+  `getObjectOutline` and `getNavigationTarget` read their answers through
+  them. `utilDocuments` names both (`rawDocument`). See
+  [MIGRATION-49.md](docs/usage/MIGRATION-49.md#a-utilities-result-set-names-the-outline-and-the-navigation).
+
+### Removed (breaking)
+
+- **`answeringActivation`**, and with it the activation exchange and this
+  package's copy of the activation reading (`activationReading.ts`, the copy of
+  adt-strategies' `severity()`). A handler class built on the package answers
+  with `answering`.
+- **`AdtTableSettings.patchMetadata`** and the type **`TableSettingsPatchConfig`**
+  (interfaces-adt decision 51, superseded by 53). A settings change is the
+  caller's `readMetadata`, `patchTableSettings` and `updateMetadata` with the
+  read's ETag. With it went its runtime checks before the PUT (a failed read, a
+  read without an ETag, an incomplete document, a declared cloud read without
+  `ts:isWritableByAMDP`, a change set naming no setting): the caller checks
+  them, adt-strategies' strict readings throw for an incomplete or a cloud
+  read without the flag, and an empty change set does not compile.
+- **The `variant: 'cloud'` constructor option of `AdtTableSettings`**
+  (`TableSettingsVariantOption`): `patchMetadata`'s cloud check was its only
+  reader. `AdtClientCloud.getTableSettings()` still answers a `'cloud'`-typed
+  handler.
+
+### Tests and docs
+
+- Every capability-manifest member issues exactly one request
+  (`behaviour.test.ts`); every activation member sends the POST alone after a
+  silent and an unstated checklist (`activationOneRequest.test.ts`); the uris
+  each activation names are pinned against `buildObjectUri`
+  (`activationNamesItsUris.test.ts`); the caller's recipe
+  (`helpers/activationJudged.ts`) gives 48.0.0's verdicts on every recorded
+  answer (`activationEquivalence.test.ts`); the settings change is counted call
+  by call (`patch.test.ts`). The live suites read the list and patch the
+  settings as a caller. README, CLIENT_API_REFERENCE, ERRATA, DECISIONS
+  (decision 20) and MIGRATION-49.
+
+fr0ster/mcp-abap-adt#391: the library picks no bound of its own. A bound the
+caller gives goes out exactly as given, `0` included; without one the request
+carries none, and SAP's own bound applies. Measured on the BTP ABAP environment
+(2026-11-27).
+
+### Fixed
+
+- **A namespaced application log object name** was written into the path raw,
+  as several segments; it is now one segment, percent-encoded with its case
+  as given (the name goes to SAP exactly as given). Measured `200` on premise for
+  the `%2f` names, and on ABAP cloud at the upper-, mixed- and lowercase
+  addresses alike (2026-11-28).
+
+- **`getSqlQuery` sends `row_number` as given, and no `rowNumber` without
+  one.** A missing or `0` bound was sent as 100. Without `rowNumber` SAP answers
+  100 records (selections of 163, 249, 1716 and 8466 measured); it refuses `0`,
+  a negative number and 2147483647 with `400`, and 2147483646 was the largest
+  it accepted.
+- **`search` sends `maxResults` as given, and none without one.** A missing or
+  `0` bound was sent as 100. Without `maxResults` the quick search answers 200
+  hits (of 8886 measured), and `maxResults=0` answers 200 too.
+- **`getAllTypes` sends no `maxItemCount` without one.** A missing one was
+  sent as 999. Without it SAP answers 100 object types of 375, `0` the same;
+  999 and 100000 answer all 375.
+- **`getTableContents` sends `max_rows` as given, and no `rowNumber` without
+  one.** A missing or `0` bound was sent as 100. `/datapreview/ddic` without
+  `rowNumber` answers 101 records and ignores `0`.
+- **`getAtc().startRun` sends no `maximumVerdicts` without one.** A missing cap
+  was sent as 100; SAP accepts a run payload without the attribute. A cap given
+  is still refused before the request when it is not a positive integer.
+
+### Documentation
+
+- **ERRATA, "The debugger freeing its session is answered as an ICF 500":**
+  SAP's `400` "Session no longer exists" on the next request reaches the
+  caller as the connection's verdict since `@mcp-abap-adt/connection` 22.0.1 —
+  a failure with `sessionError: 'ADT_SESSION_REPLACED'` and no response
+  (on premise, 2026-11-28, connection 25.2.0). The library passes it on as it
+  came; no code changed.
+
+## [48.0.0] - 2026-11-27
+
+fr0ster/mcp-abap-adt-clients#304: this package's `src` holds no cast but
+`as const`, no `any`, no value narrowed by hand after it was widened to
+`unknown`, no regular expression and no type predicate over a typed value — a
+guard test (`sourceRules.test.ts`, over `tools/sourceRules.js`) refuses each,
+with no baseline. The types now say what each member needs and answers, which
+is the reason for the major. On `@mcp-abap-adt/interfaces-adt` ^33.0.0 and
+`@mcp-abap-adt/adt-strategies` 0.29.0. The migration note is
+[`docs/usage/MIGRATION-48.md`](docs/usage/MIGRATION-48.md).
+
+### Changed (breaking)
+
+- **D1: a member requires what addresses the object.** Every member that
+  addresses one object takes interfaces-adt's identity: the object's own name,
+  its parent where it has one (a function module and a function include name
+  their group), and a field the member sends (a function module's `validate`
+  its description, a program's and an include's their package, the
+  enhancement's `readMetadata` its `enhancementType`, which names the read's
+  Accept).
+- **A create names every field its request builder reads**: `description` on
+  the behaviour definition, function group, function module, interface,
+  metadata extension, structure and service binding; the binding's
+  `serviceName`, `serviceDefinitionName`, `serviceVersion` and
+  `bindingVariant`; the enhancement's `enhancementType`. An absent one was a
+  `TypeError` at run time.
+- **C7: a write requires its lock handle, and its source** (`IAdtLockedWrite`,
+  `AdtRequiredUpdateOptions<'source'>`): no member locks for itself. The
+  binding's publication (`getServiceBinding().update`) and the transport's
+  document (`getRequest().updateMetadata`) are lock-free and refuse a
+  `lockHandle` by type. A function group's and a feature toggle's write send the
+  handle given in every case.
+- **C7: a message class message is four members, one request each** —
+  `lockMessage`, `lockClassForMessage`, `update` (an upsert, or with
+  `removeMessage: true` a removal: one PUT of the class document the caller
+  read, under both handles) and `unlockMessages`. Its `create` and `delete` are
+  gone; the old six-request chain is the caller's recipe, which sends the same
+  requests in the same order, the 403 fallbacks included.
+- **D3: every member generic in its failure is the overload pair** of
+  interfaces-adt 32: generic with `analyse` required, answering
+  `IAdtResponse<T, E | IAdtError>` (abapGit's new forms
+  `E | IAbapGitStructuredError`), and plain, answering `IAdtResponse<T>`. A call
+  naming `E` without `analyse` no longer compiles; a strategy's own failure
+  field is read after narrowing. **C3**: the library's own verdict stands where
+  no answer came back and `analyse` cleared it, and the helpers answer the union
+  without a cast. `getUtils().readObjectSource` / `readObjectMetadata` take the
+  pair with the parent before the options (`ParentedArgumentsBefore`).
+- **C1: `AdtBatchConnection.makeAdtRequest` takes no type parameters**; it
+  answers `IAdtWireResponse`, `data` `unknown`.
+- **C2: `AdtClientsWS.request` is typed by a reader**: plain it answers
+  `unknown`; with `{ read }`, what the reader makes of the payload. A reader that
+  throws rejects that request alone.
+- **C4: the old abapGit `link` and `checkExternalRepo` forms are removed**
+  (interfaces-adt 32).
+- **D4: the abapGit client takes a facts reader for every slot.**
+  `new AdtAbapGitClient(connection, { results })` passes all 14
+  (`FactsReaders<T>`, spread `abapGitFactsDefaults`) and names `T`;
+  `AdtAbapGitClient.create` fills them.
+- **D4: values from outside the type system are shape-checked** where they
+  fill a typed field: a thrown value's `message` only when a string, its
+  `response` only when an object with an integer `status`, its `request` as its
+  string `method` and `url`; a batch part's `params` a string, a
+  `URLSearchParams` or a plain object of string, number or boolean values, else
+  `BATCH_REFUSES_PARAMS`.
+- **interfaces-adt ^33.0.0** (was ^31.0.0; 32.0.0 is #304's contract, 33.0.0
+  requires a create's fields in its configs too): a full config literal of
+  those seven types gives the fields, and a partial of one no longer takes an
+  explicit `undefined` for them (`exactOptionalPropertyTypes`).
+- **A message removal is read by the `deleted` strategy** (the old `delete`
+  read it with `written` and cast it); a batch part's `params: null` is
+  refused (`undefined`, omitted, still adds no query); the message's
+  `lockMessage`, `lockClassForMessage` and `unlockMessages` take
+  `options.timeout` and send it, as the old chain did on every request.
+- **K5: a rejection with `null` or `undefined`** is rethrown as it came, not as
+  a `TypeError` of the library's own.
+- **D2 (adt-strategies 0.29.0): a trace reading throws on a missing required
+  field.**
+
+### Changed
+
+- Every regular expression is a scanner (`utils/scan.ts`: the multipart
+  reader, the where-used scope rewrite, the discovery hrefs, the cloud host
+  test), each held to the regex's answers by a differential test.
+- Every parsed document and thrown value is read through typed readers
+  (`utils/ownValue.ts`); the profiler dispatches its views through a map typed
+  per view; an abandoned enhancement lock is released with the type it was
+  taken with.
+
+### Removed
+
+- `lock.ts`'s `lockMessageIfGranted` and `lockClassForMessageOrPlain`; the
+  message's `create` and `delete`.
+
+### Documentation
+
+- `docs/usage/MIGRATION-48.md`; the README's migration list, "Strategies"
+  (the failure type) and "`update()` writes the whole content" (the lock is
+  yours); `CLIENT_API_REFERENCE.md` (the message class, `ifMatch`, the
+  activation example, abapGit's forms), `BATCH.md`, `OBJECT_LIFECYCLE.md`,
+  `CHECK_LOCAL_TEST_CLASS.md` and `docs/architecture/ARCHITECTURE.md`.
+
+## [47.0.2] - 2026-11-23
+
+Documentation only, released with `@mcp-abap-adt/adt-strategies` 0.28.2 (published
+first; the range is now `^0.28.2`, so the behaviour documented is the one
+installed). No code or type change.
+
+### Fixed
+
+- **`docs/usage/ERRATA.md`** (shipped in the package) matches adt-strategies
+  0.28.2: the transport entry says `transportObjectEntries` leaves out a
+  `tm:abap_object` without a name or a type, and that the complete
+  readings — the new `transportObjectEntryList`, and `transportItem`'s task
+  item — answer it in `incompleteEntries` and count it.
+- **`docs/usage/CLIENT_API_REFERENCE.md`** (shipped) says the same for
+  `readObjects()` with `transportObjectEntries` /
+  `transportObjectEntryList` and with `transportItem(number)`.
+
+## [47.0.1] - 2026-11-23
+
+Documentation only, released with `@mcp-abap-adt/adt-strategies` 0.28.1 (published
+first; the range is now `^0.28.1`, so the behaviour documented is the one
+installed). No code or type change.
+
+### Changed
+
+- **`docs/usage/ERRATA.md`** (shipped in the package) matches adt-strategies
+  0.28.1: a new entry, "A node SAP cannot load is answered as a tree line"
+  (`SEU_ADT 101`, answered by `utilNodeContents` as `notLoaded`; a node
+  without its name, technical name or URI in `incompleteObjects`), and the
+  transport entry now says `transportItem(number)` picks the item by the
+  number asked.
+- **`docs/usage/CLIENT_API_REFERENCE.md`** (shipped) states the same
+  selection rule for `transportItem(number)`.
+
+## [47.0.0] - 2026-11-22
+
+Released with `@mcp-abap-adt/adt-strategies` 0.28.0 (published first; the
+range is now `^0.28.0`), on `@mcp-abap-adt/interfaces-adt` `^31.0.0`. A major:
+the breaking changes below. Migration:
+[`docs/usage/MIGRATION-47.md`](docs/usage/MIGRATION-47.md).
+
+### Breaking
+
+- **`INamedItem.description` is optional** (it was `string`), as in
+  adt-strategies 0.28.0, whose `utilNamedItems` fills the `types` slot and
+  leaves an absent description absent. With the two disagreeing, the
+  documented pairing `getUtils({ ...utilDocuments, types: utilNamedItems })`
+  failed to compile against this package's `INamedItem` (TS2322); pinned by
+  `unit/shared/namedItemPairing.test.ts`. A strict consumer that reads
+  `item.description` as a `string`, or forwards the item where a required
+  `description` is declared, no longer compiles. No other type is declared
+  both here and in adt-strategies.
+- **`SystemMessages.getById`, `getSystemMessage` and the `message` slot of
+  `ISystemMessagesResults` / `systemMessagesDocuments` are removed.** They
+  asked for `/runtime/systemmessages/{id}`, a route SAP does not register:
+  `CL_STSK_ADT_RES_APP->register_resources` (l. 31-48, the same on premise
+  and on the cloud) registers the collection alone. `SystemMessages`
+  implements `ISystemMessages` without `getById`. Each listed message
+  carries its text, id, creation and author.
+- **The system-message readings lose `severity`, `validFrom` and `validTo`**
+  (adt-strategies `ISystemMessageEntry`): SAP writes none of them
+  (`CL_STSK_ADT_RES_SYSTEM_MESSAGE`, `lcl_atom_service->map_feed_entry`); the
+  entry carries `messageId`, `text` (every line), `createdOn`, `createdBy`,
+  `author`, `updated`.
+- **The gateway error readings' entries changed shape** (adt-strategies
+  `IGatewayErrorEntry`, every field optional): `transactionId` is the
+  `Transaction ID` cell (it was the `atom:id`), `username` the name alone
+  (`userId` beside it), the title's prefix is `kind`; new `opid` and
+  `detailUri`. `feedGatewayErrorDetail` refuses an answer that names no
+  error (an unknown OPID's empty skeleton, an empty body).
+
+- **The types a constructing or exhaustive caller writes against changed**
+  (adt-strategies 0.28.0, the shapes these readings answer):
+  - `IGatewayErrorDetail`: `serviceInfo`'s six fields, `errorContext.errorInfo`
+    and `sourceCode.errorLine` are optional; `errorContext.tree`
+    (`IGatewayContextNode[]`) is **required** — a caller that builds detail
+    values (a test double, a fixture) adds it.
+  - `IGatewayException.text` is optional.
+  - `IWhereUsedReference.kind` (`'package' | 'object'`) is **required** — a
+    caller that builds references adds it; `description` is new and optional.
+  - `ISystemMessageEntry`'s fields are all optional (see above).
+  - `SystemMessagesValues` loses its `message` key with the slot.
+  - Additions only, not breaking: `ITransportObjectEntry.task` / `.info`,
+    `IRepositoryObjectNode.description` (optional), and the new
+    `ITransportItem`, `ITransportItemHeader`, `ITransportRequestItem`,
+    `ITransportTaskItem`, `ITransportTaskSummary`, `IGatewayContextNode`,
+    `WhereUsedReferenceKind`.
+- **On `@mcp-abap-adt/interfaces-adt` `^31.0.0`** (was `^30.2.0`), which drops
+  `ISystemMessages.getById` and its `TMessage` parameter
+  (`ISystemMessages<TList>`); `SystemMessages` implements it whole. A consumer
+  that types a value as `ISystemMessages<TList, TMessage>` writes
+  `ISystemMessages<TList>`.
+
+### Changed
+
+- **The gateway error document is asked for as `text/html`**
+  (`GatewayErrorLog.getById`, `FeedRepository.gatewayErrorDetail`; it was
+  `application/xml` and the Atom feed type): `/IWBEP/CL_ERROR_LOG_VIEWER->get`
+  negotiates against `text/html` alone (onprem l. 89-93, cloud l. 93-97).
+  `getGatewayError`'s `errorId` is documented as what the viewer takes — the
+  OPID (l. 59/73), not the transaction id — and its kind as the system's
+  viewer spells it (`BackendError` on premise, `Backend Error` on the cloud,
+  l. 57); an entry's `detailUri` carries both.
+
+### What the readings now answer
+
+No member of adt-clients changed: every default is still the document, and no
+default set ships one of the readings 0.28.0 fixes. What changed is what those
+readings answer when a caller passes them:
+
+- `transportObjectEntries` (`objects`): each entry once, with the number of
+  the task it is on (`task`) and `info`; a request's entries no longer come
+  twice.
+- `transportCreated` (`created`, `createdTask`): a created task under a named
+  parent answers the task's number, the parent as `parent`; a document naming
+  no number throws instead of answering `transportNumber: ''`.
+- `transportTree` (`list`): its error is fixed words with nothing of the body,
+  and a root that carries nothing (`<tm:root/>`) is refused, not read as an
+  empty list.
+- `utilWhereUsedReferences` (`whereUsed`): package nodes are kept, with `kind`.
+- `utilInactiveObjects` (`inactive`): reads the SAP_BASIS 7.40 form and
+  refuses an answer that is no inactive list.
+- `utilSearchHits`, `utilNamedItems`, `utilNodeContents`: references decoded,
+  nothing coerced, descriptions kept.
+- `stillInactiveAmong` — what `analyseActivation` / `analyseAny` decide a
+  silent checklist by, after the inactive list the activation members read —
+  reads every object and reference of an entry; one listed beside another in
+  the same entry was missed.
+- The feed readings (`FeedRepository`'s slots): text as written (`0042` no
+  longer `42`), references decoded (`&amp;` in an `href` is `&`), and an
+  entry with several links, authors or categories read.
+- `feedGatewayErrors` / `feedGatewayErrorDetail` and `feedSystemMessages`:
+  read what SAP writes — see Breaking above and adt-strategies' changelog.
+- The inactive list, read by `utilInactiveObjects` and the activation
+  verdict through one reader, fails closed: a list it cannot read whole is
+  refused, never read as nothing inactive.
+- New: `transportItem(number)`, a request or task document read as what it
+  is.
+
+The details, and the old values, are in
+[adt-strategies' changelog](../adt-strategies/CHANGELOG.md); the transport
+and where-used sections of `docs/usage/CLIENT_API_REFERENCE.md` describe the
+new readings. The unit tests that pass these readings
+(`objectActions.test.ts`, `searchConfigurations.test.ts`) pin the new
+answers.
+
+## [46.2.0] - 2026-11-22
+
+Released with `@mcp-abap-adt/adt-strategies` 0.27.0 (published first, its
+facts reducer `abapGitFacts` is now a runtime dependency), on
+`@mcp-abap-adt/interfaces-adt` `^30.2.0` (the abapGit facts contracts and
+`ABAPGIT_ERROR_MESSAGES`) and `@mcp-abap-adt/interfaces-adt-connection`
+`^5.3.0` (the request flags `noLog`, `noResend`, `stateless`, `rawText`);
+tested with `@mcp-abap-adt/connection` `^25.2.0`, which implements them.
+
+### Added
+
+- **The new abapGit forms**, addressed by the repository's key, each one
+  request: `listReposQuiet` (R1, no credential), `pullRepo` (R4, by key;
+  `selection` writes the `pull.req.v1` document), `pullRepoInDialog` (R5),
+  `getModifiedObjects` (R6), `getStatus` (R7), `getRunLog` (R8, by key and
+  `appLogKey`), `getStaging` (R9), `push` (R10, the library builds the
+  `abapgitstaging` document), `checkRepo` (R11), `getFile` (R12),
+  `getBranchInfo` (R14), `switchBranch` (R15, `?create=true` only when
+  `create` is true), and the new forms of `link` (R2) and `checkExternalRepo`
+  (R13): `options.credentials` given — an `IAbapGitCredentials`, or `null` for
+  an anonymous call. Every path is built from the key, one encoded segment at
+  a time; an empty, `.` or `..` key or segment is refused with nothing sent.
+- **Credentials exactly where each route reads them:** R2 and the `repo.v3`
+  pulls in `remoteUser` / `remotePassword`, the selective pull in
+  `abapgitpullrequest:user` / `password`, R13 and R14 in
+  `abapgitexternalrepo:user` / `password`, the key-addressed routes in the
+  headers `Username` and `Password` (base64). R7 and R8 read none and get
+  none. No credential is part of a result, an error or the request an error
+  describes.
+- **Fourteen result slots of their own**, each optional: `reposFacts`,
+  `linkedFacts`, `externalRepoFacts`, `repoPulled`, `repoPulledInDialog`,
+  `runLog`, `modifiedObjects`, `status`, `staging`, `pushed`, `checked`,
+  `file`, `branchInfo`, `switched`. Each takes a facts reader
+  (`IAbapGitFactsResultStrategy`); left out, the member answers
+  `IAbapGitFactsResponse<F>` as `abapGitFacts` reduced it. `AbapGitValuesOf`
+  and `AbapGitStrategiesOf` (exported with `FactsValue`,
+  `AbapGitDefaultFacts`, `AbapGitFactsSlot`, `IAbapGitFactsOf`,
+  `IAbapGitFactsResults`) tell a required, an optional and an omitted slot
+  apart by the key, so a required reader types its member's result as its
+  own, an optional one as its own or the default facts, an omitted one as the
+  default facts — the same with `exactOptionalPropertyTypes` on and off.
+  `create<R>` returns `AdtAbapGitClient<AbapGitValuesOf<R>>`.
+- **The facts exchange** every new form goes through: SAP's answer reduced by
+  `abapGitFacts[route]`, a failure — answered or thrown — by
+  `abapGitErrorFacts` into a fresh `IAbapGitStructuredError` (one of
+  `ABAPGIT_ERROR_MESSAGES`, the status, the T100 key, R11's `gitHttpStatus`,
+  the method and the path without the query), before the caller's reader or
+  analyser or the client's logger sees anything. Strict by default: every
+  non-2xx is the error; an analyser clears a failure only where there are
+  facts to read. The new members log fixed words only.
+- **No thrown value leaves a new form:** every refused SAP credential
+  (`AuthRefusedError`) is `noResponse`, status `0`, its cause — an identity
+  provider's headers and body — left behind; a `401` cause too, since
+  connection 25.1.0 names no field that tells SAP's answer from a
+  provider's. The git host's
+  status (`gitHttpStatus`, `gitHostRefused`) is R11's alone.
+- **Request documents read against SAP's transformations (Code):** the
+  selective pull writes `overwriteObjects`, `packageWarningObjects`, their
+  entries and `action` in `agitpullmodifiedobjects`
+  (`ABAPGIT_ST_REPO_SELECTIVE_PULL` L5, L42, L55); a push writes all three
+  stage lists in order (`ABAPGIT_ST_REPO_STAGE` L14, L25, L36); a push and
+  a selective pull write every attribute SAP reads under a `not-initial`
+  check — `wbkey`, `version`, a file's `name` / `path` / `localState` /
+  `remoteState`, the comment and the people, the object reference's `uri` /
+  `type` / `packageName` — only when it has a value, because a present, empty
+  one fails the whole document (Code). Measured for the push on premise: 400,
+  T100 `00`/`001` "Check of condition failed" — staging answers
+  `remoteState` empty for every new file, so the first push of an object was
+  refused; the cloud push of the same document was refused with a T100
+  message. The selective pull's refusal is Code only; the pulls send the
+  caller's `Content-Type` exactly (SAP refuses a `; charset=…` suffix).
+- **Signatures and result types:** `link` and `checkExternalRepo` declare the
+  deprecated overload last, so `Parameters<…>` and `ReturnType<…>` are
+  46.1.0's. A new-form slot's value in a values map is boxed
+  (`AbapGitFactsSlotValue<X>`), so a reader's own `undefined` is kept apart
+  from an optional slot's; with facts slots, `new` takes its values map
+  (`new AdtAbapGitClient<AbapGitValuesOf<typeof results>>(…)`), `create`
+  infers it.
+- **`getFile` answers the file as SAP sent it:** it sends `rawText`, so the
+  HTTP wire neither parses a JSON-looking file nor strips its BOM (R12 answers
+  only `text/plain; charset=utf-8`).
+- **Every new form sends `timeout: 0`, `noLog`, `noResend` and
+  `stateless`.** The legacy forms and `unlink` send none of them, as before.
+- **`AdtBatchConnection` refuses a request carrying `noLog` or `noResend`**
+  with a synchronous throw ("this request cannot be recorded into a batch"),
+  before anything is queued — never as a rejected promise, since a recorder
+  above it numbers and keeps an entry before it sees a rejection.
+- `ERRATA.md`: what each abapGit answer says (a cloud `202` from R4/R10 is
+  an accepted job, from R5 a finished pull; onprem R4 ignores `branchName`;
+  R15 without `create` on a missing branch changes nothing; R9's cloud `409`;
+  R3's unread `corrNr`; R7's fixed text; R11/R15 success statuses not yet
+  measured).
+
+### Changed
+
+- **The legacy forms are deprecated and otherwise unchanged:**
+  `getErrorLog(logLink)`, `pull({ pullLink })`, and the `remoteUser` /
+  `remotePassword` forms of `link`, `pull` and `checkExternalRepo` keep
+  46.1.0's wire fields, callbacks, behaviour and answers. `unlink` is
+  unchanged and not deprecated.
+- **`pull` and `getErrorLog` send only the link a key would build:**
+  exactly `/sap/bc/adt/abapgit/repos/{key}/pull` and `…/repos/{key}/log/{id}`,
+  taken apart, decoded and rebuilt; an absolute URL, another host, a query, a
+  fragment, an empty, `.` or `..` segment, or another path is refused in fixed
+  words with nothing sent. An accepted link keeps today's request.
+- **The legacy forms' options carry `credentials?: never`**, so a legacy and
+  a new form never mix. Every call that compiled against 46.1.0 still
+  compiles, with **one edge case**: an options *variable* (not a literal)
+  that carried an extra, undeclared `credentials` property compiled against
+  the legacy form before and is now rejected — or, when its value is a
+  credential or `null` and the arguments fit, selects the new form. It stays a
+  minor because `credentials` was never a declared field. The same edge case
+  shows in an extracted options type: `keyof Parameters<AdtAbapGitClient['link']>[1]`
+  (and `checkExternalRepo`'s) is now `'headers' | 'analyse' | 'credentials'`,
+  where 46.1.0's was `'headers' | 'analyse'`; the parameter and return types
+  themselves are 46.1.0's (the deprecated overload is the last one), so a
+  type built from those keys — a `Record<keyof Parameters<AdtAbapGitClient['link']>[1], …>`
+  — now needs `credentials` too. Adding an optional property is a minor (the
+  owner's ruling, as for interfaces-adt-connection 5.2.0 and 5.3.0).
+
+### Fixed
+
+- **The `checkExternalRepo` defect, in the new form:** the legacy form writes
+  `remoteUser` / `remotePassword` into R13, which SAP's transformation does
+  not read (`extensible="deep"`, optional fields), so a private repository
+  was checked anonymously (Code; the effect unmeasured). The new form writes
+  `abapgitexternalrepo:user` / `password`. The legacy form keeps its 46.1.0
+  fields exactly.
+
+### Verified live
+
+- The corrected documents are accepted (measured 2026-11-22; ground in
+  ERRATA): `push` answered `200` on premise and `202` on cloud, its job ended
+  `S` "Pushed successfully"; the selective `pullRepo` (cloud only — on
+  premise there is no selective pull) answered `202`, its job ended `S` and
+  imported the one selected interface of two changed on both sides — a selection decides only for objects changed locally (ERRATA), inactive as every
+  cloud pull; `pullRepoInDialog` (cloud) answered `202` with the pull run;
+  `pullRepo` with `repo.v3` (on premise) answered `200` with the source
+  changed.
+
+## [46.1.0] - 2026-11-19
+
+Released with `@mcp-abap-adt/adt-strategies` 0.26.0 and
+`@mcp-abap-adt/adt-clients-legacy` 0.11.1, on `@mcp-abap-adt/interfaces-adt`
+`^30.1.0`.
+
+### Fixed
+
+- **A cloud settings write through the cloud client no longer resets
+  `isWritableByAMDP`** (`AdtClientCloud`, a handler declared `'cloud'`, or a
+  read through `cloudTableSettings`; a generic `AdtClient` still writes a
+  flagless read without it, see below). SAP writes
+  every DD09L field the transformation maps from the settings document, and
+  the cloud's `CL_TABT_WB_PERSIST->move_adt_to_ddv` maps
+  `allowed_for_amdp_write` too (Code, cloud); a PUT without
+  `ts:isWritableByAMDP` read back `false` (measured on the cloud). 46.0.0
+  never wrote it, so every cloud write reset it. The document now carries
+  `ts:isWritableByAMDP` whenever the settings carry it, any boolean, `false`
+  included. `updateMetadata` is typed by the handler's variant
+  (`ITableSettingsUpdateConfig<V>`): the type of `AdtClientCloud`'s handler
+  requires the flag and that of `AdtClientOnPrem`'s refuses it (nothing maps
+  it there, Code); the generic `AdtClient` getter types its handler for both
+  newer kinds. These are type rules: at run time `updateMetadata` checks only
+  the empty lock handle.
+- **The translation wording.** `ts:translation` is not required by SAP: the
+  transformation reads it inside a `tt:cond` (Code, both systems), a document
+  without it was accepted, one with an attribute missing refused `400`
+  `00/001` with an `XML_PATH` property (measured on both). The README and the
+  document builder said every attribute was required on every write.
+
+### Added
+
+- **`AdtTableSettings.patchMetadata`** (interfaces-adt 30.1.0, decision 51):
+  a GET of `?version=inactive` with its ETag, then the whole document, the
+  named changes overlaid, PUT with `If-Match` and the media type without a
+  charset, under the caller's lock. Thrown before any request: an empty lock
+  handle, a change set whose top-level fields are all absent or `undefined`
+  (an empty nested change, `{ buffering: {} }`, is refused by the type
+  alone). Answered as a failure carrying the read, before the PUT: a read
+  without an ETag, a document without every setting the write needs (an
+  area-key count past the safe integers included), an `areaKeyFields` change
+  whose merged buffering type is not `G` (SAP writes the count only for `G`,
+  Code on both), and on a declared cloud handler a read without
+  `ts:isWritableByAMDP`. A custom `analyse` may clear any of these. The
+  library retries nothing; the connection may refresh its CSRF token and
+  resend.
+- **The declared cloud kind reaches the settings handler.**
+  `AdtClientCloud.getTableSettings()` overrides the base getter, as
+  `AdtClientLegacy` overrides the getters it serves differently, and
+  constructs the handler with `variant: 'cloud'` — the declaration, never
+  inferred from an answer. The refusal above follows the instance, not the
+  static type: an `AdtClientCloud` held as `AdtClient<'cloud'>`, or answered
+  by the union overload of `await createAdtClient(connection, { variant })`
+  with `variant` `'cloud'`, refuses too. An `AdtClient` constructed directly
+  does not: it writes a read without the flag as read — without the flag,
+  unless the patch names it, in which case it writes the value named,
+  `false` included. On a cloud system use `AdtClientCloud` (or
+  `createAdtClient`), and read with adt-strategies' `cloudTableSettings`. A
+  handler constructed directly gets the cloud guard when constructed with
+  `variant: 'cloud'`, which its type parameter must admit. The class declares no `implements
+  IAdtTableSettingsPatchable`; `typechecks/exact/tableSettingsVariants.ts`
+  assigns each kind's handler to `IAdtTableSettingsPatchable` and
+  `IAdtTableSettingsUpdatable` of that kind.
+- **Function group text elements on the cloud.** ABAP cloud serves function
+  groups and their text elements: the group (`FUGR/F`) and its text elements
+  (`PROG/PX` at `/textelements/functiongroups/{group}`) activated in one
+  synchronous `/activation` request and left the inactive list (measured
+  2026-11-19). The live case `adt_text_elements_function_group` runs on both
+  systems, and activates through the client of the system under test.
+- Recorded answers: a table activation SAP executed and cancelled
+  (`activationExecuted="true"` with `E` messages, on premise and on the
+  cloud); a class's text elements on the inactive list as `PROG/PX`
+  `ZCL_…====CP` (on premise); the cloud function group's write, lists and
+  activation.
+
+### SAP's rule, documented
+
+- The cloud does not activate a table writable by AMDP that is buffered,
+  logged or replaced: a write with the flag and logging on was accepted
+  (measured on the cloud), and the activation answered `200` with an `E`
+  message, the table left inactive (measured on the cloud in the 46.1.0 live
+  run). The message is DT 771 "AMDP writes to table &1 not possible (&2)",
+  one per condition: "Buffering allowed" for `allowed` not `N`, "Logging
+  activated", "replacement object exists" for a `viewref`. Checked only with
+  `allowed_for_amdp_write = 'X'` (`CL_DDACT_TABL_CHECK_TCHSET_CL` → local
+  class `chk_writable_amdp_usage` → `RADTTCHK` FORM
+  `chk_writable_amdp_usage`, Code on the cloud; on premise no such check,
+  Code). The README says so; the live case sets buffering `N` and logging off
+  in the patch that turns the flag on.
+
+### Activation verdict, checked
+
+An activation can be answered `activationExecuted="true"`
+`generationExecuted="false"` with messages of type `E`, the object left
+inactive (measured on both systems: a data class SAP stored but its
+activation refuses). adt-clients judges no activation itself: every
+activation member hands the answer to the caller's `analyse`. It reads the
+inactive list once only after a checklist that does not state its outcome —
+`activationExecuted="false"` with no message (silent), or no
+`activationExecuted` with `W`/`I`/`S` messages alone — and not after this
+one. With no `analyse` the default verdict reads the status: a `2xx`
+checklist is no failure, except that after a silent one a failed list read
+is the call's failure (after the warnings-only one it is not). The shipped
+verdict, adt-strategies' `analyseActivation`, refuses any checklist with an
+`E` message, whatever `activationExecuted` says. A test drives the recorded
+answers through every member that shares the code: the `activate` of
+`accessControl`, `appendStructure`, `authorizationField`,
+`behaviorDefinition`, `behaviorImplementation` (through its class), `class`,
+`dataElement`, `ddl`, `domain`, `enhancement`, `featureToggle`,
+`functionGroup`, `functionInclude`, `functionModule`, `include`,
+`interface`, `localDefinitions`, `localMacros`, `localTestClass`,
+`localTypes`, `metadataExtension`, `program`, `scalarFunction`,
+`scalarFunctionImplementation`, `serviceBinding`, `serviceDefinition`,
+`structure`, `table`, `tableType`, `transformation`, and
+`AdtUtils.activateObjects`.
+
+### Source break (TypeScript)
+
+- Code that writes settings through `AdtClientCloud` (or a handler typed
+  `'cloud'`) without `isWritableByAMDP` fails to compile (TS2322 or TS2345,
+  depending on how the argument is written; the generic `AdtClient<'cloud'>`
+  getter still types its handler for both newer kinds, so it does not): read
+  with adt-strategies' `cloudTableSettings` (0.26.0), whose settings carry
+  the flag as a `boolean`, and pass them back as a whole — or name the value
+  wanted. That code reset the flag on every write; the type now says so.
+  On-premise and variant-generic clients compile as before.
+
+## [46.0.0] - 2026-11-19
+
+Released with `@mcp-abap-adt/adt-strategies` 0.25.0 and
+`@mcp-abap-adt/adt-clients-legacy` 0.11.0, on `@mcp-abap-adt/interfaces-adt`
+`^30.0.0`. 45.6.0, 0.24.0 and 0.10.0 were tagged but never published: this
+release carries their table settings and adds the text elements. See
+[`docs/usage/MIGRATION-46.md`](docs/usage/MIGRATION-46.md).
+
+### Breaking
+
+- **Where-used of `PROG/PX` names its `container`.** interfaces-adt 30.0.0
+  adds `PROG/PX` (a program's text elements, and a function group's) to the
+  codes `getWhereUsed` and `getWhereUsedScope` take, with `container:
+  'program' | 'functionGroup'` required, and every other code refuses a
+  `container`. A call whose `object_type` is a variable of the whole
+  where-used union no longer compiles (`TS2345`): exclude `PROG/PX` from it or
+  handle it apart (measured with `examples/where-used.ts`, which compiled on
+  45.5.5 and now excludes it). `CLAS/OCX` is not in the where-used codes: the
+  systems measured serve no where-used for it. The address of a `PROG/PX`
+  where-used follows the container (`/textelements/programs/{name}` or
+  `…/functiongroups/{name}`).
+- **The client's code and API sets gain the table settings and the text
+  elements** (`TABL/DTT`, `PROG/PX`, `CLAS/OCX`, `tableSettings`,
+  `textElements`, `table_settings`, `text_elements`), so a consumer's
+  exhaustive map over them adds the members: a `Record<AdtTypeCode, …>`
+  written for 45.5.5 misses three keys (`TS2739`).
+- **The where-used parameters (interfaces-adt 30.0.0) are type aliases**,
+  their `object_type` and `container` readonly and their code every code but
+  `CLAS/OCX`: extending them as an interface (`TS2312`), assigning
+  `object_type` (`TS2540`) and `IGetWhereUsedParams<AdtTypeCode>` (`TS2344`)
+  stop compiling. Each case was compiled against 45.5.5 from the registry and
+  against 46.0.0; MIGRATION-46 has the remedies.
+
+### Added
+
+- **`getTextElements()`: a program's, a class's or a function group's text
+  elements** — text symbols, selection texts, list and column headings — at
+  `/sap/bc/adt/textelements/{programs|classes|functiongroups}/{name}`, one
+  part per sub-resource, under their own lock (`TEXT`). `AdtTextElements`
+  implements `IAdtTextElementsReadable`, `IAdtTextElementsUpdatable` and
+  `IAdtLockable`, one request each:
+  - `read(config, version?)` — `GET …/source/{part}[?version=…]` with the
+    part's media type (`TEXT_ELEMENTS_MEDIA_TYPES`) as `Accept`;
+  - `lock` / `unlock` — stateful `_action=LOCK&accessMode=MODIFY` /
+    `UNLOCK` on the object's address; the registry follows the wire before
+    any `analyse` runs, one tracker per kind, so `unlockAll()` releases each
+    at its own address; a LOCK SAP refused (non-2xx) keeps SAP's
+    classification, and only a 2xx answer without a handle is `LOCK_FAILED`;
+  - `update` — `PUT …/source/{part}?lockHandle=…[&corrNr=…]` of the whole
+    part, built from the typed list (`textSymbolsBody`, `selectionTextsBody`,
+    `textHeadingsBody`, `textElementsBody`). SAP deletes every entry the list
+    leaves out. A part read and written back unchanged is the same bytes,
+    over every recorded answer; a line break in a value, `=` in a key or a
+    name, or a length that is not a count is refused before any request; an
+    empty `lockHandle` throws.
+  - `textElementsActivationReferences(object)`: the object's reference and
+    its text elements', for one activation through `activateObjects` (a
+    write lands inactive, and naming the object alone runs nothing for them —
+    measured). `PROG/PX` and `CLAS/OCX` are sent though their API lists no
+    `activate`, and a `PROG/PX` reference's own `uri` is its address, so a
+    function group's text elements go under `functiongroups` (measured on
+    premise).
+  - Not on SAP_BASIS 7.40: the factory does not compile there, and
+    adt-clients-legacy refuses it.
+- **`getTableSettings()`: a table's technical settings** (`TABL/DTT`), as
+  45.6.0 describes below — `readMetadata`, `lock`, `updateMetadata` (the
+  whole DD09L row from the typed settings, `lockHandle` required, the
+  translation's four attributes, `If-Match` without the charset) and
+  `unlock`, the registry following the wire; activating the table activates
+  them.
+- `TEXT_ELEMENTS` (the address records) and `textElementsDocuments` (the
+  shipped result set) exported.
+
+### Fixed
+
+- **A settings LOCK SAP refused keeps SAP's classification.** In the
+  unpublished 45.6.0 a refused (non-2xx) LOCK that a connection resolved was
+  answered `LOCK_FAILED`, because its body has no handle; now it gets the
+  default verdict of a resolved refusal, and `LOCK_FAILED` applies only to a
+  2xx answer without a handle. The text elements' lock does the same.
+- Recorded answers of the text elements research in `corpus/adt/answers/`
+  (`*text-*`): reads and writes on premise and on the cloud, refusals
+  (`406` `SEDX_ADT/101`, `102`, `106`, `110`), and a function group's
+  activation with its text elements.
+
+### Changed
+
+- **`@mcp-abap-adt/interfaces-adt` is `^30.0.0`** (was `^29.0.0` in the
+  unpublished 45.6.0, `^27.4.0` in 45.5.5), and `@mcp-abap-adt/adt-strategies`
+  `^0.25.0`.
+
+## [45.6.0] - 2026-11-19 (tagged, not published)
+
+Tagged as `adt-clients-v45.6.0` and never published; its content ships in
+46.0.0. Released with `@mcp-abap-adt/adt-strategies` 0.24.0 and
+`@mcp-abap-adt/adt-clients-legacy` 0.10.0.
+
+### Added
+
+- **`getTableSettings()`: a table's technical settings** (`TABL/DTT`) —
+  data class, size category, buffering, logging and the rest of DD09L, at
+  their own resource `/sap/bc/adt/ddic/db/settings/{name}`, under their own
+  lock (ESDICT `TABT`, which the table's lock does not cover). `AdtTableSettings`
+  has four members, one request each:
+  - `readMetadata` — `GET` with the v2 Accept
+    (`application/vnd.sap.adt.table.settings.v2+xml`; a v1 Accept is answered
+    `406`), the document answered as it arrived;
+  - `lock` — `POST ?_action=LOCK&accessMode=MODIFY`, stateful. A LOCK answered
+    without a handle is a refusal (`LOCK_FAILED`, the answer kept as its
+    `response`). The registry follows the wire: a handle SAP answered with a
+    2xx status is tracked before any `analyse` runs, whatever it rules, so
+    `unlockAll()` can release it;
+  - `updateMetadata` — `PUT ?lockHandle=…[&corrNr=…]` of the document built
+    from the typed `ITableSettingsUpdateConfig` (every setting and the
+    `description`; `lockHandle` required, `source` refused), `If-Match` when
+    `ifMatch` is given. **It replaces every setting**: SAP writes the whole
+    DD09L row and resets a field left out — read, change, write back. The
+    translation goes out with all four attributes (`ts:value`, `ts:isVisible`,
+    `ts:isEditable`, `ts:granularity`), which SAP requires (`400` `00/001`
+    without `ts:isVisible`, measured); the cloud's `ts:isWritableByAMDP` is
+    never written. An empty `lockHandle` throws before any request, since the
+    query would drop it. With `If-Match` the `Content-Type` goes without its
+    charset, as every guarded document write: the settings' ETag carries the
+    media type without it, and SAP refused the guarded PUT with
+    `; charset=utf-8` (`412` SADT_RESOURCE/043) and accepted it without
+    (measured on premise and on the cloud, 2026-11-19);
+  - `unlock` — `POST ?_action=UNLOCK&lockHandle=…`, stateful. The lock leaves
+    the client's registry only when SAP answered the UNLOCK with a 2xx status,
+    decided before any `analyse` runs and whatever it makes of the answer — a 403 or a 500 a
+    connection resolved keeps it — so `unlockAll()` can retry a failed one.
+
+  SAP creates the settings with the table and activating the table activates
+  them, so there is no create, delete or activation of their own. The result
+  set is `tableSettingsDocuments` (`metadata`, `metadataUpdated`), the address
+  `TABLE_SETTINGS`. Served on premise and on the cloud; not on SAP_BASIS 7.40,
+  whose discovery has no such collection.
+- Recorded answers of the settings read (on premise and cloud), the write, and
+  the write refused without a description (`corpus/adt/answers/*table-settings*`).
+
+### Fixed
+
+- **A refusal a connection resolved instead of rejecting is a failure by
+  default.** Every member's default analysis (no `analyse`) answered `ok: true`
+  for an answer with a status outside 2xx that the connection resolved — the
+  connection contract has it reject on SAP's refusal, so the shipped
+  connection never did, but another one may. Such an answer now starts from
+  the same verdict a rejected one has (`recogniseFailure`), which a caller's
+  `analyse` may still clear.
+- **`unlockAll()` keeps a lock whose UNLOCK a connection resolved with a
+  status outside 2xx** and reports it as a failure, where it dropped it as
+  released; the next `unlockAll()` tries it again. A thrown UNLOCK was kept
+  before and still is. This holds for every handler that tracks its locks in
+  the client's registry: class and its local includes, interface, program,
+  function group, function module, function include, DDL source, table,
+  table settings, structure, append structure, table type, domain, data
+  element, package, message class, access control, behavior definition,
+  metadata extension, service definition, scalar function, scalar function
+  implementation, transformation, enhancement, feature toggle and
+  authorization field.
+
+### Changed
+
+- **`@mcp-abap-adt/interfaces-adt` is `^29.0.0`** (was `^27.4.0`): 28.0.0
+  added the table settings contract and `tableSettings` / `TABL/DTT` to the
+  type tables, 29.0.0 made the settings' `translation` its four attributes. A
+  consumer whose exhaustive map over `AdtApiName`, `AdtTypeCode`,
+  `AdtObjectKind` or a union derived from the tables (`AdtApi`,
+  `AdtTypeCodeOf`, `AdtApiWith`, …) types its keys adds the new member —
+  interfaces-adt 28.0.0's and 29.0.0's migration notes.
+- The type-table conformance check records the missing `TABL/DTT` sample as an
+  open divergence: the live conformance run builds a sample's reads from its
+  recorded files, so a code with none has to be seeded first — a separate
+  tooling task.
+
+## [45.5.5] - 2026-11-18
+
+The same code as 45.5.4, released together with adt-strategies 0.23.5 from one
+commit. 45.5.4 was tagged (`adt-clients-v45.5.4`) but never published: a release
+publishes every package from main's HEAD, and adt-strategies 0.23.4 landed after
+it. Everything 45.5.4 lists below is in 45.5.5.
+
+## [45.5.4] - 2026-11-18 (tagged, not published)
+
+### Fixed
+
+- **`getSqlQuery` sends a line of up to 255 characters as it is**
+  (mcp-abap-adt#363; a length in UTF-16 code units, as ABAP counts characters). 45.5.1 wrapped every line whose code was longer than 72
+  characters (#350), and SAP_BASIS 751 refuses a line break anywhere inside the
+  freestyle statement: `400`, the LF glued into a token (`Unknown column name
+  "AS4LOCAL\n="`, measured by the reporter), so every statement longer than 72
+  characters failed there. Now only a line whose code is longer than 255 — the
+  length SAP's handler keeps (`SEO_SECTION_SOURCE`, CHAR 255) — as written is
+  wrapped, at the last break point within 255 characters; the other rules stay:
+  never inside a `'…'` or `` `…` `` literal or a `"` comment, never before a
+  `*` or a comment. A token with no break point within 255 goes on a line of its
+  own, as it is, longer than 255, and SAP's answer is the caller's. A statement
+  whose lines all fit goes out as given, as before 45.5.1. On 751 a line longer
+  than 255 still cannot be sent whole: unwrapped, SAP cuts it; wrapped, 751
+  refuses the line break.
+
+## [45.5.3] - 2026-11-18
+
+Released with `@mcp-abap-adt/adt-strategies` 0.23.2 and
+`@mcp-abap-adt/adt-clients-legacy` 0.9.6.
+
+### Added
+
+- **`getRequest().list()` lists transports by user, with no saved
+  configuration** (owner decision 2026-11-18). `GET
+  /sap/bc/adt/cts/transportrequests` takes two forms, and `list()` /
+  `listTransports()` now take either: `{ configUri }`, as before, or the query
+  SAP's handler reads (`CL_CTS_ADT_TM_RES_COLL_CONT`, `GET_QUERY_PARAMETER`;
+  measured on premise) — `{ user, requestStatus, requestType?, targets?,
+  releasedFromDate?, releasedToDate? }` (`IListTransportsQuery`).
+  `user` matches the request owner or a task owner; `requestStatus` takes the
+  letters `D` (modifiable) and/or `R` (released) and is required (nothing is
+  selected without one; the deprecated `status=D` does nothing);
+  `requestType` the letters `K`, `W`, `T`; `targets: true`;
+  `releasedFromDate` / `releasedToDate` are `YYYYMMDD`, applied to released
+  requests only (SAP's default is the last 14 days). SAP answers
+  `targets=true` without a `requestType` with an empty `<tm:root/>`, so the
+  type requires `requestType` beside `targets`. With `requestType` `KW` the
+  query answers byte-identically to the saved configuration (measured).
+  Exactly the parameters given are sent, each value encoded and the letters
+  joined in the order given; the library adds no default. Same `Accept`. New
+  exported types: `IListTransportsQuery`, `IListTransportsBySearch` (the
+  saved-search form, every query field excluded beside `configUri`, so one
+  does not compile rather than being dropped), `ListTransportsParams` (the
+  union),
+  `TransportLetters`, `TransportRequestStatus`, `TransportRequestType`.
+  `AdtRequest.list()` is wider than interfaces-adt's `IListTransportsOptions`,
+  which names the saved search alone: a caller that types what it holds as
+  `IAdtRequest` keeps that form.
+
+### Changed
+
+- **`listTransports` no longer throws for an empty `configUri`**: the union
+  states the two forms, and what is given is sent.
+
 ## [45.5.2] - 2026-11-16
 
 ### Fixed
