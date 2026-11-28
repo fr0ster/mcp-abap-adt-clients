@@ -72,7 +72,7 @@ decided. Paths are relative to the package named; a root path is named as such.
     reason.
 - **Work:** record, under Jest, every file and test title per entry point (`--listTests`, and
   `--json` with no SAP configured): the three unit default sets, `adt-clients`' `test` set,
-  e2e, each `shared:*` file, legacy's `test:live`, and each `legacy:*` file.
+  each `shared:*` file, legacy's `test:live`, and each `legacy:*` file.
 - **Commits:** `test: the inventory collectors and comparison`; `test: the Jest inventories,
   per entry point`.
 
@@ -103,7 +103,7 @@ excludes them, from the commit that adds them on.
     legacy case, that a fixture sees the registrations at its first line, runs against the
     real `legacySetup` preload added here;
   - the ownership guard, which fails on a file owned by neither runner or by both, on a live
-    file (integration, e2e, admin) given to node:test, and on a list that disagrees with the
+    file (integration, admin) given to node:test, and on a list that disagrees with the
     Jest ignore patterns;
   - the entry-point script's three partition cases;
   - `packagePaths`' failure at load;
@@ -224,7 +224,7 @@ mocks (the 17 files), fake timers (the two files), snapshots (the seven files).
   - `helpers/globalSetup.ts` (the selection instead of `globalConfig`), `globalTeardown.ts`,
     and `sharedSession.ts` (marker `.test-shared-session.json`);
   - legacy's `legacyGlobalSetup.ts` and `legacyGlobalTeardown.ts`;
-  - every integration, e2e and admin file of both packages, and their ownership;
+  - every integration and admin file of both packages, and their ownership;
   - the guard's phase: live files now must be owned by node:test, and one left with Jest
     fails;
   - the live entry points of spec §8 (`test`, `shared:*`, `test:live`, `legacy:*`), each
@@ -239,7 +239,7 @@ mocks (the 17 files), fake timers (the two files), snapshots (the seven files).
   - each entry point's selection rules from spec §8 (default set, accepted and refused paths,
     admin paths refused by `test` and `test:live`);
   - the guard's live-phase case.
-- **Gate:** the inventories of e2e, `shared:*`, `test:live`, `legacy:*` and `adt-clients`'
+- **Gate:** the inventories of `shared:*`, `test:live`, `legacy:*` and `adt-clients`'
   `test` match without SAP.
 - **After** (**LIVE**): the first node:test live run per system kind, with the same title
   sets as **Before**. Onprem and legacy are the owner's; cloud is the agent's, with the cloud

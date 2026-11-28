@@ -51,9 +51,8 @@ into setup.
   - `adt-clients/jest.config.js`: ts-jest, roots `src`, `globalSetup` / `globalTeardown`,
     `testTimeout: 900000`, `forceExit`, `maxWorkers: 1`, `maxConcurrency: 1`, `.js` dropped
     from relative specifiers, and `/e2e/` and `/admin/` in `testPathIgnorePatterns`.
-    `npm test` therefore runs unit and integration. `npm test -- e2e` runs nothing, because
-    the ignore pattern wins over a pattern, so e2e is reachable only by clearing the ignore
-    list (Code, Jest's `testPathIgnorePatterns` semantics; Inference that no one does).
+    `npm test` therefore runs unit and integration. `src/__tests__/e2e/` holds only a
+    `README.md` and no test (Measured, `git ls-files`), so there is no e2e suite to run.
     `shared:*` clears the ignore list (`--testPathIgnorePatterns node_modules`) and selects
     one admin file by the pattern `admin/shared-deps/<name>`.
   - Legacy `jest.unit.config.js` runs `src/**/*.test.ts` without `integration/` and
@@ -140,7 +139,7 @@ into setup.
   `test:check:integration` and `check:config`), `test:unit`, `test:detached`
   (`bash scripts/run-detached.sh`: `nohup` jest, prints the PID, exits), `test:sequential`
   (groups `class`, `domain`, … `view`, `e2e` passed as Jest patterns, where `view` matches
-  no directory), `test:module` (a name mapped to a pattern), and `shared:*`.
+  no directory and `e2e` holds no test), `test:module` (a name mapped to a pattern), and `shared:*`.
   `scripts/run-chunked.sh` and `run-with-memory.sh` call the Jest binary and are named by no
   script. Legacy: `test`, `test:live` (`pretest:live` → `check:config`), `legacy:*`.
   Strategies: `test`.
@@ -349,7 +348,7 @@ the following:
 - **The marker.** `SHARED_SESSION_FILE` stays the one constant that setup, teardown, joining
   and `refuseWhileRunOwnsSession` use, and the six scripts reach it only through
   `refuseWhileRunOwnsSession`. The live harness moves in one commit (§7.1): `globalSetup`,
-  `globalTeardown`, `sharedSession`, every integration, e2e and admin file of adt-clients, and
+  `globalTeardown`, `sharedSession`, every integration and admin file of adt-clients, and
   legacy's live and admin files. That commit renames the file to `.test-shared-session.json`
   and updates `.gitignore`. No commit ever has a Jest live run and a node:test live run, so
   two harnesses never disagree about the marker. Until that commit the name is unchanged. A
@@ -576,7 +575,7 @@ an empty partition, so a partition the list leaves empty is skipped, not failed.
 the entry-point script pins all three cases: both partitions, Jest's empty, and node:test's
 empty.
 
-The live files (integration, e2e, admin) are excluded from that rule. They run on Jest
+The live files (integration, admin) are excluded from that rule. They run on Jest
 alone until step 4 and on node:test alone from step 4, which moves the whole live harness
 and every live file in one commit (§5). So no live file ever runs on both runners, and no
 commit runs live suites on both.
@@ -603,7 +602,6 @@ Before step 1, an inventory is recorded per entry point:
 
 - each package's unit default set;
 - `adt-clients`' `test` set;
-- e2e;
 - each `shared:*` file;
 - legacy's `test:live` set;
 - each `legacy:*` file.
@@ -657,11 +655,11 @@ exit code.
 | Package | Script | Before the runner | Without a path | Paths accepted | Setup/teardown |
 |---|---|---|---|---|---|
 | root | `test` | — | each package's unit default set, in today's order | none: refused | no |
-| `adt-clients` | `test` | `test:check:integration`, `check:config` (today's `pretest`), the test build | `src/__tests__` without `e2e/` and `admin/` | under `src/__tests__`, `e2e/` included (now reachable by name), `admin/` refused | yes (§5 decides the skip) |
+| `adt-clients` | `test` | `test:check:integration`, `check:config` (today's `pretest`), the test build | `src/__tests__` without `admin/` | under `src/__tests__`, `admin/` refused | yes (§5 decides the skip) |
 | `adt-clients` | `test:unit` | the test build | `src/__tests__/unit` | under `unit/` only | no |
 | `adt-clients` | `shared:setup` / `teardown` / `check` | the test build | exactly `admin/shared-deps/<name>.test.ts` | none: refused | yes |
 | `adt-clients` | `test:detached` | as `test` | as `test` | as `test` | as `test` |
-| `adt-clients` | `test:sequential` | as `test` | runs `test` once per group directory (`integration/core/<group>`, `integration/shared`, `e2e`), continuing after a failure and exiting non-zero if any group failed | none | per group run, as `test` |
+| `adt-clients` | `test:sequential` | as `test` | runs `test` once per group directory (`integration/core/<group>`, `integration/shared`; no `e2e` group, since `e2e/` holds no test), continuing after a failure and exiting non-zero if any group failed | none | per group run, as `test` |
 | `adt-clients` | `test:module <name>` | as `test` | — | a name mapped to `integration/core/<name>` (or `integration/shared`); an unknown name or a missing directory is refused | as `test` |
 | legacy | `test` | the test build | `src/__tests__` without `integration/` and `admin/` | under `src/__tests__` outside `integration/` and `admin/`, which are refused | no |
 | legacy | `test:live` | `check:config`, the test build | `src/__tests__/integration/legacy` | under `integration/legacy` only; `admin/` refused | yes |
