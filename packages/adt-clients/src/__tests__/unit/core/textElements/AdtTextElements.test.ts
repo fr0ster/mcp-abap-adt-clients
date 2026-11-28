@@ -281,7 +281,9 @@ describe('the lock, and the registry following the wire', () => {
     ]);
   });
 
-  it('tracks a 2xx handle that an analyser calls a failure, so unlockAll() releases it at its address', async () => {
+  // A LOCK SAP granted is success: the analyser is not asked (ERRATA, "A
+  // lock handle means SAP holds the lock").
+  it('answers a 2xx handle as success, the analyser not asked, so unlockAll() releases it at its address', async () => {
     const { connection, requests } = recording(LOCKED, answer(200));
     const registry = new LockRegistry(connection);
     const texts = new AdtTextElements(connection, {
@@ -294,7 +296,7 @@ describe('the lock, and the registry following the wire', () => {
         analyse: () => ({ origin: 'refusal', code: 'X', message: 'no' }),
       },
     );
-    expect(locked.ok).toBe(false);
+    expect(locked.ok).toBe(true);
     expect(registry.pending).toEqual(['TextElements/program/ZPROG']);
     expect(await registry.unlockAll()).toEqual([]);
     expect(requests[1]?.url).toBe(

@@ -46,6 +46,24 @@ decision 53). See [MIGRATION-49.md](docs/usage/MIGRATION-49.md).
   [Type groups](docs/usage/CLIENT_API_REFERENCE.md#type-groups-gettypegroup)
   and [ERRATA](docs/usage/ERRATA.md#type-groups-what-their-answers-say).
 
+### Fixed
+
+- **A lock leaves the client's registry only when SAP released it.** Every
+  handler's `unlock` drops the registry entry only when SAP answered the
+  UNLOCK with a 2xx, before any `analyse` runs; a refused (`403`), failed
+  (`500`) or unanswered UNLOCK keeps it, so `unlockAll` can still release a
+  lock SAP still holds. One request either way. Before, all but the table
+  settings and the text elements dropped the entry whatever SAP answered.
+- **A LOCK SAP granted is success.** A `LOCK` answered `2xx` with a handle is
+  answered as success without asking the caller's `analyse`, and recorded in
+  the registry: SAP builds the handle only from an enqueue entry it holds
+  ([ERRATA](docs/usage/ERRATA.md#a-lock-handle-means-sap-holds-the-lock)).
+- **The include, the service binding and a message's two locks are recorded**
+  in the client's registry, as every other lockable handler's; before, none
+  was. A message's own lock (`lockMessage`) leaves it on SAP's 2xx for
+  `unlockMessages`; its class's lock for the save (`lockClassForMessage`)
+  shares the class's key, so the class's `unlock` releases it.
+
 ### Changed (breaking)
 
 - **Every activation member sends the activation alone.** Each handler's
