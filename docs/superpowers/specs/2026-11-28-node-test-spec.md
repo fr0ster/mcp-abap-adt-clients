@@ -168,26 +168,34 @@ into setup.
   package extends its `tsconfig.test.json` and sets: emit on, `outDir: .test-build`,
   `noEmitOnError`, `types: ["node"]`, `allowJs: true` (so `helpers/test-helper.js` is built
   beside the modules it `require`s), `checkJs: false` (as today), and no `declaration`.
-  `adt-clients` and legacy keep rootDir `..`, so a compiled file lies at
-  `.test-build/<package>/src/…`.
+  All three packages build with rootDir `..`, so a compiled file lies at
+  `.test-build/<package>/src/…`. adt-strategies needs it too: its tests import
+  adt-clients' test code (`unit/typeCodeScan.ts`) and its assertion helpers (Code).
 - **`adt-strategies` gets a test configuration.** Its `tsconfig.json` excludes the tests, and
   it has no `tsconfig.test.json` today (Code). A new `tsconfig.test.json` extends its
-  `tsconfig.json` and sets `noEmit`, rootDir `src`, `include: ["src/**/*"]`, and an
+  `tsconfig.json` and sets `noEmit`, rootDir `..`, `include: ["src/**/*"]`, and an
   `exclude` that keeps only `node_modules` and `dist`, so the tests are in. Its
   `tsconfig.node-test.json` extends that one as above. Its own `test:check`
   (`tsc -p tsconfig.test.json`) is added beside the check through `adt-clients`, and the
   root `test:check` runs it.
 - **While both runners live (steps 1 to 4 of §7.1)**, the two compilations are kept apart:
-  - The **test build** (`tsconfig.node-test.json`, `types: ["node"]`) compiles two sets of
-    roots, plus what they import. The first is the files on the node:test list of §7.1. The
-    second is the fixed roots in `tools/node-test-roots.json`, listed independently of who
-    owns which test: the preloads (`resolveHook`, `legacySetup`), global setup and
-    teardown, the runner's fixture tree, and every standalone fixture a test runs as a
-    separate process (the `runIntegrityLogger` fixture, §6.3). Its `include` is generated
-    from the two lists by the test-build script, never written by hand. A moved file, a root
-    or a helper they import that names a Jest global fails the build.
+  - The **test build** (`tsconfig.node-test.json`, `types: ["node"]`) compiles the files on
+    the node:test list of §7.1 and the fixed roots in `tools/node-test-roots.json`, plus what
+    they import. The test helpers load about 20 modules by a plain `require()`
+    (`test-helper.js` and others), which tsc does not follow (Code), so the roots name the
+    modules by glob, independently of who owns which test:
+    - `include`: every non-test module under the package's `src` (legacy: also adt-clients'
+      `src` and `scripts/lib`), the preloads and global setup and teardown among them;
+    - `exclude`: the helpers that still use Jest's API or globals (13 in adt-clients, 6 in
+      legacy at the start), a list that only shrinks as they move and is empty at step 5;
+    - `fixtures`: every standalone fixture a test runs as a separate process (the
+      `runIntegrityLogger` fixture, §6.3), and the runner's fixture tree.
+    The tsconfig the build runs is generated from the two lists by the test-build script
+    (`tools/node-test/build.mjs`), never written by hand. A moved file, a root or a helper
+    they import that names a Jest global fails the build.
   - A test reaches a standalone fixture only through `fixturePath(name)`
-    (`helpers/packagePaths.ts`). It answers only names on `node-test-roots.json` and fails
+    (`helpers/packagePaths.ts`). It answers only names in `fixtures` of
+    `node-test-roots.json` and fails
     when the compiled file is missing, so a fixture left out of the build fails the test
     that runs it, by name, and never runs a stale or absent file.
   - **Jest** (ts-jest) and **`test:check`** keep `tsconfig.test.json` with
@@ -214,9 +222,14 @@ into setup.
 
 ### 3.1 Files and fixed arguments
 
-`tools/run-tests.mjs` and `tools/node-test-arguments.mjs` in each package, after
-auth-providers. `node-test-arguments.mjs` is the one place the arguments to node are built,
-in this order:
+One shared runner, `tools/node-test/runner.mjs` at the root, and in each package a thin
+`tools/run-tests.mjs` that hands it the package's layout (where a source file's compiled
+twin lies, the preloads, the Jest configuration). The package's npm script names its entry
+point (`--entry <name>`, the runner's own argument); the entry points and their rules are
+the package's `tools/test-entries.json` (§8). The runner splits the selection by the
+ownership list and runs both partitions itself: Jest over its files
+(`--runTestsByPath`), node:test over the rest. `nodeTestArguments` in the runner is the one
+place the arguments to node are built, in this order:
 
 1. `--experimental-test-module-mocks`, on every Node line;
 2. legacy only: `--require <.test-build/…/resolveHook.js>`, then
@@ -323,7 +336,8 @@ the following:
   `dist/`, as under Jest, which has no mapper for it. Building `adt-strategies` stays a
   precondition of `adt-clients`' tests, as in CI today.
 - **Legacy reaches `@mcp-abap-adt/adt-clients` through the preloaded resolve hook**
-  (mcp-abap-adt's mechanism). One table (`tools/sibling-sources.json` in legacy) maps that
+  (mcp-abap-adt's design, written over `Module._resolveFilename`: `module.registerHooks`
+  needs Node 22.15, which would break the 22.3.0 floor of §3.5). One table (`tools/sibling-sources.json` in legacy) maps that
   name, and only that name, to `.test-build/adt-clients/src/index.js`. The hook answers that
   name from the table and leaves every other request to Node. Legacy's `tsconfig.test.json`
   `paths` matches the table, and a guard test fails when the two differ. The runner registers
@@ -366,10 +380,12 @@ the following:
 
 - `describe` / `it` / `test` / `before` / `after` / `beforeEach` / `afterEach` come from
   `node:test`. Jest's `beforeAll` / `afterAll` become `before` / `after`.
-- `it.each` / `describe.each` / `test.each` become a `for … of` over the same table, calling
-  `it` / `describe` with the title Jest would have printed. `%s`, `%p`, `%i`, `%d` and `$key`
-  are interpolated by one helper, `helpers/eachTitle.ts`, whose test pins Jest's formatting
-  for each placeholder used.
+- `it.each(table)(title, fn)` / `describe.each` / `test.each` become
+  `each(it, table)(title, fn)` (`helpers/eachTitle.ts`): a `for … of` over the same table
+  calling `it` / `describe` / `test` with the title Jest would have printed, typed with
+  @types/jest's overloads so each callback keeps its parameter types (a bare loop loses
+  them). `%s`, `%p`, `%i`, `%d`, `%#` and `$key` are interpolated by `eachTitle`, whose test
+  pins Jest's formatting for each placeholder used.
 - `jest.setTimeout` is deleted (goal). `jest.It` becomes `typeof it` from `node:test`.
 
 ### 6.2 Assertions
@@ -435,9 +451,12 @@ the trigger" stays.
   `.mock.restore()` in `after`. The global `mock.restoreAll()` and `mock.reset()` are never
   called, so they cannot undo a module replacement. The Jest-return guard (§7.3) refuses
   both.
-- **Per file: mock functions.** `jest.fn(impl?)` becomes `mock.fn(impl?)`. It lives as long
-  as the scope that made it. One made at file level is reset by the helpers below wherever
-  today's file resets it.
+- **Per file: mock functions.** `jest.fn(impl?)` becomes `mockFn(impl?)`
+  (`helpers/mockFn.ts`): a node:test `mock.fn` whose one dispatcher holds Jest's state, a
+  queue of one-time answers and the persistent implementation. node keys a one-time answer
+  by call number, which cannot express Jest's `mockClear` (the queue kept, the calls
+  forgotten). It lives as long as the scope that made it. One made at file level is reset by
+  the helpers below wherever today's file resets it.
 - **Per file: module replacements** (§6.4) live for the file's process and are never
   restored.
 - **`process.stdout.write` is never replaced or captured** (goal). The two tests that do so
@@ -460,17 +479,17 @@ the trigger" stays.
 
   | Jest | node:test |
   |---|---|
-  | `mockImplementation(f)` | `m.mock.mockImplementation(f)` |
-  | `mockReturnValue(v)` | an implementation returning `v` |
-  | `mockResolvedValue(v)` | an implementation returning `Promise.resolve(v)` |
-  | `mockRejectedValue(e)` | an implementation returning `Promise.reject(e)` |
-  | `mockImplementationOnce(f)` | `onceThen(m, f)` (helper: appends `f` to the mock's queue of once-implementations) |
-  | `mockReturnValueOnce` / `mockResolvedValueOnce` / `mockRejectedValueOnce` | `onceThen` with the matching implementation |
-  | chained `…Once(a).…Once(b)` | two `onceThen` calls in that order: the queue is consumed first in, first out, then the persistent implementation answers, as Jest |
+  | `mockImplementation(f)` | `implement(m, f)` (on a spy not made by `mockFn`: node's `m.mock.mockImplementation(f)`) |
+  | `mockReturnValue(v)` | `returns(m, v)`: an implementation returning `v` |
+  | `mockResolvedValue(v)` | `resolves(m, v)`: an implementation returning `Promise.resolve(v)` |
+  | `mockRejectedValue(e)` | `rejects(m, e)`: an implementation returning `Promise.reject(e)` |
+  | `mockImplementationOnce(f)` | `once(m, f)`: appends `f` to the mock's queue of one-time answers |
+  | `mockReturnValueOnce` / `mockResolvedValueOnce` / `mockRejectedValueOnce` | `returnsOnce` / `resolvesOnce` / `rejectsOnce` |
+  | chained `…Once(a).…Once(b)` | two calls in that order: the queue is consumed first in, first out, then the persistent implementation answers, as Jest |
   | `mockClear()` / `jest.clearAllMocks()` | `clearMock(m)` (helper: `resetCalls()`; implementations and the once-queue kept), applied to every mock function the file holds, which the file lists in one array |
   | `mockReset()` | `resetMock(m)` (helper: calls cleared, once-queue emptied, implementation replaced by a function returning `undefined`, the one given at `mock.fn(impl)` included, as Jest's documentation states for `mockReset`) |
   | `mockRestore()` | per case: automatic; at file level: `m.mock.restore()` |
-  | `m.mock.calls[i]` | `m.mock.calls[i].arguments` |
+  | `m.mock.calls` | `callsOf(m)`: each call's arguments |
   | `jest.Mock<F>` / `jest.SpyInstance` | `Mock<F>` from `node:test` |
 
   Jest 30's exact `mockClear`, `mockReset` and once-queue semantics are pinned before the
