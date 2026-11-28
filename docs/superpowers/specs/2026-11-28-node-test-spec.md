@@ -3,11 +3,11 @@
 The goal is `2026-11-18-node-test-goal.md`. It binds this spec, and nothing below weakens one
 of its invariants. This spec decides how the tests of the three packages move from Jest to
 node:test and what the repository looks like once Jest is gone. It describes steps and
-decisions, not code; the plan breaks it into commits.
+decisions, not code. Every decision is settled here, and the plan only puts them in order.
 
 Every fact is tagged **Measured** (counted or run on this branch, its code equal to `main`
-after the merge), **Code** (read in this repository or the one named) or **Inference**. The
-owner's decisions are collected in §12.
+after the merge), **Code** (read in this repository, the one named, or Node's documentation)
+or **Inference**.
 
 ## 0. Prior art
 
@@ -18,22 +18,23 @@ owner's decisions are collected in §12.
   `--test-concurrency=1`, no timeout. A run with no file fails, a named path must exist, and
   `--env NAME=VALUE` replaces a shell prefix. Third-party modules are mocked with
   `mock.module` under `--experimental-test-module-mocks`, through one helper per module that
-  works on every Node line (`helpers/axiosModuleMock.ts`). The package's own modules are
-  mocked with `mock.method` on the module object. A pin test in `mocking/` proves that each
-  mock reaches what production calls. Jest's fake timers became `mock.timers`. Paths a test
-  reads go through one helper (`helpers/packagePaths.ts`), never through the depth of
-  `__dirname` (Code).
+  works on every Node line (`helpers/axiosModuleMock.ts`: it tries `exports`, checks what
+  `require` answers, and falls back to `defaultExport`). The package's own modules are
+  mocked with `mock.method`. A pin test in `mocking/` proves that each mock reaches what
+  production calls. Paths a test reads go through one helper (`helpers/packagePaths.ts`)
+  (Code).
 - **mcp-abap-adt #346 / #361** (merged; specs read at `1d0e8fb3^` and `a2ab1bbd`). Global
   setup and teardown run in the runner's process, before and after `node --test`, and
   teardown runs whatever the outcome. Sibling packages are reached by name through a
-  preloaded resolve hook, built from one table. A fake-timer helper over `mock.timers` gives
+  preloaded resolve hook built from one table. A fake-timer helper over `mock.timers` gives
   `advanceTimersByTimeAsync` and `getTimerCount`. Rejections and `toMatchObject` are
   converted by helper contracts that keep Jest's meaning. No test captures
-  `process.stdout`, because under process isolation it carries a file's report to the
-  runner (Code).
+  `process.stdout` (Code).
 
-This spec follows auth-providers' layout (a runner per package) and takes the live
-machinery's answers from mcp-abap-adt.
+This spec follows auth-providers' layout (a runner per package), takes the live machinery's
+answers from mcp-abap-adt, and adds what this repository needs beyond both: restricted
+runner options, a selection contract for every entry point, and environment propagation
+into setup.
 
 ## 1. What the code shows
 
@@ -42,346 +43,614 @@ machinery's answers from mcp-abap-adt.
 
   | Package | unit | integration | admin | in `src/` beside the code | total |
   |---|---:|---:|---:|---:|---:|
-  | `adt-clients` | 302 | 103 | 3 | — | 408 |
-  | `adt-clients-legacy` | 50 | 15 | 4 | — | 69 |
+  | `adt-clients` | 302 | 103 | 3 (`admin/shared-deps/{setup,teardown,check}`) | — | 408 |
+  | `adt-clients-legacy` | 50 | 15 | 4 (`admin/legacy-env/{setup,status,teardown,uninstall}`) | — | 69 |
   | `adt-strategies` | — | — | — | 58 | 58 |
 
-- **Jest configuration** (Code). `adt-clients/jest.config.js` uses ts-jest with roots
-  `src`, `globalSetup`/`globalTeardown` (`helpers/globalSetup.ts`, `globalTeardown.ts`),
-  `testTimeout: 900000`, `forceExit: true`, `maxWorkers: 1`, `maxConcurrency: 1`, a mapper
-  that drops `.js` from relative specifiers, and `e2e/` and `admin/` ignored. Legacy has two
-  configurations. `jest.unit.config.js` ignores `integration/` and `admin/`.
-  `jest.live.config.js` runs `integration/legacy/**` and `admin/legacy-env/**` and has the
-  legacy global setup and teardown (which re-export adt-clients'). Both have `setupFiles`
-  `helpers/legacySetup.ts` (legacy registrations and test configuration) and map
-  `@mcp-abap-adt/adt-clients` to `../adt-clients/src/index.ts`. `adt-strategies` uses
-  ts-jest over `src/**/*.test.ts` with Jest's defaults, so its files run in parallel.
+- **Jest configuration and effective selections** (Code).
+  - `adt-clients/jest.config.js`: ts-jest, roots `src`, `globalSetup` / `globalTeardown`,
+    `testTimeout: 900000`, `forceExit`, `maxWorkers: 1`, `maxConcurrency: 1`, `.js` dropped
+    from relative specifiers, and `/e2e/` and `/admin/` in `testPathIgnorePatterns`.
+    `npm test` therefore runs unit and integration. `npm test -- e2e` runs nothing, because
+    the ignore pattern wins over a pattern, so e2e is reachable only by clearing the ignore
+    list (Code, Jest's `testPathIgnorePatterns` semantics; Inference that no one does).
+    `shared:*` clears the ignore list (`--testPathIgnorePatterns node_modules`) and selects
+    one admin file by the pattern `admin/shared-deps/<name>`.
+  - Legacy `jest.unit.config.js` runs `src/**/*.test.ts` without `integration/` and
+    `admin/`. Legacy `jest.live.config.js` has `testMatch`
+    `integration/legacy/**` and `admin/legacy-env/**`, but `/admin/` is in its
+    `testPathIgnorePatterns`, so `test:live` runs `integration/legacy` only. `legacy:*`
+    clears the ignore list and selects `admin/legacy-env/<name>`. Both legacy configurations
+    load `setupFiles: helpers/legacySetup.ts` (registrations and test configuration) in
+    every file and map `@mcp-abap-adt/adt-clients` to `../adt-clients/src/index.ts`. The live
+    configuration has `legacyGlobalSetup` / `legacyGlobalTeardown`, which import
+    `legacyTestConfig` and re-export adt-clients' setup and teardown.
+  - `adt-strategies`: ts-jest over `src/**/*.test.ts`, Jest's defaults, files in parallel.
 - **The TypeScript** (Code). `tsconfig.base.json` sets `module: CommonJS`,
   `target: es2022`, `types: ["node", "jest"]`. `adt-clients`' `tsconfig.test.json` has
   rootDir `..` and includes `../adt-strategies/src/**`, so the strategies' tests are
-  type-checked there today. Legacy's has rootDir `..`, includes adt-clients' test helpers,
-  and maps `@mcp-abap-adt/adt-clients` to its sources through `paths`. `tsconfig.test.exact.json`
-  (both packages) and `tsconfig.test.integration.json` are extra checks.
-  `helpers/test-helper.js` is a JavaScript module in the test tree that `require`s
-  TypeScript modules, which today works only under ts-jest.
-- **Module mocks** (Measured). 17 files make 24 `jest.mock` calls. Every target but one is
-  a test helper: `helpers/adtHeaders` (10 files, 2 of them legacy), `helpers/test-helper`
-  (6), `helpers/sharedSession` (3), `lockReleased`, `sessionConfig` and `testLogger` (1
-  each). The one production module is `core/shared/AdtUtils`, in
-  `unit/helpers/sharedActivation`. 12 of the mocks spread `jest.requireActual`.
-  `jest.isolateModules` is used in 6 files (adt-clients: `caseGate`, `emptyStatements`,
-  `testConfigOverlay`, `errorCorpus`; legacy: `legacyRegistrations`, `legacyHeaderProbe`).
-  No file uses `doMock` or `resetModules`.
-- **Spies and mock functions** (Measured). `jest.fn` appears 456 times. `jest.spyOn`
-  targets `globalThis.fetch`, `process.stderr.write`, `process.exit` and `console.warn`.
-  `baseTesterSteps` and `runIntegrityLogger` also spy on `process.stdout.write`. The
-  members used are `mockResolvedValue` 55, `mock.calls` 55, `mockImplementation` 17,
-  `mockRejectedValue` 12, `mockClear` 11, `mockResolvedValueOnce` 10, `mockReset` 8,
-  `mockImplementationOnce` 5, `mockRestore` 5 and `mockReturnValue` 4, plus
-  `toHaveBeenCalled…` 171. The types are `jest.Mock` 48, `jest.SpyInstance` 3 and `jest.It`
-  (in `helpers/caseGate.ts`). Two helpers outside `*.test.ts` use the Jest object:
+  type-checked there. Legacy's has rootDir `..`, includes adt-clients' test helpers, and maps
+  `@mcp-abap-adt/adt-clients` through `paths`. `tsconfig.test.exact.json` (both packages) and
+  `tsconfig.test.integration.json` are extra checks. `helpers/test-helper.js` is JavaScript
+  that `require`s TypeScript modules.
+- **Assertions** (Measured, call forms across the three packages): `toBe` 3015,
+  `toEqual` 1511, `toContain` 933, `toHaveLength` 346, `not.toContain` 223,
+  `toBeUndefined` 195, `toBeGreaterThan` 195, `rejects.toThrow` 171, `toThrow` 170,
+  `toBeDefined` 125, `toMatch` 103, `not.toBe` 79, `toMatchObject` 76,
+  `toHaveBeenCalledTimes` 59, `toHaveBeenCalledWith` 57, `not.toHaveBeenCalled` 53,
+  `toStrictEqual` 47, `rejects.toBe` 45, `toBeInstanceOf` 43, `toBeNull` 31,
+  `resolves.toBe` 28, `not.toMatch` 25, `not.toThrow` 21, `toBeLessThan` 20,
+  `toBeTruthy` 18, `toHaveBeenNthCalledWith` 17, `toBeGreaterThanOrEqual` 15,
+  `not.toHaveProperty` 13, `toMatchSnapshot` 15 (in 7 files), `rejects.toMatchObject` 10,
+  `not.toBeNull` 10, `resolves.toEqual` 9, `toContainEqual` 8, `rejects.toBeInstanceOf` 7,
+  `resolves.toBeUndefined` 6, `toHaveProperty` 4, `toBeFalsy` 3, `rejects.not.toThrow` 3,
+  `toHaveBeenCalled` 2, `toBeLessThanOrEqual` 2, `resolves.toMatchObject` 2,
+  `not.toEqual` 2, `toBeCloseTo` 1, `resolves.toMatch` 1, `resolves.toBeDefined` 1.
+  Asymmetric: `expect.objectContaining` 101, `expect.any` 22, `expect.stringMatching` 10,
+  `expect.arrayContaining` 9, `expect.stringContaining` 8, `expect.anything` 1. There are no
+  `expect.extend`, `expect.assertions`, inline snapshots, `.only` or `done` callbacks. 7
+  committed `.snap` files hold 20 450 lines.
+- **Mock functions** (Measured): `jest.fn` 456; `mockResolvedValue` 55, `mock.calls` 55,
+  `mockImplementation` 17, `mockRejectedValue` 12, `mockClear` 11, `mockResolvedValueOnce`
+  10, `mockReset` 8, `mockImplementationOnce` 5, `mockRestore` 5, `mockReturnValue` 4,
+  `mockRejectedValueOnce` (chained after `mockResolvedValueOnce` in `batchConnection`).
+  `jest.clearAllMocks` is in `chainScope` (2× `beforeEach`), and `jest.restoreAllMocks` in
+  `abapGitRemote` and `caseGate`. The types are `jest.Mock` 48, `jest.SpyInstance` 3 and
+  `jest.It` (`helpers/caseGate.ts`). Two helpers outside `*.test.ts` use the Jest object:
   `helpers/caseGate.ts` and `unit/runtime/supportReadsHarness.ts`.
-- **Fake timers** (Measured). There are two files. `unit/clients/AdtClientsWS` uses
-  `useFakeTimers`, `advanceTimersByTimeAsync` and `getTimerCount`. `unit/helpers/lockReleased`
-  calls `useFakeTimers` in `beforeEach` and advances nothing.
-- **Other Jest forms** (Measured). `it.each` 324, `describe.each` 44, `test.each` 10,
-  asymmetric matchers 141, `jest.setTimeout` 5, about 7.7 k `expect(` calls. There are 15
-  `toMatchSnapshot` calls in 7 files, with 7 committed `.snap` files. There are no
-  `expect.extend`, inline snapshots, `.only` or `done` callbacks.
-- **The live machinery** (Code). `globalSetup` opens the run's one SAP session, retries
-  while the system has none free, and publishes the session's material to
-  `.jest-shared-session.json`. It skips when no system is configured, under
-  `SKIP_SAP_PREFLIGHT=1`, or when Jest's `testPathPatterns` are all under `unit/`.
-  `globalTeardown` logs that session off and forgets the file. Every file joins the session
-  through `createTestConnection`, and `refuseWhileRunOwnsSession` refuses a standalone
-  script while the file exists (`helpers/sharedSession.ts`).
-- **Scripts** (Code). Root: `npm test` runs `adt-clients`' `test:unit`, then legacy's
-  `test`, then strategies' `test`. `adt-clients`: `test` (`jest --runInBand`, with a
-  `pretest` that runs `test:check:integration` and `check:config`), `test:unit`,
-  `test:detached` (`bash scripts/run-detached.sh`), `test:sequential` and `test:module`
-  (node scripts that call `npm test -- <pattern>`), and `shared:setup|teardown|check` (Jest
-  over `admin/shared-deps/*`). `scripts/run-chunked.sh` and `run-with-memory.sh` call the
-  Jest binary and are named by no script. Legacy: `test`, `test:live` (with
-  `pretest:live` → `check:config`), and `legacy:setup|status|teardown|uninstall` (Jest over
-  `admin/legacy-env/*`). Strategies: `test`.
-- **CI and release** (Code). `ci.yml` runs on Node 24 only: `npm ci --ignore-scripts`,
-  `npm audit --omit=dev --audit-level=moderate`, build, `test:check`, `lint:check`,
-  `check:rules`, `npm test`, `check:packed`, `check:publish`, `check:publish:root`.
-  `release.yml` has three jobs on Node 24, each with the same audit, a build and a pack, and
-  no test run.
-- **The audit** (Measured, `npm audit --package-lock-only`, development dependencies
-  included): 0 vulnerabilities today. The `--omit=dev` exception and its comment
-  (picomatch GHSA-fc5q-39xc-vjpf through jest) are in `ci.yml`, in `release.yml` ×3 and in
-  `CLAUDE.md`.
-- **engines** (Code). `adt-clients` and `adt-clients-legacy` declare `>=18.0.0`, the root
-  `>=18.0.0`, and `adt-strategies` declares none.
-- **Jest in the manifests** (Code): `jest`, `ts-jest` and `@types/jest` in all three
-  packages, plus `jest-util` in `adt-clients`. lint-staged appears nowhere (Measured).
-- **Paths** (Measured). 207 uses of `__dirname` in 191 files under `src/__tests__`, mostly
-  scans reading sources and fixtures by the depth of their own file. No production module
-  reads a file by its own location.
+- **Spies** (Measured): `jest.spyOn` on `globalThis.fetch`, `process.stderr.write`,
+  `process.exit`, `console.warn`, and on `process.stdout.write` (`baseTesterSteps`,
+  `runIntegrityLogger`).
+- **Module mocks** (Measured): 17 files make 24 `jest.mock` calls. The targets are
+  `helpers/adtHeaders` (10 files, 2 legacy), `helpers/test-helper` (6),
+  `helpers/sharedSession` (3), `lockReleased`, `sessionConfig` and `testLogger` (1 each), and
+  one production module, `core/shared/AdtUtils` (`unit/helpers/sharedActivation`). 12 spread
+  `jest.requireActual`.
+- **`jest.isolateModules`** (Measured), in 6 files:
+  - `adt-clients`: `unit/helpers/caseGate` (6 cases: `caseGate` reloaded to re-read the
+    environment and `.env`), `unit/helpers/emptyStatements` (`test-helper` reloaded per
+    case for a fresh configuration cache), `unit/helpers/testConfigOverlay` (one case:
+    `test-helper` reloaded, then an extension registered), `unit/scripts/errorCorpus`
+    (2 cases: `tools/header-probe/members` reloaded so a registered client set does not
+    leak).
+  - `adt-clients-legacy`: `unit/helpers/legacyRegistrations` (adt-clients' `adtHeaders`
+    and `AdtClientLegacy` loaded with and without `legacyRegistrations`),
+    `unit/tools/legacyHeaderProbe` (3 cases: the modern `header-probe/record` and the root
+    `test-helper` loaded without the legacy registrations that `legacySetup` made in the
+    file's main registry).
+
+  None of the 6 files mocks a module.
+- **Fake timers** (Measured): `unit/clients/AdtClientsWS` (`useFakeTimers`,
+  `advanceTimersByTimeAsync`, `getTimerCount`, `useRealTimers` in `finally`) and
+  `unit/helpers/lockReleased` (`useFakeTimers` in `beforeEach` and `useRealTimers` in
+  `afterEach`, with no advance).
+- **The live machinery** (Code). `globalSetup` reads `SAP_PREFLIGHT_TIMEOUT_MS` when its
+  module is evaluated, and `SKIP_SAP_PREFLIGHT` and the SAP configuration when it runs. It
+  skips when no system is configured, under `SKIP_SAP_PREFLIGHT=1`, or when Jest's
+  `testPathPatterns` are all under `unit/`. Otherwise it opens the run's one session
+  (retrying while none is free) and publishes its material to `.jest-shared-session.json`
+  (`helpers/sharedSession.ts`, `SHARED_SESSION_FILE`). Every file joins through
+  `createTestConnection`. `refuseWhileRunOwnsSession` refuses a standalone script while the
+  file exists. Six scripts call it (`scripts/print-trace-entry.ts`, `probe-atc.ts`,
+  `probe-atc-checkvariant.ts`, `probe-abapunit.ts`, `probe-profiler-contract.ts`,
+  `probe-validation-params.ts`). `globalTeardown` logs the session off and forgets the
+  file.
+- **Scripts** (Code). Root `test` runs adt-clients' `test:unit`, then legacy's `test`, then
+  strategies' `test`. `adt-clients`: `test` (`jest --runInBand`; `pretest` runs
+  `test:check:integration` and `check:config`), `test:unit`, `test:detached`
+  (`bash scripts/run-detached.sh`: `nohup` jest, prints the PID, exits), `test:sequential`
+  (groups `class`, `domain`, … `view`, `e2e` passed as Jest patterns, where `view` matches
+  no directory), `test:module` (a name mapped to a pattern), and `shared:*`.
+  `scripts/run-chunked.sh` and `run-with-memory.sh` call the Jest binary and are named by no
+  script. Legacy: `test`, `test:live` (`pretest:live` → `check:config`), `legacy:*`.
+  Strategies: `test`.
+- **CI and release** (Code). `ci.yml` has one job, `lint-and-build` (no `name:`), on Node 24
+  only: `npm ci --ignore-scripts`, `npm audit --omit=dev --audit-level=moderate`, build,
+  `test:check`, `lint:check`, `check:rules`, `npm test`, `check:packed`, `check:publish`,
+  `check:publish:root`. The ruleset on the default branch requires the check
+  `lint-and-build` (Measured, `gh api …/rulesets`). `release.yml` has three jobs on Node 24,
+  each with that audit, a build and a pack, and no test run. The pre-commit hook runs Biome
+  only.
+- **The audit** (Measured, `npm audit --package-lock-only`, dev included): 0 vulnerabilities.
+- **engines** (Code): `adt-clients`, legacy and the root `>=18.0.0`; `adt-strategies` none.
+- **Node** (Code, Node's documentation): `mock.module` was added in 22.3.0 and needs
+  `--experimental-test-module-mocks`. Node 24 adds its `exports` option and deprecates
+  `defaultExport` / `namedExports`. `mock.timers` and `--test-concurrency` predate 22.0.
+  `--test-global-setup` is not on 22 (Inference from the documentation; not relied on).
+- **Paths** (Measured): 207 uses of `__dirname` in 191 files under `src/__tests__`. No
+  production module reads a file by its own location.
 
 ## 2. The build
 
 - **One test build per package**, compiled by the package's own `tsc` into `.test-build/`
   (gitignored), which is removed before each build. A new `tsconfig.node-test.json` per
-  package extends that package's `tsconfig.test.json`. It emits CommonJS with
-  `noEmitOnError`, `types: ["node"]` and no `jest`, and keeps every strict option of
-  today's check. `adt-clients` and legacy keep rootDir `..`, so a compiled file lies at
-  `.test-build/<package>/src/…`. `allowJs` puts `helpers/test-helper.js` into the build,
-  where its `require`s of TypeScript modules find their compiled files. `checkJs` stays off,
-  as it is today.
-- **`types: ["node"]` finds every Jest global left.** A test or helper that still names
-  one fails the build. Before the build, the root `tsconfig.base.json` drops `jest` from
-  `types`.
+  package extends its `tsconfig.test.json` and sets: emit on, `outDir: .test-build`,
+  `noEmitOnError`, `types: ["node"]`, `allowJs: true` (so `helpers/test-helper.js` is built
+  beside the modules it `require`s), `checkJs: false` (as today), and no `declaration`.
+  `adt-clients` and legacy keep rootDir `..`, so a compiled file lies at
+  `.test-build/<package>/src/…`. `adt-strategies` sets rootDir `src`.
+- **`jest` leaves `types`.** `tsconfig.base.json` names `["node"]`. A test or helper that
+  still names a Jest global then fails both the build and `test:check`.
 - **Nothing compiled is published.** `.test-build/` is outside every package's `files`, and
-  `check:packed` gains the case that a tarball holds no `.test-build/` path.
-- **Type checking.** `test:check` stays as it is in both packages, exact and integration
-  checks included. The strategies' tests stay checked through `adt-clients`' check. The
-  test build is a second, emitting `tsc` run over the same files.
-- **Paths a test reads.** One helper per package (`helpers/packagePaths.ts`, auth-providers'
-  name) gives the package root, `src` and the test tree, and computes them from the
-  compiled file's position in the build. Every `__dirname` walk in a test or helper goes
-  through it. Sources and fixtures (`.abap`, `.xml`, `.yaml`, `.json`, `.md`, `.txt`) are
-  read from the repository and never copied into the build.
+  `check:packed` gains a case: a tarball holding a `.test-build/` path fails.
+- **Type checking.** `test:check` stays in both packages, with the exact and integration
+  checks. The strategies' tests stay checked through `adt-clients`' check. The test build is
+  a second `tsc` over the same files, with emit on.
+- **Paths a test reads.** One helper per package, `helpers/packagePaths.ts`, gives the
+  package root, `src` and the test tree. It computes them from the compiled file's position
+  in the build and fails at load when the computed root lacks the package's `package.json`.
+  Every `__dirname` walk in a test or helper goes through it. Sources and fixtures are read
+  from the repository and never copied into the build.
 
-## 3. The runner and its arguments
+## 3. The runner
 
-- **`tools/run-tests.mjs` and `tools/node-test-arguments.mjs` in each package**, copied from
-  auth-providers and changed only where this section says so. `node-test-arguments.mjs`
-  holds the arguments in one place, and a runner test pins them:
-  `--experimental-test-module-mocks`, `--require <compiled resolve hook>` (legacy only,
-  §4), `--test`, `--test-concurrency=1`, then the caller's options, then the files. There
-  is no `--test-timeout` and nothing equivalent to `forceExit`.
-- **Selection.** With no path, the runner runs the package's default set (§8). A path is a
-  file or directory under the package's `src/`, given as the source path
-  (`src/__tests__/integration/core/class`). The runner maps it to its compiled twin. A path
-  that does not exist in the source, or whose compiled twin does not exist, fails the run.
-  A directory with no `*.test.js` fails the run, and so does a run with no file.
-  `--env NAME=VALUE` sets a variable. Every other argument goes to `node --test` before the
-  files.
-- **The exit status** is `node --test`'s. When the runner also runs global setup or
-  teardown (§5), the exit is non-zero when the tests, the setup or the teardown failed.
-- **A file that does not end is the test's defect.** Without `forceExit`, a handle left
-  open keeps a file's process alive. The move finds such files, and each fix is named in
-  its commit. This also settles DECISIONS.md §5's "What would change it", and §10 updates
-  it.
-- **One file at a time, one case at a time.** `--test-concurrency=1` across files, and
-  node:test runs a file's tests in order by default (Code, Node's documentation). This
-  holds for every run, live and unit, as Jest's `maxWorkers: 1` and `maxConcurrency: 1` do
-  today. `adt-strategies` loses Jest's default parallelism, which no test there needs
-  (Inference).
-- **Runner tests** (per package, auth-providers' `runner/` tests): the arguments are pinned,
-  a missing path fails, an empty directory fails, a failing fixture file makes the run
-  non-zero, a source path maps to its compiled file, and `--env` reaches the child.
+### 3.1 Files and fixed arguments
+
+`tools/run-tests.mjs` and `tools/node-test-arguments.mjs` in each package, after
+auth-providers. `node-test-arguments.mjs` is the one place the arguments to node are built,
+in this order:
+
+1. `--experimental-test-module-mocks`, on every Node line;
+2. legacy only: `--require <.test-build/…/resolveHook.js>`, then
+   `--require <.test-build/…/legacySetup.js>`, so every legacy file's process (unit, live
+   and admin alike) resolves `@mcp-abap-adt/adt-clients` and has the legacy registrations
+   and test configuration before any test module loads, as Jest's `setupFiles` did;
+3. `--test`, `--test-concurrency=1`, `--test-isolation=process` (named explicitly, so a
+   default change cannot turn it off);
+4. the caller's permitted options (§3.2);
+5. the files.
+
+There is no `--test-timeout`, no `--test-force-exit` and no `--test-only`.
+
+### 3.2 The caller's arguments
+
+- **Grammar.** `run-tests.mjs [--env NAME=VALUE]… [option]… [path]…`. An argument that starts
+  with `--` is an option. Any other argument is a path.
+- **Permitted options**, each with exactly one value given as the next argument:
+  `--test-name-pattern`, `--test-skip-pattern`, `--test-reporter`,
+  `--test-reporter-destination`. `--env NAME=VALUE` is the runner's own option.
+- **Everything else is refused** before anything starts: an unknown option, a permitted one
+  without its value, and every option that would change isolation, concurrency, timeouts,
+  forced exit or `only` (`--test-concurrency`, `--test-isolation`, `--test-timeout`,
+  `--test-force-exit`, `--test-only`, `--experimental-test-isolation`, …). The runner exits
+  `2`, naming the argument.
+- **Paths** are source paths under the package's `src/`, given as `src/__tests__/…` or
+  relative to the test tree (`integration/core/class`, `unit/helpers/caseGate.test.ts`).
+  Each is an exact file or directory. There is no pattern, no regex and no fragment. A path
+  that does not exist in the source fails, and so does a source file whose compiled twin does
+  not exist. A directory whose compiled twin holds no `*.test.js` fails, and so does a
+  selection that ends with no file. Each failure exits `1`, naming the path.
+- **The entry point's rules** (§8) decide which paths it accepts and what it runs without
+  one.
+
+### 3.3 Environment
+
+`--env` pairs are applied to the runner's own `process.env` before it loads anything else:
+the setup and teardown modules are loaded by dynamic `import` after the arguments are read.
+The same environment is then handed to the `node --test` child. Setup, every test file and
+teardown therefore see one configuration, `SAP_PREFLIGHT_TIMEOUT_MS` (read at module
+evaluation) included.
+
+### 3.4 Exit, open handles, order
+
+- **Exit.** The runner exits non-zero when setup failed (the tests then do not start), when
+  the tests failed, or when teardown failed. Teardown runs in every case where setup
+  published material (§5).
+- **A file that does not end is the test's defect.** Without `forceExit`, a handle left open
+  keeps a file's process alive. Each file found so is fixed, and the fix is named in its
+  commit.
+- **One file at a time, one case at a time**, in every run. node:test runs a file's tests in
+  order by default (Code). `adt-strategies` loses Jest's default parallelism.
+
+### 3.5 Node
+
+The runner refuses a Node below 22.3.0 (the first with `mock.module`), with a fixed message
+naming the version needed, before it runs anything. The published packages need only
+`>=22` at run time (§9). The 22.3.0 floor is for developing and testing this repository, and
+`RUNNING_TESTS.md` states it.
+
+### 3.6 Runner tests
+
+The runner tests are per package, under `src/__tests__/runner/`, with fixture files in a
+fixture tree of their own that the default selection never contains. They prove each of
+the following:
+
+- the fixed arguments are pinned, in order;
+- each refused option is refused, with the exit code and the named argument;
+- `--test-concurrency=2`, `--test-isolation=none` and `--test-timeout=1` cannot reach node;
+- a missing path, an empty directory and an empty selection fail;
+- a source path maps to its compiled twin;
+- `--env` reaches setup, a test file and teardown alike;
+- a failing fixture makes the run non-zero;
+- a passing run whose teardown fails is non-zero;
+- two fixture files run one after the other, never overlapping;
+- a legacy fixture file sees the legacy registrations at its first line;
+- an admin path is refused by `test` and `test:live`;
+- a Node below 22.3.0 is refused (the version check run against a stated version, since CI
+  has none that old).
 
 ## 4. Sibling packages by name
 
-- **Inside the repository, `@mcp-abap-adt/adt-strategies`** keeps resolving through the
-  workspace link to its built `dist/`, as it does under Jest today, which has no mapper for
-  it. The build of `adt-strategies` stays a precondition of `adt-clients`' tests, as in CI
-  today.
-- **Legacy reaches `@mcp-abap-adt/adt-clients` through a preloaded resolve hook**, following
-  mcp-abap-adt. One table maps that one name to its compiled entry in legacy's test build
-  (`.test-build/adt-clients/src/index.js`). The runner preloads the hook in every file's
-  process, and it answers that name and nothing else. Legacy's `tsconfig.test.json` `paths`
-  is derived from the same table, and a guard test fails when the two differ. Reason:
-  legacy's tests also import adt-clients' test helpers by relative path. Those load the
-  compiled sources, and the `dist/` copy would be a second instance of every class (Inference
-  from the imports; the plan measures it). This is a same-repository sibling under the
-  standing exception and nothing is linked from outside.
+- **`@mcp-abap-adt/adt-strategies`** keeps resolving through the workspace link to its built
+  `dist/`, as under Jest, which has no mapper for it. Building `adt-strategies` stays a
+  precondition of `adt-clients`' tests, as in CI today.
+- **Legacy reaches `@mcp-abap-adt/adt-clients` through the preloaded resolve hook**
+  (mcp-abap-adt's mechanism). One table (`tools/sibling-sources.json` in legacy) maps that
+  name, and only that name, to `.test-build/adt-clients/src/index.js`. The hook answers that
+  name from the table and leaves every other request to Node. Legacy's `tsconfig.test.json`
+  `paths` matches the table, and a guard test fails when the two differ. The runner registers
+  the same hook in its own process before it loads legacy's setup and teardown. Reason:
+  legacy's tests import adt-clients' test helpers by relative path, which load adt-clients'
+  compiled sources, so taking `dist/` would load a second copy of every class. A test pins
+  that a class reached by name and the same class reached through a helper are one object.
+  This is a same-repository sibling under the standing exception.
 
 ## 5. The live suites and the one shared SAP session
 
 - **Global setup and teardown run in the runner's process**, before and after
-  `node --test`, as in mcp-abap-adt, from the compiled `globalSetup.js` / `globalTeardown.js`.
-  node:test's `--test-global-setup` is not used, because it is absent on Node 22
-  (Inference from Node's documentation; the plan checks on 22).
-- **The decision to skip moves from Jest's `testPathPatterns` to the runner's selection.**
-  `globalSetup` takes the selected source paths as a parameter instead of Jest's
-  `globalConfig`. It skips when every one is under `unit/`, and also when no system is
-  configured or under `SKIP_SAP_PREFLIGHT=1`, as today. A run of the unit default set (§8)
-  never opens a session.
-- **Teardown runs whatever the outcome**: after a failed run, after a failed file, and after
-  a failed setup that published material. It is the only thing that ends the session.
-  `refuseWhileRunOwnsSession` and joining by material stay as they are. The material file is
-  renamed `.test-shared-session.json`, and `.gitignore` and the helper follow.
+  `node --test`: adt-clients' `globalSetup.js` / `globalTeardown.js`, and legacy's
+  `legacyGlobalSetup.js` / `legacyGlobalTeardown.js`, which keep importing
+  `legacyTestConfig` themselves before they delegate, as today.
+- **Setup takes the selection instead of Jest's `globalConfig`.** Its parameter becomes the
+  list of selected source paths. It skips when every path is under `unit/`, when no system is
+  configured, or under `SKIP_SAP_PREFLIGHT=1`. Which entry points run setup at all is in §8.
+- **Teardown runs whatever the outcome** when setup ran: after failed tests, after a file
+  that crashed, and after a setup that failed once it had published material. It is the only
+  thing that ends the session.
 - **The preflight's bound stays.** `SAP_PREFLIGHT_TIMEOUT_MS` and the wait for a free session
-  belong to the harness, not to the runner. The goal's "no runner-chosen timeout" is not
-  about them (Code: they bound the logon, not a test).
-- **Legacy live and admin runs** (`test:live`, `legacy:*`) run the runner with legacy's
-  setup and teardown and its preload of `legacySetup` (registrations and test
-  configuration), which every file's process loads by `--require`, as Jest's `setupFiles`
-  did. `adt-clients`' `shared:*` and the e2e suites run by their own paths and stay out of
-  the default run.
+  bound the logon in the harness. They are not a runner timeout on a test (Code).
+- **The marker.** `SHARED_SESSION_FILE` stays the one constant that setup, teardown, joining
+  and `refuseWhileRunOwnsSession` use, and the six scripts reach it only through
+  `refuseWhileRunOwnsSession`. The live harness moves in one commit (§7.1): `globalSetup`,
+  `globalTeardown`, `sharedSession`, every integration, e2e and admin file of adt-clients, and
+  legacy's live and admin files. That commit renames the file to `.test-shared-session.json`
+  and updates `.gitignore`. No commit ever has a Jest live run and a node:test live run, so
+  two harnesses never disagree about the marker. Until that commit the name is unchanged. A
+  test pins that setup, teardown, joining and the refusal all name the one constant, and that
+  no other file under `src` or `scripts` names a session-marker file.
 - **What a live suite states.** `caseGate`, `BaseTester`'s skips and every "where it runs"
-  description keep their words. A skip is `t.skip(reason)` / `describe(…, { skip: reason })`,
-  so the reason reaches the report.
+  title keep their words. A skip is node:test's `skip` with the reason, so the reason reaches
+  the report.
 
 ## 6. Moving a test: the mappings
 
-- **Structure.** `describe` / `it` / `test` / hooks come from `node:test`. `.each` tables
-  become loops calling `it` with the same titles, and tagged-template tables (if any) become
-  arrays. `jest.setTimeout` is deleted (goal). `jest.It` in `caseGate.ts` becomes
-  `typeof it` from `node:test`.
-- **Assertions.** `expect` becomes `node:assert/strict`, through mcp-abap-adt's helper
-  contracts, which are copied into `helpers/assertions.ts` with their own tests:
-  `assertMatchObject`, `assertThrows`, `assertRejects`, `rejectionOf` and `messageOf`, each
-  meaning what Jest's `toMatchObject`, `toThrow`, `.rejects.toThrow` and `.rejects` meant.
-  Equality is never loosened: `toEqual` → `deepStrictEqual` over the same value, after
-  measuring that `undefined` keys and class instances compare the same way, and a case where
-  they do not is named and fixed. Asymmetric matchers become assertions over the fields
-  named. The convention "create the rejection expectation before the trigger" stays.
-- **`jest.fn`** → `mock.fn` from `node:test`. Its members map as follows:
-  `mockImplementation` → `mock.mockImplementation`; `mockResolvedValue(v)` /
-  `mockRejectedValue(e)` / `mockReturnValue(v)` → an implementation that returns that value;
-  the `…Once` forms → `mock.mockImplementationOnce`; `mockClear` → `mock.resetCalls()`;
-  `mockReset` → `resetCalls` plus a restored default implementation; `mock.calls[i]` →
-  `mock.calls[i].arguments`; `toHaveBeenCalled…` → assertions over `mock.callCount()` /
-  `mock.calls`. Auth-providers' `helpers/mockOnce.ts` is taken for the `…Once` and reset
-  forms. `jest.Mock` types become `Mock<F>` from `node:test`.
-- **`jest.spyOn`** → `mock.method(object, name, impl?)`, restored in the file's `afterEach`
-  (`mock.restoreAll()`), which covers today's `restoreAllMocks` / `mockRestore`. Targets:
-  `globalThis.fetch`, `process.stderr.write`, `process.exit` and `console.warn`.
-- **`process.stdout.write` is never replaced.** `testProgressLogger`, `baseTesterSteps`'
-  helper and `runIntegrityLogger` take the stream they write to as an injectable sink, with
-  `process.stdout` as the default. The two tests give them a recording sink and assert on
-  what it recorded. These are test helpers, not production code. Integration files that
-  write to stdout keep writing, and the runner relays the lines.
-- **Module mocks: `jest.mock` → `mock.module`** under `--experimental-test-module-mocks`, as
-  auth-providers does for axios.
-  - One helper per mocked module, under `helpers/moduleMocks/` (`adtHeaders`,
-    `testHelper`, `sharedSession`, `lockReleased`, `sessionConfig`, `testLogger`,
-    `adtUtils`). The test file imports it first for its effect, before any module under
-    test. It registers the mock by the module's resolved path, and the call is the same on
-    every Node line CI runs (auth-providers' `exports` / `defaultExport` switch, read from
-    what `require` answers, not from a version).
-  - `...jest.requireActual(x)` becomes the helper loading the real module before the mock is
-    registered and spreading it into the mock's exports, so that only the named members are
-    replaced, as today.
-  - A pin test per helper (`mocking/`, auth-providers' layout) proves that the mock replaces
-    what the code under test calls, and that a module loaded before the helper keeps the real
-    one.
-  - The one production target, `core/shared/AdtUtils`, is mocked the same way. No injection
-    point is added to production code.
-  - The mock lasts for its file (one process), and each case resets the mock functions it
-    holds in `beforeEach`.
-- **`jest.isolateModules`** → a fresh module instance. Within a file, the helper
-  `helpers/isolated.ts` deletes the module's entries from `require.cache`, loads it, and
-  restores the cache afterwards. A file whose cases need a fresh global is split, or runs its
-  case in a child node process. The plan decides per file among the 6.
-- **Fake timers** → `mock.timers` through mcp-abap-adt's fake-timer helper
-  (`helpers/fakeTime.ts`): `useFakeTimers({ apis })` / `useRealTimers()`;
-  `advanceTimersByTimeAsync(ms)` steps time with a real macrotask turn before, between and
-  after the steps, so promise continuations settle; `getTimerCount()` counts the timers
-  scheduled through the faked globals. Jest's defaults fake `setTimeout`, `setInterval`,
-  `setImmediate` and `Date`, so the helper fakes the same four. `nextTick` and
-  `queueMicrotask` run for real (node:test cannot fake them), and a case where that changes
-  what is observed is named. The real clock is back in `afterEach`. A promise that waits on
-  a fake timer is tracked and asserted settled, never awaited bare, so a missed timer fails
-  instead of hanging. `lockReleased` keeps fake timers enabled for each case, as today. Its
-  claim (no real wait) is proven by the case settling with nothing advanced.
-- **Snapshots**: §12 decision 2.
+### 6.1 Structure
+
+- `describe` / `it` / `test` / `before` / `after` / `beforeEach` / `afterEach` come from
+  `node:test`. Jest's `beforeAll` / `afterAll` become `before` / `after`.
+- `it.each` / `describe.each` / `test.each` become a `for … of` over the same table, calling
+  `it` / `describe` with the title Jest would have printed. `%s`, `%p`, `%i`, `%d` and `$key`
+  are interpolated by one helper, `helpers/eachTitle.ts`, whose test pins Jest's formatting
+  for each placeholder used.
+- `jest.setTimeout` is deleted (goal). `jest.It` becomes `typeof it` from `node:test`.
+
+### 6.2 Assertions
+
+All assertions come from `node:assert/strict` or from `helpers/assertions.ts`. The helpers
+are mcp-abap-adt's contracts, copied with their tests and extended below. Each helper has a
+test with one case per clause, each case failing when its clause is broken.
+
+| Jest | node:test |
+|---|---|
+| `toBe(x)` | `assert.equal` (`Object.is`, as Jest) |
+| `not.toBe(x)` | `assert.notEqual` |
+| `toEqual(x)` | `assertEqual` (helper): Jest's recursive equality, which ignores `undefined`-valued properties, sparse holes and prototype differences, and compares `Date`, `RegExp`, `Map`, `Set` and typed arrays by value |
+| `not.toEqual(x)` | `assertNotEqual` (helper), the negation of `assertEqual` |
+| `toStrictEqual(x)` | `assert.deepStrictEqual` |
+| `toMatchObject(x)` | `assertMatchObject` (helper, mcp-abap-adt's contract: expected keys present, recursive subset, arrays by length and element) |
+| `toContain(x)` | on a string, `assert.ok(s.includes(x))`; on an array or iterable, `assertContains` (helper: an element `Object.is` to `x`) |
+| `not.toContain(x)` | the negation of each |
+| `toContainEqual(x)` | `assertContainsEqual` (helper: an element `assertEqual` to `x`) |
+| `toHaveLength(n)` | `assert.equal(value.length, n)` |
+| `toHaveProperty(path)` | `assertHasProperty` (helper: the path, dotted or an array, resolves through own and inherited properties; with a value, it is `assertEqual` to it) |
+| `not.toHaveProperty(path)` | the negation: the path does not resolve |
+| `toBeUndefined()` / `toBeDefined()` | `assert.equal(v, undefined)` / `assert.notEqual(v, undefined)` |
+| `toBeNull()` / `not.toBeNull()` | `assert.equal(v, null)` / `assert.notEqual(v, null)` |
+| `toBeTruthy()` / `toBeFalsy()` | `assert.ok(v)` / `assert.ok(!v)` |
+| `toBeGreaterThan` / `…OrEqual` / `toBeLessThan` / `…OrEqual` | `assertCompare` (helper: both numbers or both bigints, as Jest requires; the message names both values) |
+| `toBeCloseTo(x, d = 2)` | `assertCloseTo` (helper: `Math.abs(x - v) < 10 ** -d / 2`, Jest's rule, `Infinity` equal to itself) |
+| `toBeInstanceOf(C)` | `assert.ok(v instanceof C)` |
+| `toMatch(re)` / `toMatch(s)` | `assert.match(v, re)` / `assert.ok(v.includes(s))` (Jest's string form is "includes") |
+| `not.toMatch(…)` | `assert.doesNotMatch` / `!includes` |
+| `toThrow(e?)` | `assertThrows` (helper, mcp-abap-adt's contract) |
+| `not.toThrow()` | the call made directly: a throw fails the test |
+| `rejects.toThrow(e?)` | `assertRejects` (helper) |
+| `rejects.toBe` / `rejects.toMatchObject` / `rejects.toBeInstanceOf` | `rejectionOf(p)` (helper: the reason, a fulfilment fails), then the row above |
+| `rejects.not.toThrow()` | `rejectionOf(p)`, then the reason asserted not to be an `Error` (Jest's meaning: it rejected with a non-`Error`) |
+| `resolves.X` | `await p`, then the row for `X`. A rejection fails the test |
+| `toHaveBeenCalled()` / `not.toHaveBeenCalled()` | `assert.ok(m.mock.callCount() > 0)` / `assert.equal(m.mock.callCount(), 0)` |
+| `toHaveBeenCalledTimes(n)` | `assert.equal(m.mock.callCount(), n)` |
+| `toHaveBeenCalledWith(...a)` | `assertCalledWith(m, ...a)` (helper: some call's arguments are `assertEqual` to `a`, asymmetric matchers honoured, the same length required) |
+| `toHaveBeenNthCalledWith(n, ...a)` | `assertNthCalledWith(m, n, ...a)` (helper: call `n`, counted from 1, has arguments `assertEqual` to `a`) |
+| `toMatchSnapshot()` | §6.7 |
+
+**Asymmetric matchers** become helper values, which `assertEqual`, `assertMatchObject`,
+`assertCalledWith` and `assertNthCalledWith` recognise anywhere in an expected value:
+`objectContaining(o)` (a `assertMatchObject`-style subset of `o`, nested values by
+`assertEqual`), `arrayContaining(a)` (every element of `a` has an `assertEqual` element),
+`stringContaining(s)`, `stringMatching(re | s)`, `any(C)` (`typeof` for primitive wrappers,
+`instanceof` otherwise, as Jest), and `anything()` (not `null` or `undefined`). They are a
+branded class of this repository, never Jest's.
+
+**Equality is never loosened.** `toEqual` keeps Jest's looser meaning through
+`assertEqual`. A `toEqual` is not tightened to `deepStrictEqual` in the move, because that
+would change what the test proves. The convention "create the rejection expectation before
+the trigger" stays.
+
+### 6.3 Mock functions, spies and module replacements: three lifetimes
+
+- **Per case: spies.** `jest.spyOn(o, k)` becomes `t.mock.method(o, k, impl?)` on the case's
+  own context (`t`, also handed to `beforeEach` / `afterEach`), which node:test restores when
+  the case ends (Code, Node's documentation; the first move measures it on Node 22 and 24).
+  This covers today's `mockRestore`, `restoreAllMocks` and `afterEach` restores. A spy made
+  at file level (outside any case) uses the module tracker and is restored by its own
+  `.mock.restore()` in `after`. The global `mock.restoreAll()` and `mock.reset()` are never
+  called, so they cannot undo a module replacement. The Jest-return guard (§7.3) refuses
+  both.
+- **Per file: mock functions.** `jest.fn(impl?)` becomes `mock.fn(impl?)`. It lives as long
+  as the scope that made it. One made at file level is reset by the helpers below wherever
+  today's file resets it.
+- **Per file: module replacements** (§6.4) live for the file's process and are never
+  restored.
+- **The member mapping**, through `helpers/mockFn.ts` (after auth-providers' `mockOnce.ts`):
+
+  | Jest | node:test |
+  |---|---|
+  | `mockImplementation(f)` | `m.mock.mockImplementation(f)` |
+  | `mockReturnValue(v)` | an implementation returning `v` |
+  | `mockResolvedValue(v)` | an implementation returning `Promise.resolve(v)` |
+  | `mockRejectedValue(e)` | an implementation returning `Promise.reject(e)` |
+  | `mockImplementationOnce(f)` | `onceThen(m, f)` (helper: appends `f` to the mock's queue of once-implementations) |
+  | `mockReturnValueOnce` / `mockResolvedValueOnce` / `mockRejectedValueOnce` | `onceThen` with the matching implementation |
+  | chained `…Once(a).…Once(b)` | two `onceThen` calls in that order: the queue is consumed first in, first out, then the persistent implementation answers, as Jest |
+  | `mockClear()` / `jest.clearAllMocks()` | `clearMock(m)` (helper: `resetCalls()`; implementations and the once-queue kept), applied to every mock function the file holds, which the file lists in one array |
+  | `mockReset()` | `resetMock(m)` (helper: calls cleared, once-queue emptied, implementation back to the one given at `mock.fn(impl)`, else `undefined`) |
+  | `mockRestore()` | per case: automatic; at file level: `m.mock.restore()` |
+  | `m.mock.calls[i]` | `m.mock.calls[i].arguments` |
+  | `jest.Mock<F>` / `jest.SpyInstance` | `Mock<F>` from `node:test` |
+
+  Jest 30's exact `mockClear`, `mockReset` and once-queue semantics are pinned before the
+  first move: a characterisation test run under Jest (still installed then) records them,
+  and `helpers/mockFn.ts`' own test asserts the same table under node:test.
+
+### 6.4 Module mocks
+
+- **`jest.mock` → `mock.module`** from node:test, as in auth-providers, under
+  `--experimental-test-module-mocks` on Node 22 and 24 (§3.1).
+- **One helper per mocked module**, under `helpers/moduleMocks/`: `adtHeaders`,
+  `testHelper`, `sharedSession`, `lockReleased`, `sessionConfig`, `testLogger`, `adtUtils`.
+  The test file imports the helper first, for its effect, before any module under test. The
+  helper registers the mock by the module's resolved path, through auth-providers'
+  line-independent call (`exports` where `require` then answers it, else `defaultExport` /
+  `namedExports`).
+- **`requireActual`.** The helper loads the real module before registering, then registers
+  the real exports spread with the replaced members, so only the named members are replaced,
+  as with `{ ...jest.requireActual(x), member: … }`.
+- **Reach.** A pin test per helper, under `src/__tests__/mocking/`, proves that the code
+  under test calls the replacement, that a module loaded before the helper keeps the real
+  one, and that the replacement lasts for the whole file.
+- **No production change.** `core/shared/AdtUtils` is mocked the same way.
+
+### 6.5 A fresh module registry
+
+`jest.isolateModules(fn)` becomes `isolatedRegistry(fn)` (`helpers/isolatedRegistry.ts`). It
+saves every entry of `require.cache`, empties the cache, runs `fn`, and puts back exactly the
+saved entries, dropping everything `fn` loaded. Every module `fn` requires, transitively, is
+then a fresh instance. Node's built-in modules are shared, as under Jest. Globals are not
+fresh, as under Jest. Module replacements made by `mock.module` are not used inside it,
+because none of the 6 files mocks a module. The helper's test proves three things: a
+transitive dependency loaded inside is a different object from the one outside, the outside
+one is the same object after, and a throw inside still restores the cache.
+
+Each of the 6 files is decided:
+
+| File | Boundary |
+|---|---|
+| `unit/helpers/caseGate` | `isolatedRegistry` per case; the environment the case changes is restored in `afterEach`, as today |
+| `unit/helpers/emptyStatements` | `isolatedRegistry` per case |
+| `unit/helpers/testConfigOverlay` | `isolatedRegistry` for the one case |
+| `unit/scripts/errorCorpus` | `isolatedRegistry` for the two cases |
+| `legacy unit/helpers/legacyRegistrations` | `isolatedRegistry`: the emptied cache leaves out what `legacySetup` loaded, so "without registrations" holds as under Jest |
+| `legacy unit/tools/legacyHeaderProbe` | `isolatedRegistry` for the 3 cases, for the same reason |
+
+The two legacy files rely on the preload's registrations being absent from the fresh
+registry, and each gets one case that asserts the absence first.
+
+### 6.6 Fake timers
+
+- `mock.timers` through `helpers/fakeTime.ts`, mcp-abap-adt's helper as measured there:
+  `useFakeTimers()` enables `setTimeout`, `setInterval`, `setImmediate` and `Date` (Jest's
+  defaults that node:test can fake); `useRealTimers()` resets.
+  `advanceTimersByTimeAsync(ms)` runs a real macrotask turn (the real `setImmediate`, held
+  before any `enable`), steps fake time to each due timer with a real turn after each step,
+  and runs a final turn, so promise continuations settle as under Jest.
+  `getTimerCount()` counts the timers scheduled through the faked globals and not yet fired or
+  cleared. `nextTick` and `queueMicrotask` stay real (node:test cannot fake them).
+- **Per file.** `AdtClientsWS`: as above, with `useRealTimers` in `finally`, as today.
+  `lockReleased`: `useFakeTimers` in `beforeEach` and `useRealTimers` in `afterEach`. Its
+  claim, that the check waits on no timer, is proven because each case settles with nothing
+  advanced.
+- **A missed timer fails.** A promise that waits on a fake timer is tracked
+  (`track(p)`) and asserted settled after the advance, never awaited bare, so a missed timer
+  fails the assertion instead of hanging the file. The real clock is back after every case.
+
+### 6.7 Snapshots
+
+- **Each of the 15 `toMatchSnapshot()` calls becomes a committed expected value**, written in
+  the test, or, when it is too large to read there, in a committed fixture module beside it
+  (`__expected__/<file>.ts`). The assertion is `assertEqual(received, expected)`.
+- **Nothing updates itself.** No run writes or rewrites an expected value, and no update flag
+  exists. An expected value changes only by an edit in a commit.
+- **The conversion keeps what the snapshot proved.** Jest compared `pretty-format(received)`
+  with the stored text. An expected value is accepted only when, under Jest and before Jest
+  leaves, `pretty-format(expected)` with Jest's snapshot options equals the stored snapshot
+  text byte for byte and `received` passes `toEqual(expected)`. A characterisation test in
+  the commit that adds the value records both checks. The `.snap` files and the
+  `__snapshots__` directories are then deleted.
 
 ## 7. Proving nothing is weakened
 
-- **Inventory parity.** Before the first move, a list of every test file and every test
-  title Jest runs per package is recorded (`--listTests` and a JSON run without SAP). After
-  the move, the same list comes from node:test's reporter, and every file and title is
-  there, or its removal is named in a commit.
-- **Load-bearing checks.** For each mock helper, the fake-time helper, the assertion
-  helpers, the runner's failure cases and the session teardown, the commit that adds it
-  breaks it on purpose once, shows the test going red, and reverts.
-- **A guard against Jest's return** (root `tools/`, run by `check:rules`). It fails when a
-  manifest or the lockfile names `jest`, `ts-jest`, `jest-util`, `@jest/globals`,
-  `@types/jest` or `lint-staged`; when a `jest.config.*` exists; when a `*.ts` / `*.js` file
-  under any `src` calls the Jest object or imports `@jest/globals`; or when a `tsconfig`
-  lists `jest` in `types`. It has its own test with a fixture for each case.
-- **The live runs.** One full live run per system kind (onprem, cloud, legacy) on the moved
-  tree before the PR leaves draft. The owner is notified when the tree is ready for it, and
-  the run waits for the go.
+### 7.1 Order
 
-## 8. Scripts
+The plan puts the steps in this order:
 
-| Package | Script | After the move |
-|---|---|---|
-| root | `test` | unchanged: each package's unit default set |
-| root | `test:check` | unchanged |
-| `adt-clients` | `test` | `test:check:integration`, `check:config`, test build, runner over `src/__tests__` without `e2e/` and `admin/` (today's set) |
-| `adt-clients` | `test:unit` | test build, runner over `src/__tests__/unit` |
-| `adt-clients` | `test:file` | test build, runner over the paths given (new; auth-providers') |
-| `adt-clients` | `shared:setup|teardown|check` | test build, runner over `admin/shared-deps/<name>` |
-| `adt-clients` | `test:detached` | a node script (`scripts/run-detached.mjs`) that starts the runner detached and logs to `test-run.log`, replacing the bash script |
-| `adt-clients` | `test:sequential`, `test:module` | keep their meaning, calling `npm test -- <source path>` with paths instead of Jest patterns |
-| `adt-clients-legacy` | `test` | test build, runner over `src/__tests__` without `integration/` and `admin/` |
-| `adt-clients-legacy` | `test:live` | `check:config`, test build, runner over `integration/legacy` and `admin/legacy-env` (today's set), with setup and teardown |
-| `adt-clients-legacy` | `legacy:setup|status|teardown|uninstall` | test build, runner over `admin/legacy-env/<name>` |
-| `adt-strategies` | `test` | test build, runner over `src` |
+1. the runner, the build and the helpers with their tests;
+2. `adt-strategies`;
+3. the unit suites of `adt-clients` and legacy;
+4. the live harness in one commit (§5);
+5. Jest removed.
 
-`scripts/run-chunked.sh` and `run-with-memory.sh`, which no script names, are deleted, and
-the plan checks that no document points at them. The memory reason behind `test:detached`
-(Jest's one heap) is gone once each file runs in its own process. The script stays because
-agents still need a run that outlives their session (Inference; owner's existing rule).
+Until step 5, `npm test` and every live script run both runners over disjoint file sets, and
+a list in each package says which runner owns which file. A guard test fails when a file is
+on neither runner or on both.
 
-## 9. CI, engines and the audit
+### 7.2 Inventory parity
 
-- **CI runs on Node 22 and 24**: a matrix over `node-version: ['22', '24']` in `ci.yml`, the
-  same steps on both. The branch ruleset's required checks are renamed to the matrix job
-  names, which the owner does on GitHub. The plan names the new names.
-- **The release jobs** stay on Node 24. They run no tests (Code) and gain nothing but the
-  audit change.
-- **engines.** `engines.node` becomes `>=22` in `adt-clients`, `adt-clients-legacy` and the
-  root, and `adt-strategies` gains `"engines": { "node": ">=22" }`. The node:test features
-  the move uses (`mock.module` under the flag, `mock.timers`, `--test-concurrency`) exist on
-  the lowest 22 that CI runs, which CI proves.
+Before step 1, an inventory is recorded per entry point:
+
+- each package's unit default set;
+- `adt-clients`' `test` set;
+- e2e;
+- each `shared:*` file;
+- legacy's `test:live` set;
+- each `legacy:*` file.
+
+Each inventory holds every file and every test title Jest registers (`--listTests`, and a
+`--json` run with no SAP configured, in which the live suites register their titles and
+skip). After each step, the same inventory is taken from node:test's reporter for what has
+moved.
+
+A file or title that is missing, or that appears in another entry point, fails the step. The
+one exception is a test that proved nothing and was fixed. That case is listed in
+`tools/node-test-renames.json` with its old title, its new title and the reason, and the
+list's guard fails on an entry whose new title does not run.
+
+Titles registered only with a system configured are compared in the authorised live runs:
+the last Jest live run and the first node:test live run per system kind (onprem, cloud,
+legacy), with the same title-set rule. The owner is told when the tree is ready for them, and
+the runs wait for the go.
+
+### 7.3 The Jest-return guard
+
+`tools/noJest.js`, run by `check:rules`, with a fixture for each refusal. It fails on:
+
+- a manifest or the lockfile naming `jest`, `ts-jest`, `jest-util`, `@jest/globals`,
+  `@types/jest`, any `@jest/*` or `lint-staged`;
+- any file named `jest.*.config.*` or `jest.config.*`, or a `jest` key in a `package.json`;
+- `.husky/*` naming `lint-staged` or `jest`;
+- a `tsconfig*.json` with `jest` in `types`;
+- in any `.ts`, `.js` or `.mjs` file under a package's `src`, `scripts` or `tools`: a call or
+  member read on the `jest` object, an import of `@jest/globals`, the global `expect`, or a
+  `toMatchSnapshot`;
+- a `.snap` file or a `__snapshots__` directory anywhere in the tree;
+- a call of the global `mock.restoreAll()` or `mock.reset()` (§6.3).
+
+The guard reads files with the TypeScript parser, not with a regex over the text, so comments
+and strings that merely mention Jest do not trip it.
+
+### 7.4 Load-bearing checks
+
+Each of these is broken on purpose once in the commit that adds it, shown red, and reverted:
+every mock helper, `isolatedRegistry`, `fakeTime`, every assertion helper, the runner's
+refusals, the teardown-on-failure path and the guard.
+
+## 8. Entry points
+
+Each row says what runs without a path, which paths are accepted (§3.2: exact source paths),
+and whether global setup and teardown run. A path given replaces the default set; it never
+narrows it. Options and `--env` are forwarded as §3.2 says, and failures propagate to the npm
+exit code.
+
+| Package | Script | Before the runner | Without a path | Paths accepted | Setup/teardown |
+|---|---|---|---|---|---|
+| root | `test` | — | each package's unit default set, in today's order | none: refused | no |
+| `adt-clients` | `test` | `test:check:integration`, `check:config` (today's `pretest`), the test build | `src/__tests__` without `e2e/` and `admin/` | under `src/__tests__`, `e2e/` included (now reachable by name), `admin/` refused | yes (§5 decides the skip) |
+| `adt-clients` | `test:unit` | the test build | `src/__tests__/unit` | under `unit/` only | no |
+| `adt-clients` | `shared:setup` / `teardown` / `check` | the test build | exactly `admin/shared-deps/<name>.test.ts` | none: refused | yes |
+| `adt-clients` | `test:detached` | as `test` | as `test` | as `test` | as `test` |
+| `adt-clients` | `test:sequential` | as `test` | runs `test` once per group directory (`integration/core/<group>`, `integration/shared`, `e2e`), continuing after a failure and exiting non-zero if any group failed | none | per group run, as `test` |
+| `adt-clients` | `test:module <name>` | as `test` | — | a name mapped to `integration/core/<name>` (or `integration/shared`); an unknown name or a missing directory is refused | as `test` |
+| legacy | `test` | the test build | `src/__tests__` without `integration/` and `admin/` | under `src/__tests__` outside `integration/` and `admin/`, which are refused | no |
+| legacy | `test:live` | `check:config`, the test build | `src/__tests__/integration/legacy` | under `integration/legacy` only; `admin/` refused | yes |
+| legacy | `legacy:setup` / `status` / `teardown` / `uninstall` | the test build | exactly `admin/legacy-env/<name>.test.ts` | none: refused | yes |
+| `adt-strategies` | `test` | the test build | `src` | under `src` | no |
+
+- **`test:detached`** becomes `scripts/run-detached.mjs`, a node script that replaces the bash
+  one. It spawns `npm test -- <args>` detached, with its output to `test-run.log` (or
+  `DETACHED_LOG`), prints the PID and returns. When the run ends, the child writes the run's
+  exit code as the last line of the log (`exit: <code>`), and `RUNNING_TESTS.md` tells the
+  reader to look there.
+- **Jest patterns are gone.** `test:sequential`'s list loses `view` (no directory), and the
+  commit says so. Callers in the docs change to exact paths (§10).
+- **`scripts/run-chunked.sh` and `run-with-memory.sh`** are deleted (no script names them),
+  and the plan checks that no document points at them.
+- **No `test:file`.** `npm test -- <path>` and `npm run test:unit -- <path>` already select.
+
+## 9. CI, engines, the audit, dependencies
+
+- **CI on Node 22 and 24.** The job `lint-and-build` in `ci.yml` keeps its id and has no
+  `name:`. It runs a matrix over `node-version: ['22', '24']` with the same steps, so GitHub
+  reports two checks: **`lint-and-build (22)`** and **`lint-and-build (24)`**. Both are
+  required on the default branch, replacing the single `lint-and-build`. The owner sets the
+  ruleset, and the PR description names the two checks.
+- **The release jobs** stay on Node 24. They run no tests, and their only change is the
+  audit.
+- **engines.** `engines.node` is `>=22` in `adt-clients`, `adt-clients-legacy` and the root,
+  and `adt-strategies` gains `"engines": { "node": ">=22" }`. The 22.3.0 floor of the test
+  tooling is the runner's (§3.5), not the published contract.
 - **The audit.** `npm audit --audit-level=moderate`, without `--omit=dev`, in `ci.yml` and in
-  each of the three release jobs. The comment that justified the exception goes. If an
-  advisory turns up that comes from neither Jest nor a fixable dependency, it goes to the
-  owner, never into an exception.
-- **Dependencies.** `jest`, `ts-jest`, `@types/jest` and `jest-util` leave the manifests,
-  and the `jest.config.js` files go. Nothing is added. The lockfile is regenerated by npm,
-  and the only `"link": true` entries are the workspace siblings.
+  each of the three release jobs. The comments that justified the exception are removed. An
+  advisory that cannot be fixed goes to the owner, never into an exception.
+- **Dependencies.** `jest`, `ts-jest`, `@types/jest` and `jest-util` leave the manifests, and
+  the three `jest*.config.js` files go. Nothing is added. The lockfile is regenerated by npm,
+  and its only `"link": true` entries are the workspace siblings.
 
 ## 10. Docs to change
 
-- `packages/adt-clients/docs/development/RUNNING_TESTS.md`, `RFC_TESTING.md`,
-  `TEST_CONFIG_SCHEMA.md`; `docs/architecture/ARCHITECTURE.md` (its "Jest + ts-jest" line)
-  and `DECISIONS.md` §5 (its `forceExit` reasoning, updated in a new paragraph: the decision's
-  history stays); `docs/usage/DEBUG.md`; `src/__tests__/README.md`, `integration/README.md`,
-  `e2e/README.md`; `examples/README.md` and `tools/header-probe/README.md`, where they name a
-  test command; the package README.
+- `packages/adt-clients/docs/development/RUNNING_TESTS.md` (the entry points of §8, the path
+  rule, the Node 22.3.0 floor, the detached log's exit line), `RFC_TESTING.md`,
+  `TEST_CONFIG_SCHEMA.md`, `docs/usage/DEBUG.md`.
+- `docs/architecture/ARCHITECTURE.md`: its "Jest + ts-jest" line.
+- `docs/architecture/DECISIONS.md` §5: a new paragraph saying that `forceExit` is gone, with
+  the decision's history kept.
+- `src/__tests__/README.md`, `integration/README.md`, `e2e/README.md`, `examples/README.md`,
+  `tools/header-probe/README.md`, and the package README, wherever they show a test command.
 - `packages/adt-clients-legacy/README.md`, `docs/LEGACY.md`, `docs/LIVE_TESTING.md`.
 - The root `README.md`.
-- Comments in code and scripts that name Jest (`sharedSession.ts`, `BaseTester.ts`,
-  `test-helper.js`, `legacyTestConfig.ts`, `legacyTestConfig.js`, `.npmignore`).
+- Comments that name Jest in code and scripts (`sharedSession.ts`, `BaseTester.ts`,
+  `test-helper.js`, `legacyTestConfig.ts`, `scripts/legacyTestConfig.js`, `.npmignore`).
 - Each package's `CHANGELOG.md` gets an entry, dated on every edit.
 - `CLAUDE.md`'s build, test and supply-chain text: the new text goes to the owner for
   approval before it is applied.
-- Released migration notes (`MIGRATION-44.md`) and released CHANGELOG entries stay as they
-  are.
+- Released migration notes and released CHANGELOG entries stay as they are.
 
 ## 11. The migration note
 
-- **`packages/adt-clients/docs/usage/MIGRATION-49.md`** gains a section, "Node 22 or later",
-  with these subsections. **What changed**: `engines.node` is `>=22`, and Node 18 and 20 are
-  no longer supported, following SAP BTP Cloud Foundry, which offers Node 22 and 24.
-  **What to do**: run on Node 22 or 24, and if npm enforces engines, upgrade Node before
-  installing 49.0.0. Nothing else in the published API changes with the test move.
+- **`packages/adt-clients/docs/usage/MIGRATION-49.md`** gains a section, "Node 22 or later":
+  - **What changed**: `engines.node` is `>=22`, and Node 18 and 20 are no longer supported,
+    following SAP BTP Cloud Foundry, which offers Node 22 and 24.
+  - **What to do**: run on Node 22 or 24, and if npm enforces engines, upgrade Node before
+    installing 49.0.0.
+
+  Nothing else in the published API changes with the test move.
 - **`adt-clients-legacy` 0.13.0 and `adt-strategies` 0.30.0**, released with it, say the same
   in their CHANGELOG entries, as a breaking change for 0.x.
 
-## 12. Decisions for the owner
+## 12. Done when
 
-1. **Module mocks by `mock.module`.** The coordinator's direction and auth-providers'
-   precedent, against mcp-abap-adt's rule of typed injection points. Since all but one
-   target is a test helper, the injection-point route would touch only test code plus
-   `AdtUtils`. *Recommendation:* `mock.module`, as §6 says. It changes no production code,
-   and the pin tests prove each mock.
-2. **Snapshots** (15 calls, 7 `.snap` files). The options are node:test's `t.assert.snapshot`
-   (on Node 22 behind `--experimental-test-snapshots`; Inference, the plan checks) or
-   expected values committed beside the test and compared with `deepStrictEqual`.
-   *Recommendation:* committed expected values, taken once from today's `.snap` contents and
-   checked equal under Jest before Jest leaves. They are runner-neutral, read in the diff,
-   and need no experimental flag.
-3. **The required checks' names** after the CI matrix (§9) are the owner's to set on GitHub.
-   *Recommendation:* require both Node 22 and Node 24 jobs.
+- `npm run check` passes at the root with every gate it runs today, the Jest-return guard
+  added, in both `lint-and-build (22)` and `lint-and-build (24)`.
+- The inventories of §7.2 match, with only `node-test-renames.json` entries differing, and the
+  live runs of §7.2 are done.
+- `npm audit --audit-level=moderate` over the whole tree passes in CI and in a dry run of
+  each release job.
+- `grep` finds no executable Jest command (`jest `, `npx jest`, `--testPathPattern`) in any
+  current document, and the guard finds nothing.
+- `.husky/pre-commit` names no `lint-staged`.
+- Every dependency range of the three packages resolves on the registry, apart from the
+  workspace siblings, which are published first in `publishOrder`. The lockfile has no
+  `"link": true` other than the siblings, and no third-party entry resolved from anywhere but
+  the registry.
+- After the release is published, a clean install of the three packages from the registry,
+  in an empty directory outside the repository, on Node 22 and on Node 24, installs them and
+  loads each package's entry.
