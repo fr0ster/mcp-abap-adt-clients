@@ -248,6 +248,7 @@
   "src/__tests__/unit/helpers/abapGitUnderTest.test.ts": "jest",
   "src/__tests__/unit/helpers/abapUnitRun.test.ts": "jest",
   "src/__tests__/unit/helpers/adtTargetAuth.test.ts": "jest",
+  "src/__tests__/unit/helpers/assertions.test.ts": "node",
   "src/__tests__/unit/helpers/atcFindings.test.ts": "jest",
   "src/__tests__/unit/helpers/baseTesterSetup.test.ts": "jest",
   "src/__tests__/unit/helpers/baseTesterSteps.test.ts": "jest",
