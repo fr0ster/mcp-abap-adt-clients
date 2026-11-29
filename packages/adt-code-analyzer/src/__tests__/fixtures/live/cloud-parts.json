@@ -1,0 +1,114 @@
+[
+  {
+    "kind": "global class method",
+    "object": "CL_ABAP_TYPEDESCR",
+    "address": {
+      "include": "/sap/bc/adt/oo/classes/cl_abap_typedescr/source/main",
+      "type": "CLAS/OM",
+      "name": "DESCRIBE_BY_DATA",
+      "scope": ["CL_ABAP_TYPEDESCR"],
+      "side": "implementation"
+    },
+    "include": "/sap/bc/adt/oo/classes/cl_abap_typedescr/source/main",
+    "firstLine": 304,
+    "lastLine": 318,
+    "first": "method DESCRIBE_BY_DATA .",
+    "last": "endmethod."
+  },
+  {
+    "kind": "global class method",
+    "object": "ZAC_SHR_RUN01",
+    "address": {
+      "include": "/sap/bc/adt/oo/classes/zac_shr_run01/source/main",
+      "type": "CLAS/OM",
+      "name": "RUN_PROBE",
+      "scope": ["ZAC_SHR_RUN01"],
+      "side": "implementation"
+    },
+    "include": "/sap/bc/adt/oo/classes/zac_shr_run01/source/main",
+    "firstLine": 12,
+    "lastLine": 14,
+    "first": "METHOD run_probe.",
+    "last": "ENDMETHOD."
+  },
+  {
+    "kind": "local class definition",
+    "object": "SEWORKINGAREA",
+    "address": {
+      "include": "/sap/bc/adt/functions/groups/seworkingarea/includes/lseworkingareafcl/source/main",
+      "type": "FUGR/PL",
+      "name": "LCL_ADT_BADI_REGISTRY",
+      "scope": [],
+      "side": "definition"
+    },
+    "include": "/sap/bc/adt/functions/groups/seworkingarea/includes/lseworkingareafcl/source/main",
+    "firstLine": 447,
+    "lastLine": 457,
+    "first": "CLASS lcl_adt_badi_registry DEFINITION FINAL.",
+    "last": "ENDCLASS."
+  },
+  {
+    "kind": "local class implementation",
+    "object": "SEWORKINGAREA",
+    "address": {
+      "include": "/sap/bc/adt/functions/groups/seworkingarea/includes/lseworkingareafc1/source/main",
+      "type": "FUGR/PL",
+      "name": "LCL_ADT_BADI_REGISTRY",
+      "scope": [],
+      "side": "implementation"
+    },
+    "include": "/sap/bc/adt/functions/groups/seworkingarea/includes/lseworkingareafc1/source/main",
+    "firstLine": 1991,
+    "lastLine": 2036,
+    "first": "CLASS lcl_adt_badi_registry IMPLEMENTATION.",
+    "last": "ENDCLASS."
+  },
+  {
+    "kind": "local method",
+    "object": "SEWORKINGAREA",
+    "address": {
+      "include": "/sap/bc/adt/functions/groups/seworkingarea/includes/lseworkingareafc1/source/main",
+      "type": "FUGR/PLM",
+      "name": "INVALIDATE",
+      "scope": ["LCL_ADT_BADI_REGISTRY"],
+      "side": "implementation"
+    },
+    "include": "/sap/bc/adt/functions/groups/seworkingarea/includes/lseworkingareafc1/source/main",
+    "firstLine": 1993,
+    "lastLine": 2034,
+    "first": "METHOD invalidate.",
+    "last": "ENDMETHOD."
+  },
+  {
+    "kind": "form",
+    "object": "SEWORKINGAREA",
+    "address": {
+      "include": "/sap/bc/adt/functions/groups/seworkingarea/includes/lseworkingareaf02/source/main",
+      "type": "FUGR/PU",
+      "name": "ACCESS_PERMISSION",
+      "scope": [],
+      "side": "implementation"
+    },
+    "include": "/sap/bc/adt/functions/groups/seworkingarea/includes/lseworkingareaf02/source/main",
+    "firstLine": 128,
+    "lastLine": 240,
+    "first": "FORM access_permission CHANGING p_subrc TYPE sysubrc.",
+    "last": "ENDFORM."
+  },
+  {
+    "kind": "module",
+    "object": "SEWORKINGAREA",
+    "address": {
+      "include": "/sap/bc/adt/functions/groups/seworkingarea/includes/lseworkingareai01/source/main",
+      "type": "FUGR/PM",
+      "name": "EXIT",
+      "scope": [],
+      "side": "implementation"
+    },
+    "include": "/sap/bc/adt/functions/groups/seworkingarea/includes/lseworkingareai01/source/main",
+    "firstLine": 6,
+    "lastLine": 17,
+    "first": "MODULE exit INPUT.",
+    "last": "ENDMODULE."
+  }
+]
