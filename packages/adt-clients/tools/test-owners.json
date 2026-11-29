@@ -248,6 +248,7 @@
   "src/__tests__/unit/helpers/abapGitUnderTest.test.ts": "node",
   "src/__tests__/unit/helpers/abapUnitRun.test.ts": "node",
   "src/__tests__/unit/helpers/adtTargetAuth.test.ts": "node",
+  "src/__tests__/unit/helpers/appServerRouting.test.ts": "node",
   "src/__tests__/unit/helpers/assertions.test.ts": "node",
   "src/__tests__/unit/helpers/atcFindings.test.ts": "node",
   "src/__tests__/unit/helpers/baseTesterSetup.test.ts": "node",
