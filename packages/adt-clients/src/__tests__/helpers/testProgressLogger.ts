@@ -115,19 +115,20 @@ let sink: ProgressSink = toStdout;
 
 /**
  * Runs `fn` with the progress lines going to `to` instead of stdout, and puts
- * stdout back afterwards, also when `fn` throws or rejects (spec §6.3): a test
- * reads what was logged without replacing the process's stdout, which carries
- * the runner's report.
+ * the sink before it back afterwards (stdout, unless sinks nest), also when
+ * `fn` throws or rejects (spec §6.3): a test reads what was logged without
+ * replacing the process's stdout, which carries the runner's report.
  */
 export async function withProgressSink<T>(
   to: ProgressSink,
   fn: () => T | Promise<T>,
 ): Promise<T> {
+  const before = sink;
   sink = to;
   try {
     return await fn();
   } finally {
-    sink = toStdout;
+    sink = before;
   }
 }
 

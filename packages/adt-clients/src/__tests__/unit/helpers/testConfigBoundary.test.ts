@@ -4,14 +4,27 @@
  * takes no URL and states one complete address, its client and its logon
  * language. Every refusal names keys, never a value.
  */
+
+import assert from 'node:assert/strict';
+import { after, afterEach, beforeEach, describe, it } from 'node:test';
+import {
+  assertContains,
+  assertMatchObject,
+  assertNotContains,
+} from '../../helpers/assertions';
+import { each } from '../../helpers/eachTitle';
+import { mockTestHelper } from '../../helpers/moduleMocks/testHelper';
+
+// The modules the code under test must see replaced, before it loads.
+mockTestHelper({
+  getEnvironmentConfig: () => mockEnvironment(),
+});
+
 let mockEnvironment: () => unknown;
 
 // Only the configuration is replaced, and the real helper is never loaded:
 // loading it reads the session file `MCP_ENV_PATH` names into process.env
 // (`loadTestEnv` at import), after `beforeEach` cleared the keys.
-jest.mock('../../helpers/test-helper', () => ({
-  getEnvironmentConfig: () => mockEnvironment(),
-}));
 
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -29,7 +42,7 @@ const sessionDirectory = mkdtempSync(join(tmpdir(), 'config-boundary-'));
 const sessionFile = join(sessionDirectory, 'session.env');
 writeFileSync(sessionFile, 'SAP_URL=https://session-file.example\n');
 process.env.MCP_ENV_PATH = sessionFile;
-afterAll(() => rmSync(sessionDirectory, { recursive: true, force: true }));
+after(() => rmSync(sessionDirectory, { recursive: true, force: true }));
 
 const KEYS = [
   'SAP_URL',
@@ -78,13 +91,13 @@ function refusal(): string {
     message = error instanceof Error ? error.message : String(error);
   }
   if (message === undefined) throw new Error('getConfig did not refuse');
-  expect(message).not.toContain(SENTINEL);
+  assertNotContains(message, SENTINEL);
   return message;
 }
 
 /** The refusal's words end with `suffix`: the keys it names, and no more. */
 function expectEnds(message: string, suffix: string): void {
-  expect(message.slice(-suffix.length)).toBe(suffix);
+  assert.equal(message.slice(-suffix.length), suffix);
 }
 
 describe('getConfig over RFC', () => {
@@ -101,7 +114,7 @@ describe('getConfig over RFC', () => {
 
   it('reads the wire first: an application server without SAP_URL is an RFC config', () => {
     state({ ...logon, SAP_ASHOST: 'host', SAP_SYSNR: '00' });
-    expect(getConfig()).toStrictEqual({
+    assert.deepStrictEqual(getConfig(), {
       connectionType: 'rfc',
       authType: 'basic',
       client: '100',
@@ -125,12 +138,12 @@ describe('getConfig over RFC', () => {
       group: 'G',
     };
     state({ ...logon, SAP_MSHOST: 'ms', SAP_GROUP: 'G', SAP_MSSERV: '3600' });
-    expect(getConfig()).toStrictEqual({ ...common, msserv: '3600' });
+    assert.deepStrictEqual(getConfig(), { ...common, msserv: '3600' });
     delete process.env.SAP_MSSERV;
     state({ SAP_SYSID: 'SID' });
-    expect(getConfig()).toStrictEqual({ ...common, sysid: 'SID' });
+    assert.deepStrictEqual(getConfig(), { ...common, sysid: 'SID' });
     state({ SAP_MSSERV: '3600' });
-    expect(getConfig()).toStrictEqual({
+    assert.deepStrictEqual(getConfig(), {
       ...common,
       msserv: '3600',
       sysid: 'SID',
@@ -144,7 +157,7 @@ describe('getConfig over RFC', () => {
       SAP_SYSNR: '00',
       SAP_SAPROUTER: '/H/router/S/3299',
     });
-    expect(getConfig()).toMatchObject({ saprouter: '/H/router/S/3299' });
+    assertMatchObject(getConfig(), { saprouter: '/H/router/S/3299' });
   });
 
   it('refuses SAP_URL, naming it', () => {
@@ -154,16 +167,18 @@ describe('getConfig over RFC', () => {
       SAP_SYSNR: '00',
       SAP_URL: `https://${SENTINEL}`,
     });
-    expect(refusal()).toContain(
+    assertContains(
+      refusal(),
       'is RFC (environment.connection_type "rfc") and states SAP_URL, which an RFC destination does not take',
     );
   });
 
-  it.each([['SAP_MSHOST'], ['SAP_MSSERV'], ['SAP_SYSID'], ['SAP_GROUP']])(
+  each(it, [['SAP_MSHOST'], ['SAP_MSSERV'], ['SAP_SYSID'], ['SAP_GROUP']])(
     'refuses two addresses: SAP_ASHOST beside %s, naming both',
     (key) => {
       state({ ...logon, SAP_ASHOST: SENTINEL, [key]: SENTINEL });
-      expect(refusal()).toContain(
+      assertContains(
+        refusal(),
         `states two addresses — an application server and a message server: SAP_ASHOST, ${key}`,
       );
     },
@@ -171,19 +186,21 @@ describe('getConfig over RFC', () => {
 
   it('refuses two addresses: SAP_SYSNR beside SAP_MSHOST', () => {
     state({ ...logon, SAP_SYSNR: SENTINEL, SAP_MSHOST: SENTINEL });
-    expect(refusal()).toContain(
+    assertContains(
+      refusal(),
       'states two addresses — an application server and a message server: SAP_SYSNR, SAP_MSHOST',
     );
   });
 
   it('refuses no address, naming both alternatives', () => {
     state(logon);
-    expect(refusal()).toContain(
+    assertContains(
+      refusal(),
       'states no address: set SAP_ASHOST and SAP_SYSNR, or SAP_MSHOST with SAP_MSSERV or SAP_SYSID and SAP_GROUP',
     );
   });
 
-  it.each([
+  each(it, [
     [{ SAP_ASHOST: SENTINEL }, 'SAP_SYSNR'],
     [{ SAP_SYSNR: SENTINEL }, 'SAP_ASHOST'],
     [{ SAP_MSHOST: SENTINEL, SAP_MSSERV: SENTINEL }, 'SAP_GROUP'],
@@ -195,7 +212,7 @@ describe('getConfig over RFC', () => {
     expectEnds(refusal(), `and its address lacks: ${missing}`);
   });
 
-  it.each([
+  each(it, [
     ['SAP_CLIENT', 'SAP_CLIENT'],
     ['SAP_LANGUAGE', 'SAP_LANGUAGE'],
   ])('refuses an RFC config without %s', (left, missing) => {
@@ -212,26 +229,28 @@ describe('getConfig over HTTP', () => {
   });
 
   it('requires SAP_URL', () => {
-    expect(refusal()).toContain('Missing or invalid SAP_URL');
+    assertContains(refusal(), 'Missing or invalid SAP_URL');
   });
 
   it('refuses a SAP_URL that is not http(s), naming the key and never the value', () => {
     state({ SAP_URL: `ftp://${SENTINEL}` });
-    expect(refusal()).toBe(
+    assert.equal(
+      refusal(),
       'Missing or invalid SAP_URL: state the http(s) URL of the system in .env',
     );
   });
 
   it('refuses an unknown SAP_AUTH_TYPE, naming the key and never the value', () => {
     state({ SAP_URL: 'https://system.example', SAP_AUTH_TYPE: SENTINEL });
-    expect(refusal()).toBe(
+    assert.equal(
+      refusal(),
       'SAP_AUTH_TYPE is not one of basic, jwt, xsuaa — fix it in .env',
     );
   });
 
   it('builds the HTTP config from SAP_URL, with no RFC key', () => {
     state({ SAP_URL: 'https://system.example', SAP_CLIENT: '100' });
-    expect(getConfig()).toStrictEqual({
+    assert.deepStrictEqual(getConfig(), {
       url: 'https://system.example',
       authType: 'basic',
       client: '100',
@@ -240,7 +259,7 @@ describe('getConfig over HTTP', () => {
     });
   });
 
-  it.each([
+  each(it, [
     'SAP_ASHOST',
     'SAP_SYSNR',
     'SAP_MSHOST',
@@ -259,17 +278,17 @@ describe('getConfig over HTTP', () => {
 
 describe('whether a system is configured, and which', () => {
   it('nothing stated is no system', () => {
-    expect(sapIsConfigured()).toBe(false);
-    expect(statedTarget()).toBe('no system');
+    assert.equal(sapIsConfigured(), false);
+    assert.equal(statedTarget(), 'no system');
   });
 
   it('an http(s) SAP_URL is a system', () => {
     state({ SAP_URL: 'https://system.example # comment' });
-    expect(sapIsConfigured()).toBe(true);
-    expect(statedTarget()).toBe('https://system.example');
+    assert.equal(sapIsConfigured(), true);
+    assert.equal(statedTarget(), 'https://system.example');
   });
 
-  it.each([
+  each(it, [
     'SAP_ASHOST',
     'SAP_SYSNR',
     'SAP_MSHOST',
@@ -278,19 +297,20 @@ describe('whether a system is configured, and which', () => {
     'SAP_GROUP',
   ])('an RFC address key (%s) without a URL is a system', (key) => {
     state({ [key]: 'value' });
-    expect(sapIsConfigured()).toBe(true);
-    expect(statedTarget()).toBe(`RFC ${key}=value`);
+    assert.equal(sapIsConfigured(), true);
+    assert.equal(statedTarget(), `RFC ${key}=value`);
   });
 
   it('names the target of a typed config: the URL over HTTP, the address over RFC, never a credential', () => {
-    expect(
+    assert.equal(
       targetOf({
         url: 'https://system.example',
         authType: 'basic',
         password: SENTINEL,
       }),
-    ).toBe('https://system.example');
-    expect(
+      'https://system.example',
+    );
+    assert.equal(
       targetOf({
         connectionType: 'rfc',
         authType: 'basic',
@@ -300,8 +320,9 @@ describe('whether a system is configured, and which', () => {
         sysnr: '00',
         password: SENTINEL,
       }),
-    ).toBe('rfc ashost=host sysnr=00');
-    expect(
+      'rfc ashost=host sysnr=00',
+    );
+    assert.equal(
       targetOf({
         connectionType: 'rfc',
         authType: 'basic',
@@ -312,6 +333,7 @@ describe('whether a system is configured, and which', () => {
         group: 'G',
         saprouter: '/H/r',
       }),
-    ).toBe('rfc mshost=ms sysid=SID group=G saprouter=/H/r');
+      'rfc mshost=ms sysid=SID group=G saprouter=/H/r',
+    );
   });
 });

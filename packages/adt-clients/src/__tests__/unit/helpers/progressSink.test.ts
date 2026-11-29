@@ -40,4 +40,22 @@ describe('withProgressSink', () => {
     assert.equal(lines.join('').includes('second'), false);
     assert.equal(after.join('').includes('second'), true);
   });
+
+  it('puts the outer sink back when a nested one ends', async () => {
+    const outer: string[] = [];
+    const inner: string[] = [];
+    await withProgressSink(
+      (line) => outer.push(line),
+      async () => {
+        await withProgressSink(
+          (line) => inner.push(line),
+          () => logTestSkip(undefined, 'inside', 'r'),
+        );
+        logTestSkip(undefined, 'after', 'r');
+      },
+    );
+    assert.equal(inner.join('').includes('inside'), true);
+    assert.equal(outer.join('').includes('after'), true);
+    assert.equal(inner.join('').includes('after'), false);
+  });
 });

@@ -10,6 +10,21 @@
  * and Axios's own response transforms then run as on a socket.
  */
 
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import { each } from '../../../helpers/eachTitle';
+import { mockFn } from '../../../helpers/mockFn';
+import { mockSharedSession } from '../../../helpers/moduleMocks/sharedSession';
+
+// The modules the code under test must see replaced, before it loads.
+mockSharedSession(
+  {
+    readSessionMaterial: () => null,
+    publishSessionMaterial: mockFn(),
+  },
+  { keepReal: true },
+);
+
 import { Readable } from 'node:stream';
 import { BasicAuthProvider } from '@mcp-abap-adt/auth-providers';
 import {
@@ -24,12 +39,6 @@ import axios, {
   type InternalAxiosRequestConfig,
 } from 'axios';
 import { gitClient } from './abapGitHelpers';
-
-jest.mock('../../../helpers/sharedSession', () => ({
-  ...jest.requireActual('../../../helpers/sharedSession'),
-  readSessionMaterial: () => null,
-  publishSessionMaterial: jest.fn(),
-}));
 
 const BASE = 'https://sap.example.invalid';
 
@@ -93,12 +102,12 @@ async function fileThroughTheWire(file: Buffer): Promise<unknown> {
 }
 
 describe('getFile over the real HTTP wire', () => {
-  it.each([
+  each(it, [
     ['a JSON object', '{"key": "value", "n": 1}'],
     ['a JSON string with quotes', '"a quoted \\"string\\""'],
     ['a trailing newline', 'CLASS zcl_demo DEFINITION.\nENDCLASS.\n'],
     ['a BOM', '﻿CLASS zcl_bom.\n'],
   ])('keeps %s byte-exact', async (_name, text) => {
-    expect(await fileThroughTheWire(Buffer.from(text, 'utf8'))).toBe(text);
+    assert.equal(await fileThroughTheWire(Buffer.from(text, 'utf8')), text);
   });
 });

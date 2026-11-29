@@ -10,6 +10,21 @@
  * Local HTTP stub — no SAP, no credentials.
  */
 
+import assert from 'node:assert/strict';
+import { afterEach, beforeEach, describe, it } from 'node:test';
+import { assertCalledTimes, assertNotCalled } from '../../helpers/assertions';
+import { mockFn } from '../../helpers/mockFn';
+import { mockSharedSession } from '../../helpers/moduleMocks/sharedSession';
+
+// The modules the code under test must see replaced, before it loads.
+mockSharedSession(
+  {
+    readSessionMaterial: () => null,
+    publishSessionMaterial: mockFn(),
+  },
+  { keepReal: true },
+);
+
 import { BasicAuthProvider } from '@mcp-abap-adt/auth-providers';
 import {
   AdtOnPremConnector,
@@ -26,13 +41,6 @@ import { type AdtStub, startAdtStub } from './adtStubServer';
 // A live run's globalSetup publishes its session to the shared file. Read
 // through, this stub run would take that file for its own and publish the
 // stub's session over the live run's; it is cut off from the file instead.
-jest.mock('../../helpers/sharedSession', () => ({
-  ...jest.requireActual('../../helpers/sharedSession'),
-  readSessionMaterial: () => null,
-  publishSessionMaterial: jest.fn(),
-}));
-
-jest.setTimeout(20_000);
 
 const LOGOFF = '/sap/public/bc/icf/logoff';
 
@@ -65,7 +73,7 @@ describe('recycleTestSession waits for the logoff to be answered', () => {
       ISessionLifecycleAware &
       ISessionSharing;
     let builtWhileUnanswered: boolean | undefined;
-    const open = jest.fn(async () => {
+    const open = mockFn(async () => {
       builtWhileUnanswered = !answered;
       return replacement;
     });
@@ -80,12 +88,12 @@ describe('recycleTestSession waits for the logoff to be answered', () => {
     for (let i = 0; i < 50; i++) {
       await new Promise((resolve) => setImmediate(resolve));
     }
-    expect(open).not.toHaveBeenCalled();
+    assertNotCalled(open);
 
     answered = true;
     releaseLogoff();
-    await expect(recycled).resolves.toBe(replacement);
-    expect(open).toHaveBeenCalledTimes(1);
-    expect(builtWhileUnanswered).toBe(false);
+    assert.equal(await recycled, replacement);
+    assertCalledTimes(open, 1);
+    assert.equal(builtWhileUnanswered, false);
   });
 });
