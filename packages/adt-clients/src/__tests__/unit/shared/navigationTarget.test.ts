@@ -120,11 +120,11 @@ describe('getNavigationTarget with the source as its body', () => {
     const connection = new SwitchRecorder();
     await utils(connection).getNavigationTarget(FRAGMENT, { filter: 'f' });
     const [request] = connection.sent;
-    expect(request?.data).toBeUndefined();
-    expect(Object.keys(request?.headers ?? {})).toEqual(['Accept']);
+    assert.equal(request?.data, undefined);
+    assertEqual(Object.keys(request?.headers ?? {}), ['Accept']);
   });
 
-  it.each([
+  each(it, [
     ['an empty text', ''],
     ['CRLF lines', 'REPORT z.\r\nWRITE 1.\r\n'],
     ['non-ASCII text', "WRITE 'Größe – ÄÖÜ'.\n"],
@@ -133,17 +133,17 @@ describe('getNavigationTarget with the source as its body', () => {
     async (_name, source) => {
       const connection = new SwitchRecorder();
       await utils(connection).getNavigationTarget(FRAGMENT, { source });
-      expect(connection.sent).toHaveLength(1);
+      assertLength(connection.sent, 1);
       const [request] = connection.sent;
-      expect(request?.method).toBe('POST');
-      expect(request?.data).toBe(source);
-      expect(request?.headers).toEqual({
+      assert.equal(request?.method, 'POST');
+      assert.equal(request?.data, source);
+      assertEqual(request?.headers, {
         Accept: 'application/xml',
         'Content-Type': 'text/plain; charset=utf-8',
       });
       const url = new URL(request?.url ?? '', 'http://adt.invalid');
-      expect([...url.searchParams.entries()]).toEqual([['uri', FRAGMENT]]);
-      expect(connection.switches).toEqual([]);
+      assertEqual([...url.searchParams.entries()], [['uri', FRAGMENT]]);
+      assertEqual(connection.switches, []);
     },
   );
 });
