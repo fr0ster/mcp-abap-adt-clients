@@ -22,6 +22,15 @@ export type Marker =
   | { kind: 'begin'; name: string }
   | { kind: 'end'; name: string; line: number };
 
+/** The declarations whose statements may open and close a block (`BEGIN OF` … `END OF`). */
+const BLOCK_KEYWORDS: ReadonlySet<string> = new Set([
+  'TYPES',
+  'DATA',
+  'CONSTANTS',
+  'STATICS',
+  'CLASS-DATA',
+]);
+
 /** The words that qualify a block of `TYPES` (`ENUM`, `MESH`) before its name. */
 const QUALIFIERS: ReadonlySet<string> = new Set(['ENUM', 'MESH']);
 
@@ -37,14 +46,16 @@ export function keywordOf(statement: Statement): string {
 }
 
 /**
- * The marker a part opens with, read under the statement's keyword: the
- * `ENUM` and `MESH` qualifiers only for `TYPES` and only when a name
- * follows them (`TYPES BEGIN OF enum.` is a structure named `ENUM`).
+ * The marker a part opens with, read under the statement's keyword: only
+ * under the five block keywords ({@link BLOCK_KEYWORDS}); the `ENUM` and
+ * `MESH` qualifiers only for `TYPES` and only when a name follows them
+ * (`TYPES BEGIN OF enum.` is a structure named `ENUM`).
  */
 export function markerOf(
   keyword: string,
   part: readonly Token[],
 ): Marker | undefined {
+  if (!BLOCK_KEYWORDS.has(keyword)) return undefined;
   const first = wordAt(part, 0);
   const third = wordAt(part, 2);
   if (wordAt(part, 1) !== 'OF' || third === undefined) return undefined;
@@ -113,8 +124,51 @@ export function blockEnd(
       if (open[open.length - 1] !== marker.name)
         return { kind: 'unbalanced', line: marker.line };
       open.pop();
-      if (open.length === 0) return { kind: 'end', statement: at, part: each };
+      if (open.length > 0) continue;
+      const stray = strayAfter(
+        keyword,
+        statement.parts.slice(each + 1),
+        enclosing(keyword, opening.parts.slice(0, part)),
+      );
+      if (stray !== undefined) return { kind: 'unbalanced', line: stray };
+      return { kind: 'end', statement: at, part: each };
     }
   }
   return { kind: 'no_end' };
+}
+
+/** How many blocks the parts open and leave open: those enclosing the next part. */
+function enclosing(keyword: string, parts: readonly Token[][]): number {
+  let open = 0;
+  for (const part of parts) {
+    const marker = markerOf(keyword, part);
+    if (marker?.kind === 'begin') open += 1;
+    else if (marker?.kind === 'end' && open > 0) open -= 1;
+  }
+  return open;
+}
+
+/**
+ * The line of the first `END OF` among the parts after a block's end that
+ * closes nothing: neither a block opened among them nor one of the
+ * `outer` blocks opened before the block in its opening statement.
+ */
+function strayAfter(
+  keyword: string,
+  parts: readonly Token[][],
+  outer: number,
+): number | undefined {
+  const open: string[] = [];
+  let enclosingLeft = outer;
+  for (const part of parts) {
+    const marker = markerOf(keyword, part);
+    if (marker === undefined) continue;
+    if (marker.kind === 'begin') open.push(marker.name);
+    else if (open.length > 0) {
+      if (open[open.length - 1] !== marker.name) return marker.line;
+      open.pop();
+    } else if (enclosingLeft > 0) enclosingLeft -= 1;
+    else return marker.line;
+  }
+  return undefined;
 }
