@@ -58,11 +58,10 @@ function sharesLastLine(
   const after = statements[index + 1];
   const before = statements[index - 1];
   return (
-    (after !== undefined &&
-      after.tokens.some(
-        (token) =>
-          token.kind !== 'pragma' && token.line === statement.period.line,
-      )) ||
+    after?.tokens.some(
+      (token) =>
+        token.kind !== 'pragma' && token.line === statement.period.line,
+    ) === true ||
     (before !== undefined && before.period.line === statement.first.line)
   );
 }
