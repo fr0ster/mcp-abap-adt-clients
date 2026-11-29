@@ -46,12 +46,13 @@ export function isGetHandlerName(name: string): boolean {
  * for a statement of another shape.
  */
 export function getHandlerName(statement: Statement): string | undefined {
-  if (statement.chained) return undefined;
+  // Words only: no literal, template, pragma, comma or colon.
+  if (statement.tokens.some((token) => token.kind !== 'word')) return undefined;
   const { words } = statement;
   if (words[0]?.upper !== 'GET') return undefined;
-  if (words.some((word) => word.kind !== 'word')) return undefined;
   const node = words[1];
-  if (node === undefined) return undefined;
+  if (node === undefined || !isName(node.text)) return undefined;
+  if (words.slice(2).some((word) => !isName(word.text))) return undefined;
   let index = 2;
   const late = words[index]?.upper === 'LATE';
   if (late) index += 1;
@@ -59,6 +60,25 @@ export function getHandlerName(statement: Statement): string | undefined {
     if (index + 1 >= words.length) return undefined;
   } else if (index !== words.length) return undefined;
   return late ? `GET ${node.upper} LATE` : `GET ${node.upper}`;
+}
+
+/**
+ * A node or a field name: letters, digits, `_` and the `/` of a namespace,
+ * not starting with a digit.
+ */
+function isName(text: string): boolean {
+  if (text === '') return false;
+  const first = text.charAt(0);
+  if (first >= '0' && first <= '9') return false;
+  for (const character of text) {
+    const letter =
+      (character >= 'A' && character <= 'Z') ||
+      (character >= 'a' && character <= 'z');
+    const digit = character >= '0' && character <= '9';
+    if (!letter && !digit && character !== '_' && character !== '/')
+      return false;
+  }
+  return true;
 }
 
 /** Whether a `GET` statement opens a handler the outline names. */

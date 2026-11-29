@@ -61,6 +61,15 @@ describe('opensGetHandler', () => {
     assert.equal(opens('GET RUN TIME FIELD r.', ['GET RUN']), false);
     assert.equal(opens('GET REFERENCE OF x INTO r.', ['GET REFERENCE']), false);
   });
+  it('a node or a field that is no name fails the shape', () => {
+    assert.equal(opens('GET pernr-x.', ['GET PERNR-X']), false);
+    assert.equal(opens('GET (pernr).', ['GET (PERNR)']), false);
+    assert.equal(opens('GET pernr FIELDS a-b.', ['GET PERNR']), false);
+    assert.equal(opens('GET pernr FIELDS a, b.', ['GET PERNR']), false);
+    assert.equal(opens('GET pernr ##NEEDED.', ['GET PERNR']), false);
+    assert.equal(opens('GET pernr FIELDS =.', ['GET PERNR']), false);
+    assert.equal(opens('GET /ns/node.', ['GET /NS/NODE']), true);
+  });
   it('another shape fails: no node, a list without names, a literal, a chain', () => {
     assert.equal(opens('GET.', ['GET']), false);
     assert.equal(opens('GET lfa1 FIELDS.', ['GET LFA1']), false);
