@@ -1,6 +1,6 @@
 # mcp-abap-adt-clients
 
-The repository of three packages, each with its README and CHANGELOG in its directory:
+The repository of four packages, each with its README and CHANGELOG in its directory:
 
 - [`packages/adt-clients`](packages/adt-clients/README.md) — `@mcp-abap-adt/adt-clients`, the ADT
   clients for SAP ABAP systems;
@@ -10,9 +10,13 @@ The repository of three packages, each with its README and CHANGELOG in its dire
   `@mcp-abap-adt/adt-clients-legacy`, the clients for legacy systems (SAP_BASIS 7.40,
   measured on 7.40 SP04, over RFC only). It takes `@mcp-abap-adt/adt-clients`
   as a peer, `^48.0.0`; `adt-clients` holds no legacy code, and the consumer declares the system type by
-  constructing `AdtClientLegacy` from it.
+  constructing `AdtClientLegacy` from it;
+- [`packages/adt-code-analyzer`](packages/adt-code-analyzer/README.md) —
+  `@mcp-abap-adt/adt-code-analyzer`, an ABAP object's source read in parts: its outline, each
+  element located in its one include, each piece's interface, over adt-clients' members (read
+  only; it depends on adt-clients and adt-strategies and is published after them).
 
-All three are typed by the ADT type tables of `@mcp-abap-adt/interfaces-adt` (`^33.0.0`), one per
+The first three are typed by the ADT type tables of `@mcp-abap-adt/interfaces-adt` (`^33.0.0`), one per
 release variant: on premise, ABAP cloud and SAP_BASIS 7.40.
 
 This root is private and holds only the tools that build, check and publish the packages.
@@ -35,7 +39,7 @@ integration suites run in `packages/adt-clients` against a real system:
 [RUNNING_TESTS.md](packages/adt-clients/docs/development/RUNNING_TESTS.md).
 
 Releases are tagged `<package directory>-v<version>` (`adt-clients-v<version>`,
-`adt-strategies-v<version>`, `adt-clients-legacy-v<version>`). `release:publish` publishes in `publishOrder` (the root
+`adt-strategies-v<version>`, `adt-clients-legacy-v<version>`, `adt-code-analyzer-v<version>`). `release:publish` publishes in `publishOrder` (the root
 `package.json`), only from a clean tree whose tags name `HEAD`, and only after `npm run check`
 passed.
 
