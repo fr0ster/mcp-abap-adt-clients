@@ -7,8 +7,10 @@
  * local class of its local includes (`CLAS/OC`, `CLAS/OCL`) are `CLASS`
  * blocks, the interface (`INTF/OI`) an `INTERFACE` block, a method
  * (`CLAS/OM`, a local class's `CLAS/OLD`, an interface's `INTF/IO`) a
- * `METHOD` block and a `METHODS` / `CLASS-METHODS` declaration; any other
- * positioned element is a declaration statement.
+ * `METHOD` block and a `METHODS` / `CLASS-METHODS` declaration; an
+ * attribute, a type, an event and an implemented interface their own
+ * declarations ({@link DECLARATIONS_OF}); any other positioned element is a
+ * declaration statement.
  */
 
 import type { FullAddress } from '../types';
@@ -40,6 +42,22 @@ const METHOD_DECLARATIONS: ReadonlySet<string> = new Set([
   'METHODS',
   'CLASS-METHODS',
 ]);
+
+/**
+ * The declarations of each known element code: an attribute or constant, a
+ * type, an event, an implemented interface. A positioned code outside this
+ * table is any declaration.
+ */
+const DECLARATIONS_OF: Readonly<Record<string, ReadonlySet<string>>> = {
+  'CLAS/OA': new Set(['DATA', 'CLASS-DATA', 'CONSTANTS']),
+  'INTF/IA': new Set(['DATA', 'CLASS-DATA', 'CONSTANTS']),
+  'CLAS/OT': new Set(['TYPES']),
+  'CLAS/OLT': new Set(['TYPES']),
+  'INTF/IT': new Set(['TYPES']),
+  'CLAS/OE': new Set(['EVENTS', 'CLASS-EVENTS']),
+  'INTF/IE': new Set(['EVENTS', 'CLASS-EVENTS']),
+  'CLAS/OR': new Set(['INTERFACES']),
+};
 
 const CLASS_BLOCKS = new Set(['CLAS/OC', 'CLAS/OCL']);
 const INTERFACE_BLOCKS = new Set(['INTF/OI']);
@@ -104,7 +122,7 @@ export function expectationOf(address: FullAddress): Expectation | undefined {
   if (side === 'implementation') return { kind: 'block', block: 'METHOD' };
   return METHODS.has(type)
     ? { kind: 'declaration', keywords: METHOD_DECLARATIONS, other: 'METHOD' }
-    : { kind: 'declaration', keywords: DECLARATIONS };
+    : { kind: 'declaration', keywords: DECLARATIONS_OF[type] ?? DECLARATIONS };
 }
 
 /** Whether a statement's first word is a method declaration (`METHODS`, `CLASS-METHODS`). */

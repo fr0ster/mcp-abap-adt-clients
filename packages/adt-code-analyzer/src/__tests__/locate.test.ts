@@ -222,6 +222,61 @@ describe('identity: each field changed alone is start_mismatch with that field',
   });
 });
 
+describe('identity tells declaration kinds apart', () => {
+  it('an attribute’s address on a TYPES statement, a type’s on DATA, an event’s on METHODS: start_mismatch type', () => {
+    const text = lines(
+      'CLASS zcl_a DEFINITION PUBLIC.',
+      '  PUBLIC SECTION.',
+      '    TYPES x TYPE i.',
+      '    DATA y TYPE i.',
+      '    METHODS z.',
+      'ENDCLASS.',
+    );
+    const of = (type: string, name: string): FullAddress => ({
+      include: MAIN,
+      type,
+      name,
+      scope: ['ZCL_A'],
+      side: 'definition',
+    });
+    assert.deepEqual(
+      located(locate(text, { line: 3, column: 4 }, of('CLAS/OA', 'X'))),
+      {
+        code: 'start_mismatch',
+        address: of('CLAS/OA', 'X'),
+        field: 'type',
+        line: 3,
+      },
+    );
+    assert.deepEqual(
+      located(locate(text, { line: 4, column: 4 }, of('CLAS/OT', 'Y'))),
+      {
+        code: 'start_mismatch',
+        address: of('CLAS/OT', 'Y'),
+        field: 'type',
+        line: 4,
+      },
+    );
+    assert.deepEqual(
+      located(locate(text, { line: 5, column: 4 }, of('CLAS/OE', 'Z'))),
+      {
+        code: 'start_mismatch',
+        address: of('CLAS/OE', 'Z'),
+        field: 'type',
+        line: 5,
+      },
+    );
+    assert.equal(
+      located(locate(text, { line: 3, column: 4 }, of('CLAS/OT', 'X'))),
+      '3-3 none',
+    );
+    assert.equal(
+      located(locate(text, { line: 4, column: 4 }, of('CLAS/OA', 'Y'))),
+      '4-4 none',
+    );
+  });
+});
+
 describe('the derived end', () => {
   it('a class position with the right start and an end at a later method’s ENDMETHOD is end_mismatch', () => {
     assert.deepEqual(
