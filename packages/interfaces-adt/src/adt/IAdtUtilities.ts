@@ -779,20 +779,27 @@ export interface IAdtObjectOutlineReadable<TOutline> {
 
 /**
  * The parameters of the discovery template
- * `/sap/bc/adt/navigation/target{?uri,filter,fullname}`, besides `uri`, and
- * the caller's Accept.
+ * `/sap/bc/adt/navigation/target{?uri,filter,fullname}`, besides `uri`, the
+ * caller's Accept, and the request's body.
  */
 export interface IAdtNavigationTargetOptions {
   filter?: string | undefined;
   fullname?: string | undefined;
   accept?: string | undefined;
+  /**
+   * The source of the include the `uri` names, sent exactly as the request's
+   * `text/plain; charset=utf-8` body. Measured on premise: with it, a local
+   * class's outline link navigates to `CLASS … DEFINITION`; without it, to
+   * `CLASS … IMPLEMENTATION`. Absent, the request has no body.
+   */
+  source?: string | undefined;
 }
 
 /**
  * `POST /sap/bc/adt/navigation/target?uri=…` — where a reference leads: SAP
  * answers an `adtcore:objectReference` whose `uri` names the include and the
  * position (`#start=l,c`). It resolves an outline's name fragment
- * (`#type=…;name=…`) to its start line. One request, no body. Its reading is
+ * (`#type=…;name=…`) to its start line. One request; its body is the `source` option, when given. Its reading is
  * `IUtilResults.navigationTarget`.
  */
 export interface IAdtNavigationTargetReadable<TTarget> {
