@@ -86,6 +86,10 @@ export const EXPECTED: Readonly<Record<string, unknown>> = {
     'answers/navigate-form-abap-cloud--01-target.body.xml': undefined,
     'answers/navigate-form-s4-2025--01-target.body.xml': undefined,
     'answers/navigate-local-class-abap-cloud--01-target.body.xml': undefined,
+    'answers/navigate-local-class-with-source-two-includes-abap-cloud--01-target.body.xml':
+      undefined,
+    'answers/navigate-local-class-without-source-two-includes-abap-cloud--01-target.body.xml':
+      undefined,
     'answers/navigate-local-class-with-source-s4-2025--01-target.body.xml':
       undefined,
     'answers/navigate-local-class-with-source-two-includes-s4-2025--01-target.body.xml':
@@ -842,6 +846,10 @@ export const EXPECTED: Readonly<Record<string, unknown>> = {
     'answers/navigate-form-abap-cloud--01-target.body.xml': undefined,
     'answers/navigate-form-s4-2025--01-target.body.xml': undefined,
     'answers/navigate-local-class-abap-cloud--01-target.body.xml': undefined,
+    'answers/navigate-local-class-with-source-two-includes-abap-cloud--01-target.body.xml':
+      undefined,
+    'answers/navigate-local-class-without-source-two-includes-abap-cloud--01-target.body.xml':
+      undefined,
     'answers/navigate-local-class-with-source-s4-2025--01-target.body.xml':
       undefined,
     'answers/navigate-local-class-with-source-two-includes-s4-2025--01-target.body.xml':
@@ -1334,6 +1342,10 @@ export const EXPECTED: Readonly<Record<string, unknown>> = {
     'answers/navigate-form-abap-cloud--01-target.body.xml': '',
     'answers/navigate-form-s4-2025--01-target.body.xml': '',
     'answers/navigate-local-class-abap-cloud--01-target.body.xml': '',
+    'answers/navigate-local-class-with-source-two-includes-abap-cloud--01-target.body.xml':
+      '',
+    'answers/navigate-local-class-without-source-two-includes-abap-cloud--01-target.body.xml':
+      '',
     'answers/navigate-local-class-with-source-s4-2025--01-target.body.xml': '',
     'answers/navigate-local-class-with-source-two-includes-s4-2025--01-target.body.xml':
       '',
@@ -1789,6 +1801,10 @@ export const EXPECTED: Readonly<Record<string, unknown>> = {
     'answers/navigate-form-s4-2025--01-target.body.xml':
       'systeminformation answered 200 with a body that is not a JSON object',
     'answers/navigate-local-class-abap-cloud--01-target.body.xml':
+      'systeminformation answered 200 with a body that is not a JSON object',
+    'answers/navigate-local-class-with-source-two-includes-abap-cloud--01-target.body.xml':
+      'systeminformation answered 200 with a body that is not a JSON object',
+    'answers/navigate-local-class-without-source-two-includes-abap-cloud--01-target.body.xml':
       'systeminformation answered 200 with a body that is not a JSON object',
     'answers/navigate-local-class-with-source-s4-2025--01-target.body.xml':
       'systeminformation answered 200 with a body that is not a JSON object',

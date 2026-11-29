@@ -271,6 +271,8 @@ is the other way round: without a body the link answers the definition in
 `…FCL`, and with `…FCL`'s source as the body it answers the implementation in
 `…FC1`, all ten classes alike. The body moves the answer from the statement the
 link resolves to the class's other block; it does not name the definition.
+ABAP cloud answers `SEWORKINGAREA` the same way (measured 2026-11-29,
+`navigate-local-class-*-two-includes-abap-cloud`).
 
 **Rule.** Never navigate an event; find a handler in its include's text. Which
 statement a local class's navigation answers depends on where its blocks are:

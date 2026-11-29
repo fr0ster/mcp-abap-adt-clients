@@ -53,6 +53,16 @@ describe('readNavigationTarget', () => {
       { line: 55, column: 6 },
     ],
     [
+      'navigate-local-class-with-source-two-includes-abap-cloud',
+      '/sap/bc/adt/functions/groups/seworkingarea/includes/lseworkingareafc1/source/main',
+      { line: 1, column: 6 },
+    ],
+    [
+      'navigate-local-class-without-source-two-includes-abap-cloud',
+      '/sap/bc/adt/functions/groups/seworkingarea/includes/lseworkingareafcl/source/main',
+      { line: 60, column: 6 },
+    ],
+    [
       'navigate-local-class-with-source-two-includes-s4-2025',
       '/sap/bc/adt/functions/groups/seworkingarea/includes/lseworkingareafc1/source/main',
       { line: 1, column: 6 },
