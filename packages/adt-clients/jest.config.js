@@ -9,8 +9,9 @@ const nodeOwned = Object.entries(owners)
 module.exports = {
   preset: 'ts-jest',
   testEnvironment: 'node',
-  globalSetup: '<rootDir>/src/__tests__/helpers/globalSetup.ts',
-  globalTeardown: '<rootDir>/src/__tests__/helpers/globalTeardown.ts',
+  // No globalSetup or globalTeardown: the live harness runs in the node:test
+  // runner's process (tools/run-tests.mjs, spec §5); Jest keeps only
+  // jestCharacterisation until it leaves (plan Task 10).
   testMatch: [
     '**/__tests__/**/*.test.[tj]s',
     '**/*.test.[tj]s',

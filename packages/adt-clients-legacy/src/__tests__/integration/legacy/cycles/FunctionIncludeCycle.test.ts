@@ -29,6 +29,8 @@
  * npm run test:live -- integration/legacy/cycles/FunctionIncludeCycle
  */
 
+import assert from 'node:assert/strict';
+import { it } from 'node:test';
 import {
   analyseActivation,
   analyseCheck,
@@ -41,11 +43,16 @@ import type {
   IFunctionIncludeConfig,
 } from '@mcp-abap-adt/interfaces-adt';
 import { integrationHeadersOf } from '../../../../../../adt-clients/src/__tests__/helpers/adtHeaders';
+import { assertContains } from '../../../../../../adt-clients/src/__tests__/helpers/assertions';
 import {
   expectFailure,
   expectResult,
 } from '../../../../../../adt-clients/src/__tests__/helpers/contract';
 import { judged } from '../../../../../../adt-clients/src/__tests__/helpers/judged';
+import {
+  after,
+  before,
+} from '../../../../../../adt-clients/src/__tests__/helpers/liveHooks';
 import {
   cycleObject,
   expectSent,
@@ -73,11 +80,11 @@ describeLegacyRfc('Legacy 7.40 SP04 over RFC — function include cycle', () => 
   withLegacyCase(CASE, (params) => {
     let session: LegacySession | undefined;
 
-    beforeAll(async () => {
+    before(async () => {
       session = await openLegacySession();
-    }, 120000);
+    });
 
-    afterAll(async () => {
+    after(async () => {
       await closeLegacySession(session);
     });
 
@@ -190,8 +197,8 @@ describeLegacyRfc('Legacy 7.40 SP04 over RFC — function include cycle', () => 
         const [created] = expectSent(recorder, mark, [
           [`POST ${groupUri}/includes`, 200],
         ]);
-        expect(headerOf(created, 'Content-Type')).toBe(V1);
-        expect(headerOf(created, 'Accept')).toBe(V1);
+        assert.equal(headerOf(created, 'Content-Type'), V1);
+        assert.equal(headerOf(created, 'Accept'), V1);
 
         mark = at();
         expectResult(await include.lock(), 'lock include');
@@ -212,8 +219,8 @@ describeLegacyRfc('Legacy 7.40 SP04 over RFC — function include cycle', () => 
           [`PUT ${includeUri}/source/main`, 200],
           [`POST ${includeUri} UNLOCK`, 200],
         ]);
-        expect(queryOf(put, 'lockHandle') === handle).toBe(true);
-        expect(queryOf(unlocked, 'lockHandle') === handle).toBe(true);
+        assert.equal(queryOf(put, 'lockHandle') === handle, true);
+        assert.equal(queryOf(unlocked, 'lockHandle') === handle, true);
 
         mark = at();
         expectResult(
@@ -238,8 +245,8 @@ describeLegacyRfc('Legacy 7.40 SP04 over RFC — function include cycle', () => 
         const [get] = expectSent(recorder, mark, [
           [`GET ${includeUri}/source/main`, 200],
         ]);
-        expect(queryOf(get, 'version')).toBe('active');
-        expect(String(read)).toContain(SOURCE);
+        assert.equal(queryOf(get, 'version'), 'active');
+        assertContains(String(read), SOURCE);
 
         mark = at();
         const metadata = expectResult(
@@ -251,7 +258,7 @@ describeLegacyRfc('Legacy 7.40 SP04 over RFC — function include cycle', () => 
         // Measured on an existing include: 200, T6-20261027 (B3-fugr-v1
         // a2-9-include-read: 404 once its group was deleted).
         expectSent(recorder, mark, [[`GET ${includeUri}`, 200]]);
-        expect(String(metadata).toUpperCase()).toContain(`"${includeName}"`);
+        assertContains(String(metadata).toUpperCase(), `"${includeName}"`);
 
         mark = at();
         expectResult(
@@ -286,7 +293,7 @@ describeLegacyRfc('Legacy 7.40 SP04 over RFC — function include cycle', () => 
           [`DELETE ${groupUri}`, 200],
           [`POST ${groupUri} UNLOCK`, 200],
         ]);
-        expect(queryOf(deleted, 'lockHandle') === groupHandle).toBe(true);
+        assert.equal(queryOf(deleted, 'lockHandle') === groupHandle, true);
 
         mark = at();
         const groupGone = expectFailure(
@@ -302,13 +309,13 @@ describeLegacyRfc('Legacy 7.40 SP04 over RFC — function include cycle', () => 
           'read include after the group was deleted',
         );
         // B3-fugr-v1 a2-9-fugr-read, a2-9-include-read: 404 both.
-        expect(groupGone.response?.status).toBe(404);
-        expect(includeGone.response?.status).toBe(404);
+        assert.equal(groupGone.response?.status, 404);
+        assert.equal(includeGone.response?.status, 404);
         expectSent(recorder, mark, [
           [`GET ${groupUri}`, 404],
           [`GET ${includeUri}`, 404],
         ]);
       });
-    }, 900000);
+    });
   });
 });

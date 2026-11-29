@@ -272,6 +272,13 @@ mocks (the 17 files), fake timers (the two files), snapshots (the seven files).
   - the guard's live-phase case.
 - **Gate:** the inventories of `shared:*`, `test:live`, `legacy:*` and `adt-clients`'
   `test` match without SAP.
+- **Ruling (owner, during Task 8): suite hooks keep Jest's skip.** node:test runs a suite's
+  `before` and `after` even when every test in it is skipped (measured on Node 22 and 26;
+  `beforeEach` is not run for a skipped test), where Jest runs neither. The live files take
+  `before` and `after` from `helpers/liveHooks.ts`: `before` runs on the first test of its
+  suite that actually runs, and its error is thrown again for every later one; `after` runs
+  only when a test of its suite ran, so only after its `before` ran. Its tests come first,
+  red without the helper. Without SAP, `npm test` exits 0.
 - **After** (**LIVE**): the first node:test live run per system kind, with the same title
   sets as **Before**. Onprem and legacy are the owner's; cloud is the agent's, with the cloud
   overlay. The owner runs `shared:check` and `legacy:status` once on their systems.

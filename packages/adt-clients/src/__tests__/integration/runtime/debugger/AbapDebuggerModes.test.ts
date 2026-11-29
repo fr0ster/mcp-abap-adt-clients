@@ -27,10 +27,12 @@
  * Run: npm test -- src/__tests__/integration/runtime/debugger/AbapDebuggerModes.test.ts
  */
 
+import assert from 'node:assert/strict';
 import { createHash, randomBytes } from 'node:crypto';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
+import { describe } from 'node:test';
 import {
   analyseDebuggeeEnd,
   analyseException,
@@ -62,10 +64,17 @@ import {
 } from '../../../../utils/resultStrategy';
 import { integrationHeadersOf } from '../../../helpers/adtHeaders';
 import {
+  assertCompare,
+  assertLength,
+  assertNotContains,
+} from '../../../helpers/assertions';
+import {
   configuredCase,
   gate,
   gateAll,
   missingCaseMessage,
+  registered,
+  skipping,
 } from '../../../helpers/caseGate';
 import {
   CleanupSteps,
@@ -78,6 +87,8 @@ import {
   markerLines,
   sharedSource,
 } from '../../../helpers/debuggerTargets';
+import { after, before } from '../../../helpers/liveHooks';
+import { sourceDirOf } from '../../../helpers/packagePaths';
 import { settleRun } from '../../../helpers/runSettlement';
 import {
   createTestConnection,
@@ -90,7 +101,8 @@ import {
 import { logTestStep } from '../../../helpers/testProgressLogger';
 
 const envPath =
-  process.env.MCP_ENV_PATH || path.resolve(__dirname, '../../../../../.env');
+  process.env.MCP_ENV_PATH ||
+  path.resolve(sourceDirOf(__dirname), '../../../../../.env');
 if (fs.existsSync(envPath)) {
   dotenv.config({ path: envPath, quiet: true });
 }
@@ -223,7 +235,7 @@ function topLine(stackXml: string): number | undefined {
 /** A line every reader of the log can find and copy into the JSDoc. */
 function record(caseNo: number, what: string): void {
   const line = `RECORDED case ${caseNo}: ${what}`;
-  process.stdout.write(`${line}\n`);
+  process.stderr.write(`${line}\n`);
   logTestStep(line, testsLogger);
 }
 
@@ -499,7 +511,7 @@ describe('ABAP debugger modes (AbapDebugger)', () => {
     }
     const run = startRun(scope, className, options.trigger);
     const answer = await listener;
-    expect(answer.ok).toBe(true);
+    assert.equal(answer.ok, true);
     const document = documentOf(answer);
     const debuggeeId = tag(document, 'DEBUGGEE_ID');
     if (!debuggeeId) return { run };
@@ -523,7 +535,7 @@ describe('ABAP debugger modes (AbapDebugger)', () => {
     if (!answer.ok) {
       throw new Error(`attach refused: ${summary(answer)}`);
     }
-    expect(attr(documentOf(answer), 'isSteppingPossible')).toBe('true');
+    assert.equal(attr(documentOf(answer), 'isSteppingPossible'), 'true');
     scope.attached.push(session.api);
     return session;
   }
@@ -547,12 +559,12 @@ describe('ABAP debugger modes (AbapDebugger)', () => {
       const step = await api.step('stepContinue', {
         analyse: analyseDebuggeeEnd,
       });
-      expect(step.ok).toBe(true);
+      assert.equal(step.ok, true);
       if (subtypeOf(step) === 'debuggeeEnded') break;
     }
     scope.released(api);
     const output = await run;
-    expect(output.ok).toBe(true);
+    assert.equal(output.ok, true);
     return documentOf(output).trim();
   }
 
@@ -564,16 +576,16 @@ describe('ABAP debugger modes (AbapDebugger)', () => {
     const runB = await listenAndRun(scope, CLASS_B);
     needs(runB.caught, 'B caught');
     const session = await attachOn(scope, runB.caught as ICaught);
-    expect(await stopLine(session.api)).toBe(LINE_B.RAISE + 1);
+    assert.equal(await stopLine(session.api), LINE_B.RAISE + 1);
     const next = await session.api.step('stepContinue', {
       analyse: analyseException,
     });
-    expect(next.ok).toBe(true);
-    expect(await stopLine(session.api)).toBe(LINE_B.END);
-    expect(await continueToEnd(scope, session.api, runB.run)).toBe(OUTPUT_B);
+    assert.equal(next.ok, true);
+    assert.equal(await stopLine(session.api), LINE_B.END);
+    assert.equal(await continueToEnd(scope, session.api, runB.run), OUTPUT_B);
   }
 
-  beforeAll(async () => {
+  before(async () => {
     if (!testCase) {
       throw new Error(
         missingCaseMessage('runtime_debugger', 'adt_abap_debugger_modes'),
@@ -614,9 +626,9 @@ describe('ABAP debugger modes (AbapDebugger)', () => {
 
     // Every debugger request needs a stateful session.
     listenerConnection.setSessionType('stateful');
-  }, STEP_TIMEOUT);
+  });
 
-  afterAll(async () => {
+  after(async () => {
     if (!listenerConnection) return;
     // Debugger state only: the probes are shared and stay. Both sessions this
     // file opened are logged off, and every failure is reported.
@@ -631,7 +643,7 @@ describe('ABAP debugger modes (AbapDebugger)', () => {
     await steps.logOff('the trigger session', triggerConnection);
     await steps.logOff('the listener session', listenerConnection);
     steps.finish();
-  }, STEP_TIMEOUT);
+  });
 
   // --- 1. syncBreakpoints full -----------------------------------------------------
 
@@ -647,8 +659,8 @@ describe('ABAP debugger modes (AbapDebugger)', () => {
             headers: integrationHeadersOf(listenerApi, 'setBreakpoints'),
           },
         );
-        expect(armed.ok).toBe(true);
-        expect(scope.arm(listenerApi, identity, armed)).toHaveLength(2);
+        assert.equal(armed.ok, true);
+        assertLength(scope.arm(listenerApi, identity, armed), 2);
 
         const replaced = await listenerApi.syncBreakpoints(
           identity,
@@ -661,27 +673,30 @@ describe('ABAP debugger modes (AbapDebugger)', () => {
             headers: integrationHeadersOf(listenerApi, 'syncBreakpoints'),
           },
         );
-        expect(replaced.ok).toBe(true);
-        expect(
+        assert.equal(replaced.ok, true);
+        assertCompare(
           scope.arm(listenerApi, identity, replaced).length,
-        ).toBeGreaterThanOrEqual(1);
+          '>=',
+          1,
+        );
         record(1, `full [A:END] answered ${summary(replaced)}`);
 
         // B's breakpoint was left out of the set: B runs through.
         const runB = await listenAndRun(scope, CLASS_B, {
           holdSeconds: SHORT_HOLD_SECONDS,
         });
-        expect(runB.caught).toBeUndefined();
+        assert.equal(runB.caught, undefined);
         const outputB = await runB.run;
-        expect(outputB.ok).toBe(true);
-        expect(documentOf(outputB).trim()).toBe(OUTPUT_B);
+        assert.equal(outputB.ok, true);
+        assert.equal(documentOf(outputB).trim(), OUTPUT_B);
 
         // A stops at END, not at LOOP.
         const runA = await listenAndRun(scope, CLASS_A);
         needs(runA.caught, 'A caught');
         const session = await attachOn(scope, runA.caught as ICaught);
-        expect(await stopLine(session.api)).toBe(LINE_A.END);
-        expect(await continueToEnd(scope, session.api, runA.run)).toBe(
+        assert.equal(await stopLine(session.api), LINE_A.END);
+        assert.equal(
+          await continueToEnd(scope, session.api, runA.run),
           OUTPUT_A,
         );
 
@@ -697,18 +712,17 @@ describe('ABAP debugger modes (AbapDebugger)', () => {
             headers: integrationHeadersOf(listenerApi, 'syncBreakpoints'),
           },
         );
-        expect(cleared.ok).toBe(true);
+        assert.equal(cleared.ok, true);
         record(1, `full [] answered ${summary(cleared)}`);
         const again = await listenAndRun(scope, CLASS_A, {
           holdSeconds: SHORT_HOLD_SECONDS,
         });
-        expect(again.caught).toBeUndefined();
+        assert.equal(again.caught, undefined);
         const outputA = await again.run;
-        expect(outputA.ok).toBe(true);
-        expect(documentOf(outputA).trim()).toBe(OUTPUT_A);
+        assert.equal(outputA.ok, true);
+        assert.equal(documentOf(outputA).trim(), OUTPUT_A);
       });
     },
-    STEP_TIMEOUT,
   );
 
   // --- 2. syncBreakpoints partial --------------------------------------------------
@@ -725,8 +739,8 @@ describe('ABAP debugger modes (AbapDebugger)', () => {
             headers: integrationHeadersOf(listenerApi, 'setBreakpoints'),
           },
         );
-        expect(armed.ok).toBe(true);
-        expect(scope.arm(listenerApi, identity, armed)).toHaveLength(3);
+        assert.equal(armed.ok, true);
+        assertLength(scope.arm(listenerApi, identity, armed), 3);
 
         const synced = await listenerApi.syncBreakpoints(
           identity,
@@ -740,10 +754,8 @@ describe('ABAP debugger modes (AbapDebugger)', () => {
             headers: integrationHeadersOf(listenerApi, 'syncBreakpoints'),
           },
         );
-        expect(synced.ok).toBe(true);
-        expect(
-          scope.arm(listenerApi, identity, synced).length,
-        ).toBeGreaterThanOrEqual(1);
+        assert.equal(synced.ok, true);
+        assertCompare(scope.arm(listenerApi, identity, synced).length, '>=', 1);
         record(2, `partial [A] with [A:END] answered ${summary(synced)}`);
 
         // B's line breakpoint and the exception breakpoint are out of the
@@ -754,8 +766,9 @@ describe('ABAP debugger modes (AbapDebugger)', () => {
         const runA = await listenAndRun(scope, CLASS_A);
         needs(runA.caught, 'A caught');
         const sessionA = await attachOn(scope, runA.caught as ICaught);
-        expect(await stopLine(sessionA.api)).toBe(LINE_A.END);
-        expect(await continueToEnd(scope, sessionA.api, runA.run)).toBe(
+        assert.equal(await stopLine(sessionA.api), LINE_A.END);
+        assert.equal(
+          await continueToEnd(scope, sessionA.api, runA.run),
           OUTPUT_A,
         );
 
@@ -776,12 +789,12 @@ describe('ABAP debugger modes (AbapDebugger)', () => {
         );
         scope.arm(listenerApi, identity, outside);
         record(2, `partial [A] with [B:END] answered ${summary(outside)}`);
-        expect(outside.ok).toBe(true);
+        assert.equal(outside.ok, true);
         const outsideRows = breakpointRows(documentOf(outside));
-        expect(outsideRows).toHaveLength(1);
-        expect(attr(outsideRows[0], 'errorKind')).toBe('error');
-        expect(attr(outsideRows[0], 'errorMessage')).toBeTruthy();
-        expect(attr(outsideRows[0], 'id')).toBeFalsy();
+        assertLength(outsideRows, 1);
+        assert.equal(attr(outsideRows[0], 'errorKind'), 'error');
+        assert.ok(attr(outsideRows[0], 'errorMessage'));
+        assert.ok(!attr(outsideRows[0], 'id'));
 
         // An empty set clears A's line breakpoints; B's stay.
         const emptied = await listenerApi.syncBreakpoints(
@@ -796,15 +809,15 @@ describe('ABAP debugger modes (AbapDebugger)', () => {
             headers: integrationHeadersOf(listenerApi, 'syncBreakpoints'),
           },
         );
-        expect(emptied.ok).toBe(true);
-        expect(breakpointRows(documentOf(emptied))).toHaveLength(0);
+        assert.equal(emptied.ok, true);
+        assertLength(breakpointRows(documentOf(emptied)), 0);
         const runA2 = await listenAndRun(scope, CLASS_A, {
           holdSeconds: SHORT_HOLD_SECONDS,
         });
-        expect(runA2.caught).toBeUndefined();
+        assert.equal(runA2.caught, undefined);
         const outputA2 = await runA2.run;
-        expect(outputA2.ok).toBe(true);
-        expect(documentOf(outputA2).trim()).toBe(OUTPUT_A);
+        assert.equal(outputA2.ok, true);
+        assert.equal(documentOf(outputA2).trim(), OUTPUT_A);
         await expectBStopsTwice(scope);
 
         // An object that maps to no program, alone and with A.
@@ -826,11 +839,11 @@ describe('ABAP debugger modes (AbapDebugger)', () => {
           `partial [no program] with [A:LOOP] answered ${summary(alone)}`,
         );
         // Measured: refused, with the same "outside the scope" row.
-        expect(alone.ok).toBe(true);
+        assert.equal(alone.ok, true);
         const aloneRows = breakpointRows(documentOf(alone));
-        expect(aloneRows).toHaveLength(1);
-        expect(attr(aloneRows[0], 'errorKind')).toBe('error');
-        expect(attr(aloneRows[0], 'id')).toBeFalsy();
+        assertLength(aloneRows, 1);
+        assert.equal(attr(aloneRows[0], 'errorKind'), 'error');
+        assert.ok(!attr(aloneRows[0], 'id'));
         const mixed = await listenerApi.syncBreakpoints(
           identity,
           {
@@ -850,11 +863,10 @@ describe('ABAP debugger modes (AbapDebugger)', () => {
         );
         // Measured: the object that maps scopes the request; the other is
         // passed over, and A's breakpoint is armed.
-        expect(mixed.ok).toBe(true);
-        expect(breakpointIds(documentOf(mixed))).toHaveLength(1);
+        assert.equal(mixed.ok, true);
+        assertLength(breakpointIds(documentOf(mixed)), 1);
       });
     },
-    STEP_TIMEOUT,
   );
 
   // --- 12. what a plain setBreakpoints and a stopped listener leave ---------------
@@ -872,11 +884,11 @@ describe('ABAP debugger modes (AbapDebugger)', () => {
             analyse: analyseException,
             headers: integrationHeadersOf(listenerApi, 'setBreakpoints'),
           });
-          expect(armed.ok).toBe(true);
+          assert.equal(armed.ok, true);
           scope.arm(listenerApi, identity, armed);
           const answer = await then();
           record(12, `${label} answered ${summary(answer)}`);
-          expect(answer.ok).toBe(true);
+          assert.equal(answer.ok, true);
           const runB = await listenAndRun(scope, CLASS_B, {
             holdSeconds: SHORT_HOLD_SECONDS,
           });
@@ -884,34 +896,37 @@ describe('ABAP debugger modes (AbapDebugger)', () => {
           record(12, `after ${label}, a run of B was caught: ${caught}`);
           if (runB.caught) {
             const session = await attachOn(scope, runB.caught);
-            expect(await continueToEnd(scope, session.api, runB.run)).toBe(
+            assert.equal(
+              await continueToEnd(scope, session.api, runB.run),
               OUTPUT_B,
             );
           } else {
             const outputB = await runB.run;
-            expect(outputB.ok).toBe(true);
-            expect(documentOf(outputB).trim()).toBe(OUTPUT_B);
+            assert.equal(outputB.ok, true);
+            assert.equal(documentOf(outputB).trim(), OUTPUT_B);
           }
           return caught;
         };
 
         // The control: nothing in between, and B is caught.
-        expect(
+        assert.equal(
           await bAfter('nothing (control)', () =>
             listenerApi.checkListener(identity, { analyse: analyseException }),
           ),
-        ).toBe(true);
+          true,
+        );
         // Measured: a request without a sync scope replaces everything the
         // key holds - even a validation that arms nothing.
-        expect(
+        assert.equal(
           await bAfter('setBreakpoints [A:END]', () =>
             listenerApi.setBreakpoints(identity, [lineA('END')], {
               analyse: analyseException,
               headers: integrationHeadersOf(listenerApi, 'setBreakpoints'),
             }),
           ),
-        ).toBe(false);
-        expect(
+          false,
+        );
+        assert.equal(
           await bAfter('setBreakpoints [exception] validationOnly', () =>
             listenerApi.setBreakpoints(identity, [zeroDivide], {
               analyse: analyseException,
@@ -919,24 +934,26 @@ describe('ABAP debugger modes (AbapDebugger)', () => {
               validationOnly: true,
             }),
           ),
-        ).toBe(false);
+          false,
+        );
         // Measured: stopping the listener deletes the key's breakpoints, even
         // when no listener is running.
-        expect(
+        assert.equal(
           await bAfter('stopListener with no listener running', () =>
             listenerApi.stopListener(identity, { analyse: analyseException }),
           ),
-        ).toBe(false);
+          false,
+        );
         // The closing control: armed again, B is caught - so a run that went
         // bad on the way cannot pass the "not caught" answers above.
-        expect(
+        assert.equal(
           await bAfter('nothing (closing control)', () =>
             listenerApi.checkListener(identity, { analyse: analyseException }),
           ),
-        ).toBe(true);
+          true,
+        );
       });
     },
-    STEP_TIMEOUT,
   );
 
   // --- 3. skipCount ----------------------------------------------------------------
@@ -965,23 +982,23 @@ describe('ABAP debugger modes (AbapDebugger)', () => {
         });
         const rawBody = String(raw.data ?? '');
         record(3, `skipCount 2 armed: ${raw.status} body="${rawBody}"`);
-        expect(raw.status).toBe(200);
+        assert.equal(raw.status, 200);
         // The answer does not echo the skip count.
-        expect(rawBody).not.toContain('skipCount');
+        assertNotContains(rawBody, 'skipCount');
         const ids = breakpointIds(rawBody);
-        expect(ids).toHaveLength(1);
+        assertLength(ids, 1);
         scope.armed.push({ api: listenerApi, identity, id: ids[0] });
         scope.keys.push({ api: listenerApi, identity });
 
         const runA = await listenAndRun(scope, CLASS_A);
         needs(runA.caught, 'A caught');
         const session = await attachOn(scope, runA.caught as ICaught);
-        expect(await stopLine(session.api)).toBe(LINE_A.LOOP);
+        assert.equal(await stopLine(session.api), LINE_A.LOOP);
         const read = await session.api.getVariables(['LV_I'], {
           analyse: analyseException,
           headers: integrationHeadersOf(session.api, 'getVariables'),
         });
-        expect(read.ok).toBe(true);
+        assert.equal(read.ok, true);
         const lvI = values(documentOf(read)).get('LV_I');
         // LV_I counts the passes already made, so the hit is LV_I + 1.
         // Measured: the first hit stops - the skip count is not applied.
@@ -989,13 +1006,13 @@ describe('ABAP debugger modes (AbapDebugger)', () => {
           3,
           `skipCount 2 stopped with LV_I=${lvI} (hit ${Number(lvI) + 1})`,
         );
-        expect(lvI).toBe('0');
-        expect(await continueToEnd(scope, session.api, runA.run)).toBe(
+        assert.equal(lvI, '0');
+        assert.equal(
+          await continueToEnd(scope, session.api, runA.run),
           OUTPUT_A,
         );
       });
     },
-    STEP_TIMEOUT,
   );
 
   // --- 4. detachDebugger without an id ---------------------------------------------
@@ -1012,13 +1029,13 @@ describe('ABAP debugger modes (AbapDebugger)', () => {
             headers: integrationHeadersOf(listenerApi, 'setBreakpoints'),
           },
         );
-        expect(armed.ok).toBe(true);
-        expect(scope.arm(listenerApi, identity, armed)).toHaveLength(2);
+        assert.equal(armed.ok, true);
+        assertLength(scope.arm(listenerApi, identity, armed), 2);
 
         const runA = await listenAndRun(scope, CLASS_A);
         needs(runA.caught, 'A caught');
         const session = await attachOn(scope, runA.caught as ICaught);
-        expect(await stopLine(session.api)).toBe(LINE_A.LOOP);
+        assert.equal(await stopLine(session.api), LINE_A.LOOP);
 
         // The listener stands before the detach, so a second catch of the
         // same run — at the next LOOP pass or at END — is seen.
@@ -1032,27 +1049,27 @@ describe('ABAP debugger modes (AbapDebugger)', () => {
           analyse: analyseException,
         });
         record(4, `detachDebugger() answered ${summary(detached)}`);
-        expect(detached.ok).toBe(true);
-        expect(documentOf(detached)).toBe('');
+        assert.equal(detached.ok, true);
+        assert.equal(documentOf(detached), '');
         scope.released(session.api);
 
         const second = await relisten;
-        expect(second.ok).toBe(true);
+        assert.equal(second.ok, true);
         const secondId = tag(documentOf(second), 'DEBUGGEE_ID');
         // Measured: the external breakpoint catches the same run again, at
         // the next pass over the loop line.
-        expect(secondId).toBeTruthy();
+        assert.ok(secondId);
         const again = await attachOn(scope, {
           debuggeeId: secondId as string,
           server: tag(documentOf(second), 'INSTANCE_NAME'),
         });
         const line = await stopLine(again.api);
-        expect(line).toBe(LINE_A.LOOP);
+        assert.equal(line, LINE_A.LOOP);
         record(
           4,
           `after the detach the same run was caught again through the listener, at line ${line} (LOOP=${LINE_A.LOOP}, END=${LINE_A.END})`,
         );
-        expect(await continueToEnd(scope, again.api, runA.run)).toBe(OUTPUT_A);
+        assert.equal(await continueToEnd(scope, again.api, runA.run), OUTPUT_A);
 
         // Not measured: a session breakpoint (scope="debugger") is not offered -
         // setBreakpoints sends scope="external" only - so that half is skipped.
@@ -1062,7 +1079,6 @@ describe('ABAP debugger modes (AbapDebugger)', () => {
         );
       });
     },
-    STEP_TIMEOUT,
   );
 
   // --- 5. detachDebugger with a caught, unattached id ------------------------------
@@ -1079,8 +1095,8 @@ describe('ABAP debugger modes (AbapDebugger)', () => {
             headers: integrationHeadersOf(listenerApi, 'setBreakpoints'),
           },
         );
-        expect(armed.ok).toBe(true);
-        expect(scope.arm(listenerApi, identity, armed)).toHaveLength(1);
+        assert.equal(armed.ok, true);
+        assertLength(scope.arm(listenerApi, identity, armed), 1);
 
         const runA = await listenAndRun(scope, CLASS_A);
         needs(runA.caught, 'A caught');
@@ -1094,8 +1110,8 @@ describe('ABAP debugger modes (AbapDebugger)', () => {
           5,
           `detachDebugger({ debuggeeId }) answered ${summary(detached)}`,
         );
-        expect(statusOf(detached)).toBe(200);
-        expect(documentOf(detached)).toBe('');
+        assert.equal(statusOf(detached), 200);
+        assert.equal(documentOf(detached), '');
         const output = await within(runA.run, 90_000);
         const elapsed = Date.now() - started;
 
@@ -1103,16 +1119,16 @@ describe('ABAP debugger modes (AbapDebugger)', () => {
           5,
           `the run ${output ? `returned ${output.ok ? 'ok' : 'failed'} "${documentOf(output).trim()}"` : 'had not returned'} ${elapsed} ms after the detach`,
         );
-        expect(output).toBeDefined();
-        expect((output as IAdtResponse<unknown>).ok).toBe(true);
-        expect(documentOf(output as IAdtResponse<unknown>).trim()).toBe(
+        assert.notEqual(output, undefined);
+        assert.equal((output as IAdtResponse<unknown>).ok, true);
+        assert.equal(
+          documentOf(output as IAdtResponse<unknown>).trim(),
           OUTPUT_A,
         );
         // Measured ~1 s: at once, not after the ~30 s hold.
-        expect(elapsed).toBeLessThan(15_000);
+        assertCompare(elapsed, '<', 15_000);
       });
     },
-    STEP_TIMEOUT,
   );
 
   // --- 6. detachDebugger with an id another session attached -----------------------
@@ -1129,13 +1145,13 @@ describe('ABAP debugger modes (AbapDebugger)', () => {
             headers: integrationHeadersOf(listenerApi, 'setBreakpoints'),
           },
         );
-        expect(armed.ok).toBe(true);
-        expect(scope.arm(listenerApi, identity, armed)).toHaveLength(1);
+        assert.equal(armed.ok, true);
+        assertLength(scope.arm(listenerApi, identity, armed), 1);
 
         const runA = await listenAndRun(scope, CLASS_A);
         needs(runA.caught, 'A caught');
         const s1 = await attachOn(scope, runA.caught as ICaught);
-        expect(await stopLine(s1.api)).toBe(LINE_A.END);
+        assert.equal(await stopLine(s1.api), LINE_A.END);
 
         const s2 = await scope.openSession();
         const detached = await s2.api.detachDebugger({
@@ -1148,7 +1164,7 @@ describe('ABAP debugger modes (AbapDebugger)', () => {
           `detachDebugger({ debuggeeId }) on a second session answered ${summary(detached)}`,
         );
         // As the source says: success all the same.
-        expect(statusOf(detached)).toBe(200);
+        assert.equal(statusOf(detached), 200);
 
         const stepped = await s1.api.step('stepOver', {
           analyse: analyseDebuggeeEnd,
@@ -1158,10 +1174,10 @@ describe('ABAP debugger modes (AbapDebugger)', () => {
           `the attached session's stepOver answered ${summary(stepped)}`,
         );
         // Measured: the attached session keeps the debuggee and steps on.
-        expect(stepped.ok).toBe(true);
-        expect(attr(documentOf(stepped), 'isSteppingPossible')).toBe('true');
+        assert.equal(stepped.ok, true);
+        assert.equal(attr(documentOf(stepped), 'isSteppingPossible'), 'true');
         if (stepped.ok && subtypeOf(stepped) !== 'debuggeeEnded') {
-          expect(await continueToEnd(scope, s1.api, runA.run)).toBe(OUTPUT_A);
+          assert.equal(await continueToEnd(scope, s1.api, runA.run), OUTPUT_A);
         } else {
           scope.released(s1.api);
           // The debuggee ended: the run must come back with its output.
@@ -1175,7 +1191,6 @@ describe('ABAP debugger modes (AbapDebugger)', () => {
         }
       });
     },
-    STEP_TIMEOUT,
   );
 
   // --- 7. terminateDebugger --------------------------------------------------------
@@ -1192,13 +1207,13 @@ describe('ABAP debugger modes (AbapDebugger)', () => {
             headers: integrationHeadersOf(listenerApi, 'setBreakpoints'),
           },
         );
-        expect(armed.ok).toBe(true);
-        expect(scope.arm(listenerApi, identity, armed)).toHaveLength(1);
+        assert.equal(armed.ok, true);
+        assertLength(scope.arm(listenerApi, identity, armed), 1);
 
         const runA = await listenAndRun(scope, CLASS_A);
         needs(runA.caught, 'A caught');
         const session = await attachOn(scope, runA.caught as ICaught);
-        expect(await stopLine(session.api)).toBe(LINE_A.END);
+        assert.equal(await stopLine(session.api), LINE_A.END);
 
         const terminated = await session.api.terminateDebugger({
           analyse: analyseException,
@@ -1207,14 +1222,15 @@ describe('ABAP debugger modes (AbapDebugger)', () => {
         // Measured: the server frees the debugger's own ABAP session
         // (SYSTEM-CALL FREE MODE 0), so the request ends in a plain ICF 500 -
         // no ADT exception document - and the session is gone afterwards.
-        expect(statusOf(terminated)).toBe(500);
-        expect(subtypeOf(terminated)).toBeUndefined();
+        assert.equal(statusOf(terminated), 500);
+        assert.equal(subtypeOf(terminated), undefined);
         scope.released(session.api);
 
         const output = await within(runA.run, 60_000);
         needs(output, 'the run returning within 60 s');
-        expect((output as IAdtResponse<unknown>).ok).toBe(true);
-        expect(documentOf(output as IAdtResponse<unknown>).trim()).toBe(
+        assert.equal((output as IAdtResponse<unknown>).ok, true);
+        assert.equal(
+          documentOf(output as IAdtResponse<unknown>).trim(),
           OUTPUT_A,
         );
 
@@ -1224,13 +1240,13 @@ describe('ABAP debugger modes (AbapDebugger)', () => {
         // measured 2026-10-11). The connection (22.0.1 and later) reads that
         // 400 as the session gone and raises ADT_SESSION_REPLACED in its place,
         // with no response; the library passes the verdict on as it came.
-        expect(after.ok).toBe(false);
-        expect(after.ok ? undefined : after.getError().sessionError).toBe(
+        assert.equal(after.ok, false);
+        assert.equal(
+          after.ok ? undefined : after.getError().sessionError,
           ADT_SESSION_ERROR.SESSION_REPLACED,
         );
       });
     },
-    STEP_TIMEOUT,
   );
 
   // --- 8. setDebuggerSettings ------------------------------------------------------
@@ -1247,13 +1263,13 @@ describe('ABAP debugger modes (AbapDebugger)', () => {
             headers: integrationHeadersOf(listenerApi, 'setBreakpoints'),
           },
         );
-        expect(armed.ok).toBe(true);
-        expect(scope.arm(listenerApi, identity, armed)).toHaveLength(1);
+        assert.equal(armed.ok, true);
+        assertLength(scope.arm(listenerApi, identity, armed), 1);
 
         const runA = await listenAndRun(scope, CLASS_A);
         needs(runA.caught, 'A caught');
         const { api } = await attachOn(scope, runA.caught as ICaught);
-        expect(await stopLine(api)).toBe(LINE_A.END);
+        assert.equal(await stopLine(api), LINE_A.END);
 
         const readBack = async (label: string) => {
           const read = await api.getVariables(['LV_I'], {
@@ -1264,8 +1280,8 @@ describe('ABAP debugger modes (AbapDebugger)', () => {
             8,
             `variables after ${label}: ${statusOf(read)} LV_I=${values(documentOf(read)).get('LV_I')}`,
           );
-          expect(read.ok).toBe(true);
-          expect(values(documentOf(read)).get('LV_I')).toBe('5');
+          assert.equal(read.ok, true);
+          assert.equal(values(documentOf(read)).get('LV_I'), '5');
         };
 
         // The first call after the attach, with systemDebugging=false.
@@ -1282,8 +1298,8 @@ describe('ABAP debugger modes (AbapDebugger)', () => {
         );
         // The debugger starts with system debugging off, so this cannot tell
         // "ignored" from "applied": it answers false either way.
-        expect(first.ok).toBe(true);
-        expect(attr(documentOf(first), 'systemDebugging')).toBe('false');
+        assert.equal(first.ok, true);
+        assert.equal(attr(documentOf(first), 'systemDebugging'), 'false');
         await readBack('the first call');
 
         const on = await api.setDebuggerSettings(
@@ -1294,8 +1310,8 @@ describe('ABAP debugger modes (AbapDebugger)', () => {
           },
         );
         record(8, `{ systemDebugging: true } answered ${summary(on)}`);
-        expect(on.ok).toBe(true);
-        expect(attr(documentOf(on), 'systemDebugging')).toBe('true');
+        assert.equal(on.ok, true);
+        assert.equal(attr(documentOf(on), 'systemDebugging'), 'true');
         await readBack('systemDebugging true');
 
         const kept = await api.setDebuggerSettings(
@@ -1306,8 +1322,8 @@ describe('ABAP debugger modes (AbapDebugger)', () => {
           },
         );
         record(8, `{} answered ${summary(kept)}`);
-        expect(kept.ok).toBe(true);
-        expect(attr(documentOf(kept), 'systemDebugging')).toBe('true');
+        assert.equal(kept.ok, true);
+        assert.equal(attr(documentOf(kept), 'systemDebugging'), 'true');
         await readBack('{}');
 
         const off = await api.setDebuggerSettings(
@@ -1318,8 +1334,8 @@ describe('ABAP debugger modes (AbapDebugger)', () => {
           },
         );
         record(8, `{ systemDebugging: false } answered ${summary(off)}`);
-        expect(off.ok).toBe(true);
-        expect(attr(documentOf(off), 'systemDebugging')).toBe('false');
+        assert.equal(off.ok, true);
+        assert.equal(attr(documentOf(off), 'systemDebugging'), 'false');
         await readBack('systemDebugging false');
 
         const aging = await api.setDebuggerSettings(
@@ -1330,8 +1346,8 @@ describe('ABAP debugger modes (AbapDebugger)', () => {
           },
         );
         record(8, `{ showDataAging: true } answered ${summary(aging)}`);
-        expect(aging.ok).toBe(true);
-        expect(attr(documentOf(aging), 'showDataAging')).toBe('true');
+        assert.equal(aging.ok, true);
+        assert.equal(attr(documentOf(aging), 'showDataAging'), 'true');
         await readBack('showDataAging true');
         const agingOff = await api.setDebuggerSettings(
           {},
@@ -1341,16 +1357,16 @@ describe('ABAP debugger modes (AbapDebugger)', () => {
           },
         );
         record(8, `{} after showDataAging answered ${summary(agingOff)}`);
-        expect(agingOff.ok).toBe(true);
-        expect(attr(documentOf(agingOff), 'showDataAging') ?? 'false').toBe(
+        assert.equal(agingOff.ok, true);
+        assert.equal(
+          attr(documentOf(agingOff), 'showDataAging') ?? 'false',
           'false',
         );
         await readBack('{} after showDataAging');
 
-        expect(await continueToEnd(scope, api, runA.run)).toBe(OUTPUT_A);
+        assert.equal(await continueToEnd(scope, api, runA.run), OUTPUT_A);
       });
     },
-    STEP_TIMEOUT,
   );
 
   // --- 9. checkListener ------------------------------------------------------------
@@ -1363,8 +1379,8 @@ describe('ABAP debugger modes (AbapDebugger)', () => {
           analyse: analyseException,
         });
         record(9, `checkListener free answered ${summary(free)}`);
-        expect(statusOf(free)).toBe(200);
-        expect(documentOf(free).trim()).toBe('');
+        assert.equal(statusOf(free), 200);
+        assert.equal(documentOf(free).trim(), '');
 
         const holderConnection = await createTestConnection(connectionLogger, {
           ownSession: true,
@@ -1384,15 +1400,16 @@ describe('ABAP debugger modes (AbapDebugger)', () => {
           analyse: analyseException,
         });
         record(9, `checkListener while held answered ${summary(busy)}`);
-        expect(statusOf(busy)).toBe(409);
-        expect(busy.ok).toBe(false);
+        assert.equal(statusOf(busy), 409);
+        assert.equal(busy.ok, false);
         const conflict = busy.ok
           ? undefined
           : readListenerConflict(busy.getError());
         record(9, `readListenerConflict: ${JSON.stringify(conflict)}`);
-        expect(conflict?.conflictText).toBeTruthy();
+        assert.ok(conflict?.conflictText);
         // The holder is a listener of our own user under another IDE id.
-        expect(conflict?.ideUser).toBe(
+        assert.equal(
+          conflict?.ideUser,
           identity.debuggingMode === 'user' ? identity.requestUser : undefined,
         );
 
@@ -1401,7 +1418,6 @@ describe('ABAP debugger modes (AbapDebugger)', () => {
         expectResult(await holding, "the holder's listen");
       });
     },
-    STEP_TIMEOUT,
   );
 
   // --- 10. terminal mode, without SAP GUI ------------------------------------------
@@ -1420,7 +1436,7 @@ describe('ABAP debugger modes (AbapDebugger)', () => {
           analyse: analyseException,
         });
         record(10, `terminal checkListener answered ${summary(checked)}`);
-        expect(statusOf(checked)).toBe(200);
+        assert.equal(statusOf(checked), 200);
 
         scope.listening(listenerApi, terminal);
         const listened = await listenerApi.listen(terminal, {
@@ -1431,12 +1447,12 @@ describe('ABAP debugger modes (AbapDebugger)', () => {
           10,
           `terminal listener (hold 5 s) answered ${summary(listened)}`,
         );
-        expect(listened.ok).toBe(true);
+        assert.equal(listened.ok, true);
         const stopped = await listenerApi.stopListener(terminal, {
           analyse: analyseException,
         });
         record(10, `terminal stopListener answered ${summary(stopped)}`);
-        expect(stopped.ok).toBe(true);
+        assert.equal(stopped.ok, true);
 
         const armed = await listenerApi.setBreakpoints(
           terminal,
@@ -1447,18 +1463,17 @@ describe('ABAP debugger modes (AbapDebugger)', () => {
           },
         );
         record(10, `terminal breakpoint answered ${summary(armed)}`);
-        expect(armed.ok).toBe(true);
+        assert.equal(armed.ok, true);
         const ids = scope.arm(listenerApi, terminal, armed);
-        expect(ids).toHaveLength(1);
+        assertLength(ids, 1);
         const deleted = await listenerApi.deleteBreakpoint(terminal, ids[0], {
           analyse: analyseException,
         });
         record(10, `terminal deleteBreakpoint answered ${summary(deleted)}`);
-        expect(statusOf(deleted)).toBe(200);
+        assert.equal(statusOf(deleted), 200);
         scope.armed.splice(0);
       });
     },
-    STEP_TIMEOUT,
   );
 
   // --- 11. another user ------------------------------------------------------------
@@ -1503,7 +1518,12 @@ describe('ABAP debugger modes (AbapDebugger)', () => {
   }
 
   // Needs a second user's environment file named in the case.
-  gateAll(debuggerCase, SECOND_USER_ENV ? it : it.skip)(
+  gateAll(
+    debuggerCase,
+    SECOND_USER_ENV
+      ? registered
+      : skipping('no second user environment file is named in the case'),
+  )(
     "another user: our debugger catches the second user's run of A",
     async () => {
       const file = SECOND_USER_ENV.startsWith('~/')
@@ -1523,7 +1543,7 @@ describe('ABAP debugger modes (AbapDebugger)', () => {
           11,
           `the second connection runs as the second user: ${runsAs === otherUser}; as the first user: ${runsAs === (identity.debuggingMode === 'user' ? identity.requestUser : '')}`,
         );
-        expect(runsAs === otherUser).toBe(true);
+        assert.equal(runsAs === otherUser, true);
 
         const forOther = otherIde(
           {
@@ -1543,8 +1563,8 @@ describe('ABAP debugger modes (AbapDebugger)', () => {
           analyse: analyseException,
           headers: integrationHeadersOf(taker, 'setBreakpoints'),
         });
-        expect(armed.ok).toBe(true);
-        expect(scope.arm(taker, forOther, armed)).toHaveLength(1);
+        assert.equal(armed.ok, true);
+        assertLength(scope.arm(taker, forOther, armed), 1);
 
         const runA = await listenAndRun(scope, CLASS_A, {
           api: taker,
@@ -1553,12 +1573,12 @@ describe('ABAP debugger modes (AbapDebugger)', () => {
         });
         needs(runA.caught, "the second user's run caught");
         const session = await attachOn(scope, runA.caught as ICaught, forOther);
-        expect(await stopLine(session.api)).toBe(LINE_A.LOOP);
-        expect(await continueToEnd(scope, session.api, runA.run)).toBe(
+        assert.equal(await stopLine(session.api), LINE_A.LOOP);
+        assert.equal(
+          await continueToEnd(scope, session.api, runA.run),
           OUTPUT_A,
         );
       });
     },
-    STEP_TIMEOUT,
   );
 });

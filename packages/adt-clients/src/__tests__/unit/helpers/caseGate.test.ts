@@ -13,6 +13,7 @@ import {
   type Registrar,
   gate as registrationGate,
   gateStandardObject as registrationGateStandardObject,
+  skipReasonOf,
 } from '../../helpers/caseGate';
 import { each } from '../../helpers/eachTitle';
 import { isolatedRegistry } from '../../helpers/isolatedRegistry';
@@ -50,6 +51,17 @@ function config(system = 'onprem', enabled = true, availableIn = ['onprem']) {
 const IT = it as unknown as Registrar;
 const SKIP = it.skip as unknown as Registrar;
 
+/** A skip a gate answered, with a reason that says why (`reason`, when given). */
+function assertSkips(
+  registrar: Registrar,
+  reason?: RegExp,
+  of: (r: Registrar) => string | undefined = skipReasonOf,
+): void {
+  const said = of(registrar);
+  assert.notEqual(said, undefined, 'not a skip with a reason');
+  if (reason) assert.match(said ?? '', reason);
+}
+
 describe('case registration gate', () => {
   it('registers an enabled, available case normally', () => {
     assert.equal(
@@ -59,17 +71,14 @@ describe('case registration gate', () => {
   });
 
   it('skips a disabled case', () => {
-    assert.equal(
+    assertSkips(
       gate('enhancement', 'enhoxhh', () => config('onprem', false)),
-      it.skip,
+      /is not enabled in the test configuration/,
     );
   });
 
   it('skips a case unavailable on the configured system', () => {
-    assert.equal(
-      gate('enhancement', 'enhoxhh', () => config('cloud')),
-      it.skip,
-    );
+    assertSkips(gate('enhancement', 'enhoxhh', () => config('cloud')));
   });
 
   it('uses cloud from config for cloud-only cases', () => {
@@ -115,18 +124,17 @@ describe('case registration gate', () => {
   it('skips a case with enabled omitted', () => {
     const parsed = config();
     const { enabled: _enabled, ...testCase } = parsed.enhancement.test_cases[0];
-    assert.equal(
+    assertSkips(
       gate('enhancement', 'enhoxhh', () => ({
         ...parsed,
         enhancement: { test_cases: [testCase] },
       })),
-      it.skip,
     );
   });
 
   it('skips a case with a non-boolean enabled value', () => {
     const parsed = config();
-    assert.equal(
+    assertSkips(
       gate('enhancement', 'enhoxhh', () => ({
         ...parsed,
         enhancement: {
@@ -135,7 +143,6 @@ describe('case registration gate', () => {
           ],
         },
       })),
-      it.skip,
     );
   });
 
@@ -189,20 +196,24 @@ describe('SAP configuration at registration', () => {
   });
 
   each(it, [
-    [undefined, it.skip],
-    ['   ', it.skip],
+    [undefined, SKIP],
+    ['   ', SKIP],
     ['sap.example.com', it],
     ['https://x', it],
   ])('registers SAP_URL %p correctly', (url, expected) => {
     if (url === undefined) delete process.env.SAP_URL;
     else process.env.SAP_URL = url;
-    assert.equal(
-      registrationGate('enhancement', 'enhoxhh', () => config(), {
+    const registered = registrationGate(
+      'enhancement',
+      'enhoxhh',
+      () => config(),
+      {
         loadEnv: () => {},
         templateInUse: () => false,
-      }),
-      expected,
+      },
     );
+    if (expected === SKIP) assertSkips(registered, /no SAP system configured/);
+    else assert.equal(registered, expected);
   });
 
   it('registers an RFC address without SAP_URL: an RFC destination has no URL', () => {
@@ -225,7 +236,7 @@ describe('SAP configuration at registration', () => {
 
   it('skips without SAP before reading even broken configuration', () => {
     delete process.env.SAP_URL;
-    assert.equal(
+    assertSkips(
       registrationGate(
         'enhancement',
         'enhoxhh',
@@ -234,7 +245,7 @@ describe('SAP configuration at registration', () => {
         },
         { loadEnv: () => {} },
       ),
-      it.skip,
+      /no SAP system configured/,
     );
   });
 
@@ -303,10 +314,14 @@ describe('real environment loader and config provenance', () => {
 
   it('does not fall back to the repository .env for a nonexistent MCP_ENV_PATH', () => {
     isolatedRegistry(() => {
-      const { gate } = require('../../helpers/caseGate');
-      assert.equal(
+      const {
+        gate,
+        skipReasonOf: isolatedReasonOf,
+      } = require('../../helpers/caseGate');
+      assertSkips(
         gate('enhancement', 'enhoxhh', () => config()),
-        it.skip,
+        /no SAP system configured/,
+        isolatedReasonOf,
       );
       assert.equal(process.env.SAP_URL, undefined);
     });
@@ -405,9 +420,9 @@ describe('standard object registration gate', () => {
   });
 
   it('skips when the system holds none of the type', () => {
-    assert.equal(
+    assertSkips(
       gateStandardObject('class', config(), () => null),
-      it.skip,
+      /does not apply to the configured system/,
     );
   });
 
@@ -436,7 +451,7 @@ describe('standard object registration gate', () => {
   );
 
   it('skips without SAP before reading even broken configuration', () => {
-    assert.equal(
+    assertSkips(
       registrationGateStandardObject(
         'class',
         () => {
@@ -444,7 +459,7 @@ describe('standard object registration gate', () => {
         },
         { loadEnv: () => {}, sapConfigured: () => false },
       ),
-      it.skip,
+      /no SAP system configured/,
     );
   });
 });
@@ -471,9 +486,9 @@ describe('applicability gate', () => {
       on(() => true, config()),
       it,
     );
-    assert.equal(
+    assertSkips(
       on(() => false, config()),
-      it.skip,
+      /does not apply to the configured system/,
     );
   });
 
@@ -493,7 +508,7 @@ describe('applicability gate', () => {
   });
 
   it('skips without SAP before asking the predicate', () => {
-    assert.equal(
+    assertSkips(
       gateOn(
         () => {
           throw new Error('Must not be asked without SAP');
@@ -501,7 +516,7 @@ describe('applicability gate', () => {
         () => config(),
         { loadEnv: () => {}, sapConfigured: () => false },
       ),
-      it.skip,
+      /no SAP system configured/,
     );
   });
 });
@@ -521,7 +536,7 @@ describe('a configuration defect wins over every applicability predicate', () =>
       () => config(),
       quiet,
     );
-    assert.equal(falsePredicate, it.skip);
+    assertSkips(falsePredicate);
     assert.equal(gateAll(absent, falsePredicate), configurationDefect);
     assert.equal(gateAll(falsePredicate, absent), configurationDefect);
     assert.equal(gateAll(absent, SKIP), configurationDefect);
@@ -545,7 +560,7 @@ describe('a configuration defect wins over every applicability predicate', () =>
         gate('enhancement', 'enhoxhh', () => config(), quiet),
         SKIP,
       ),
-      it.skip,
+      SKIP,
     );
   });
 

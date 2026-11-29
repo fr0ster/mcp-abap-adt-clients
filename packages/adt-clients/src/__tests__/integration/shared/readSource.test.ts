@@ -5,8 +5,10 @@
  * Enable debug logs: DEBUG_TESTS=true npm test -- unit/shared/readSource.test
  */
 
+import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { describe } from 'node:test';
 import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import type { SapConfig } from '@mcp-abap-adt/connection';
 import type {
@@ -17,8 +19,11 @@ import type { ILogger } from '@mcp-abap-adt/interfaces-utils';
 import * as dotenv from 'dotenv';
 import type { AdtClient } from '../../../clients/AdtClient';
 import { isCloudEnvironment } from '../../../utils/systemInfo';
+import { assertRejects } from '../../helpers/assertions';
 import { gate, gateAll, gateOn, type Registrar } from '../../helpers/caseGate';
 import { expectResult } from '../../helpers/contract';
+import { after, before } from '../../helpers/liveHooks';
+import { sourceDirOf } from '../../helpers/packagePaths';
 import {
   createTestAdtClient,
   createTestConnection,
@@ -35,7 +40,8 @@ import { logTestStep } from '../../helpers/testProgressLogger';
 const { withAcceptHandling } = require('../../helpers/test-helper');
 
 const envPath =
-  process.env.MCP_ENV_PATH || path.resolve(__dirname, '../../../../.env');
+  process.env.MCP_ENV_PATH ||
+  path.resolve(sourceDirOf(__dirname), '../../../../.env');
 if (fs.existsSync(envPath)) {
   dotenv.config({ path: envPath, quiet: true });
 }
@@ -70,7 +76,7 @@ describe('Shared - readSource', () => {
   let client: AdtClient;
   let isCloudSystem = false;
 
-  beforeAll(async () => {
+  before(async () => {
     try {
       connection = await createTestConnection(connectionLogger);
       const { client: resolvedClient } = await createTestAdtClient(
@@ -86,7 +92,7 @@ describe('Shared - readSource', () => {
     }
   });
 
-  afterAll(async () => {
+  after(async () => {
     if (connection) {
       await releaseTestConnection(connection);
     }
@@ -95,14 +101,14 @@ describe('Shared - readSource', () => {
   gateOn(() => true)('should check if object type supports source code', () => {
     logTestStep('check if object type supports source code', testsLogger);
     const utils = client.getUtils();
-    expect(utils.supportsSourceCode('CLAS/OC')).toBe(true);
-    expect(utils.supportsSourceCode('PROG/P')).toBe(true);
-    expect(utils.supportsSourceCode('INTF/OI')).toBe(true);
-    expect(utils.supportsSourceCode('TABL/DT')).toBe(true);
-    expect(utils.supportsSourceCode('TABL/DS')).toBe(true);
-    expect(utils.supportsSourceCode('DDLS/DF')).toBe(true);
-    expect(utils.supportsSourceCode('DOMA/DD')).toBe(false);
-    expect(utils.supportsSourceCode('DTEL/DE')).toBe(false);
+    assert.equal(utils.supportsSourceCode('CLAS/OC'), true);
+    assert.equal(utils.supportsSourceCode('PROG/P'), true);
+    assert.equal(utils.supportsSourceCode('INTF/OI'), true);
+    assert.equal(utils.supportsSourceCode('TABL/DT'), true);
+    assert.equal(utils.supportsSourceCode('TABL/DS'), true);
+    assert.equal(utils.supportsSourceCode('DDLS/DF'), true);
+    assert.equal(utils.supportsSourceCode('DOMA/DD'), false);
+    assert.equal(utils.supportsSourceCode('DTEL/DE'), false);
   });
 
   objectCase(
@@ -110,77 +116,69 @@ describe('Shared - readSource', () => {
     'read_class_source',
     'class_name',
     'class',
-  )(
-    'should read class source code',
-    async () => {
-      const resolver = new TestConfigResolver({
-        isCloud: isCloudSystem,
-        logger: testsLogger,
-        handlerName: 'read_source',
-        testCaseName: 'read_class_source',
-      });
-      const className = resolver.getObjectName('class_name', 'class');
-      if (!className) {
-        throw new Error('No class configured in standard_objects');
-      }
-      logTestStep('read class source code', testsLogger);
-      testsLogger.info?.(`📋 Object: ${className} (class)`);
-      testsLogger.info?.('📖 Reading source code...');
+  )('should read class source code', async () => {
+    const resolver = new TestConfigResolver({
+      isCloud: isCloudSystem,
+      logger: testsLogger,
+      handlerName: 'read_source',
+      testCaseName: 'read_class_source',
+    });
+    const className = resolver.getObjectName('class_name', 'class');
+    if (!className) {
+      throw new Error('No class configured in standard_objects');
+    }
+    logTestStep('read class source code', testsLogger);
+    testsLogger.info?.(`📋 Object: ${className} (class)`);
+    testsLogger.info?.('📖 Reading source code...');
 
-      // The contract, not the status: ADT answers a refusal inside a 200, so a
-      // status check passes whether or not the read worked.
-      const source = expectResult(
-        await withAcceptHandling(
-          client
-            .getUtils()
-            .readObjectSource('CLAS/OC', className, undefined, undefined, {
-              analyse: analyseException,
-            }),
-        ),
-        'read class source',
-      ) as string;
+    // The contract, not the status: ADT answers a refusal inside a 200, so a
+    // status check passes whether or not the read worked.
+    const source = expectResult(
+      await withAcceptHandling(
+        client
+          .getUtils()
+          .readObjectSource('CLAS/OC', className, undefined, undefined, {
+            analyse: analyseException,
+          }),
+      ),
+      'read class source',
+    ) as string;
 
-      expect(typeof source).toBe('string');
+    assert.equal(typeof source, 'string');
 
-      testsLogger.info?.('✅ Source code retrieved');
-      testsLogger.info?.(`📊 Source length: ${source.length} characters`);
-    },
-    15000,
-  );
+    testsLogger.info?.('✅ Source code retrieved');
+    testsLogger.info?.(`📊 Source length: ${source.length} characters`);
+  });
 
   objectCase(
     'read_source',
     'read_class_source_inactive',
     'class_name',
     'class',
-  )(
-    'should read class source code (inactive version)',
-    async () => {
-      const resolver = new TestConfigResolver({
-        isCloud: isCloudSystem,
-        logger: testsLogger,
-        handlerName: 'read_source',
-        testCaseName: 'read_class_source_inactive',
-      });
-      const className = resolver.getObjectName('class_name', 'class');
-      if (!className) {
-        throw new Error('No class configured in standard_objects');
-      }
-      logTestStep('read class source code (inactive version)', testsLogger);
-      const source = expectResult(
-        await withAcceptHandling(
-          client
-            .getUtils()
-            .readObjectSource('CLAS/OC', className, undefined, 'inactive', {
-              analyse: analyseException,
-            }),
-        ),
-        'read class source (inactive)',
-      ) as string;
-      expect(typeof source).toBe('string');
-    },
-    15000,
-  );
+  )('should read class source code (inactive version)', async () => {
+    const resolver = new TestConfigResolver({
+      isCloud: isCloudSystem,
+      logger: testsLogger,
+      handlerName: 'read_source',
+      testCaseName: 'read_class_source_inactive',
+    });
+    const className = resolver.getObjectName('class_name', 'class');
+    if (!className) {
+      throw new Error('No class configured in standard_objects');
+    }
+    logTestStep('read class source code (inactive version)', testsLogger);
+    const source = expectResult(
+      await withAcceptHandling(
+        client
+          .getUtils()
+          .readObjectSource('CLAS/OC', className, undefined, 'inactive', {
+            analyse: analyseException,
+          }),
+      ),
+      'read class source (inactive)',
+    ) as string;
+    assert.equal(typeof source, 'string');
+  });
 
   objectCase(
     'read_source',
@@ -237,7 +235,6 @@ describe('Shared - readSource', () => {
         testsLogger,
       );
     },
-    15000,
   );
 
   gate('read_source', 'read_source_error_unsupported')(
@@ -256,7 +253,7 @@ describe('Shared - readSource', () => {
         'validate error for object type without source code',
         testsLogger,
       );
-      await expect(
+      await assertRejects(
         client
           .getUtils()
           // A caller outside the type system: refused at run time.
@@ -268,7 +265,8 @@ describe('Shared - readSource', () => {
             undefined,
             { analyse: analyseException },
           ),
-      ).rejects.toThrow('does not support source code reading');
+        'does not support source code reading',
+      );
     },
   );
 });

@@ -19,8 +19,10 @@
  * Run: npm test -- --testPathPatterns=scalarFunctionImplementation/ScalarFunctionImplementation
  */
 
+import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { describe } from 'node:test';
 import {
   analyseActivation,
   analyseDeletion,
@@ -37,6 +39,7 @@ import { utilDocuments } from '../../../../core/shared/utilResultSet';
 import { orThrow } from '../../../../utils/adtResponse';
 import { isCloudEnvironment } from '../../../../utils/systemInfo';
 import { integrationHeadersOf } from '../../../helpers/adtHeaders';
+import { assertContains } from '../../../helpers/assertions';
 import {
   configuredCase,
   gate,
@@ -44,8 +47,10 @@ import {
 } from '../../../helpers/caseGate';
 import { expectResult, releasing } from '../../../helpers/contract';
 import { judged } from '../../../helpers/judged';
+import { before } from '../../../helpers/liveHooks';
 import { expectLockReleased } from '../../../helpers/lockReleased';
 import { removeLeftover } from '../../../helpers/objectPresence';
+import { sourceDirOf } from '../../../helpers/packagePaths';
 import {
   createTestAdtClient,
   createTestConnection,
@@ -73,7 +78,8 @@ const {
 } = require('../../../helpers/test-helper');
 
 const envPath =
-  process.env.MCP_ENV_PATH || path.resolve(__dirname, '../../../../.env');
+  process.env.MCP_ENV_PATH ||
+  path.resolve(sourceDirOf(__dirname), '../../../../.env');
 if (fs.existsSync(envPath)) {
   dotenv.config({ path: envPath, quiet: true });
 }
@@ -87,7 +93,7 @@ describe('ScalarFunctionImplementation (DSFI/SFI) integration', () => {
   let client: AdtClient;
   let isCloudSystem = false;
 
-  beforeAll(async () => {
+  before(async () => {
     try {
       connection = await createTestConnection(connectionLogger);
       isCloudSystem = await isCloudEnvironment(connection);
@@ -502,7 +508,7 @@ describe('ScalarFunctionImplementation (DSFI/SFI) integration', () => {
             }),
             'read implementation source',
           );
-          expect(sourceText).toContain(`${amdpName}=>GET_SUM`);
+          assertContains(sourceText, `${amdpName}=>GET_SUM`);
 
           // 6) Read metadata (blues v2 XML).
           const metaState = expectResult(
@@ -514,7 +520,7 @@ describe('ScalarFunctionImplementation (DSFI/SFI) integration', () => {
             ),
             'metaState',
           );
-          expect(metaState).toBeDefined();
+          assert.notEqual(metaState, undefined);
 
           // 7) Delete the trio.
           const del = expectResult(
@@ -530,7 +536,7 @@ describe('ScalarFunctionImplementation (DSFI/SFI) integration', () => {
             ),
             'del',
           );
-          expect(del).toBeDefined();
+          assert.notEqual(del, undefined);
           expectResult(
             await cls.delete(
               { className: amdpName, transportRequest },
@@ -566,7 +572,6 @@ describe('ScalarFunctionImplementation (DSFI/SFI) integration', () => {
           logTestEnd(testsLogger, TEST_LABEL);
         }
       },
-      getTimeout('test'),
     );
   });
 });

@@ -5,6 +5,8 @@
  * Enable debug logs: DEBUG_TESTS=true npm test -- unit/shared/objectStructure.test
  */
 
+import assert from 'node:assert/strict';
+import { afterEach, beforeEach, describe } from 'node:test';
 import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import type { IAdtResponse } from '@mcp-abap-adt/interfaces-adt';
 import { AdtObjectErrorCodes } from '@mcp-abap-adt/interfaces-adt';
@@ -13,9 +15,11 @@ import type { ILogger } from '@mcp-abap-adt/interfaces-utils';
 import type { AdtClient } from '../../../clients/AdtClient';
 import { failed } from '../../../utils/adtResponse';
 import { isCloudEnvironment } from '../../../utils/systemInfo';
+import { assertCompare } from '../../helpers/assertions';
 import type { TestableObject } from '../../helpers/BaseTester';
 import { BaseTester } from '../../helpers/BaseTester';
 import { gate } from '../../helpers/caseGate';
+import { after, before } from '../../helpers/liveHooks';
 import {
   createTestAdtClient,
   createTestConnection,
@@ -126,7 +130,7 @@ describe('Shared - getObjectStructure', () => {
   let isCloudSystem = false;
   let tester: BaseTester<IObjectStructureParams>;
 
-  beforeAll(async () => {
+  before(async () => {
     try {
       connection = await createTestConnection(connectionLogger);
       const { client: resolvedClient } = await createTestAdtClient(
@@ -175,7 +179,7 @@ describe('Shared - getObjectStructure', () => {
     }
   });
 
-  afterAll(() => tester?.afterAll()());
+  after(() => tester?.afterAll()());
 
   beforeEach(() => tester?.beforeEach()());
   afterEach(() => tester?.afterEach()());
@@ -199,8 +203,8 @@ describe('Shared - getObjectStructure', () => {
         const result = (await tester.readTest(config, {
           skipReadMetadata: true,
         })) as string;
-        expect(typeof result).toBe('string');
-        expect(result.length).toBeGreaterThan(0);
+        assert.equal(typeof result, 'string');
+        assertCompare(result.length, '>', 0);
         logTestSuccess(testsLogger, testName);
       } catch (error: any) {
         if (error?.response?.status === 406) {
@@ -228,6 +232,5 @@ describe('Shared - getObjectStructure', () => {
         logTestEnd(testsLogger, testName);
       }
     },
-    getTimeout('test'),
   );
 });

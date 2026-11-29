@@ -13,8 +13,10 @@
  * Run: npm test -- src/__tests__/integration/runtime/dumps/RuntimeDumps.test.ts
  */
 
+import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { describe } from 'node:test';
 import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import type {
   IAbapConnection,
@@ -31,6 +33,8 @@ import {
 } from '../../../helpers/caseGate';
 import { expectResult } from '../../../helpers/contract';
 import { resolveDumpClassName } from '../../../helpers/dumpClassHelper';
+import { after, before } from '../../../helpers/liveHooks';
+import { sourceDirOf } from '../../../helpers/packagePaths';
 import {
   createTestConnection,
   releaseTestConnection,
@@ -56,7 +60,8 @@ const {
 } = require('../../../helpers/test-helper');
 
 const envPath =
-  process.env.MCP_ENV_PATH || path.resolve(__dirname, '../../../../../.env');
+  process.env.MCP_ENV_PATH ||
+  path.resolve(sourceDirOf(__dirname), '../../../../../.env');
 if (fs.existsSync(envPath)) {
   dotenv.config({ path: envPath, quiet: true });
 }
@@ -112,7 +117,7 @@ describe('Runtime Dumps (using AdtRuntimeClient)', () => {
   let executor: AdtExecutor;
   let runtime: AdtRuntimeClient;
 
-  beforeAll(async () => {
+  before(async () => {
     try {
       connection = await createTestConnection(connectionLogger);
       executor = new AdtExecutor(connection, libraryLogger);
@@ -124,7 +129,7 @@ describe('Runtime Dumps (using AdtRuntimeClient)', () => {
     }
   });
 
-  afterAll(async () => {
+  after(async () => {
     if (connection) {
       await releaseTestConnection(connection);
     }
@@ -170,7 +175,7 @@ describe('Runtime Dumps (using AdtRuntimeClient)', () => {
             .list({ analyse: analyseException, top, inlinecount }),
           'listResponse',
         );
-        expect(listResponse).toBeDefined();
+        assert.notEqual(listResponse, undefined);
 
         logTestStep('list runtime dumps with from/to filter', testsLogger);
         const now = new Date();
@@ -190,7 +195,7 @@ describe('Runtime Dumps (using AdtRuntimeClient)', () => {
           }),
           'filteredResponse',
         );
-        expect(filteredResponse).toBeDefined();
+        assert.notEqual(filteredResponse, undefined);
 
         logTestStep('list runtime dumps by user', testsLogger);
         const byUserResponse = expectResult(
@@ -336,7 +341,7 @@ describe('Runtime Dumps (using AdtRuntimeClient)', () => {
               .getById(dumpId, { analyse: analyseException }),
             'dumpResponse',
           );
-          expect(dumpResponse).toBeDefined();
+          assert.notEqual(dumpResponse, undefined);
 
           logTestStep(
             `read via getRuntimeDumpById(view=summary) (endpoint=/sap/bc/adt/runtime/dump/{id}/summary)`,
@@ -352,7 +357,7 @@ describe('Runtime Dumps (using AdtRuntimeClient)', () => {
               .getById(dumpId, { analyse: analyseException, view: 'summary' }),
             'summaryResponse',
           );
-          expect(summaryResponse).toBeDefined();
+          assert.notEqual(summaryResponse, undefined);
 
           logTestStep(
             `read via getRuntimeDumpById(view=formatted) (endpoint=/sap/bc/adt/runtime/dump/{id}/formatted)`,
@@ -369,7 +374,7 @@ describe('Runtime Dumps (using AdtRuntimeClient)', () => {
             }),
             'formattedResponse',
           );
-          expect(formattedResponse).toBeDefined();
+          assert.notEqual(formattedResponse, undefined);
         } else {
           throw new Error(
             'generate_artificial_dump is off and there is no dump to read: set params.dump_id or let the run write one',
@@ -394,6 +399,5 @@ describe('Runtime Dumps (using AdtRuntimeClient)', () => {
         logTestEnd(testsLogger, testName);
       }
     },
-    getTimeout('test'),
   );
 });

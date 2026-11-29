@@ -10,8 +10,10 @@
  * Run: npm test -- --testPathPatterns=shared/groupActivation
  */
 
+import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { describe } from 'node:test';
 // The source path, not the package: this reading is new in adt-strategies and
 // the package's built entry point does not carry it until it is released.
 import {
@@ -44,8 +46,10 @@ import {
 import { CleanupSteps } from '../../helpers/cleanupSteps';
 import { expectResult, releasing } from '../../helpers/contract';
 import { judged } from '../../helpers/judged';
+import { after, before } from '../../helpers/liveHooks';
 import { expectLockReleased } from '../../helpers/lockReleased';
 import { removeLeftover } from '../../helpers/objectPresence';
+import { sourceDirOf } from '../../helpers/packagePaths';
 import {
   createTestAdtClient,
   createTestConnection,
@@ -81,7 +85,8 @@ const {
 } = require('../../helpers/test-helper');
 
 const envPath =
-  process.env.MCP_ENV_PATH || path.resolve(__dirname, '../../../../.env');
+  process.env.MCP_ENV_PATH ||
+  path.resolve(sourceDirOf(__dirname), '../../../../.env');
 if (fs.existsSync(envPath)) {
   dotenv.config({ path: envPath, quiet: true });
 }
@@ -100,7 +105,7 @@ describe('Group Activation (Shared)', () => {
   let client: AdtClient;
   let isCloudSystem = false;
 
-  beforeAll(async () => {
+  before(async () => {
     try {
       connection = await createTestConnection(connectionLogger);
       isCloudSystem = await isCloudEnvironment(connection);
@@ -121,7 +126,7 @@ describe('Group Activation (Shared)', () => {
     }
   });
 
-  afterAll(async () => {
+  after(async () => {
     if (connection) {
       await releaseTestConnection(connection);
     }
@@ -141,7 +146,7 @@ describe('Group Activation (Shared)', () => {
     let dataElementCreated = false;
     let structureCreated = false;
 
-    beforeAll(async () => {
+    before(async () => {
       setupError = null;
       testCase = null;
       domainName = null;
@@ -177,7 +182,7 @@ describe('Group Activation (Shared)', () => {
       structureName = tc.params.structure_name;
     });
 
-    afterAll(async () => {
+    after(async () => {
       // Cleanup: delete objects in reverse order (structure -> data element -> domain)
       const transportRequest = resolveTransportRequest(
         testCase?.params?.transport_request,
@@ -716,7 +721,7 @@ define structure ${structureName} {
             }),
             'activation run id',
           );
-          expect(runId).toBeTruthy();
+          assert.ok(runId);
 
           // The wait is this test's. `activateObjectsGroup` is the POST, read
           // here into the run id; `finished` is what this test needs, and `error`
@@ -736,7 +741,7 @@ define structure ${structureName} {
               throw new Error(`activation run ${runId} ended as ${runStatus}`);
             }
           }
-          expect(runStatus).toBe('finished');
+          assert.equal(runStatus, 'finished');
 
           // A finished run is not an activation that happened: the results
           // say that, and the call's strategy reads them —
@@ -761,7 +766,6 @@ define structure ${structureName} {
           logTestEnd(testsLogger, 'Group Activation - full workflow');
         }
       },
-      120000,
     ); // 2 minute timeout
   });
 });

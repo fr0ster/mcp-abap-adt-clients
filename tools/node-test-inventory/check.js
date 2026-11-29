@@ -1,15 +1,14 @@
 // The inventory check of the move (spec §7.2, plan "Inventory parity on
-// every move"): every file node:test owns runs once under the inventory
-// reporter, and for each entry point with a recorded Jest inventory the
+// every move"): every entry point with a recorded Jest inventory runs its
+// default selection under the inventory reporter, with no system configured
+// (an entry whose files an earlier one covered is not run twice), and the
 // titles of the node:test files it selects are compared with the record.
 //
 //   node tools/node-test-inventory/check.js     # after the packages' test builds
 //
 // A recorded file or title node:test owns that does not run, or a file that
 // runs in an entry point that did not record it, fails the check (exit 1).
-// Files still on Jest are not looked for: they have not moved. Recorded
-// entry points no runner entry serves yet (the live ones until the live
-// harness moves) are skipped.
+// Files still on Jest are not looked for: they have not moved.
 const { spawnSync } = require('node:child_process');
 const fs = require('node:fs');
 const os = require('node:os');
@@ -20,8 +19,21 @@ const { compare, fromNodeLines, baseline } = require('./inventory');
 const ROOT = path.resolve(__dirname, '..', '..');
 /** Recorded entry → the runner entry that serves it, per package. */
 const SERVED = {
-  'adt-clients': { unit: 'unit', test: 'test' },
-  'adt-clients-legacy': { unit: 'unit' },
+  'adt-clients': {
+    unit: 'unit',
+    test: 'test',
+    'shared-setup': 'shared-setup',
+    'shared-teardown': 'shared-teardown',
+    'shared-check': 'shared-check',
+  },
+  'adt-clients-legacy': {
+    unit: 'unit',
+    live: 'live',
+    'legacy-setup': 'legacy-setup',
+    'legacy-status': 'legacy-status',
+    'legacy-teardown': 'legacy-teardown',
+    'legacy-uninstall': 'legacy-uninstall',
+  },
   'adt-strategies': { unit: 'unit' },
 };
 
@@ -42,30 +54,61 @@ async function main() {
       .filter(([, o]) => o === 'node')
       .map(([f]) => f);
     if (nodeFiles.length === 0) continue;
-    const out = path.join(os.tmpdir(), `inventory-${pkg}-${process.pid}.jsonl`);
-    fs.rmSync(out, { force: true });
-    const run = spawnSync(
-      process.execPath,
-      [
-        path.join('tools', 'run-tests.mjs'),
-        '--entry',
-        Object.values(served).at(-1),
-        '--test-reporter',
-        path.join(__dirname, 'reporter.mjs'),
-        '--test-reporter-destination',
-        out,
-        ...nodeFiles,
-      ],
-      { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'ignore', 'inherit'] },
-    );
-    if (!fs.existsSync(out)) {
-      problems.push(
-        `${pkg}: the inventory run wrote nothing (exit ${run.status})`,
+    // Each entry point runs its own default selection, the way its npm
+    // script does (with its setup and teardown, which skip: no system is
+    // configured here), except one whose files an entry run before already
+    // covered (adt-clients' unit set is inside its test set).
+    // One reporter file per entry run (a destination is written afresh).
+    const outs = [];
+    const ordered = Object.values(served)
+      .map((entry) => ({ entry, files: select(dir, entries[entry], []) }))
+      .sort((a, b) => b.files.length - a.files.length);
+    const covered = new Set();
+    let wrote = true;
+    for (const { entry, files } of ordered) {
+      if (files.every((f) => covered.has(f))) continue;
+      for (const f of files) covered.add(f);
+      const out = path.join(
+        os.tmpdir(),
+        `inventory-${pkg}-${entry}-${process.pid}.jsonl`,
       );
-      continue;
+      fs.rmSync(out, { force: true });
+      outs.push(out);
+      const run = spawnSync(
+        process.execPath,
+        [
+          path.join('tools', 'run-tests.mjs'),
+          '--entry',
+          entry,
+          '--test-reporter',
+          path.join(__dirname, 'reporter.mjs'),
+          '--test-reporter-destination',
+          out,
+        ],
+        {
+          cwd: dir,
+          encoding: 'utf8',
+          stdio: ['ignore', 'ignore', 'inherit'],
+          env: {
+            ...process.env,
+            MCP_ENV_PATH: path.join(os.tmpdir(), 'inventory-no-env'),
+            SKIP_SAP_PREFLIGHT: '1',
+          },
+        },
+      );
+      if (!fs.existsSync(out)) {
+        problems.push(
+          `${pkg} ${entry}: the inventory run wrote nothing (exit ${run.status})`,
+        );
+        wrote = false;
+      }
     }
+    if (!wrote) continue;
     // Titles per source file: the reporter names the compiled twin.
-    const byCompiled = fromNodeLines(fs.readFileSync(out, 'utf8'), dir);
+    const byCompiled = fromNodeLines(
+      outs.map((o) => fs.readFileSync(o, 'utf8')).join(''),
+      dir,
+    );
     const titles = {};
     for (const [compiled, list] of Object.entries(byCompiled)) {
       const source = nodeFiles.find((f) =>

@@ -10,8 +10,10 @@
  * Run: npm test -- --testPathPatterns=functionInclude/FunctionInclude
  */
 
+import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { afterEach, beforeEach, describe } from 'node:test';
 import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import type { ILogger } from '@mcp-abap-adt/interfaces-utils';
@@ -23,7 +25,9 @@ import { BaseTester } from '../../../helpers/BaseTester';
 import { gate, gateOn } from '../../../helpers/caseGate';
 import { expectResult } from '../../../helpers/contract';
 import { ensureFunctionGroupFor } from '../../../helpers/functionGroupRoute';
+import { after, before } from '../../../helpers/liveHooks';
 import { presenceOf } from '../../../helpers/objectPresence';
+import { sourceDirOf } from '../../../helpers/packagePaths';
 import {
   createTestAdtClient,
   createTestConnection,
@@ -48,7 +52,8 @@ const {
 } = require('../../../helpers/test-helper');
 
 const envPath =
-  process.env.MCP_ENV_PATH || path.resolve(__dirname, '../../../../.env');
+  process.env.MCP_ENV_PATH ||
+  path.resolve(sourceDirOf(__dirname), '../../../../.env');
 if (fs.existsSync(envPath)) {
   dotenv.config({ path: envPath, quiet: true });
 }
@@ -77,7 +82,7 @@ describe('FunctionInclude (using AdtClient)', () => {
   let systemContext: Awaited<ReturnType<typeof resolveSystemContext>>;
   let tester: BaseTester<IFunctionIncludeConfig>;
 
-  beforeAll(async () => {
+  before(async () => {
     try {
       connection = await createTestConnection(connectionLogger);
       isCloudSystem = await isCloudEnvironment(connection);
@@ -192,7 +197,7 @@ describe('FunctionInclude (using AdtClient)', () => {
    * nobody holds, turning the repair into a failure at the one moment there is
    * nothing left to repair it with.
    */
-  afterAll(async () => {
+  after(async () => {
     const functionGroupName =
       tester?.getTestCaseDefinition()?.params?.function_group_name;
     try {
@@ -255,7 +260,6 @@ describe('FunctionInclude (using AdtClient)', () => {
           },
         });
       },
-      getTimeout('test'),
     );
 
     gateOn(sharedIncludeConfigured)(
@@ -301,8 +305,8 @@ describe('FunctionInclude (using AdtClient)', () => {
           answer,
           `read shared include ${includeName}`,
         );
-        expect(typeof source).toBe('string');
-        expect(String(source).trim()).not.toBe('');
+        assert.equal(typeof source, 'string');
+        assert.notEqual(String(source).trim(), '');
         // Printed, so a run says what this asserted. A test that passes while
         // printing nothing is indistinguishable from one that skipped, which is
         // exactly what this test used to be.
@@ -311,7 +315,6 @@ describe('FunctionInclude (using AdtClient)', () => {
           testsLogger,
         );
       },
-      getTimeout('test'),
     );
   });
 });

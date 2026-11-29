@@ -10,8 +10,10 @@
  * Run: npm test -- --testPathPatterns=transport/Transport
  */
 
+import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { describe } from 'node:test';
 import type { ITransportObjectEntry } from '@mcp-abap-adt/adt-strategies';
 import {
   analyseDeletion,
@@ -32,6 +34,12 @@ import {
 } from '../../../../utils/systemInfo';
 import { integrationHeadersOf } from '../../../helpers/adtHeaders';
 import {
+  assertCompare,
+  assertContains,
+  assertLength,
+  assertMatch,
+} from '../../../helpers/assertions';
+import {
   configuredCase,
   gate,
   gateOn,
@@ -44,8 +52,10 @@ import {
   releasing,
 } from '../../../helpers/contract';
 import { judged } from '../../../helpers/judged';
+import { after, before } from '../../../helpers/liveHooks';
 import { expectLockReleased } from '../../../helpers/lockReleased';
 import { presenceOf } from '../../../helpers/objectPresence';
+import { sourceDirOf } from '../../../helpers/packagePaths';
 import { patchedDocument } from '../../../helpers/patchedDocument';
 import {
   createTestAdtClient,
@@ -82,7 +92,8 @@ const {
 const { getTimeout } = require('../../../helpers/test-helper');
 
 const envPath =
-  process.env.MCP_ENV_PATH || path.resolve(__dirname, '../../../../.env');
+  process.env.MCP_ENV_PATH ||
+  path.resolve(sourceDirOf(__dirname), '../../../../.env');
 if (fs.existsSync(envPath)) {
   dotenv.config({ path: envPath, quiet: true });
 }
@@ -100,7 +111,7 @@ describe('AdtRequest', () => {
   let connection: IAbapConnection & ISessionLifecycleAware;
   let client: AdtClient;
 
-  beforeAll(async () => {
+  before(async () => {
     try {
       connection = await createTestConnection(connectionLogger);
       const isCloudSystem = await isCloudEnvironment(connection);
@@ -121,7 +132,7 @@ describe('AdtRequest', () => {
     }
   });
 
-  afterAll(async () => {
+  after(async () => {
     // Outermost, and before the connection goes back: an inner `describe`'s
     // `afterAll` runs when that block finishes, so a cleanup placed there ran
     // before the later blocks had created anything — measured, one of three
@@ -188,7 +199,7 @@ describe('AdtRequest', () => {
   describe('Full workflow', () => {
     let testCase: any = null;
 
-    beforeAll(async () => {
+    before(async () => {
       // The gate registered the test, so the case is configured, enabled and
       // available here; a case that is not there is a defect, not a skip.
       testCase = configuredCase('create_transport', 'builder_transport');
@@ -224,7 +235,7 @@ describe('AdtRequest', () => {
           );
 
           // A create that answers no number is a create nothing else can use.
-          expect(created.transportNumber).toMatch(/\S/);
+          assertMatch(created.transportNumber, /\S/);
 
           transportNumber = created.transportNumber || null;
           if (transportNumber) createdTransports.push(transportNumber);
@@ -242,7 +253,7 @@ describe('AdtRequest', () => {
               ),
               `read transport ${transportNumber}`,
             );
-            expect(document).toBeDefined();
+            assert.notEqual(document, undefined);
           }
 
           logTestSuccess(testsLogger, 'AdtRequest - full workflow');
@@ -273,7 +284,6 @@ describe('AdtRequest', () => {
           logTestEnd(testsLogger, 'AdtRequest - full workflow');
         }
       },
-      getTimeout('test'),
     );
   });
 
@@ -438,7 +448,7 @@ describe('AdtRequest', () => {
             'create transport request',
           );
           transportNumber = created.transportNumber || null;
-          expect(transportNumber).toMatch(/\S/);
+          assertMatch(transportNumber, /\S/);
           if (transportNumber) createdTransports.push(transportNumber);
 
           // Read-only, and the record a `removeObject` lands in later.
@@ -449,7 +459,7 @@ describe('AdtRequest', () => {
             }),
             'read the action log',
           );
-          expect(String(log ?? '').length).toBeGreaterThan(0);
+          assertCompare(String(log ?? '').length, '>', 0);
 
           // **The owner is named because the server will not choose one**, and
           // the two systems answer "who is that" in different places.
@@ -507,7 +517,7 @@ describe('AdtRequest', () => {
           if (taskNumber) createdTransports.unshift(taskNumber);
           // A task whose number is `''` passes `ok` and is useless to
           // everything after it — the defect review caught once already.
-          expect(taskNumber).toMatch(/\S/);
+          assertMatch(taskNumber, /\S/);
           logTestStep(`newtask answered ${taskNumber}`, testsLogger);
 
           // **A task is born without a type, and `changeTaskType` is what
@@ -548,8 +558,8 @@ describe('AdtRequest', () => {
             `the task's type went from "${typeBefore}" to "${typeAfter}"`,
             testsLogger,
           );
-          expect(typeAfter).not.toBe('');
-          expect(typeAfter).not.toBe(typeBefore);
+          assert.notEqual(typeAfter, '');
+          assert.notEqual(typeAfter, typeBefore);
 
           const packageName = resolvePackageName(undefined);
           if (!packageName) {
@@ -795,13 +805,14 @@ describe('AdtRequest', () => {
           const sorted = await request.sortAndCompress(entry.task, {
             analyse: analyseException,
           });
-          expect(sorted.ok).toBe(true);
+          assert.equal(sorted.ok, true);
           const sortedList = await objectsOn(entry.task);
-          expect(
+          assertLength(
             sortedList.filter(
               (o) => o.name === domainName && o.type === 'DOMA',
             ),
-          ).toHaveLength(1);
+            1,
+          );
           const resorted = await findEntry(sharedRequest, domainName);
           if (!resorted) {
             // A throw, not a return: the domain below must still be deleted.
@@ -828,10 +839,13 @@ describe('AdtRequest', () => {
               headers: integrationHeadersOf(request, 'removeObject'),
             },
           );
-          expect(removed.ok).toBe(true);
+          assert.equal(removed.ok, true);
 
           const after = await objectsOn(resorted.task);
-          expect(after.find((o) => o.name === domainName)).toBeUndefined();
+          assert.equal(
+            after.find((o) => o.name === domainName),
+            undefined,
+          );
 
           // **Then the domain goes, through the request, as every other delete
           // in this suite.** Its entry was just detached, and the deletion may
@@ -880,7 +894,6 @@ describe('AdtRequest', () => {
           logTestEnd(testsLogger, label);
         }
       },
-      getTimeout('test'),
     );
   });
 
@@ -920,7 +933,7 @@ describe('AdtRequest', () => {
               .searchConfigurations({ analyse: analyseException }),
             'transport search configurations',
           );
-          expect(configs.length).toBeGreaterThan(0);
+          assertCompare(configs.length, '>', 0);
 
           let knownTransportNumber: string | null = null;
           const definition = getTestDefinition();
@@ -945,7 +958,7 @@ describe('AdtRequest', () => {
                 }),
               'create the discriminator transport',
             );
-            expect(createState.transportNumber).toMatch(/\S/);
+            assertMatch(createState.transportNumber, /\S/);
             knownTransportNumber = createState.transportNumber;
             createdTransports.push(createState.transportNumber);
           }
@@ -960,7 +973,7 @@ describe('AdtRequest', () => {
             'list transport requests',
           );
 
-          expect(Array.isArray(tree.requests)).toBe(true);
+          assert.equal(Array.isArray(tree.requests), true);
           const numbers = tree.requests.map((r) => r.attributes['tm:number']);
           const requestCount = tree.requests.length;
           logTestStep(`requests returned: ${requestCount}`, testsLogger);
@@ -972,7 +985,7 @@ describe('AdtRequest', () => {
               `known-request case: expecting ${knownTransportNumber} in the list body`,
               testsLogger,
             );
-            expect(numbers).toContain(knownTransportNumber);
+            assertContains(numbers, knownTransportNumber);
           } else {
             // No discriminator configured: `create_transport` /
             // `builder_transport` is absent or not enabled. This branch
@@ -985,7 +998,7 @@ describe('AdtRequest', () => {
                 `asserting response shape only (requests returned: ${requestCount})`,
               testsLogger,
             );
-            expect(tree.attributes).toBeDefined();
+            assert.notEqual(tree.attributes, undefined);
           }
 
           logTestSuccess(testsLogger, 'AdtRequest - list transports');
@@ -996,7 +1009,6 @@ describe('AdtRequest', () => {
           logTestEnd(testsLogger, 'AdtRequest - list transports');
         }
       },
-      getTimeout('test'),
     );
   });
 });

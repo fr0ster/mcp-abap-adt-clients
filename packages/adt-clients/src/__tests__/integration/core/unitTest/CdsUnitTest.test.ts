@@ -11,8 +11,10 @@
  * Run: npm test -- --testPathPatterns=unitTest/CdsUnitTest
  */
 
+import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { describe } from 'node:test';
 import {
   analyseActivation,
   analyseDeletion,
@@ -35,10 +37,13 @@ import {
   readRunResult,
 } from '../../../helpers/abapUnitRun';
 import { integrationHeadersOf } from '../../../helpers/adtHeaders';
+import { assertCompare, assertEqual } from '../../../helpers/assertions';
 import { configuredCase, gate } from '../../../helpers/caseGate';
 import { expectResult, releasing } from '../../../helpers/contract';
 import { judged } from '../../../helpers/judged';
+import { after, before } from '../../../helpers/liveHooks';
 import { removeLeftover } from '../../../helpers/objectPresence';
+import { sourceDirOf } from '../../../helpers/packagePaths';
 import {
   createTestAdtClient,
   createTestConnection,
@@ -69,7 +74,8 @@ const {
 } = require('../../../helpers/test-helper');
 
 const envPath =
-  process.env.MCP_ENV_PATH || path.resolve(__dirname, '../../../../.env');
+  process.env.MCP_ENV_PATH ||
+  path.resolve(sourceDirOf(__dirname), '../../../../.env');
 if (fs.existsSync(envPath)) {
   dotenv.config({ path: envPath, quiet: true });
 }
@@ -88,7 +94,7 @@ describe('ABAP Unit on a CDS view (AdtClient + AdtExecutor)', () => {
   let client: AdtClient;
   let systemContext: Awaited<ReturnType<typeof resolveSystemContext>>;
 
-  beforeAll(async () => {
+  before(async () => {
     try {
       connection = await createTestConnection(connectionLogger);
       const isCloudSystem = await isCloudEnvironment(connection);
@@ -108,7 +114,7 @@ describe('ABAP Unit on a CDS view (AdtClient + AdtExecutor)', () => {
     }
   });
 
-  afterAll(async () => {
+  after(async () => {
     if (connection) {
       await releaseTestConnection(connection);
     }
@@ -237,7 +243,7 @@ describe('ABAP Unit on a CDS view (AdtClient + AdtExecutor)', () => {
             const checkResponse = await client
               .getDdl()
               .checkCdsTestDoubles(ddlName, { analyse: analyseException });
-            expect(checkResponse.ok).toBe(true);
+            assert.equal(checkResponse.ok, true);
             testsLogger.info?.('CDS view check passed');
           }
 
@@ -264,7 +270,7 @@ describe('ABAP Unit on a CDS view (AdtClient + AdtExecutor)', () => {
             ),
             'createState',
           );
-          expect(createState).toBeDefined();
+          assert.notEqual(createState, undefined);
           testsLogger.info?.('CDS unit test class created successfully');
 
           // Step 2.1: Write the configured test class. The template makes the
@@ -316,7 +322,7 @@ describe('ABAP Unit on a CDS view (AdtClient + AdtExecutor)', () => {
             ),
             'activate the CDS unit test class',
           );
-          expect(activateState).toBeDefined();
+          assert.notEqual(activateState, undefined);
           testsLogger.info?.('CDS unit test class activated');
 
           // Step 4: Read the created test class
@@ -327,7 +333,7 @@ describe('ABAP Unit on a CDS view (AdtClient + AdtExecutor)', () => {
               .read({ className }, undefined, { analyse: analyseException }),
             'readState',
           );
-          expect(readState).toBeDefined();
+          assert.notEqual(readState, undefined);
           testsLogger.info?.('CDS unit test class read successfully');
           const metadataState = expectResult(
             await client
@@ -335,7 +341,7 @@ describe('ABAP Unit on a CDS view (AdtClient + AdtExecutor)', () => {
               .readMetadata({ className }, { analyse: analyseException }),
             'metadataState',
           );
-          expect(metadataState).toBeDefined();
+          assert.notEqual(metadataState, undefined);
           testsLogger.info?.('CDS unit test class metadata read successfully');
 
           // Step 5: Run the tests the generated class holds. No create and no
@@ -360,7 +366,7 @@ describe('ABAP Unit on a CDS view (AdtClient + AdtExecutor)', () => {
             ),
             'start CDS unit test run',
           );
-          expect(runId).toBeDefined();
+          assert.notEqual(runId, undefined);
           testsLogger.info?.('CDS unit test run started, run ID:', runId);
 
           // Step 6: Ask about the run — its own interface since 16.0.0
@@ -373,7 +379,7 @@ describe('ABAP Unit on a CDS view (AdtClient + AdtExecutor)', () => {
             ),
             'statusResponse',
           );
-          expect(statusResponse).toBeDefined();
+          assert.notEqual(statusResponse, undefined);
           testsLogger.info?.('CDS unit test status retrieved');
 
           // Step 7: Fetch the result document
@@ -387,22 +393,22 @@ describe('ABAP Unit on a CDS view (AdtClient + AdtExecutor)', () => {
             }),
             'resultResponse',
           );
-          expect(resultResponse).toBeDefined();
+          assert.notEqual(resultResponse, undefined);
           // The run's verdict, in the format it was asked for: the generated
           // test class ran at least one method, and nothing failed at any
           // scope (run, class or method).
           const resultFormat =
             testCase.params.unit_test_result?.format || 'abapunit';
           const run = readRunResult(String(resultResponse), resultFormat);
-          expect(run.methods.length).toBeGreaterThan(0);
-          expect(run.failures).toEqual([]);
+          assertCompare(run.methods.length, '>', 0);
+          assertEqual(run.failures, []);
           if (resultFormat === 'abapunit') {
             const ranInTestClass = readMethodVerdicts(
               String(resultResponse),
             ).methods.filter(
               (m) => m.testClass.toUpperCase() === testClassName.toUpperCase(),
             );
-            expect(ranInTestClass.length).toBeGreaterThan(0);
+            assertCompare(ranInTestClass.length, '>', 0);
           }
           testsLogger.info?.('CDS unit test result retrieved successfully');
 
@@ -452,7 +458,6 @@ describe('ABAP Unit on a CDS view (AdtClient + AdtExecutor)', () => {
           logTestEnd(testsLogger, 'CdsUnitTest - create CDS unit test class');
         }
       },
-      getTimeout('test'),
     );
   });
 });

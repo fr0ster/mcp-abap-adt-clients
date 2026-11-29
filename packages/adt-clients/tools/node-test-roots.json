@@ -1,9 +1,6 @@
 {
   "include": ["src/**/*.ts", "src/**/*.js", "scripts/lib/**/*.js"],
-  "exclude": [
-    "src/__tests__/typechecks/**",
-    "src/__tests__/helpers/testTemplate.ts"
-  ],
+  "exclude": ["src/__tests__/typechecks/**"],
   "fixtures": [
     "src/__tests__/unit/helpers/__fixtures__/runIntegrityLogger.fixture.ts"
   ]

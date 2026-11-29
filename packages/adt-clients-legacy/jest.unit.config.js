@@ -20,9 +20,8 @@ module.exports = {
     '/src/__tests__/admin/',
     ...nodeOwned,
   ],
-  // What the legacy classes bring to the root harness, in every file: the
-  // header pairs and refusals, and the legacy test configuration.
-  setupFiles: ['<rootDir>/src/__tests__/helpers/legacySetup.ts'],
+  // No setupFiles: no file runs on Jest any more. node:test's processes load
+  // legacySetup by the runner's preload (tools/run-tests.mjs).
   // ts-jest compiles with the type check's tsconfig, so a suite and the root
   // harness it imports by relative path compile here as `test:check` checks
   // them (rootDir `..`), not under the build's rootDir `src`.

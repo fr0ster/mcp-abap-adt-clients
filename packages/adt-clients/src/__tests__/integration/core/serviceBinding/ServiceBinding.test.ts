@@ -10,8 +10,10 @@
  * Run: npm test -- --testPathPatterns=serviceBinding/ServiceBinding
  */
 
+import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { afterEach, beforeEach, describe } from 'node:test';
 import {
   analyseDeletion,
   analyseException,
@@ -28,7 +30,9 @@ import { BaseTester } from '../../../helpers/BaseTester';
 import { gate, gateStandardObject } from '../../../helpers/caseGate';
 import { expectResult, failureOf } from '../../../helpers/contract';
 import { judged } from '../../../helpers/judged';
+import { after, before } from '../../../helpers/liveHooks';
 import { presenceOf } from '../../../helpers/objectPresence';
+import { sourceDirOf } from '../../../helpers/packagePaths';
 import {
   createTestAdtClient,
   createTestConnection,
@@ -61,7 +65,8 @@ const xmlParser = new XMLParser({
 });
 
 const envPath =
-  process.env.MCP_ENV_PATH || path.resolve(__dirname, '../../../../.env');
+  process.env.MCP_ENV_PATH ||
+  path.resolve(sourceDirOf(__dirname), '../../../../.env');
 if (fs.existsSync(envPath)) {
   dotenv.config({ path: envPath, quiet: true });
 }
@@ -77,7 +82,7 @@ describe('ServiceBinding (using AdtClient)', () => {
   let isCloudSystem = false;
   let tester: BaseTester<IServiceBindingConfig>;
 
-  beforeAll(async () => {
+  before(async () => {
     try {
       connection = await createTestConnection(connectionLogger);
       isCloudSystem = await isCloudEnvironment(connection);
@@ -260,7 +265,7 @@ describe('ServiceBinding (using AdtClient)', () => {
     }
   });
 
-  afterAll(() => tester?.afterAll()());
+  after(() => tester?.afterAll()());
 
   async function ensureTestSubpackage(params: any): Promise<string> {
     const parentPackage = resolvePackageName(
@@ -474,7 +479,6 @@ describe('ServiceBinding (using AdtClient)', () => {
               }),
         });
       },
-      getTimeout('long'),
     );
   });
 
@@ -504,7 +508,7 @@ describe('ServiceBinding (using AdtClient)', () => {
               `Service binding ${bindingName} was not found in current system`,
             );
           }
-          expect(resultState).toBeDefined();
+          assert.notEqual(resultState, undefined);
 
           logTestSuccess(testsLogger, 'ServiceBinding - read standard object');
         } catch (error) {
@@ -518,7 +522,6 @@ describe('ServiceBinding (using AdtClient)', () => {
           logTestEnd(testsLogger, 'ServiceBinding - read standard object');
         }
       },
-      getTimeout('test'),
     );
   });
 });

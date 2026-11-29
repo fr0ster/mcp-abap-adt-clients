@@ -11,8 +11,10 @@
  * Enable debug logs: DEBUG_ADT_TESTS=true npm test -- integration/shared/objectProperties
  */
 
+import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { describe } from 'node:test';
 import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import type {
   IAbapConnection,
@@ -24,7 +26,10 @@ import * as dotenv from 'dotenv';
 import type { AdtClient } from '../../../clients/AdtClient';
 import { utilDocuments } from '../../../core/shared/utilResultSet';
 import { wireItself } from '../../../utils/resultStrategy';
+import { assertContains } from '../../helpers/assertions';
 import { gateOn } from '../../helpers/caseGate';
+import { after, before } from '../../helpers/liveHooks';
+import { sourceDirOf } from '../../helpers/packagePaths';
 import {
   createTestAdtClient,
   createTestConnection,
@@ -35,7 +40,8 @@ import { createTestsLogger } from '../../helpers/testLogger';
 import { logTestStep } from '../../helpers/testProgressLogger';
 
 const envPath =
-  process.env.MCP_ENV_PATH || path.resolve(__dirname, '../../../../.env');
+  process.env.MCP_ENV_PATH ||
+  path.resolve(sourceDirOf(__dirname), '../../../../.env');
 if (fs.existsSync(envPath)) {
   dotenv.config({ path: envPath, quiet: true });
 }
@@ -48,7 +54,7 @@ describe('Shared - getObjectProperties', () => {
   let connection: IAbapConnection & ISessionLifecycleAware;
   let client: AdtClient;
 
-  beforeAll(async () => {
+  before(async () => {
     try {
       connection = await createTestConnection(testsLogger);
       const { client: resolved } = await createTestAdtClient(
@@ -59,35 +65,29 @@ describe('Shared - getObjectProperties', () => {
     } catch (error) {
       skipUnlessConfigured(error, testsLogger);
     }
-  }, 120000);
+  });
 
-  afterAll(async () => {
+  after(async () => {
     if (connection) {
       await releaseTestConnection(connection);
     }
   });
 
   // Applies wherever SAP is configured.
-  gateOn(() => true)(
-    'reads the properties of transaction SE38',
-    async () => {
-      logTestStep(`object properties of ${SE38}`, testsLogger);
+  gateOn(() => true)('reads the properties of transaction SE38', async () => {
+    logTestStep(`object properties of ${SE38}`, testsLogger);
 
-      // The exchange itself, so the status is there to assert.
-      const answer = await client
-        .getUtils({ ...utilDocuments, objectProperties: wireItself })
-        .getObjectProperties(SE38, { analyse: analyseException });
-
-      expect(answer.ok).toBe(true);
-      if (!answer.ok) {
-        throw new Error(`expected a result: ${answer.getError().message}`);
-      }
-      const wire: IAdtWireResponse = answer.getResult().value;
-      expect(wire.status).toBe(200);
-      const body = String(wire.data);
-      expect(body).toContain('type="TRAN/T"');
-      expect(body).toContain('name="SE38"');
-    },
-    60000,
-  );
+    // The exchange itself, so the status is there to assert.
+    const answer = await client
+      .getUtils({ ...utilDocuments, objectProperties: wireItself })
+      .getObjectProperties(SE38, { analyse: analyseException });
+    if (!answer.ok) {
+      throw new Error(`expected a result: ${answer.getError().message}`);
+    }
+    const wire: IAdtWireResponse = answer.getResult().value;
+    assert.equal(wire.status, 200);
+    const body = String(wire.data);
+    assertContains(body, 'type="TRAN/T"');
+    assertContains(body, 'name="SE38"');
+  });
 });

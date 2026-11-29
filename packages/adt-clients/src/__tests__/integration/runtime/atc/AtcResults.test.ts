@@ -15,14 +15,22 @@
 
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { describe } from 'node:test';
 import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import type { ILogger } from '@mcp-abap-adt/interfaces-utils';
 import * as dotenv from 'dotenv';
 import { AdtAtc, atcDocuments } from '../../../../runtime/atc/AdtAtc';
 import type { ResultValuesOf } from '../../../../utils/resultStrategy';
+import {
+  assertCompare,
+  assertContains,
+  assertEqual,
+} from '../../../helpers/assertions';
 import { gate } from '../../../helpers/caseGate';
 import { expectResult } from '../../../helpers/contract';
+import { after, before } from '../../../helpers/liveHooks';
+import { sourceDirOf } from '../../../helpers/packagePaths';
 import {
   createTestConnection,
   releaseTestConnection,
@@ -36,7 +44,8 @@ import {
 import { logTestStep } from '../../../helpers/testProgressLogger';
 
 const envPath =
-  process.env.MCP_ENV_PATH || path.resolve(__dirname, '../../../../../.env');
+  process.env.MCP_ENV_PATH ||
+  path.resolve(sourceDirOf(__dirname), '../../../../../.env');
 if (fs.existsSync(envPath)) {
   dotenv.config({ path: envPath, quiet: true });
 }
@@ -69,7 +78,7 @@ describe('ATC results (AdtAtc.listResults, AdtAtc.getResult)', () => {
   let connection: IAbapConnection | undefined;
   let atc: AdtAtc<ResultValuesOf<typeof atcDocuments>>;
 
-  beforeAll(async () => {
+  before(async () => {
     try {
       connection = await createTestConnection(connectionLogger);
     } catch (error) {
@@ -82,7 +91,7 @@ describe('ATC results (AdtAtc.listResults, AdtAtc.getResult)', () => {
     });
   });
 
-  afterAll(async () => {
+  after(async () => {
     if (connection) await releaseTestConnection(connection);
   });
 
@@ -101,7 +110,7 @@ describe('ATC results (AdtAtc.listResults, AdtAtc.getResult)', () => {
       );
       const ids = displayIdsOf(list);
       logTestStep(`${ids.length} central ATC results`, testsLogger);
-      expect(ids.length).toBeGreaterThan(0);
+      assertCompare(ids.length, '>', 0);
 
       const [first] = ids;
       if (first === undefined) throw new Error('the list holds no result');
@@ -109,8 +118,8 @@ describe('ATC results (AdtAtc.listResults, AdtAtc.getResult)', () => {
         await atc.getResult(first, { analyse: analyseException }),
         'result',
       );
-      expect(displayIdsOf(one)).toEqual([first]);
-      expect(one).toContain('<atcresult:objects');
+      assertEqual(displayIdsOf(one), [first]);
+      assertContains(one, '<atcresult:objects');
     },
   );
 });

@@ -1,6 +1,7 @@
 /**
  * `withProgressSink` (spec §6.3): the progress lines go to the sink while the
- * work runs and to stdout again after it, also when the work rejects.
+ * work runs and to the default sink (stderr) again after it, also when the
+ * work rejects.
  */
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
@@ -20,7 +21,7 @@ describe('withProgressSink', () => {
     assert.equal(lines.join('').includes('a thing'), true);
   });
 
-  it('puts stdout back after a rejection', async () => {
+  it('puts the default sink back after a rejection', async () => {
     const lines: string[] = [];
     await assert.rejects(
       withProgressSink(

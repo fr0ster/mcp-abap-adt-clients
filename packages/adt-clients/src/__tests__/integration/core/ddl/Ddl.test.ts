@@ -12,6 +12,7 @@
 
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { afterEach, beforeEach, describe } from 'node:test';
 import {
   analyseDeletion,
   analyseException,
@@ -23,6 +24,7 @@ import type { AdtClient } from '../../../../clients/AdtClient';
 import type { IDdlConfig } from '../../../../core/ddl';
 import { isCloudEnvironment } from '../../../../utils/systemInfo';
 import { integrationHeadersOf } from '../../../helpers/adtHeaders';
+import { assertContains } from '../../../helpers/assertions';
 import { BaseTester } from '../../../helpers/BaseTester';
 import {
   configuredCase,
@@ -31,7 +33,9 @@ import {
 } from '../../../helpers/caseGate';
 import { expectResult, failureOf } from '../../../helpers/contract';
 import { judged } from '../../../helpers/judged';
+import { after, before } from '../../../helpers/liveHooks';
 import { presenceOf } from '../../../helpers/objectPresence';
+import { sourceDirOf } from '../../../helpers/packagePaths';
 import {
   createTestAdtClient,
   createTestConnection,
@@ -55,7 +59,8 @@ const {
 } = require('../../../helpers/test-helper');
 
 const envPath =
-  process.env.MCP_ENV_PATH || path.resolve(__dirname, '../../../../.env');
+  process.env.MCP_ENV_PATH ||
+  path.resolve(sourceDirOf(__dirname), '../../../../.env');
 if (fs.existsSync(envPath)) {
   dotenv.config({ path: envPath, quiet: true });
 }
@@ -78,7 +83,7 @@ describe('View (using AdtClient)', () => {
   let systemContext: Awaited<ReturnType<typeof resolveSystemContext>>;
   let tester: BaseTester<IDdlConfig>;
 
-  beforeAll(async () => {
+  before(async () => {
     try {
       connection = await createTestConnection(connectionLogger);
       const isCloudSystem = await isCloudEnvironment(connection);
@@ -220,7 +225,7 @@ describe('View (using AdtClient)', () => {
     }
   });
 
-  afterAll(() => tester?.afterAll()());
+  after(() => tester?.afterAll()());
 
   gate('read_ddl_table_function', 'readonly_read_table_function')(
     'reads an AMDP table function (DDL source) when configured',
@@ -242,10 +247,9 @@ describe('View (using AdtClient)', () => {
       );
 
       const src = String(answer ?? '').toLowerCase();
-      expect(src).toContain('define table function');
-      expect(src).toContain('implemented by method');
+      assertContains(src, 'define table function');
+      assertContains(src, 'implemented by method');
     },
-    getTimeout('test'),
   );
 
   describe('Full workflow', () => {
@@ -309,7 +313,6 @@ describe('View (using AdtClient)', () => {
           },
         });
       },
-      getTimeout('test'),
     );
   });
 });

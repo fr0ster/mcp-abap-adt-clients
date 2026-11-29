@@ -1,1 +1,16 @@
-[]
+[
+  {
+    "package": "adt-clients-legacy",
+    "file": "src/__tests__/unit/jestSetup.test.ts",
+    "from": "the Jest setup jest.unit.config.js loads legacySetup before every file",
+    "to": "the Jest setup jest.unit.config.js loads no setup: Jest runs no file of this package",
+    "reason": "The live move takes setupFiles out of the Jest configurations (plan Task 8): node:test's processes load legacySetup by the runner's preload, so the case now proves the configuration carries none."
+  },
+  {
+    "package": "adt-clients-legacy",
+    "file": "src/__tests__/unit/jestSetup.test.ts",
+    "from": "the Jest setup jest.live.config.js loads legacySetup before every file",
+    "to": "the Jest setup jest.live.config.js loads no setup: Jest runs no file of this package",
+    "reason": "The live move takes setupFiles out of the Jest configurations (plan Task 8): node:test's processes load legacySetup by the runner's preload, so the case now proves the configuration carries none."
+  }
+]

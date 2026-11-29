@@ -7,8 +7,10 @@
  * Enable debug logs: DEBUG_TESTS=true npm test -- unit/shared/sqlQuery.test
  */
 
+import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { describe } from 'node:test';
 import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import type { SapConfig } from '@mcp-abap-adt/connection';
 import type {
@@ -23,8 +25,16 @@ import { wrapSqlLines } from '../../../core/shared/sqlLines';
 import { utilDocuments } from '../../../core/shared/utilResultSet';
 import { isCloudEnvironment } from '../../../utils/systemInfo';
 import { integrationHeadersOf } from '../../helpers/adtHeaders';
+import {
+  assertCompare,
+  assertContains,
+  assertEqual,
+  assertMatch,
+} from '../../helpers/assertions';
 import { gate, missingCaseMessage } from '../../helpers/caseGate';
 import { expectResult } from '../../helpers/contract';
+import { after, before } from '../../helpers/liveHooks';
+import { sourceDirOf } from '../../helpers/packagePaths';
 import { recordRequests } from '../../helpers/requestRecorder';
 import {
   createTestAdtClient,
@@ -39,7 +49,8 @@ import { logTestStep } from '../../helpers/testProgressLogger';
 const { withAcceptHandling } = require('../../helpers/test-helper');
 
 const envPath =
-  process.env.MCP_ENV_PATH || path.resolve(__dirname, '../../../../.env');
+  process.env.MCP_ENV_PATH ||
+  path.resolve(sourceDirOf(__dirname), '../../../../.env');
 if (fs.existsSync(envPath)) {
   dotenv.config({ path: envPath, quiet: true });
 }
@@ -98,7 +109,7 @@ describe('Shared - getSqlQuery', () => {
   let client: AdtClient;
   let isCloudSystem = false;
 
-  beforeAll(async () => {
+  before(async () => {
     try {
       connection = await createTestConnection(testsLogger);
       const { client: resolvedClient } = await createTestAdtClient(
@@ -115,7 +126,7 @@ describe('Shared - getSqlQuery', () => {
     }
   });
 
-  afterAll(async () => {
+  after(async () => {
     if (connection) {
       await releaseTestConnection(connection);
     }
@@ -163,9 +174,8 @@ describe('Shared - getSqlQuery', () => {
         ),
         'SQL query',
       ) as string;
-      expect(typeof document).toBe('string');
+      assert.equal(typeof document, 'string');
     },
-    30000,
   );
 
   gate('sql_query', 'execute_sql_query_default_row_number')(
@@ -213,9 +223,8 @@ describe('Shared - getSqlQuery', () => {
         ),
         'SQL query',
       ) as string;
-      expect(typeof document).toBe('string');
+      assert.equal(typeof document, 'string');
     },
-    30000,
   );
 
   // Asks the same of the system as the first case of the section.
@@ -243,7 +252,7 @@ describe('Shared - getSqlQuery', () => {
         },
       );
       if (answer.ok) throw new Error('expected an empty query to be refused');
-      expect(answer.getError().message).toMatch(/\S/);
+      assertMatch(answer.getError().message, /\S/);
       testsLogger.info?.(`empty query refused: ${answer.getError().message}`);
     },
   );
@@ -300,37 +309,34 @@ describe('Shared - getSqlQuery', () => {
     'answers the $TMP row for a one-line IN list whose item spans column 255',
     async () => {
       const statement = longLineStatement();
-      expect(statement.indexOf("'$TMP'")).toBe(251);
-      expect(statement.length).toBeGreaterThan(255);
+      assert.equal(statement.indexOf("'$TMP'"), 251);
+      assertCompare(statement.length, '>', 255);
       const { cells, sent } = await runStatement(statement);
-      expect(cells).toContain('$TMP');
-      expect(sent).toEqual([wrapSqlLines(statement)]);
+      assertContains(cells, '$TMP');
+      assertEqual(sent, [wrapSqlLines(statement)]);
     },
-    30000,
   );
 
   gate('sql_query', 'execute_sql_query_tail_past_255')(
     'keeps a condition past column 255: no row',
     async () => {
       const statement = tailPast255Statement();
-      expect(statement.indexOf(' AND ')).toBe(255);
+      assert.equal(statement.indexOf(' AND '), 255);
       const { cells, sent } = await runStatement(statement);
-      expect(cells).toEqual([]);
-      expect(sent).toEqual([wrapSqlLines(statement)]);
+      assertEqual(cells, []);
+      assertEqual(sent, [wrapSqlLines(statement)]);
     },
-    30000,
   );
 
   gate('sql_query', 'execute_sql_query_concat_long_literal')(
     'answers a literal followed by code inside concat( ), whole',
     async () => {
       const statement = concatStatement();
-      expect(statement.length).toBeLessThan(255);
+      assertCompare(statement.length, '<', 255);
       const { cells, sent } = await runStatement(statement);
-      expect(cells).toContain(`${LONG_LITERAL}B`);
+      assertContains(cells, `${LONG_LITERAL}B`);
       // A line of up to 255 goes as given (mcp-abap-adt#363).
-      expect(sent).toEqual([statement]);
+      assertEqual(sent, [statement]);
     },
-    30000,
   );
 });

@@ -1,10 +1,9 @@
 // Live suites against a 7.40 system: src/__tests__/integration/legacy/** and
 // the test-environment admin scripts in src/__tests__/admin/legacy-env/**.
-// The harness (globalSetup/globalTeardown, session helpers) is the root
-// package's, by relative path: test-only source in this repository, never
-// published; this package's wrappers register the legacy test configuration
-// before it runs. Sequential, long timeouts, admin excluded unless a legacy:*
-// script replaces the ignore patterns.
+// Every one of them runs on node:test now (test:live and legacy:* run
+// tools/run-tests.mjs, with the harness's setup and teardown in the runner's
+// process), so this configuration selects nothing and carries no harness. It
+// leaves with Jest (plan Task 10).
 // The files tools/test-owners.json gives to node:test are never Jest's
 // (spec §7.1): their patterns are generated from the list, here.
 const owners = require('./tools/test-owners.json');
@@ -17,9 +16,6 @@ module.exports = {
   testEnvironment: 'node',
   rootDir: '.',
   roots: ['<rootDir>/src'],
-  globalSetup: '<rootDir>/src/__tests__/helpers/legacyGlobalSetup.ts',
-  globalTeardown: '<rootDir>/src/__tests__/helpers/legacyGlobalTeardown.ts',
-  setupFiles: ['<rootDir>/src/__tests__/helpers/legacySetup.ts'],
   testMatch: [
     '<rootDir>/src/__tests__/integration/legacy/**/*.test.ts',
     '<rootDir>/src/__tests__/admin/legacy-env/**/*.test.ts',

@@ -10,8 +10,10 @@
  * Run: npm test -- --testPathPatterns=serviceDefinition/ServiceDefinition
  */
 
+import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { afterEach, beforeEach, describe } from 'node:test';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import type { ILogger } from '@mcp-abap-adt/interfaces-utils';
 import * as dotenv from 'dotenv';
@@ -26,6 +28,8 @@ import {
   missingCaseMessage,
 } from '../../../helpers/caseGate';
 import { expectResult } from '../../../helpers/contract';
+import { after, before } from '../../../helpers/liveHooks';
+import { sourceDirOf } from '../../../helpers/packagePaths';
 import {
   createTestAdtClient,
   createTestConnection,
@@ -52,7 +56,8 @@ const {
 } = require('../../../helpers/test-helper');
 
 const envPath =
-  process.env.MCP_ENV_PATH || path.resolve(__dirname, '../../../../.env');
+  process.env.MCP_ENV_PATH ||
+  path.resolve(sourceDirOf(__dirname), '../../../../.env');
 if (fs.existsSync(envPath)) {
   dotenv.config({ path: envPath, quiet: true });
 }
@@ -76,7 +81,7 @@ describe('ServiceDefinition (using AdtClient)', () => {
   let isCloudSystem = false;
   let tester: BaseTester<IServiceDefinitionConfig>;
 
-  beforeAll(async () => {
+  before(async () => {
     try {
       connection = await createTestConnection(connectionLogger);
       isCloudSystem = await isCloudEnvironment(connection);
@@ -150,7 +155,7 @@ describe('ServiceDefinition (using AdtClient)', () => {
     }
   });
 
-  afterAll(() => tester?.afterAll()());
+  after(() => tester?.afterAll()());
 
   describe('Full workflow', () => {
     beforeEach(() => tester?.beforeEach()());
@@ -178,7 +183,6 @@ describe('ServiceDefinition (using AdtClient)', () => {
           },
         });
       },
-      getTimeout('test'),
     );
   });
 
@@ -238,7 +242,7 @@ describe('ServiceDefinition (using AdtClient)', () => {
               `Standard service definition ${serviceDefinitionName} not found in system`,
             );
           }
-          expect(resultState).toBeDefined();
+          assert.notEqual(resultState, undefined);
           // ServiceDefinition read returns service definition config - check if serviceDefinitionName is present
           const serviceDefinitionConfig = resultState;
           if (
@@ -246,7 +250,8 @@ describe('ServiceDefinition (using AdtClient)', () => {
             typeof serviceDefinitionConfig === 'object' &&
             'serviceDefinitionName' in serviceDefinitionConfig
           ) {
-            expect((serviceDefinitionConfig as any).serviceDefinitionName).toBe(
+            assert.equal(
+              (serviceDefinitionConfig as any).serviceDefinitionName,
               serviceDefinitionName,
             );
           }
@@ -266,7 +271,6 @@ describe('ServiceDefinition (using AdtClient)', () => {
           logTestEnd(testsLogger, 'ServiceDefinition - read standard object');
         }
       },
-      getTimeout('test'),
     );
   });
 });

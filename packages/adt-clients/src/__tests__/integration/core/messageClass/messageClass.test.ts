@@ -15,8 +15,10 @@
  * Run: npm test -- --testPathPatterns=messageClass/messageClass
  */
 
+import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { afterEach, beforeEach, describe } from 'node:test';
 import {
   analyseDeletion,
   analyseException,
@@ -50,8 +52,10 @@ import {
   overTheLimit,
 } from '../../../helpers/descriptionLimit';
 import { judged } from '../../../helpers/judged';
+import { after, before } from '../../../helpers/liveHooks';
 import { writeMessage } from '../../../helpers/messageWrite';
 import { presenceOf } from '../../../helpers/objectPresence';
+import { sourceDirOf } from '../../../helpers/packagePaths';
 import { patchedDocument } from '../../../helpers/patchedDocument';
 import { readRootDescription } from '../../../helpers/rootDescription';
 import {
@@ -87,7 +91,8 @@ const {
 } = require('../../../helpers/test-helper');
 
 const envPath =
-  process.env.MCP_ENV_PATH || path.resolve(__dirname, '../../../../.env');
+  process.env.MCP_ENV_PATH ||
+  path.resolve(sourceDirOf(__dirname), '../../../../.env');
 if (fs.existsSync(envPath)) {
   dotenv.config({ path: envPath, quiet: true });
 }
@@ -134,7 +139,7 @@ describe('MessageClass (using AdtClient)', () => {
   // with the same corrNr as the rest of the lifecycle.
   let resolvedTransport: string | undefined;
 
-  beforeAll(async () => {
+  before(async () => {
     try {
       connection = await createTestConnection(connectionLogger);
       isCloudSystem = await isCloudEnvironment(connection);
@@ -252,7 +257,7 @@ describe('MessageClass (using AdtClient)', () => {
     }
   });
 
-  afterAll(() => tester?.afterAll()());
+  after(() => tester?.afterAll()());
 
   describe('Full workflow', () => {
     beforeEach(() => tester?.beforeEach()());
@@ -332,7 +337,7 @@ describe('MessageClass (using AdtClient)', () => {
             // this module's own reading — a consumer that wants it composes it
             // into a result strategy; a test composes it here.
             const parsedClass = parseMessageClass(String(readState ?? ''));
-            expect(parsedClass.name).toBe(msgClassName);
+            assert.equal(parsedClass.name, msgClassName);
           } else {
             createRunIntegrityLogger().info?.(
               `message class ${msgClassName}: read after create not made — environment.read_message_class_after_create is false`,
@@ -380,7 +385,7 @@ describe('MessageClass (using AdtClient)', () => {
           const readMessage = parseMessageClass(
             String(msgReadState ?? ''),
           ).messages.find((m: IParsedMessage) => m.msgno === msgNo);
-          expect(readMessage?.msgtext).toBe(msgTextInitial);
+          assert.equal(readMessage?.msgtext, msgTextInitial);
 
           // ── Step 5: Update message ─────────────────────────────────────────
           logTestStep(`update message ${msgNo}`, testsLogger);
@@ -417,7 +422,7 @@ describe('MessageClass (using AdtClient)', () => {
           const updatedMessage = parseMessageClass(
             String(msgReadAfterUpdate ?? ''),
           ).messages.find((m: IParsedMessage) => m.msgno === msgNo);
-          expect(updatedMessage?.msgtext).toBe(msgTextUpdated);
+          assert.equal(updatedMessage?.msgtext, msgTextUpdated);
 
           // ── Step 6b: The class's description, through the shipped patch ───
           // Read, patch, write under the class's lock: the description on
@@ -488,7 +493,7 @@ describe('MessageClass (using AdtClient)', () => {
           const classStored = await readClass(
             'read class after the description patch',
           );
-          expect(readRootDescription(classStored)).toBe(description);
+          assert.equal(readRootDescription(classStored), description);
           // Over the limit: passed as given by the patch. A message class's
           // write is accepted, and SAP stores the first 60 characters
           // (measured on the cloud and on premise).
@@ -501,18 +506,20 @@ describe('MessageClass (using AdtClient)', () => {
             ),
             'write a description over the limit',
           );
-          expect(
+          assert.equal(
             readRootDescription(
               await readClass(
                 'read class after the description over the limit',
               ),
             ),
-          ).toBe(overTheLimit(60).slice(0, 60));
-          expect(
+            overTheLimit(60).slice(0, 60),
+          );
+          assert.equal(
             parseMessageClass(classStored).messages.find(
               (m: IParsedMessage) => m.msgno === msgNo,
             )?.msgtext,
-          ).toBe(msgTextUpdated);
+            msgTextUpdated,
+          );
 
           // ── Step 7: Remove the message ─────────────────────────────────────
           // A message is a row inside its class's document, so removing it is a
@@ -549,9 +556,10 @@ describe('MessageClass (using AdtClient)', () => {
           const remaining = parseMessageClass(
             String(readAfterMsgDelete ?? ''),
           ).messages;
-          expect(
+          assert.equal(
             remaining.find((m: IParsedMessage) => m.msgno === msgNo),
-          ).toBeUndefined();
+            undefined,
+          );
 
           logTestSuccess(testsLogger, testName);
         } catch (error) {
@@ -600,7 +608,6 @@ describe('MessageClass (using AdtClient)', () => {
         }
         if (leftover) throw new Error(leftover);
       },
-      getTimeout('test'),
     );
   });
 });

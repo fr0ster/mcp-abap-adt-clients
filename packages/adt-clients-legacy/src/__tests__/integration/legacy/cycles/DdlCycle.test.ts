@@ -22,6 +22,8 @@
  * npm run test:live -- integration/legacy/cycles/DdlCycle
  */
 
+import assert from 'node:assert/strict';
+import { it } from 'node:test';
 import {
   analyseActivation,
   analyseCheck,
@@ -30,11 +32,16 @@ import {
 } from '@mcp-abap-adt/adt-strategies';
 import type { IDdlConfig } from '@mcp-abap-adt/interfaces-adt';
 import { integrationHeadersOf } from '../../../../../../adt-clients/src/__tests__/helpers/adtHeaders';
+import { assertContains } from '../../../../../../adt-clients/src/__tests__/helpers/assertions';
 import {
   expectFailure,
   expectResult,
 } from '../../../../../../adt-clients/src/__tests__/helpers/contract';
 import { judged } from '../../../../../../adt-clients/src/__tests__/helpers/judged';
+import {
+  after,
+  before,
+} from '../../../../../../adt-clients/src/__tests__/helpers/liveHooks';
 import {
   cycleObject,
   expectRefusedUnsent,
@@ -60,11 +67,11 @@ describeLegacyRfc('Legacy 7.40 SP04 over RFC — DDL source cycle', () => {
   withLegacyCase(CASE, (params) => {
     let session: LegacySession | undefined;
 
-    beforeAll(async () => {
+    before(async () => {
       session = await openLegacySession();
-    }, 120000);
+    });
 
-    afterAll(async () => {
+    after(async () => {
       await closeLegacySession(session);
     });
 
@@ -122,7 +129,7 @@ describeLegacyRfc('Legacy 7.40 SP04 over RFC — DDL source cycle', () => {
           [`GET ${uri}`, 404],
         ]);
         // The SQL view's name is free too (search `200`, T6-20261027).
-        expect(await viewFound()).toBe(false);
+        assert.equal(await viewFound(), false);
 
         mark = at();
         expectResult(
@@ -165,7 +172,7 @@ describeLegacyRfc('Legacy 7.40 SP04 over RFC — DDL source cycle', () => {
         const [put] = expectSent(recorder, mark, [
           [`PUT ${uri}/source/main`, 200],
         ]);
-        expect(queryOf(put, 'lockHandle') === ddl.handle()).toBe(true);
+        assert.equal(queryOf(put, 'lockHandle') === ddl.handle(), true);
 
         mark = at();
         expectResult(await ddl.unlock(), 'unlock');
@@ -183,7 +190,7 @@ describeLegacyRfc('Legacy 7.40 SP04 over RFC — DDL source cycle', () => {
         // B4 d3-activate.
         expectSent(recorder, mark, [['POST /sap/bc/adt/activation', 200]]);
         // The activation generated the SQL view (search `200`, T6-20261027).
-        expect(await viewFound()).toBe(true);
+        assert.equal(await viewFound(), true);
 
         mark = at();
         const read = expectResult(
@@ -196,8 +203,8 @@ describeLegacyRfc('Legacy 7.40 SP04 over RFC — DDL source cycle', () => {
         const [get] = expectSent(recorder, mark, [
           [`GET ${uri}/source/main`, 200],
         ]);
-        expect(queryOf(get, 'version')).toBe('active');
-        expect(String(read).toLowerCase()).toContain('select from t000');
+        assert.equal(queryOf(get, 'version'), 'active');
+        assertContains(String(read).toLowerCase(), 'select from t000');
 
         mark = at();
         const metadata = expectResult(
@@ -208,7 +215,7 @@ describeLegacyRfc('Legacy 7.40 SP04 over RFC — DDL source cycle', () => {
         );
         // B4 d5-readMetadata.
         expectSent(recorder, mark, [[`GET ${uri}`, 200]]);
-        expect(String(metadata).toUpperCase()).toContain(`"${name}"`);
+        assertContains(String(metadata).toUpperCase(), `"${name}"`);
 
         mark = at();
         expectResult(
@@ -257,7 +264,7 @@ describeLegacyRfc('Legacy 7.40 SP04 over RFC — DDL source cycle', () => {
           [`DELETE ${uri}`, 200],
           [`POST ${uri} UNLOCK`, 200],
         ]);
-        expect(queryOf(deleted, 'lockHandle') === handle).toBe(true);
+        assert.equal(queryOf(deleted, 'lockHandle') === handle, true);
 
         mark = at();
         const gone = expectFailure(
@@ -267,11 +274,11 @@ describeLegacyRfc('Legacy 7.40 SP04 over RFC — DDL source cycle', () => {
           'read after delete',
         );
         // B4 d8-read404.
-        expect(gone.response?.status).toBe(404);
+        assert.equal(gone.response?.status, 404);
         expectSent(recorder, mark, [[`GET ${uri}`, 404]]);
         // The SQL view went with its source (search `200`, T6-20261027).
-        expect(await viewFound()).toBe(false);
+        assert.equal(await viewFound(), false);
       });
-    }, 900000);
+    });
   });
 });

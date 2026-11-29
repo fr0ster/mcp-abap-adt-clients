@@ -9,8 +9,14 @@
  * skip saying what to run in SE24 instead.
  */
 
+import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { it } from 'node:test';
+import {
+  after,
+  before,
+} from '../../../../../adt-clients/src/__tests__/helpers/liveHooks';
 import { createTestsLogger } from '../../../../../adt-clients/src/__tests__/helpers/testLogger';
 import {
   assertLegacySystem,
@@ -46,19 +52,19 @@ export function legacyEnvAdmin(
   describeLegacyRfc(`Admin: legacy 7.40 test environment — ${action}`, () => {
     const step = stepFor(configuredRunner());
     if ('skip' in step) {
-      it.skip(`skipped: ${step.skip}`, () => {});
+      it(`skipped: ${step.skip}`, { skip: step.skip });
       return;
     }
     let session: LegacySession | undefined;
     const logger = createTestsLogger();
 
-    beforeAll(async () => {
+    before(async () => {
       session = await openLegacySession();
       // Before anything is installed: a modern system is refused.
       await assertLegacySystem(session.connection);
-    }, 120000);
+    });
 
-    afterAll(async () => {
+    after(async () => {
       await closeLegacySession(session);
     });
 
@@ -76,7 +82,7 @@ export function legacyEnvAdmin(
         return;
       }
       logger.info(describeRun(result));
-      expect(result.result.ok).toBe(true);
-    }, 3600000);
+      assert.equal(result.result.ok, true);
+    });
   });
 }

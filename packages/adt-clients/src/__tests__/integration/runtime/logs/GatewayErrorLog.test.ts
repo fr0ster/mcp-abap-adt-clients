@@ -10,8 +10,10 @@
  * Run: npm test -- src/__tests__/integration/runtime/logs/GatewayErrorLog.test.ts
  */
 
+import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { describe } from 'node:test';
 import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import type {
   IAbapConnection,
@@ -26,6 +28,8 @@ import {
   missingCaseMessage,
 } from '../../../helpers/caseGate';
 import { expectResult } from '../../../helpers/contract';
+import { after, before } from '../../../helpers/liveHooks';
+import { sourceDirOf } from '../../../helpers/packagePaths';
 import {
   createTestConnection,
   releaseTestConnection,
@@ -51,7 +55,8 @@ const {
 } = require('../../../helpers/test-helper');
 
 const envPath =
-  process.env.MCP_ENV_PATH || path.resolve(__dirname, '../../../../../.env');
+  process.env.MCP_ENV_PATH ||
+  path.resolve(sourceDirOf(__dirname), '../../../../../.env');
 if (fs.existsSync(envPath)) {
   dotenv.config({ path: envPath, quiet: true });
 }
@@ -64,7 +69,7 @@ describe('GatewayErrorLog (using AdtRuntimeClient)', () => {
   let connection: IAbapConnection & ISessionLifecycleAware;
   let runtime: AdtRuntimeClient;
 
-  beforeAll(async () => {
+  before(async () => {
     try {
       connection = await createTestConnection(connectionLogger);
       runtime = new AdtRuntimeClient(connection, libraryLogger);
@@ -75,7 +80,7 @@ describe('GatewayErrorLog (using AdtRuntimeClient)', () => {
     }
   });
 
-  afterAll(async () => {
+  after(async () => {
     if (connection) {
       await releaseTestConnection(connection);
     }
@@ -109,7 +114,7 @@ describe('GatewayErrorLog (using AdtRuntimeClient)', () => {
             .list({ analyse: analyseException }),
           'response',
         );
-        expect(response).toBeDefined();
+        assert.notEqual(response, undefined);
 
         logTestSuccess(testsLogger, testName);
       } catch (error) {
@@ -129,7 +134,6 @@ describe('GatewayErrorLog (using AdtRuntimeClient)', () => {
         logTestEnd(testsLogger, testName);
       }
     },
-    getTimeout('test'),
   );
 
   gate('runtime_gateway_errors', 'adt_gateway_errors')(
@@ -163,7 +167,7 @@ describe('GatewayErrorLog (using AdtRuntimeClient)', () => {
             .list({ analyse: analyseException, maxResults: 10 }),
           'response',
         );
-        expect(response).toBeDefined();
+        assert.notEqual(response, undefined);
 
         logTestSuccess(testsLogger, testName);
       } catch (error) {
@@ -183,6 +187,5 @@ describe('GatewayErrorLog (using AdtRuntimeClient)', () => {
         logTestEnd(testsLogger, testName);
       }
     },
-    getTimeout('test'),
   );
 });

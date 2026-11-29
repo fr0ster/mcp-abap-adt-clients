@@ -3,8 +3,10 @@
  * Tests class execution with and without profiling using AdtExecutor.
  */
 
+import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { describe } from 'node:test';
 import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import type {
   IAbapConnection,
@@ -18,6 +20,13 @@ import { AdtRuntimeClient } from '../../../../clients/AdtRuntimeClient';
 import type { IProfilerTraceParameters } from '../../../../runtime/traces';
 import { integrationHeadersOf } from '../../../helpers/adtHeaders';
 import {
+  assertCompare,
+  assertContains,
+  assertMatch,
+  assertNoProperty,
+  assertNotMatch,
+} from '../../../helpers/assertions';
+import {
   configuredCase,
   gate,
   gateAll,
@@ -25,6 +34,8 @@ import {
   missingCaseMessage,
 } from '../../../helpers/caseGate';
 import { expectResult } from '../../../helpers/contract';
+import { after, before } from '../../../helpers/liveHooks';
+import { sourceDirOf } from '../../../helpers/packagePaths';
 import { resolveRunnableClassName } from '../../../helpers/runnableClassHelper';
 import {
   createTestAdtClient,
@@ -55,7 +66,8 @@ import {
 const { getTimeout } = require('../../../helpers/test-helper');
 
 const envPath =
-  process.env.MCP_ENV_PATH || path.resolve(__dirname, '../../../../../.env');
+  process.env.MCP_ENV_PATH ||
+  path.resolve(sourceDirOf(__dirname), '../../../../../.env');
 if (fs.existsSync(envPath)) {
   dotenv.config({ path: envPath, quiet: true });
 }
@@ -91,10 +103,11 @@ async function wait(ms: number): Promise<void> {
 }
 
 function expectRunnableRunOutput(runOutput: string): void {
-  expect(runOutput).not.toMatch(
+  assertNotMatch(
+    runOutput,
     /does not implement if_oo_adt_classrun~main method/i,
   );
-  expect(runOutput).toMatch(/run_probe\(\s*\)/i);
+  assertMatch(runOutput, /run_probe\(\s*\)/i);
 }
 
 function buildProfilerParameters(
@@ -153,7 +166,7 @@ describe('ClassExecutor (integration)', () => {
   const libraryLogger: ILogger = createLibraryLogger();
   const testsLogger: ILogger = createTestsLogger();
 
-  beforeAll(async () => {
+  before(async () => {
     try {
       connection = await createTestConnection(connectionLogger);
       const { client: resolvedClient } = await createTestAdtClient(
@@ -175,7 +188,7 @@ describe('ClassExecutor (integration)', () => {
   // No object cleanup: this suite creates none now. The class it runs is a
   // shared, read-only fixture that outlives every run. Traces are the one thing
   // it still produces, and those it removes.
-  afterAll(async () => {
+  after(async () => {
     // Traces this run produced. `delete()` exists since 15.0.0 and this is the
     // first place that needed it: a profiled run wrote a trace and nothing ever
     // removed it, so the feed grew by one per run forever.
@@ -276,7 +289,7 @@ describe('ClassExecutor (integration)', () => {
         logTestStep('run', testsLogger);
         const response = await runClassWithReadinessRetry(className);
 
-        expect(response).toBeDefined();
+        assert.notEqual(response, undefined);
         const runOutput = String(response);
         expectRunnableRunOutput(runOutput);
         logTestStep(`run output: ${toShortText(response)}`, testsLogger);
@@ -289,7 +302,6 @@ describe('ClassExecutor (integration)', () => {
         logTestEnd(testsLogger, testName);
       }
     },
-    getTimeout('test'),
   );
 
   // Profiling is switched off in the case itself.
@@ -300,152 +312,149 @@ describe('ClassExecutor (integration)', () => {
         configuredCase('execute_class', 'adt_class_executor')?.params?.profiling
           ?.enabled !== false,
     ),
-  )(
-    'should execute class with profiling and return trace id',
-    async () => {
-      const testName = 'ClassExecutor - scheduleTrace then runWithProfiler';
-      const testCase = configuredCase('execute_class', 'adt_class_executor');
-      if (!testCase) {
-        throw new Error(
-          missingCaseMessage('execute_class', 'adt_class_executor'),
+  )('should execute class with profiling and return trace id', async () => {
+    const testName = 'ClassExecutor - scheduleTrace then runWithProfiler';
+    const testCase = configuredCase('execute_class', 'adt_class_executor');
+    if (!testCase) {
+      throw new Error(
+        missingCaseMessage('execute_class', 'adt_class_executor'),
+      );
+    }
+
+    logTestStart(testsLogger, testName, {
+      name: 'run_with_profiling',
+      params: { class_name: testCase?.params?.class_name },
+    });
+
+    const profilerParameters = buildProfilerParameters(
+      testCase?.params?.profiling?.parameters,
+    );
+
+    try {
+      const className = sharedRunnableClass(testCase);
+
+      logTestStep('warm-up run before profiling', testsLogger);
+      const warmupResponse = await runClassWithReadinessRetry(className);
+      expectRunnableRunOutput(warmupResponse);
+
+      // What exists BEFORE the run is how a new trace is recognised. The
+      // feed's order is not age, so "the newest entry" is not an answer to
+      // "what did my run produce".
+      const profiler = profilerReading;
+      const before = await traceIdsNow(profiler);
+
+      // Two calls since 19.0.0: schedule the measurement, then run under it.
+      // `runWithProfiling` did both, and the order was fixed in the library.
+      logTestStep('schedule a trace, then run with profiler', testsLogger);
+      const classExecutor = classRunner;
+      const profiledRun = async () => {
+        const profilerId = expectResult(
+          await classExecutor.scheduleTrace({
+            analyse: analyseException,
+            ...profilerParameters,
+            headers: integrationHeadersOf(classExecutor, 'scheduleTrace'),
+          }),
+          'scheduled trace',
         );
+        return {
+          run: expectResult(
+            await classExecutor.runWithProfiler(
+              { className },
+              { analyse: analyseException, profilerId },
+            ),
+            'result',
+          ),
+          profilerId,
+        };
+      };
+
+      let result = await profiledRun();
+      if (isMissingClassRunMainMessage(result.run)) {
+        expectResult(
+          await client.getClass().read({ className }, 'active', {
+            analyse: analyseException,
+            withLongPolling: true,
+          }),
+          'read the class until it is active',
+        );
+        await wait(1000);
+        await runClassWithReadinessRetry(className);
+        result = await profiledRun();
       }
 
-      logTestStart(testsLogger, testName, {
-        name: 'run_with_profiling',
-        params: { class_name: testCase?.params?.class_name },
-      });
+      const runOutput = String(result.run);
+      expectRunnableRunOutput(runOutput);
+      assertContains(
+        result.profilerId,
+        '/sap/bc/adt/runtime/traces/abaptraces/parameters/',
+      );
+      // The run promises no trace, so the result must not carry one.
+      assertNoProperty(result, 'traceId');
 
-      const profilerParameters = buildProfilerParameters(
-        testCase?.params?.profiling?.parameters,
+      logTestStep(`run output: ${toShortText(result.run)}`, testsLogger);
+
+      logTestStep('wait for the trace this run produced', testsLogger);
+      const traceId = await waitForNewTrace(profiler, before, {
+        logger: testsLogger,
+      });
+      assert.notEqual(traceId, undefined);
+      if (!traceId) {
+        throw new Error('no new trace appeared after a profiled run');
+      }
+      tracesCreated.push(traceId);
+
+      logTestStep('read all three views', testsLogger);
+      const hitlist = expectResult(
+        await profiler.read(traceId, 'hitlist', {
+          analyse: analyseException,
+          withSystemEvents: false,
+        }),
+        'hitlist',
+      );
+      const statements = expectResult(
+        await profiler.read(traceId, 'statements', {
+          analyse: analyseException,
+          withSystemEvents: false,
+        }),
+        'statements',
+      );
+      const dbAccesses = expectResult(
+        await profiler.read(traceId, 'dbAccesses', {
+          analyse: analyseException,
+          withSystemEvents: false,
+        }),
+        'dbAccesses',
       );
 
-      try {
-        const className = sharedRunnableClass(testCase);
+      // Parsed, not a status code: a 200 carrying an unparseable body used to
+      // pass here, and the whole point of the typed views is that it no
+      // longer can.
+      // Rows and their fields, not `Array.isArray`: an empty array was
+      // what the parser used to invent from a body it could not read.
+      assertCompare(hitlist.entries.length, '>', 0);
+      assert.equal(typeof hitlist.entries[0]?.index, 'number');
+      assertCompare(statements.statements.length, '>', 0);
+      assert.equal(Array.isArray(dbAccesses.accesses), true);
 
-        logTestStep('warm-up run before profiling', testsLogger);
-        const warmupResponse = await runClassWithReadinessRetry(className);
-        expectRunnableRunOutput(warmupResponse);
+      logTestStep(
+        `trace ${traceId}: hitlist=${hitlist.entries.length} rows, statements=${statements.statements.length}, dbAccesses=${dbAccesses.accesses.length}`,
+        testsLogger,
+      );
 
-        // What exists BEFORE the run is how a new trace is recognised. The
-        // feed's order is not age, so "the newest entry" is not an answer to
-        // "what did my run produce".
-        const profiler = profilerReading;
-        const before = await traceIdsNow(profiler);
-
-        // Two calls since 19.0.0: schedule the measurement, then run under it.
-        // `runWithProfiling` did both, and the order was fixed in the library.
-        logTestStep('schedule a trace, then run with profiler', testsLogger);
-        const classExecutor = classRunner;
-        const profiledRun = async () => {
-          const profilerId = expectResult(
-            await classExecutor.scheduleTrace({
-              analyse: analyseException,
-              ...profilerParameters,
-              headers: integrationHeadersOf(classExecutor, 'scheduleTrace'),
-            }),
-            'scheduled trace',
-          );
-          return {
-            run: expectResult(
-              await classExecutor.runWithProfiler(
-                { className },
-                { analyse: analyseException, profilerId },
-              ),
-              'result',
-            ),
-            profilerId,
-          };
-        };
-
-        let result = await profiledRun();
-        if (isMissingClassRunMainMessage(result.run)) {
-          expectResult(
-            await client.getClass().read({ className }, 'active', {
-              analyse: analyseException,
-              withLongPolling: true,
-            }),
-            'read the class until it is active',
-          );
-          await wait(1000);
-          await runClassWithReadinessRetry(className);
-          result = await profiledRun();
-        }
-
-        const runOutput = String(result.run);
-        expectRunnableRunOutput(runOutput);
-        expect(result.profilerId).toContain(
-          '/sap/bc/adt/runtime/traces/abaptraces/parameters/',
+      logTestSuccess(testsLogger, testName);
+    } catch (error: any) {
+      if (error?.response?.status === 400) {
+        const detailedError = new Error(
+          'Profiling trace read failed with HTTP 400. Trace endpoints are unavailable for this user/system or request parameters are invalid.',
         );
-        // The run promises no trace, so the result must not carry one.
-        expect(result).not.toHaveProperty('traceId');
-
-        logTestStep(`run output: ${toShortText(result.run)}`, testsLogger);
-
-        logTestStep('wait for the trace this run produced', testsLogger);
-        const traceId = await waitForNewTrace(profiler, before, {
-          logger: testsLogger,
-        });
-        expect(traceId).toBeDefined();
-        if (!traceId) {
-          throw new Error('no new trace appeared after a profiled run');
-        }
-        tracesCreated.push(traceId);
-
-        logTestStep('read all three views', testsLogger);
-        const hitlist = expectResult(
-          await profiler.read(traceId, 'hitlist', {
-            analyse: analyseException,
-            withSystemEvents: false,
-          }),
-          'hitlist',
-        );
-        const statements = expectResult(
-          await profiler.read(traceId, 'statements', {
-            analyse: analyseException,
-            withSystemEvents: false,
-          }),
-          'statements',
-        );
-        const dbAccesses = expectResult(
-          await profiler.read(traceId, 'dbAccesses', {
-            analyse: analyseException,
-            withSystemEvents: false,
-          }),
-          'dbAccesses',
-        );
-
-        // Parsed, not a status code: a 200 carrying an unparseable body used to
-        // pass here, and the whole point of the typed views is that it no
-        // longer can.
-        // Rows and their fields, not `Array.isArray`: an empty array was
-        // what the parser used to invent from a body it could not read.
-        expect(hitlist.entries.length).toBeGreaterThan(0);
-        expect(typeof hitlist.entries[0]?.index).toBe('number');
-        expect(statements.statements.length).toBeGreaterThan(0);
-        expect(Array.isArray(dbAccesses.accesses)).toBe(true);
-
-        logTestStep(
-          `trace ${traceId}: hitlist=${hitlist.entries.length} rows, statements=${statements.statements.length}, dbAccesses=${dbAccesses.accesses.length}`,
-          testsLogger,
-        );
-
-        logTestSuccess(testsLogger, testName);
-      } catch (error: any) {
-        if (error?.response?.status === 400) {
-          const detailedError = new Error(
-            'Profiling trace read failed with HTTP 400. Trace endpoints are unavailable for this user/system or request parameters are invalid.',
-          );
-          logTestError(testsLogger, testName, detailedError);
-          throw detailedError;
-        }
-
-        logTestError(testsLogger, testName, error);
-        throw error;
-      } finally {
-        logTestEnd(testsLogger, testName);
+        logTestError(testsLogger, testName, detailedError);
+        throw detailedError;
       }
-    },
-    getTimeout('test'),
-  );
+
+      logTestError(testsLogger, testName, error);
+      throw error;
+    } finally {
+      logTestEnd(testsLogger, testName);
+    }
+  });
 });

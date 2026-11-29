@@ -8,10 +8,11 @@
  * message, in files whose tests had nothing wrong with them. Beyond the hard
  * ceiling, multiplying sessions is what makes a loaded system throttle you.
  *
- * jest gives every test file its own module registry and its own global, so a
- * shared connection OBJECT cannot survive between files — measured too:
- * `globalThis` set in one file reads back `null` in the next, `--runInBand` or
- * not. What can cross is the session itself.
+ * The runner starts every test file in a process of its own, so a shared
+ * connection OBJECT cannot survive between files (under Jest, a module
+ * registry and a global per file did the same — measured: `globalThis` set in
+ * one file read back `null` in the next). What can cross is the session
+ * itself.
  *
  * `@mcp-abap-adt/connection` says it plainly: the wire holds the cookie jar.
  * So `globalSetup` opens one session and writes its material here; every file
@@ -50,10 +51,17 @@ export interface ISessionMaterial {
   id: string | null;
 }
 
-/** Where globalSetup leaves it for the test files to find. */
-export const SHARED_SESSION_FILE = path.resolve(
-  sourceDirOf(__dirname),
-  '../../../.jest-shared-session.json',
+/**
+ * Where globalSetup leaves it for the test files to find: the session marker,
+ * the one constant setup, teardown, joining and refuseWhileRunOwnsSession use
+ * (spec §5). In the package root, or in `TEST_SHARED_SESSION_DIR` when a test
+ * of the harness itself names a directory of its own, so that it never
+ * touches the marker of a run in flight.
+ */
+export const SHARED_SESSION_FILE = path.join(
+  process.env.TEST_SHARED_SESSION_DIR ??
+    path.resolve(sourceDirOf(__dirname), '../../..'),
+  '.test-shared-session.json',
 );
 
 /** The protected members, reached the only way they can be. */

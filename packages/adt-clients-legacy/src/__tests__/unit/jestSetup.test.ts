@@ -1,7 +1,8 @@
 /**
  * Every suite of this package runs with the legacy registrations and the
- * legacy test configuration in place, with no import of its own: both Jest
- * configs load `legacySetup.ts` before each file. Without it
+ * legacy test configuration in place, with no import of its own: the runner
+ * loads `legacySetup.ts` in every test file's process (tools/run-tests.mjs),
+ * as Jest's configurations did until the live move. Without it
  * `integrationHeadersOf` would answer `AdtFunctionIncludeLegacy.create` with
  * the root class's v2 pair, which 7.40 refuses.
  *
@@ -26,16 +27,18 @@ import { RecordingConnection } from '../../../../adt-clients/src/__tests__/helpe
 import { AdtFunctionIncludeLegacy } from '../../core/functionInclude/AdtFunctionIncludeLegacy';
 
 const PACKAGE = path.resolve(sourceDirOf(__dirname), '../../..');
-const SETUP = '<rootDir>/src/__tests__/helpers/legacySetup.ts';
 
 describe('the Jest setup', () => {
+  // Jest runs no file of this package since the live move: node:test's
+  // processes get legacySetup by the runner's preload, which the two cases
+  // below prove in a file that imports none.
   each(it, ['jest.unit.config.js', 'jest.live.config.js'])(
-    '%s loads legacySetup before every file',
+    '%s loads no setup: Jest runs no file of this package',
     (config) => {
       const { setupFiles } = require(path.join(PACKAGE, config)) as {
         setupFiles?: string[];
       };
-      assertEqual(setupFiles, [SETUP]);
+      assertEqual(setupFiles, undefined);
     },
   );
 

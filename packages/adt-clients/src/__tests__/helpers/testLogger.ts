@@ -1,7 +1,7 @@
 /**
- * Test logging helper - creates loggers using DefaultLogger from @mcp-abap-adt/logger
+ * Test logging helper - creates the test loggers (StderrLogger, below)
  *
- * Uses DefaultLogger for tests (synchronous, ideal for test output)
+ * Synchronous, and on stderr only: stdout carries the runner's report
  * PinoLogger is for consumers/servers (asynchronous, may delay output in tests)
  *
  * Environment variables:
@@ -16,8 +16,47 @@ import { type ILogger, LogLevel } from '@mcp-abap-adt/interfaces-utils';
 // When importing from '@mcp-abap-adt/logger', it executes: export const pinoLogger = new PinoLogger()
 // This causes an error if 'pino' is not installed, even though we don't use pinoLogger
 // Solution: Import classes and functions directly from dist files to avoid side effects
-import { DefaultLogger } from '@mcp-abap-adt/logger/dist/default-logger';
 import { getLogLevel } from '@mcp-abap-adt/logger/dist/types';
+
+/**
+ * The test loggers' one implementation: DefaultLogger's levels and words
+ * (`AUTH_LOG_LEVEL`, `[INFO] ℹ️ …`), every line on stderr. A test file's
+ * stdout carries node:test's report to the runner, and on Node 22 a line
+ * written there breaks it (measured: "Unable to deserialize cloned data"), so
+ * no logger a test uses writes to stdout — DefaultLogger sends info and debug
+ * there.
+ */
+class StderrLogger implements ILogger {
+  constructor(private readonly level: LogLevel) {}
+
+  private write(
+    at: LogLevel,
+    tag: string,
+    icon: string,
+    message: string,
+    meta?: unknown,
+  ): void {
+    if (this.level < at) return;
+    process.stderr.write(`[${tag}] ${icon} ${message}\n`);
+    if (meta) process.stderr.write(`${JSON.stringify(meta)}\n`);
+  }
+
+  info(message: string, meta?: unknown): void {
+    this.write(LogLevel.INFO, 'INFO', 'ℹ️', message, meta);
+  }
+
+  debug(message: string, meta?: unknown): void {
+    this.write(LogLevel.DEBUG, 'DEBUG', '🐛', message, meta);
+  }
+
+  warn(message: string, meta?: unknown): void {
+    this.write(LogLevel.WARN, 'WARN', '⚠️', message, meta);
+  }
+
+  error(message: string, meta?: unknown): void {
+    this.write(LogLevel.ERROR, 'ERROR', '💥', message, meta);
+  }
+}
 
 /**
  * Debug scope for granular control over logging
@@ -53,7 +92,7 @@ export function getCurrentLogLevel(): LogLevel {
 /**
  * Create a connection logger for @mcp-abap-adt/connection package
  * Uses DEBUG_CONNECTORS flag
- * Returns DefaultLogger from @mcp-abap-adt/logger (synchronous, ideal for tests)
+ * Returns a StderrLogger (DefaultLogger's levels and words, on stderr)
  * Note: ILogger from @mcp-abap-adt/interfaces doesn't have csrfToken, but connection package extends it
  */
 export function createConnectionLogger(): ILogger {
@@ -61,15 +100,14 @@ export function createConnectionLogger(): ILogger {
   if (!enabled) {
     return emptyLogger;
   }
-  // Use DefaultLogger for tests - synchronous, ideal for test output
   // Logger respects AUTH_LOG_LEVEL (error, warn, info, debug) from environment
-  return new DefaultLogger(getLogLevel());
+  return new StderrLogger(getLogLevel());
 }
 
 /**
  * Create a library logger for ADT client code
  * Uses DEBUG_ADT_LIBS flag
- * Returns DefaultLogger from @mcp-abap-adt/logger (synchronous, ideal for tests)
+ * Returns a StderrLogger (DefaultLogger's levels and words, on stderr)
  * Logger respects AUTH_LOG_LEVEL environment variable for log level control
  */
 export function createLibraryLogger(): ILogger {
@@ -77,15 +115,14 @@ export function createLibraryLogger(): ILogger {
   if (!enabled) {
     return emptyLogger;
   }
-  // Use DefaultLogger for tests - synchronous, ideal for test output
   // Logger respects AUTH_LOG_LEVEL (error, warn, info, debug) from environment
-  return new DefaultLogger(getLogLevel());
+  return new StderrLogger(getLogLevel());
 }
 
 /**
  * Create a builder logger for ADT builder/library code
  * Uses DEBUG_ADT_LIBS flag
- * Returns DefaultLogger from @mcp-abap-adt/logger (synchronous, ideal for tests)
+ * Returns a StderrLogger (DefaultLogger's levels and words, on stderr)
  * Logger respects AUTH_LOG_LEVEL environment variable for log level control
  */
 export function createBuilderLogger(): ILogger {
@@ -95,7 +132,7 @@ export function createBuilderLogger(): ILogger {
 /**
  * Create a test logger for integration tests
  * Uses DEBUG_ADT_TESTS flag
- * Returns DefaultLogger from @mcp-abap-adt/logger (synchronous, ideal for tests)
+ * Returns a StderrLogger (DefaultLogger's levels and words, on stderr)
  * Logger respects AUTH_LOG_LEVEL environment variable for log level control
  */
 export function createTestsLogger(): ILogger {
@@ -103,9 +140,8 @@ export function createTestsLogger(): ILogger {
   if (!enabled) {
     return emptyLogger;
   }
-  // Use DefaultLogger for tests - synchronous, ideal for test output
   // Logger respects AUTH_LOG_LEVEL (error, warn, info, debug) from environment
-  return new DefaultLogger(getLogLevel());
+  return new StderrLogger(getLogLevel());
 }
 
 /**
@@ -137,7 +173,7 @@ export const emptyLogger: ILogger = {
  * this.
  */
 export function createRunIntegrityLogger(): ILogger {
-  return new DefaultLogger(LogLevel.INFO);
+  return new StderrLogger(LogLevel.INFO);
 }
 
 /**

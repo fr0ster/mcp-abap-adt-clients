@@ -20,8 +20,10 @@
  * Run: npm test -- --testPathPatterns 'integration/core/typeGroup/TypeGroup\.test\.ts$'
  */
 
+import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { describe } from 'node:test';
 import {
   analyseActivation,
   analyseException,
@@ -41,6 +43,7 @@ import { typeGroupDocuments } from '../../../../core/typeGroup';
 import { wireItself } from '../../../../utils/resultStrategy';
 import { isCloudEnvironment } from '../../../../utils/systemInfo';
 import { integrationHeadersOf } from '../../../helpers/adtHeaders';
+import { assertCompare, assertContains } from '../../../helpers/assertions';
 import {
   configuredCase,
   gate,
@@ -49,12 +52,14 @@ import {
 import { expectResult, releasing } from '../../../helpers/contract';
 import { etagOf } from '../../../helpers/ifMatchProbes';
 import { judged } from '../../../helpers/judged';
+import { after, before } from '../../../helpers/liveHooks';
 import {
   type IVerifierSession,
   lockReleaseCheckEnabled,
   noteLockReleaseCheckOff,
   verifyLockReleased,
 } from '../../../helpers/lockReleased';
+import { sourceDirOf } from '../../../helpers/packagePaths';
 import {
   closeOwnTestConnection,
   createTestAdtClient,
@@ -83,7 +88,8 @@ const {
 } = require('../../../helpers/test-helper');
 
 const envPath =
-  process.env.MCP_ENV_PATH || path.resolve(__dirname, '../../../../.env');
+  process.env.MCP_ENV_PATH ||
+  path.resolve(sourceDirOf(__dirname), '../../../../.env');
 if (fs.existsSync(envPath)) {
   dotenv.config({ path: envPath, quiet: true });
 }
@@ -204,7 +210,7 @@ describe('Type groups (AdtTypeGroup)', () => {
   const sent: ISentRequest[] = [];
   let cloud: AdtClientCloud;
 
-  beforeAll(async () => {
+  before(async () => {
     try {
       connection = await createTestConnection(connectionLogger);
       isCloudSystem = await isCloudEnvironment(connection);
@@ -223,7 +229,7 @@ describe('Type groups (AdtTypeGroup)', () => {
     }
   });
 
-  afterAll(async () => {
+  after(async () => {
     if (connection) await releaseTestConnection(connection);
   });
 
@@ -240,28 +246,21 @@ describe('Type groups (AdtTypeGroup)', () => {
     title: string,
     body: (group: ReturnType<typeof reader>, sapGroup: string) => Promise<void>,
   ): void {
-    gate(SECTION, READS)(
-      title,
-      async () => {
-        const testCase = configuredCase(SECTION, READS);
-        if (!testCase) throw new Error(missingCaseMessage(SECTION, READS));
-        const label = `TypeGroup - ${title}`;
-        logTestStart(testsLogger, label, testCase);
-        try {
-          await body(
-            reader(),
-            String(testCase.params?.sap_type_group ?? 'ABAP'),
-          );
-          logTestSuccess(testsLogger, label);
-        } catch (error) {
-          logTestError(testsLogger, label, error);
-          throw error;
-        } finally {
-          logTestEnd(testsLogger, label);
-        }
-      },
-      getTimeout('test'),
-    );
+    gate(SECTION, READS)(title, async () => {
+      const testCase = configuredCase(SECTION, READS);
+      if (!testCase) throw new Error(missingCaseMessage(SECTION, READS));
+      const label = `TypeGroup - ${title}`;
+      logTestStart(testsLogger, label, testCase);
+      try {
+        await body(reader(), String(testCase.params?.sap_type_group ?? 'ABAP'));
+        logTestSuccess(testsLogger, label);
+      } catch (error) {
+        logTestError(testsLogger, label, error);
+        throw error;
+      } finally {
+        logTestEnd(testsLogger, label);
+      }
+    });
   }
 
   readsCase('validates a free, a taken and a too long name', async (group) => {
@@ -269,19 +268,19 @@ describe('Type groups (AdtTypeGroup)', () => {
       { typeGroupName: freshName(), description: 'probe' },
       { analyse: analyseException },
     );
-    expect(said(free)).toBe('ok');
+    assert.equal(said(free), 'ok');
     const taken = await group.validate(
       { typeGroupName: 'SLIS', description: 'probe' },
       { analyse: analyseException },
     );
-    expect(taken.ok).toBe(false);
-    expect(said(taken)).toContain('InvalidTypeGroupName');
+    assert.equal(taken.ok, false);
+    assertContains(said(taken), 'InvalidTypeGroupName');
     const long = await group.validate(
       { typeGroupName: 'ZTG4817', description: 'probe' },
       { analyse: analyseException },
     );
-    expect(long.ok).toBe(false);
-    expect(said(long)).toContain('InvalidTypeGroupName');
+    assert.equal(long.ok, false);
+    assertContains(said(long), 'InvalidTypeGroupName');
   });
 
   readsCase(
@@ -294,7 +293,7 @@ describe('Type groups (AdtTypeGroup)', () => {
         ),
         'readMetadata',
       );
-      expect(String(metadata)).toContain('atypgr:abapTypeGroup');
+      assertContains(String(metadata), 'atypgr:abapTypeGroup');
       const active = expectResult(
         await group.readMetadata(
           { typeGroupName: sapGroup },
@@ -302,7 +301,7 @@ describe('Type groups (AdtTypeGroup)', () => {
         ),
         'readMetadata active',
       );
-      expect(String(active)).toContain('adtcore:type="TYPE/DG"');
+      assertContains(String(active), 'adtcore:type="TYPE/DG"');
     },
   );
 
@@ -315,7 +314,7 @@ describe('Type groups (AdtTypeGroup)', () => {
         }),
         'read',
       );
-      expect(String(source).toLowerCase()).toContain('type-pool');
+      assertContains(String(source).toLowerCase(), 'type-pool');
       expectResult(
         await group.read({ typeGroupName: sapGroup }, 'active', {
           analyse: analyseException,
@@ -340,12 +339,13 @@ describe('Type groups (AdtTypeGroup)', () => {
       ),
     );
     const at = feed.indexOf('src="');
-    expect(at).toBeGreaterThan(-1);
+    assertCompare(at, '>', -1);
     return feed.slice(at + 5, feed.indexOf('"', at + 5));
   }
 
   readsCase("lists an SAP type group's versions", async (group, sapGroup) => {
-    expect(await firstVersionUri(group, sapGroup)).toContain(
+    assertContains(
+      await firstVersionUri(group, sapGroup),
       '/source/main/versions/',
     );
   });
@@ -362,7 +362,7 @@ describe('Type groups (AdtTypeGroup)', () => {
         }),
         'getVersionSource',
       );
-      expect(String(version).toLowerCase()).toContain('type-pool');
+      assertContains(String(version).toLowerCase(), 'type-pool');
     },
   );
 
@@ -394,7 +394,7 @@ describe('Type groups (AdtTypeGroup)', () => {
           { typeGroupName: name, packageName, description: 'probe' },
           { analyse: analyseException },
         );
-        expect(said(valid)).toBe('ok');
+        assert.equal(said(valid), 'ok');
 
         logTestStep('create', testsLogger);
         const createdFrom = sent.length;
@@ -410,7 +410,7 @@ describe('Type groups (AdtTypeGroup)', () => {
             analyse: analyseException,
           },
         );
-        expect(said(create)).toBe('ok');
+        assert.equal(said(create), 'ok');
         created = true;
         if (transportRequest) logCarrying(sent, createdFrom, 'corrNr');
 
@@ -426,7 +426,7 @@ describe('Type groups (AdtTypeGroup)', () => {
           await group.read(id, 'inactive', { analyse: analyseException }),
           'read inactive',
         );
-        expect(String(initial).toLowerCase()).toContain('type-pool');
+        assertContains(String(initial).toLowerCase(), 'type-pool');
         if (transportRequest) {
           const pollFrom = sent.length;
           expectResult(
@@ -512,7 +512,7 @@ describe('Type groups (AdtTypeGroup)', () => {
           await group.read(id, 'active', { analyse: analyseException }),
           'read active',
         );
-        expect(String(activeSource)).toContain(`${name.toLowerCase()}_flag`);
+        assertContains(String(activeSource), `${name.toLowerCase()}_flag`);
 
         logTestStep('versions', testsLogger);
         const feed = String(
@@ -522,7 +522,7 @@ describe('Type groups (AdtTypeGroup)', () => {
           ),
         );
         const at = feed.indexOf('src="');
-        expect(at).toBeGreaterThan(-1);
+        assertCompare(at, '>', -1);
         expectResult(
           await group.getVersionSource(
             feed.slice(at + 5, feed.indexOf('"', at + 5)),
@@ -535,12 +535,12 @@ describe('Type groups (AdtTypeGroup)', () => {
         const deleteFrom = sent.length;
         deleted = await deleteUnderLock(group, id);
         if (transportRequest) logCarrying(sent, deleteFrom, 'corrNr');
-        expect(deleted).toBe(true);
+        assert.equal(deleted, true);
         const gone = await group.readMetadata(id, {
           analyse: analyseException,
         });
-        expect(gone.ok).toBe(false);
-        expect(said(gone)).toContain('HTTP 404');
+        assert.equal(gone.ok, false);
+        assertContains(said(gone), 'HTTP 404');
         logTestSuccess(testsLogger, title);
       } catch (error) {
         logTestError(testsLogger, title, error);
@@ -557,7 +557,6 @@ describe('Type groups (AdtTypeGroup)', () => {
         logTestEnd(testsLogger, title);
       }
     },
-    getTimeout('test'),
   );
 });
 

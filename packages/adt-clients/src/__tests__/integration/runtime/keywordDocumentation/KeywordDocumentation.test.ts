@@ -17,8 +17,10 @@
  * Run: MCP_ENV_PATH=… MCP_TEST_OVERLAY=… npm test -- integration/runtime/keywordDocumentation
  */
 
+import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { describe } from 'node:test';
 import {
   analyseException,
   docuPage,
@@ -37,8 +39,11 @@ import * as dotenv from 'dotenv';
 import type { AdtClient } from '../../../../clients/AdtClient';
 import { AdtRuntimeClient } from '../../../../clients/AdtRuntimeClient';
 import { utilDocuments } from '../../../../core/shared/utilResultSet';
+import { assertCompare, assertContains } from '../../../helpers/assertions';
 import { configuredCase, gate } from '../../../helpers/caseGate';
 import { expectResult } from '../../../helpers/contract';
+import { after, before } from '../../../helpers/liveHooks';
+import { sourceDirOf } from '../../../helpers/packagePaths';
 import {
   createTestAdtClient,
   createTestConnection,
@@ -52,7 +57,8 @@ import { logTestStep } from '../../../helpers/testProgressLogger';
 const { getTimeout } = require('../../../helpers/test-helper');
 
 const envPath =
-  process.env.MCP_ENV_PATH || path.resolve(__dirname, '../../../../../.env');
+  process.env.MCP_ENV_PATH ||
+  path.resolve(sourceDirOf(__dirname), '../../../../../.env');
 if (fs.existsSync(envPath)) {
   dotenv.config({ path: envPath, quiet: true });
 }
@@ -84,7 +90,7 @@ describe('ABAP keyword documentation', () => {
   const docs = () => runtime.getKeywordDocumentation(READINGS);
   const judged = { analyse: analyseException };
 
-  beforeAll(async () => {
+  before(async () => {
     try {
       connection = await createTestConnection(logger);
       client = (await createTestAdtClient(connection, logger)).client;
@@ -95,7 +101,7 @@ describe('ABAP keyword documentation', () => {
     }
   });
 
-  afterAll(async () => {
+  after(async () => {
     if (connection) await releaseTestConnection(connection);
   });
 
@@ -106,16 +112,15 @@ describe('ABAP keyword documentation', () => {
         await docs().query({ query: keyword }, judged),
         'query',
       );
-      expect(page.title).not.toBe(START_PAGE);
-      expect(page.title).not.toBe(NOT_FOUND);
-      expect(page.text.toUpperCase()).toContain(keyword.toUpperCase());
+      assert.notEqual(page.title, START_PAGE);
+      assert.notEqual(page.title, NOT_FOUND);
+      assertContains(page.text.toUpperCase(), keyword.toUpperCase());
       const topics = page.links.filter(
         (candidate): candidate is IDocuTopicLink => candidate.kind === 'topic',
       );
-      expect(topics.length).toBeGreaterThan(0);
+      assertCompare(topics.length, '>', 0);
       link = topics[0];
     },
-    getTimeout('test'),
   );
 
   gate(SECTION, CASE)(
@@ -125,9 +130,8 @@ describe('ABAP keyword documentation', () => {
         await docs().query({ query: `ZZNOHIT${Date.now()}` }, judged),
         'no-hit query',
       );
-      expect(page.title).toBe(NOT_FOUND);
+      assert.equal(page.title, NOT_FOUND);
     },
-    getTimeout('test'),
   );
 
   gate(SECTION, CASE)(
@@ -146,19 +150,18 @@ describe('ABAP keyword documentation', () => {
         ),
         `topic ${link.object}`,
       );
-      expect(page.title).not.toBe(START_PAGE);
-      expect(page.title).not.toBe(NOT_FOUND);
-      expect(page.text.length).toBeGreaterThan(0);
-      expect(page.versions.length).toBeGreaterThan(0);
+      assert.notEqual(page.title, START_PAGE);
+      assert.notEqual(page.title, NOT_FOUND);
+      assertCompare(page.text.length, '>', 0);
+      assertCompare(page.versions.length, '>', 0);
       for (const choice of page.versions) {
-        expect(choice.object.toUpperCase()).toBe(link.object.toUpperCase());
+        assert.equal(choice.object.toUpperCase(), link.object.toUpperCase());
       }
       // Whether the title equals the link's label is unverified: recorded.
       logger.info?.(
         `topic ${link.object}: title "${page.title}", label "${link.label}"`,
       );
     },
-    getTimeout('test'),
   );
 
   gate(SECTION, CASE)(
@@ -182,11 +185,10 @@ describe('ABAP keyword documentation', () => {
         await text(undefined),
         await text(other),
       ];
-      expect(withLink).not.toBe(without);
-      expect(withLink).not.toBe(withOther);
-      expect(without).not.toBe(withOther);
+      assert.notEqual(withLink, without);
+      assert.notEqual(withLink, withOther);
+      assert.notEqual(without, withOther);
     },
-    getTimeout('test'),
   );
 
   gate(SECTION, CASE)(
@@ -205,27 +207,22 @@ describe('ABAP keyword documentation', () => {
       };
       for (const [version, status] of Object.entries(expected)) {
         logTestStep(`version ${version}`, logger);
-        const answer = await docs().topic(
+        const answer: IAdtResponse<unknown> = await docs().topic(
           { object: link.object, version },
           judged,
         );
-        expect(statusOf(answer)).toBe(status);
+        assert.equal(statusOf(answer), status);
       }
     },
-    getTimeout('test'),
   );
 
-  gate(SECTION, CASE)(
-    'another Accept answers 406',
-    async () => {
-      const answer = await docs().query(
-        { query: keyword },
-        { ...judged, accept: 'application/xml' },
-      );
-      expect(statusOf(answer)).toBe(406);
-    },
-    getTimeout('test'),
-  );
+  gate(SECTION, CASE)('another Accept answers 406', async () => {
+    const answer = await docs().query(
+      { query: keyword },
+      { ...judged, accept: 'application/xml' },
+    );
+    assert.equal(statusOf(answer), 406);
+  });
 
   gate(SECTION, CASE)(
     'position: a measurement on a DATA statement — eligible nowhere while it answers the start page',
@@ -265,17 +262,17 @@ describe('ABAP keyword documentation', () => {
         return;
       }
       for (const column of [found.column + 1, found.column]) {
-        const answer = await docs().position(
-          { uri: `${found.uri}#start=${found.line},${column}` },
-          judged,
-        );
-        expect(statusOf(answer)).toBe(200);
+        const answer: Awaited<ReturnType<ReturnType<typeof docs>['position']>> =
+          await docs().position(
+            { uri: `${found.uri}#start=${found.line},${column}` },
+            judged,
+          );
+        assert.equal(statusOf(answer), 200);
         const title = answer.ok ? answer.getResult().value?.title : undefined;
         logger.info?.(
           `position ${found.uri} ${found.line},${column} on ${getTargetSystem()}: "${title}"`,
         );
       }
     },
-    getTimeout('test'),
   );
 });

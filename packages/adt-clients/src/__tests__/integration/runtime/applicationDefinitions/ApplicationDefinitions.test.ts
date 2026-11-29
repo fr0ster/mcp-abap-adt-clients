@@ -12,8 +12,10 @@
  * Run: MCP_ENV_PATH=… MCP_TEST_OVERLAY=… npm test -- integration/runtime/applicationDefinitions
  */
 
+import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { describe } from 'node:test';
 import {
   analyseException,
   bluesMetadata,
@@ -31,8 +33,17 @@ import * as dotenv from 'dotenv';
 import type { AdtClient } from '../../../../clients/AdtClient';
 import { utilDocuments } from '../../../../core/shared/utilResultSet';
 import { applicationLogDocuments } from '../../../../runtime/applicationLog/ApplicationLog';
+import {
+  any,
+  assertCompare,
+  assertEqual,
+  objectContaining,
+} from '../../../helpers/assertions';
 import { gate } from '../../../helpers/caseGate';
 import { expectResult } from '../../../helpers/contract';
+import { each } from '../../../helpers/eachTitle';
+import { after, before } from '../../../helpers/liveHooks';
+import { sourceDirOf } from '../../../helpers/packagePaths';
 import {
   createTestAdtClient,
   createTestConnection,
@@ -45,7 +56,8 @@ import { logTestStep } from '../../../helpers/testProgressLogger';
 const { getTimeout } = require('../../../helpers/test-helper');
 
 const envPath =
-  process.env.MCP_ENV_PATH || path.resolve(__dirname, '../../../../../.env');
+  process.env.MCP_ENV_PATH ||
+  path.resolve(sourceDirOf(__dirname), '../../../../../.env');
 if (fs.existsSync(envPath)) {
   dotenv.config({ path: envPath, quiet: true });
 }
@@ -132,7 +144,7 @@ describe('Application definitions (APLO, SAJC, SAJT)', () => {
   let connection: IAbapConnection & ISessionLifecycleAware;
   let client: AdtClient;
 
-  beforeAll(async () => {
+  before(async () => {
     try {
       connection = await createTestConnection(logger);
       const resolved = await createTestAdtClient(connection, logger);
@@ -142,16 +154,16 @@ describe('Application definitions (APLO, SAJC, SAJT)', () => {
     }
   });
 
-  afterAll(async () => {
+  after(async () => {
     if (connection) await releaseTestConnection(connection);
   });
 
-  describe.each(['APLO', 'SAJC', 'SAJT'] as const)('%s', (kind) => {
+  each(describe, ['APLO', 'SAJC', 'SAJT'] as const)('%s', (kind) => {
     gate(SECTION, CASE)(
       'the first hit: its object document names it, its source is a JSON definition',
       async () => {
         const hits = await searchHits(client, kind, '*');
-        expect(hits.length).toBeGreaterThan(0);
+        assertCompare(hits.length, '>', 0);
         const names = [hits[0]?.name];
         const namespaced = hits.find((hit) => hit.name.startsWith('/'));
         if (namespaced) names.push(namespaced.name);
@@ -162,31 +174,30 @@ describe('Application definitions (APLO, SAJC, SAJT)', () => {
             await reads(client, kind).object(name),
             `${kind} ${name} object`,
           );
-          expect(object?.name?.toUpperCase()).toBe(name.toUpperCase());
-          expect(object?.type).toBe(CODE[kind]);
+          assert.equal(object?.name?.toUpperCase(), name.toUpperCase());
+          assert.equal(object?.type, CODE[kind]);
           const source = expectResult(
             await reads(client, kind).source(name),
             `${kind} ${name} source`,
           );
-          expect(source).toEqual(
-            expect.objectContaining({
-              formatVersion: expect.any(String),
-              header: expect.any(Object),
+          assertEqual(
+            source,
+            objectContaining({
+              formatVersion: any(String),
+              header: any(Object),
             }),
           );
         }
       },
-      getTimeout('test'),
     );
 
     gate(SECTION, CASE)(
       'an absent name of 7 characters answers 404 for both reads',
       async () => {
         const name = await absentName(client, kind, 7);
-        expect(statusOf(await reads(client, kind).object(name))).toBe(404);
-        expect(statusOf(await reads(client, kind).source(name))).toBe(404);
+        assert.equal(statusOf(await reads(client, kind).object(name)), 404);
+        assert.equal(statusOf(await reads(client, kind).source(name)), 404);
       },
-      getTimeout('test'),
     );
   });
 
@@ -198,9 +209,8 @@ describe('Application definitions (APLO, SAJC, SAJT)', () => {
       const source = statusOf(await reads(client, 'APLO').source(name));
       logger.info?.(`APLO 21 characters: object ${object}, source ${source}`);
       // Measured on ABAP cloud and on premise (2026-11-28): 500 for both reads.
-      expect(object).toBe(500);
-      expect(source).toBe(500);
+      assert.equal(object, 500);
+      assert.equal(source, 500);
     },
-    getTimeout('test'),
   );
 });

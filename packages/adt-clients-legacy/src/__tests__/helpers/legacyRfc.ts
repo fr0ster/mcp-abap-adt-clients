@@ -51,6 +51,6 @@ export function describeLegacyRfc(title: string, body: () => void): void {
       body();
       return;
     }
-    it.skip(`skipped: ${reason}`, () => {});
+    it(`skipped: ${reason}`, { skip: reason });
   });
 }

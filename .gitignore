@@ -57,7 +57,7 @@ abapunit-*/
 validation-probe*/
 probe-*-logs/
 shared-setup-verdict.json
-.jest-shared-session.json
+.test-shared-session.json
 profiler-probe/
 
 # Probe output: raw ADT answers captured by integration tests, per run.

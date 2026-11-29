@@ -8,15 +8,14 @@ export interface TestProgressLogger {
 
 /**
  * Get logger instance for test logging
- * Uses DefaultLogger from @mcp-abap-adt/logger if logger is provided
+ * Uses the logger given (a test logger from testLogger.ts, on stderr)
  * Otherwise returns undefined (logging will use logImmediate only)
  */
 function getTestLogger(logger: ILogger | undefined): ILogger | undefined {
   if (!logger) {
     return undefined;
   }
-  // If logger is provided, use it (should be DefaultLogger from testLogger.ts)
-  // DefaultLogger uses process.stdout/stderr which is synchronous and ideal for tests
+  // A logger given is used as it is: testLogger.ts's write to stderr only.
   return logger;
 }
 
@@ -106,18 +105,22 @@ function extractErrorMessage(error: unknown): string {
   }
 }
 
-/** Where the progress lines go: the process's stdout unless a test says otherwise. */
+/**
+ * Where the progress lines go: the process's stderr unless a test says
+ * otherwise. Not stdout: a test file's stdout carries node:test's report to
+ * the runner, and on Node 22 a line written there breaks it.
+ */
 type ProgressSink = (line: string) => void;
-const toStdout: ProgressSink = (line) => {
-  process.stdout.write(line);
+const toStderr: ProgressSink = (line) => {
+  process.stderr.write(line);
 };
-let sink: ProgressSink = toStdout;
+let sink: ProgressSink = toStderr;
 
 /**
- * Runs `fn` with the progress lines going to `to` instead of stdout, and puts
- * the sink before it back afterwards (stdout, unless sinks nest), also when
+ * Runs `fn` with the progress lines going to `to` instead of stderr, and puts
+ * the sink before it back afterwards (stderr, unless sinks nest), also when
  * `fn` throws or rejects (spec §6.3): a test reads what was logged without
- * replacing the process's stdout, which carries the runner's report.
+ * replacing a stream of the process.
  */
 export async function withProgressSink<T>(
   to: ProgressSink,

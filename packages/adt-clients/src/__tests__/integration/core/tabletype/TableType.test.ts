@@ -10,8 +10,10 @@
  * Run: npm test -- --testPathPatterns=tabletype/TableType
  */
 
+import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { afterEach, beforeEach, describe } from 'node:test';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import type { ILogger } from '@mcp-abap-adt/interfaces-utils';
 import * as dotenv from 'dotenv';
@@ -23,6 +25,7 @@ import {
 } from '../../../../core/tabletype';
 import { getTableTypeSource } from '../../../../core/tabletype/read';
 import { isCloudEnvironment } from '../../../../utils/systemInfo';
+import { assertEqual } from '../../../helpers/assertions';
 import { BaseTester } from '../../../helpers/BaseTester';
 import { gate, gateStandardObject } from '../../../helpers/caseGate';
 import { expectResult } from '../../../helpers/contract';
@@ -33,6 +36,8 @@ import {
   swbToolTooLong,
 } from '../../../helpers/descriptionLimit';
 import { contentAt } from '../../../helpers/documentAt';
+import { after, before } from '../../../helpers/liveHooks';
+import { sourceDirOf } from '../../../helpers/packagePaths';
 import { patchedDocument } from '../../../helpers/patchedDocument';
 import { readRootDescription } from '../../../helpers/rootDescription';
 import {
@@ -62,7 +67,8 @@ const {
 } = require('../../../helpers/test-helper');
 
 const envPath =
-  process.env.MCP_ENV_PATH || path.resolve(__dirname, '../../../../.env');
+  process.env.MCP_ENV_PATH ||
+  path.resolve(sourceDirOf(__dirname), '../../../../.env');
 if (fs.existsSync(envPath)) {
   dotenv.config({ path: envPath, quiet: true });
 }
@@ -83,7 +89,7 @@ describe('TableType (using AdtClient)', () => {
   let isCloudSystem = false;
   let tester: BaseTester<ITableTypeConfig>;
 
-  beforeAll(async () => {
+  before(async () => {
     try {
       connection = await createTestConnection(connectionLogger);
       isCloudSystem = await isCloudEnvironment(connection);
@@ -158,7 +164,7 @@ describe('TableType (using AdtClient)', () => {
     }
   });
 
-  afterAll(() => tester?.afterAll()());
+  after(() => tester?.afterAll()());
 
   describe('Full workflow', () => {
     beforeEach(() => tester?.beforeEach()());
@@ -211,20 +217,23 @@ describe('TableType (using AdtClient)', () => {
           },
           afterUpdate: async (tableType) => {
             const stored = await tableType.read();
-            expect(readRootDescription(stored)).toBe(description);
-            expect([
-              contentAt(stored, ['ttyp:rowType', 'ttyp:typeKind']),
-              contentAt(stored, ['ttyp:rowType', 'ttyp:typeName']),
-              contentAt(stored, ['ttyp:accessType']),
-              contentAt(stored, ['ttyp:primaryKey', 'ttyp:definition']),
-              contentAt(stored, ['ttyp:primaryKey', 'ttyp:kind']),
-            ]).toEqual([
-              changes.rowTypeKind,
-              changes.rowTypeName,
-              changes.accessType,
-              changes.keyDefinition,
-              changes.keyKind,
-            ]);
+            assert.equal(readRootDescription(stored), description);
+            assertEqual(
+              [
+                contentAt(stored, ['ttyp:rowType', 'ttyp:typeKind']),
+                contentAt(stored, ['ttyp:rowType', 'ttyp:typeName']),
+                contentAt(stored, ['ttyp:accessType']),
+                contentAt(stored, ['ttyp:primaryKey', 'ttyp:definition']),
+                contentAt(stored, ['ttyp:primaryKey', 'ttyp:kind']),
+              ],
+              [
+                changes.rowTypeKind,
+                changes.rowTypeName,
+                changes.accessType,
+                changes.keyDefinition,
+                changes.keyKind,
+              ],
+            );
 
             // Over the limit: passed as given, refused by SAP, and the stored
             // description stays.
@@ -239,7 +248,8 @@ describe('TableType (using AdtClient)', () => {
               ),
               swbToolTooLong(60),
             );
-            expect(readRootDescription(await tableType.read())).toBe(
+            assert.equal(
+              readRootDescription(await tableType.read()),
               description,
             );
 
@@ -257,11 +267,14 @@ describe('TableType (using AdtClient)', () => {
               ),
             );
             const sorted = await tableType.read();
-            expect([
-              contentAt(sorted, ['ttyp:accessType']),
-              contentAt(sorted, ['ttyp:primaryKey', 'ttyp:definition']),
-              contentAt(sorted, ['ttyp:primaryKey', 'ttyp:kind']),
-            ]).toEqual(['sorted', 'rowType', 'unique']);
+            assertEqual(
+              [
+                contentAt(sorted, ['ttyp:accessType']),
+                contentAt(sorted, ['ttyp:primaryKey', 'ttyp:definition']),
+                contentAt(sorted, ['ttyp:primaryKey', 'ttyp:kind']),
+              ],
+              ['sorted', 'rowType', 'unique'],
+            );
 
             // A built-in row type, one write each, through the shipped patch:
             // the row type's kind and name, and the built-in type's data
@@ -290,13 +303,16 @@ describe('TableType (using AdtClient)', () => {
                 ),
               );
               const written = await tableType.read();
-              expect([
-                contentAt(written, ['ttyp:rowType', 'ttyp:typeKind']),
-                contentAt(written, ['ttyp:rowType', 'ttyp:typeName']),
-                contentAt(written, [...BUILT_IN, 'ttyp:dataType']),
-                contentAt(written, [...BUILT_IN, 'ttyp:length']),
-                contentAt(written, [...BUILT_IN, 'ttyp:decimals']),
-              ]).toEqual(['predefinedAbapType', '', ...rowType.stored]);
+              assertEqual(
+                [
+                  contentAt(written, ['ttyp:rowType', 'ttyp:typeKind']),
+                  contentAt(written, ['ttyp:rowType', 'ttyp:typeName']),
+                  contentAt(written, [...BUILT_IN, 'ttyp:dataType']),
+                  contentAt(written, [...BUILT_IN, 'ttyp:length']),
+                  contentAt(written, [...BUILT_IN, 'ttyp:decimals']),
+                ],
+                ['predefinedAbapType', '', ...rowType.stored],
+              );
             }
           },
           updateConfig: config
@@ -309,7 +325,6 @@ describe('TableType (using AdtClient)', () => {
             : undefined,
         });
       },
-      getTimeout('test'),
     );
   });
 
@@ -340,14 +355,15 @@ describe('TableType (using AdtClient)', () => {
           const resultState = await tester.readTest({
             tableTypeName: standardTableTypeName,
           });
-          expect(resultState).toBeDefined();
+          assert.notEqual(resultState, undefined);
           const tableTypeConfig = resultState;
           if (
             tableTypeConfig &&
             typeof tableTypeConfig === 'object' &&
             'tableTypeName' in tableTypeConfig
           ) {
-            expect((tableTypeConfig as any).tableTypeName).toBe(
+            assert.equal(
+              (tableTypeConfig as any).tableTypeName,
               standardTableTypeName,
             );
           }
@@ -360,7 +376,6 @@ describe('TableType (using AdtClient)', () => {
           logTestEnd(testsLogger, 'TableType - read standard object');
         }
       },
-      getTimeout('test'),
     );
   });
 });

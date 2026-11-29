@@ -10,8 +10,10 @@
  * Run: npm test -- --testPathPatterns=accessControl/AccessControl
  */
 
+import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { afterEach, beforeEach, describe } from 'node:test';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import type { ILogger } from '@mcp-abap-adt/interfaces-utils';
 import * as dotenv from 'dotenv';
@@ -26,6 +28,8 @@ import {
   missingCaseMessage,
 } from '../../../helpers/caseGate';
 import { expectResult } from '../../../helpers/contract';
+import { after, before } from '../../../helpers/liveHooks';
+import { sourceDirOf } from '../../../helpers/packagePaths';
 import {
   createTestAdtClient,
   createTestConnection,
@@ -52,7 +56,8 @@ const {
 } = require('../../../helpers/test-helper');
 
 const envPath =
-  process.env.MCP_ENV_PATH || path.resolve(__dirname, '../../../../.env');
+  process.env.MCP_ENV_PATH ||
+  path.resolve(sourceDirOf(__dirname), '../../../../.env');
 if (fs.existsSync(envPath)) {
   dotenv.config({ path: envPath, quiet: true });
 }
@@ -73,7 +78,7 @@ describe('AccessControl (using AdtClient)', () => {
   let isCloudSystem = false;
   let tester: BaseTester<IAccessControlConfig>;
 
-  beforeAll(async () => {
+  before(async () => {
     try {
       connection = await createTestConnection(connectionLogger);
       isCloudSystem = await isCloudEnvironment(connection);
@@ -147,7 +152,7 @@ describe('AccessControl (using AdtClient)', () => {
     }
   });
 
-  afterAll(() => tester?.afterAll()());
+  after(() => tester?.afterAll()());
 
   describe('Full workflow', () => {
     beforeEach(() => tester?.beforeEach()());
@@ -175,7 +180,6 @@ describe('AccessControl (using AdtClient)', () => {
           },
         });
       },
-      getTimeout('test'),
     );
   });
 
@@ -234,7 +238,7 @@ describe('AccessControl (using AdtClient)', () => {
               `Standard access control ${accessControlName} not found in system`,
             );
           }
-          expect(resultState).toBeDefined();
+          assert.notEqual(resultState, undefined);
 
           logTestSuccess(testsLogger, 'AccessControl - read standard object');
         } catch (error: any) {
@@ -248,7 +252,6 @@ describe('AccessControl (using AdtClient)', () => {
           logTestEnd(testsLogger, 'AccessControl - read standard object');
         }
       },
-      getTimeout('test'),
     );
   });
 });

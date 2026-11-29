@@ -12,8 +12,8 @@ import { REPO_ROOT } from '../../../../../adt-clients/src/__tests__/helpers/pack
 
 const PACKAGE_ROOT = path.join(REPO_ROOT, 'packages', 'adt-clients-legacy');
 
-/** The runner the live harness is on: Jest until it moves (plan Task 8). */
-const LIVE_OWNER = 'jest';
+/** The runner the live harness is on: node:test since it moved (plan Task 8). */
+const LIVE_OWNER = 'node';
 const LIVE = ['src/__tests__/integration/', 'src/__tests__/admin/'];
 
 function testFiles(dir: string): string[] {
@@ -68,14 +68,17 @@ describe('the ownership list', () => {
             ),
           ),
       );
-      const ignored = Object.keys(owners).filter(
-        (f) =>
-          patterns.some((re) => re.test(path.join(PACKAGE_ROOT, f))) &&
-          !['/admin/', '/integration/'].some((d) => f.includes(d)),
+      // Every node:test file is left out, and no Jest file is.
+      const leftOut = (f: string) =>
+        patterns.some((re) => re.test(path.join(PACKAGE_ROOT, f)));
+      const of = (owner: string) =>
+        Object.entries(owners)
+          .filter(([, o]) => o === owner)
+          .map(([f]) => f);
+      assert.deepEqual(
+        of('node').filter((f) => !leftOut(f)),
+        [],
       );
-      const nodeOwned = Object.entries(owners)
-        .filter(([, o]) => o === 'node')
-        .map(([f]) => f);
-      assert.deepEqual(ignored.sort(), nodeOwned.sort());
+      assert.deepEqual(of('jest').filter(leftOut), []);
     });
 });

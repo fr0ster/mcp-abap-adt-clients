@@ -10,8 +10,10 @@
  * Run: npm test -- src/__tests__/integration/runtime/atc/AtcCheckVariants.test.ts
  */
 
+import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { describe } from 'node:test';
 import {
   analyseException,
   atcSystemCheckVariant,
@@ -21,8 +23,15 @@ import type { ILogger } from '@mcp-abap-adt/interfaces-utils';
 import * as dotenv from 'dotenv';
 import { AdtAtc, atcDocuments } from '../../../../runtime/atc/AdtAtc';
 import type { ResultValuesOf } from '../../../../utils/resultStrategy';
+import {
+  assertCompare,
+  assertEqual,
+  assertNotContains,
+} from '../../../helpers/assertions';
 import { gate } from '../../../helpers/caseGate';
 import { expectResult } from '../../../helpers/contract';
+import { after, before } from '../../../helpers/liveHooks';
+import { sourceDirOf } from '../../../helpers/packagePaths';
 import {
   createTestConnection,
   releaseTestConnection,
@@ -36,7 +45,8 @@ import {
 import { logTestStep } from '../../../helpers/testProgressLogger';
 
 const envPath =
-  process.env.MCP_ENV_PATH || path.resolve(__dirname, '../../../../../.env');
+  process.env.MCP_ENV_PATH ||
+  path.resolve(sourceDirOf(__dirname), '../../../../../.env');
 if (fs.existsSync(envPath)) {
   dotenv.config({ path: envPath, quiet: true });
 }
@@ -65,7 +75,7 @@ describe('ATC check variants (AdtAtc.listCheckVariants)', () => {
   >;
   let all: string[] = [];
 
-  beforeAll(async () => {
+  before(async () => {
     try {
       connection = await createTestConnection(connectionLogger);
     } catch (error) {
@@ -81,7 +91,7 @@ describe('ATC check variants (AdtAtc.listCheckVariants)', () => {
     });
   });
 
-  afterAll(async () => {
+  after(async () => {
     if (connection) await releaseTestConnection(connection);
   });
 
@@ -97,8 +107,8 @@ describe('ATC check variants (AdtAtc.listCheckVariants)', () => {
         ),
       );
       logTestStep(`${names.length} check variants`, testsLogger);
-      expect(names.length).toBeGreaterThan(0);
-      expect(total).toBe(names.length);
+      assertCompare(names.length, '>', 0);
+      assert.equal(total, names.length);
       all = names;
     },
   );
@@ -121,7 +131,7 @@ describe('ATC check variants (AdtAtc.listCheckVariants)', () => {
           ),
         ),
       ).names;
-      expect(exact).toEqual([system]);
+      assertEqual(exact, [system]);
 
       const lower = namesOf(
         String(
@@ -133,7 +143,7 @@ describe('ATC check variants (AdtAtc.listCheckVariants)', () => {
           ),
         ),
       ).names;
-      expect(lower).toEqual([system]);
+      assertEqual(lower, [system]);
 
       const prefix = system.slice(0, 3);
       const byPrefix = namesOf(
@@ -144,13 +154,13 @@ describe('ATC check variants (AdtAtc.listCheckVariants)', () => {
           ),
         ),
       ).names;
-      expect(byPrefix).not.toContain(system);
+      assertNotContains(byPrefix, system);
     },
   );
 
   variantsCase('returns fewer with a limit', async () => {
     // A limit of 3 can only be seen to cut a list longer than 3.
-    expect(all.length).toBeGreaterThan(3);
+    assertCompare(all.length, '>', 3);
     const limited = namesOf(
       String(
         expectResult(
@@ -163,7 +173,7 @@ describe('ATC check variants (AdtAtc.listCheckVariants)', () => {
       ),
     ).names;
     logTestStep(`a limit of 3 returned ${limited.length}`, testsLogger);
-    expect(limited.length).toBeGreaterThan(0);
-    expect(limited.length).toBeLessThan(all.length);
+    assertCompare(limited.length, '>', 0);
+    assertCompare(limited.length, '<', all.length);
   });
 });
