@@ -182,6 +182,35 @@ describe('Memory under the debugger (AbapDebugger, MemorySnapshots)', () => {
   const stops: Partial<Record<'before' | 'after', IStop>> = {};
   /** Snapshot ids by stop, once the list has them. */
   const ids: Partial<Record<'before' | 'after', string>> = {};
+  /**
+   * The snapshots the user's list held before this run took its own: a
+   * snapshot's file name repeats across runs (`abDbgMemory_<wp>_<n>`, measured
+   * on cloud: two listed per name), so the run's snapshot is the one of that
+   * name whose id this list does not hold.
+   */
+  let listedBefore: ReadonlySet<string> | undefined;
+
+  /** The user's snapshots as listed: each one's id and file name. */
+  async function listedSnapshots(): Promise<
+    Array<{ id: string; file: string }>
+  > {
+    const snapshots = new MemorySnapshots(triggerConnection as Connection, {
+      logger: connectionLogger,
+      results: memorySnapshotsDocuments,
+    });
+    const list = await snapshots.list({
+      analyse: analyseException,
+      user: identity.requestUser,
+    });
+    expectResult(list, 'the snapshot list');
+    return documentOf(list)
+      .split('</mi:snapshot>')
+      .map((entry) => ({
+        id: tag(entry, 'id') ?? '',
+        file: tag(entry, 'fileName') ?? '',
+      }))
+      .filter((e) => e.id !== '');
+  }
 
   function needs(condition: unknown, what: string): void {
     if (!condition) throw new Error(`not reached: ${what}`);
@@ -344,6 +373,14 @@ describe('Memory under the debugger (AbapDebugger, MemorySnapshots)', () => {
       analyse: analyseException,
     });
     assert.equal(sizes.ok, true);
+    if (listedBefore === undefined) {
+      const before = await listedSnapshots();
+      listedBefore = new Set(before.map((e) => e.id));
+      logTestStep(
+        `listed before this run's snapshots: ${before.length} (${before.map((e) => e.id).join(', ')})`,
+        testsLogger,
+      );
+    }
     const snapshot = await debuggerApi.createMemorySnapshot({
       analyse: analyseException,
     });
@@ -404,38 +441,42 @@ describe('Memory under the debugger (AbapDebugger, MemorySnapshots)', () => {
 
   snapshotsCase('both snapshots reach the list', async () => {
     needs(stops.after, 'both snapshots written');
-    const snapshots = new MemorySnapshots(triggerConnection as Connection, {
-      logger: connectionLogger,
-      results: memorySnapshotsDocuments,
-    });
+    const known = listedBefore ?? new Set<string>();
     const deadline = Date.now() + LIST_WAIT_SECONDS * 1000;
+    const named = { before: 0, after: 0 };
+    // What the rule before this one took (the last listed of that name), for the log.
+    const lastOfName: Partial<Record<'before' | 'after', string>> = {};
     for (;;) {
-      const list = await snapshots.list({
-        analyse: analyseException,
-        user: identity.requestUser,
-      });
-      expectResult(list, 'the snapshot list');
-      const matches = { before: 0, after: 0 };
-      for (const entry of documentOf(list).split('</mi:snapshot>')) {
-        const file = tag(entry, 'fileName') ?? '';
-        for (const stop of ['before', 'after'] as const) {
-          if (file.endsWith(`/${stops[stop]?.file}`)) {
-            ids[stop] = tag(entry, 'id');
-            matches[stop] += 1;
-          }
-        }
+      const listed = await listedSnapshots();
+      for (const stop of ['before', 'after'] as const) {
+        const ofName = listed.filter((e) =>
+          e.file.endsWith(`/${stops[stop]?.file}`),
+        );
+        named[stop] = ofName.length;
+        lastOfName[stop] = ofName.at(-1)?.id;
+        // The run's own: of that name, and not listed before it took its
+        // snapshots. One of an earlier run with the same name is not it.
+        const own = ofName.filter((e) => !known.has(e.id));
+        if (own.length === 1) ids[stop] = own[0]?.id;
+        assert.ok(
+          own.length <= 1,
+          `${stop}: ${own.length} snapshots named ${stops[stop]?.file} that were not listed before this run`,
+        );
       }
-      // What the read-back below works on: which listed snapshot each stop
-      // took, and how many listed snapshots carried its file name.
       logTestStep(
-        `listed: before ${ids.before} (${matches.before} of that name), after ${ids.after} (${matches.after} of that name)`,
+        `listed: before ${ids.before} (${named.before} of that name, the last ${lastOfName.before}), after ${ids.after} (${named.after} of that name, the last ${lastOfName.after})`,
         testsLogger,
       );
       if ((ids.before && ids.after) || Date.now() > deadline) break;
       await new Promise((r) => setTimeout(r, 30_000));
     }
-    assert.notEqual(ids.before, undefined);
-    assert.notEqual(ids.after, undefined);
+    for (const stop of ['before', 'after'] as const) {
+      assert.notEqual(
+        ids[stop],
+        undefined,
+        `${stop}: no snapshot this run wrote is listed — ${named[stop]} named ${stops[stop]?.file}, each listed before the run took its snapshots`,
+      );
+    }
   });
 
   snapshotsCase(
