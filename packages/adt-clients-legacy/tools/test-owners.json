@@ -48,7 +48,7 @@
   "src/__tests__/unit/helpers/legacyHeadersPassed.test.ts": "node",
   "src/__tests__/unit/helpers/legacyIntegrationHeadersOf.test.ts": "node",
   "src/__tests__/unit/helpers/legacyLive.test.ts": "jest",
-  "src/__tests__/unit/helpers/legacyRegistrations.test.ts": "jest",
+  "src/__tests__/unit/helpers/legacyRegistrations.test.ts": "node",
   "src/__tests__/unit/helpers/legacyRfc.test.ts": "node",
   "src/__tests__/unit/helpers/legacyTestConfig.test.ts": "node",
   "src/__tests__/unit/jestSetup.test.ts": "node",
@@ -69,6 +69,6 @@
   "src/__tests__/unit/shared/legacyUtils.test.ts": "node",
   "src/__tests__/unit/shared/legacyWhereUsedAddress.test.ts": "node",
   "src/__tests__/unit/sourceRules.test.ts": "node",
-  "src/__tests__/unit/tools/legacyHeaderProbe.test.ts": "jest",
+  "src/__tests__/unit/tools/legacyHeaderProbe.test.ts": "node",
   "src/__tests__/unit/typeCodeLiterals.test.ts": "node"
 }

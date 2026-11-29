@@ -6,10 +6,12 @@
  * runs the real connection against a local HTTP server.
  */
 
+import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as http from 'node:http';
 import * as os from 'node:os';
 import * as path from 'node:path';
+import { after, before, describe, it } from 'node:test';
 import type {
   IAbapConnection,
   IAbapRequestOptions,
@@ -101,9 +103,30 @@ import {
   runWriteCycle,
   verdictOf,
 } from '../../../../tools/header-probe/writeCycle';
+import {
+  arrayContaining,
+  assertCloseTo,
+  assertCompare,
+  assertContains,
+  assertContainsEqual,
+  assertEqual,
+  assertInstanceOf,
+  assertLength,
+  assertMatch,
+  assertMatchObject,
+  assertNotContains,
+  assertRejects,
+  assertThrows,
+  objectContaining,
+  rejectionOf,
+  stringMatching,
+} from '../../helpers/assertions';
+import { each } from '../../helpers/eachTitle';
+import { isolatedRegistry } from '../../helpers/isolatedRegistry';
+import { sourceDirOf } from '../../helpers/packagePaths';
 
 const SAMPLE = path.resolve(
-  __dirname,
+  sourceDirOf(__dirname),
   '../../../../docs/architecture/discovery.xml',
 );
 
@@ -237,7 +260,7 @@ const AUTH_EXCEPTION = (type: string, message: string) =>
   `<?xml version="1.0" encoding="utf-8"?><exc:exception xmlns:exc="http://www.sap.com/abapxml/types/communicationframework"><namespace id="com.sap.adt"/><type id="${type}"/><message lang="EN">${message}</message></exc:exception>`;
 
 describe('the authorization check', () => {
-  it.each([
+  each(it, [
     [401, '', 'no SAP exception'],
     [
       403,
@@ -266,15 +289,16 @@ describe('the authorization check', () => {
         },
         out,
       });
-      expect(result.exitCode).toBe(2);
-      expect(lines[lines.length - 1]).toBe(
+      assert.equal(result.exitCode, 2);
+      assert.equal(
+        lines[lines.length - 1],
         `Oops: authorization problem (${status}, ${kind}) at GET /sap/bc/adt/discovery — fix it and run again`,
       );
-      expect(system.seen).toHaveLength(1);
-      expect(system.seen[0].url).toBe('/sap/bc/adt/discovery');
-      expect(asked).toBe(false);
-      expect(result.corpus?.error).toMatch(/^stopped: authorization/);
-      expect(fs.readdirSync(dir)).toHaveLength(2);
+      assertLength(system.seen, 1);
+      assert.equal(system.seen[0].url, '/sap/bc/adt/discovery');
+      assert.equal(asked, false);
+      assertMatch(result.corpus?.error, /^stopped: authorization/);
+      assertLength(fs.readdirSync(dir), 2);
     },
   );
 
@@ -291,13 +315,14 @@ describe('the authorization check', () => {
       clientOptions: async () => ({}),
       out,
     });
-    expect(result.exitCode).toBe(1);
-    expect(lines[0]).toBe('The discovery read answered 403');
+    assert.equal(result.exitCode, 1);
+    assert.equal(lines[0], 'The discovery read answered 403');
     // The report is always written, marked with what ended the run.
-    expect(result.corpus.error).toBe(
+    assert.equal(
+      result.corpus.error,
       'failed: The discovery read answered 403 (discovery none)',
     );
-    expect(fs.readdirSync(dir)).toHaveLength(2);
+    assertLength(fs.readdirSync(dir), 2);
   });
 
   it('prints the status of any other refusal and stops', async () => {
@@ -312,10 +337,11 @@ describe('the authorization check', () => {
       clientOptions: async () => ({}),
       out,
     });
-    expect(result.exitCode).toBe(1);
-    expect(lines[0]).toBe('The discovery read answered 500');
-    expect(system.seen).toHaveLength(1);
-    expect(result.corpus.endedBy).toMatch(
+    assert.equal(result.exitCode, 1);
+    assert.equal(lines[0], 'The discovery read answered 500');
+    assertLength(system.seen, 1);
+    assertMatch(
+      result.corpus.endedBy,
       /^failed: The discovery read answered 500/,
     );
   });
@@ -325,12 +351,12 @@ describe('the discovery document', () => {
   const collections = parseDiscovery(fs.readFileSync(SAMPLE, 'utf8'));
 
   it('reads every collection of the saved sample, its accept types and template links', () => {
-    expect(collections).toHaveLength(919);
+    assertLength(collections, 919);
     const repos = collections.find(
       (c) => c.href === '/sap/bc/adt/abapgit/repos',
     );
-    expect(repos?.workspace).toBeTruthy();
-    expect(repos?.accept).toEqual([
+    assert.ok(repos?.workspace);
+    assertEqual(repos?.accept, [
       'application/abapgit.adt.repo.v1+xml',
       'application/abapgit.adt.repo.v2+xml',
       'application/abapgit.adt.repo.v3+xml',
@@ -339,12 +365,12 @@ describe('the discovery document', () => {
     const typed = collections
       .flatMap((c) => c.templates)
       .find((t) => t.type?.includes('serverdriven.schema'));
-    expect(typed?.template).toContain('{?relatedObjectUri}');
+    assertContains(typed?.template, '{?relatedObjectUri}');
     // An empty <app:accept> is not a type.
     const bopf = collections.find(
       (c) => c.href === '/sap/bc/adt/bopf/businessobjects',
     );
-    expect(bopf?.accept).toEqual([]);
+    assertEqual(bopf?.accept, []);
   });
 
   it('plans a GET per collection and a POST where it lists app:accept; corpus: a row per type', () => {
@@ -361,9 +387,9 @@ describe('the discovery document', () => {
           skipped || method === 'GET' || !c.accept.length ? 1 : c.accept.length;
         bogus += skipped || method === 'GET' ? 1 : 2;
       }
-    expect(discoveryProbes(collections, 'none')).toHaveLength(none);
-    expect(discoveryProbes(collections, 'corpus')).toHaveLength(corpus);
-    expect(discoveryProbes(collections, 'bogus')).toHaveLength(bogus);
+    assertLength(discoveryProbes(collections, 'none'), none);
+    assertLength(discoveryProbes(collections, 'corpus'), corpus);
+    assertLength(discoveryProbes(collections, 'bogus'), bogus);
   });
 
   it('corpus: a request without a body gets no Content-Type, and the row records the one not sent', () => {
@@ -374,14 +400,15 @@ describe('the discovery document', () => {
     );
     const post = corpus.find((p) => p.method === 'POST');
     // app:accept is the body's type: a Content-Type, never an Accept.
-    expect(get?.asked).toEqual({});
-    expect(get?.contentTypeNotSent).toBe(
+    assertEqual(get?.asked, {});
+    assert.equal(
+      get?.contentTypeNotSent,
       'not sent: no body (application/vnd.probe.thing+xml)',
     );
-    expect(post?.asked).toEqual({
+    assertEqual(post?.asked, {
       contentType: 'application/vnd.probe.thing+xml',
     });
-    expect(post?.contentTypeNotSent).toBeUndefined();
+    assert.equal(post?.contentTypeNotSent, undefined);
   });
 
   it('bogus: one header per request, the other as in corpus; Content-Type only with a body', () => {
@@ -391,17 +418,17 @@ describe('the discovery document', () => {
         .filter((p) => p.collection.href === href && p.method === method)
         .map((p) => ({ bogus: p.bogus, asked: p.asked }));
     const type = 'application/vnd.probe.thing+xml';
-    expect(of('/sap/bc/adt/probe/things', 'GET')).toEqual([
+    assertEqual(of('/sap/bc/adt/probe/things', 'GET'), [
       { bogus: 'accept', asked: { accept: PROBE_TYPE } },
     ]);
-    expect(of('/sap/bc/adt/probe/things', 'POST')).toEqual([
+    assertEqual(of('/sap/bc/adt/probe/things', 'POST'), [
       { bogus: 'accept', asked: { accept: PROBE_TYPE, contentType: type } },
       {
         bogus: 'content-type',
         asked: { contentType: PROBE_TYPE },
       },
     ]);
-    expect(of('/sap/bc/adt/probe/reads', 'GET')).toEqual([
+    assertEqual(of('/sap/bc/adt/probe/reads', 'GET'), [
       { bogus: 'accept', asked: { accept: PROBE_TYPE } },
     ]);
   });
@@ -410,49 +437,53 @@ describe('the discovery document', () => {
     const planned = discoveryProbes(collections, 'none');
     const of = (href: string, method: string) =>
       planned.find((p) => p.collection.href === href && p.method === method);
-    expect(of('/sap/bc/adt/security/reentranceticket', 'GET')?.skipped).toMatch(
+    assertMatch(
+      of('/sap/bc/adt/security/reentranceticket', 'GET')?.skipped,
       /secret/,
     );
-    expect(of('/sap/bc/adt/debugger/listeners', 'GET')?.skipped).toMatch(
+    assertMatch(
+      of('/sap/bc/adt/debugger/listeners', 'GET')?.skipped,
       /debugger/,
     );
-    expect(of('/sap/bc/adt/abapgit/repos', 'POST')?.skipped).toBeUndefined();
+    assert.equal(of('/sap/bc/adt/abapgit/repos', 'POST')?.skipped, undefined);
   });
 });
 
 describe('the clients source', () => {
   let recorded: Awaited<ReturnType<typeof recordMembers>>;
-  beforeAll(async () => {
+  before(async () => {
     recorded = await recordMembers();
   });
   const find = (handler: string, member: string) =>
     recorded.members.find((m) => m.handler === handler && m.member === member);
 
   it('takes each endpoint from the request the member builds, sending nothing', () => {
-    expect(find('getClass()', 'create')?.requests).toEqual([
+    assertEqual(find('getClass()', 'create')?.requests, [
       { method: 'POST', path: '/sap/bc/adt/oo/classes' },
     ]);
-    expect(find('getClass()', 'create')?.pair).toBeDefined();
-    expect(find('getProgram()', 'lock')?.requests).toEqual([
+    assert.notEqual(find('getClass()', 'create')?.pair, undefined);
+    assertEqual(find('getProgram()', 'lock')?.requests, [
       {
         method: 'POST',
         path: '/sap/bc/adt/programs/programs/{name}',
         action: 'LOCK',
       },
     ]);
-    expect(find('getClass()', 'readMetadata')?.call).toBeDefined();
+    assert.notEqual(find('getClass()', 'readMetadata')?.call, undefined);
   });
 
   it('lists every member it cannot record, with the reason, and drops none', () => {
-    expect(find('getRequest()', 'create')?.skipped).toMatch(
+    assertMatch(
+      find('getRequest()', 'create')?.skipped,
       /^skipped: the server assigns/,
     );
-    expect(find('getClass()', 'getVersionSource')?.skipped).toMatch(
+    assertMatch(
+      find('getClass()', 'getVersionSource')?.skipped,
       /^skipped: needs a URI/,
     );
     for (const spec of DEBUGGERS)
       for (const member of prototypeMembers(spec.prototype))
-        expect(find(spec.label, member)?.skipped).toMatch(/debugging session/);
+        assertMatch(find(spec.label, member)?.skipped, /debugging session/);
     const clients = clientsOn(recordingConnection());
     for (const spec of handlerSpecs(clients)) {
       const handler = spec.of(clients);
@@ -471,7 +502,8 @@ describe('the clients source', () => {
           const listed =
             Boolean(find(spec.label, name)) ||
             recorded.helpers.includes(`${spec.label}.${name}`);
-          expect(`${spec.label}.${name}: ${listed}`).toBe(
+          assert.equal(
+            `${spec.label}.${name}: ${listed}`,
             `${spec.label}.${name}: true`,
           );
         }
@@ -479,10 +511,11 @@ describe('the clients source', () => {
     // A call for every member sent; a skipped one has none, but a member
     // that sends a LOCK keeps its call for a temporary object.
     for (const member of recorded.members)
-      expect(
+      assert.equal(
         Boolean(member.call) !== Boolean(member.skipped) ||
           member.skipped === LOCK_SKIP,
-      ).toBe(true);
+        true,
+      );
   });
 });
 
@@ -505,20 +538,23 @@ describe('what goes on the wire', () => {
     const probes = system.seen.filter(
       (s) => s.part && !s.url.endsWith(PROBE_NAME.toLowerCase()),
     );
-    expect(probes.map((p) => `${p.method} ${p.url}`)).toEqual([
-      'GET /sap/bc/adt/probe/things',
-      'POST /sap/bc/adt/probe/things',
-      'GET /sap/bc/adt/probe/reads',
-    ]);
+    assertEqual(
+      probes.map((p) => `${p.method} ${p.url}`),
+      [
+        'GET /sap/bc/adt/probe/things',
+        'POST /sap/bc/adt/probe/things',
+        'GET /sap/bc/adt/probe/reads',
+      ],
+    );
     for (const probe of probes) {
-      expect(probe.headers.accept).toBeUndefined();
-      expect(probe.headers['content-type']).toBeUndefined();
+      assert.equal(probe.headers.accept, undefined);
+      assert.equal(probe.headers['content-type'], undefined);
     }
     const rows = result.corpus?.rows ?? [];
     for (const row of rows) {
-      expect(row.onWire).toEqual([{ accept: null, contentType: null }]);
-      expect(row.wireNote).toBe('none on the wire');
-      expect(row.ran).toBe('batched');
+      assertEqual(row.onWire, [{ accept: null, contentType: null }]);
+      assert.equal(row.wireNote, 'none on the wire');
+      assert.equal(row.ran, 'batched');
     }
   });
 
@@ -544,26 +580,31 @@ describe('what goes on the wire', () => {
       (s) => s.part && !s.url.endsWith(PROBE_NAME.toLowerCase()),
     );
     const type = 'application/vnd.probe.thing+xml';
-    expect(
+    assertEqual(
       probes.map((p) => [
         p.method,
         p.url,
         p.headers.accept,
         p.headers['content-type'],
       ]),
-    ).toEqual([
-      ['GET', '/sap/bc/adt/probe/things', PROBE_TYPE, undefined],
-      ['POST', '/sap/bc/adt/probe/things', PROBE_TYPE, type],
-      ['POST', '/sap/bc/adt/probe/things', undefined, PROBE_TYPE],
-      ['GET', '/sap/bc/adt/probe/reads', PROBE_TYPE, undefined],
-    ]);
-    expect(result.corpus?.needs?.map((n) => [n.endpoint, n.needs])).toEqual([
-      ['GET /sap/bc/adt/probe/reads', 'accept'],
-      ['GET /sap/bc/adt/probe/things', 'accept'],
-      ['POST /sap/bc/adt/probe/things', 'accept'],
-    ]);
+      [
+        ['GET', '/sap/bc/adt/probe/things', PROBE_TYPE, undefined],
+        ['POST', '/sap/bc/adt/probe/things', PROBE_TYPE, type],
+        ['POST', '/sap/bc/adt/probe/things', undefined, PROBE_TYPE],
+        ['GET', '/sap/bc/adt/probe/reads', PROBE_TYPE, undefined],
+      ],
+    );
+    assertEqual(
+      result.corpus?.needs?.map((n) => [n.endpoint, n.needs]),
+      [
+        ['GET /sap/bc/adt/probe/reads', 'accept'],
+        ['GET /sap/bc/adt/probe/things', 'accept'],
+        ['POST /sap/bc/adt/probe/things', 'accept'],
+      ],
+    );
     const row = result.corpus?.rows[0] as ICorpusRow;
-    expect(row.named.acceptedText).toBe(
+    assert.equal(
+      row.named.acceptedText,
       'Accepted content types: application/vnd.probe.thing+xml',
     );
   });
@@ -572,7 +613,7 @@ describe('what goes on the wire', () => {
     let server: http.Server;
     let url = '';
     const received: http.IncomingHttpHeaders[] = [];
-    beforeAll(async () => {
+    before(async () => {
       server = http.createServer((request, response) => {
         request.resume();
         request.on('end', () => {
@@ -593,9 +634,7 @@ describe('what goes on the wire', () => {
       const address = server.address() as { port: number };
       url = `http://127.0.0.1:${address.port}`;
     });
-    afterAll(
-      () => new Promise<void>((resolve) => server.close(() => resolve())),
-    );
+    after(() => new Promise<void>((resolve) => server.close(() => resolve())));
 
     it('none: no Accept; a body keeps the Content-Type the connection adds, and the row says so', async () => {
       const { createConnection } = require('@mcp-abap-adt/connection');
@@ -637,16 +676,17 @@ describe('what goes on the wire', () => {
         data: 'fake',
         headers: { Accept: '', 'Content-Type': '' },
       });
-      expect(received[0].accept).toBeUndefined();
-      expect(received[0]['content-type']).toBeUndefined();
-      expect(get.onWire).toEqual([{ accept: null, contentType: null }]);
-      expect(wireNote('none', get.onWire ?? [])).toBe('none on the wire');
-      expect(received[1].accept).toBeUndefined();
-      expect(received[1]['content-type']).toBe('text/plain; charset=utf-8');
-      expect(post.onWire).toEqual([
+      assert.equal(received[0].accept, undefined);
+      assert.equal(received[0]['content-type'], undefined);
+      assertEqual(get.onWire, [{ accept: null, contentType: null }]);
+      assert.equal(wireNote('none', get.onWire ?? []), 'none on the wire');
+      assert.equal(received[1].accept, undefined);
+      assert.equal(received[1]['content-type'], 'text/plain; charset=utf-8');
+      assertEqual(post.onWire, [
         { accept: null, contentType: 'text/plain; charset=utf-8' },
       ]);
-      expect(wireNote('none', post.onWire ?? [])).toBe(
+      assert.equal(
+        wireNote('none', post.onWire ?? []),
         'defaults-not-removable',
       );
     });
@@ -720,29 +760,33 @@ describe('the report and the summary', () => {
 
   it('counts per status, lists every endpoint per status and every 406 and 415 with what was named', () => {
     const md = renderCorpusMarkdown(corpus);
-    expect(md).toContain('| 404 | 2 |');
-    expect(md).toContain('| skipped | 1 |');
-    expect(md).toContain('#### 404');
-    expect(md).toContain('- POST /sap/bc/adt/oo/classes — getClass().read');
-    expect(md).toContain(
+    assertContains(md, '| 404 | 2 |');
+    assertContains(md, '| skipped | 1 |');
+    assertContains(md, '#### 404');
+    assertContains(md, '- POST /sap/bc/adt/oo/classes — getClass().read');
+    assertContains(
+      md,
       '| 406 | POST /sap/bc/adt/oo/classes — getClass().create | Accept: application/a+xml; Content-Type: application/c+xml | Accepted content types: application/vnd.sap.adt.oo.classes.v4+xml | application/vnd.sap.adt.oo.classes.v4+xml |',
     );
-    expect(md).toContain(
+    assertContains(
+      md,
       '| 415 | PUT /sap/bc/adt/oo/classes/{name}/source/main — getClass().update',
     );
-    expect(md).toContain('**exists: created, removed in the cleanup**');
-    expect(md).toContain(
+    assertContains(md, '**exists: created, removed in the cleanup**');
+    assertContains(
+      md,
       '- removed: clients: getClass() Z_HPEC_PROBE — deleted (200)',
     );
   });
 
   it('lists every corpus pair the system refused', () => {
-    expect(refusedCorpusPairs(corpus).map((r) => r.label)).toEqual([
-      'create',
-      'update',
-    ]);
-    expect(refusedCorpusPairs({ ...corpus, headers: 'bogus' })).toEqual([]);
-    expect(renderCorpusMarkdown(corpus)).toContain(
+    assertEqual(
+      refusedCorpusPairs(corpus).map((r) => r.label),
+      ['create', 'update'],
+    );
+    assertEqual(refusedCorpusPairs({ ...corpus, headers: 'bogus' }), []);
+    assertContains(
+      renderCorpusMarkdown(corpus),
       '- 406 POST /sap/bc/adt/oo/classes — getClass().create: sent Accept: application/a+xml; Content-Type: application/c+xml; named application/vnd.sap.adt.oo.classes.v4+xml',
     );
   });
@@ -766,14 +810,13 @@ describe('the report and the summary', () => {
     const create = named.find(
       (entry) => entry.endpoint === 'clients: POST /sap/bc/adt/oo/classes',
     );
-    expect(create?.accept).toEqual([
+    assertEqual(create?.accept, ['application/vnd.sap.adt.oo.classes.v4+xml']);
+    assertEqual(create?.contentType, [
       'application/vnd.sap.adt.oo.classes.v4+xml',
     ]);
-    expect(create?.contentType).toEqual([
-      'application/vnd.sap.adt.oo.classes.v4+xml',
-    ]);
-    expect(create?.seenIn).toEqual(['corpus: 406', 'bogus: 415']);
-    expect(renderNamedSummary([corpus, bogus])).toContain(
+    assertEqual(create?.seenIn, ['corpus: 406', 'bogus: 415']);
+    assertContains(
+      renderNamedSummary([corpus, bogus]),
       '| clients: POST /sap/bc/adt/oo/classes | application/vnd.sap.adt.oo.classes.v4+xml | application/vnd.sap.adt.oo.classes.v4+xml |',
     );
   });
@@ -798,7 +841,7 @@ describe('a write that created something', () => {
           ? { status: 200, body: `<thing name="${PROBE_NAME}"/>` }
           : { status: 404 };
       if (request.url === '/sap/bc/adt/deletion/delete') {
-        expect(request.body).toContain(`adtcore:uri="${uri}"`);
+        assertContains(request.body, `adtcore:uri="${uri}"`);
         exists = false;
         return { status: 200 };
       }
@@ -816,15 +859,12 @@ describe('a write that created something', () => {
       out,
     });
     const post = result.corpus?.rows.find((r) => r.endpoint?.method === 'POST');
-    expect(post?.afterWrite?.exists).toBe(true);
-    expect(result.corpus?.removals).toEqual([
-      expect.objectContaining({ removed: true }),
-    ]);
-    expect(exists).toBe(false);
-    expect(loud.join('\n')).toContain(
-      '1 write probe(s) created the probe name',
-    );
-    expect(fs.readFileSync(result.files[1], 'utf8')).toContain(
+    assert.equal(post?.afterWrite?.exists, true);
+    assertEqual(result.corpus?.removals, [objectContaining({ removed: true })]);
+    assert.equal(exists, false);
+    assertContains(loud.join('\n'), '1 write probe(s) created the probe name');
+    assertContains(
+      fs.readFileSync(result.files[1], 'utf8'),
       '**exists: created, removed in the cleanup**',
     );
   });
@@ -847,10 +887,10 @@ describe('a write that created something', () => {
       clientOptions: async () => ({}),
       out,
     });
-    expect(result.corpus?.removals).toEqual([
-      expect.objectContaining({ removed: false }),
+    assertEqual(result.corpus?.removals, [
+      objectContaining({ removed: false }),
     ]);
-    expect(loud.join('\n')).toContain('could not be removed');
+    assertContains(loud.join('\n'), 'could not be removed');
   });
 });
 
@@ -873,7 +913,7 @@ describe('every member of a header-taking contract', () => {
     const missing = KNOWN_PAIRS.map((pair) => label(pair.handler, pair.member))
       .filter(([handler, member]) => !has(handler, member))
       .map(([handler, member]) => `${handler}.${member}`);
-    expect(missing).toEqual([]);
+    assertEqual(missing, []);
     for (const handler of [
       'getPackage()',
       'getAppendStructure()',
@@ -886,7 +926,10 @@ describe('every member of a header-taking contract', () => {
       'getScalarFunctionImplementation()',
       'getServiceBinding()',
     ])
-      expect(members.some((m) => m.handler === handler)).toBe(true);
+      assert.equal(
+        members.some((m) => m.handler === handler),
+        true,
+      );
   });
 });
 
@@ -951,41 +994,44 @@ describe('what each endpoint needs', () => {
         entry,
       ]),
     );
-    expect(needs.a.needs).toBe('accept');
-    expect(needs.a.namedAccept).toEqual(['application/a+xml']);
-    expect(needs.c.needs).toBe('content-type');
-    expect(needs.c.namedContentType).toEqual(['application/c+xml']);
-    expect(needs.b.needs).toBe('both');
-    expect(needs.n.needs).toBe('neither');
-    expect(needs.n.detail).toBe(
+    assert.equal(needs.a.needs, 'accept');
+    assertEqual(needs.a.namedAccept, ['application/a+xml']);
+    assert.equal(needs.c.needs, 'content-type');
+    assertEqual(needs.c.namedContentType, ['application/c+xml']);
+    assert.equal(needs.b.needs, 'both');
+    assert.equal(needs.n.needs, 'neither');
+    assert.equal(
+      needs.n.detail,
       'Accept: not checked (200); Content-Type: not checked (201)',
     );
-    expect(needs.n.tableNotes).toEqual([
+    assertEqual(needs.n.tableNotes, [
       'the pair table lists Accept application/n+xml; the resource does not check Accept (a bogus one got 200)',
       'the pair table lists Content-Type application/n+xml; the resource does not check Content-Type (a bogus one got 201)',
     ]);
-    expect(needs.i.needs).toBe('unknown');
-    expect(needs.i.detail).toContain('400 ExceptionInvalidData');
-    expect(needs.x.needs).toBe('unknown');
-    expect(needs.x.detail).toBe(
+    assert.equal(needs.i.needs, 'unknown');
+    assertContains(needs.i.detail, '400 ExceptionInvalidData');
+    assert.equal(needs.x.needs, 'unknown');
+    assert.equal(
+      needs.x.detail,
       'Accept: unknown (500 dump or router: Dereferencing of the NULL reference); Content-Type: no body',
     );
-    expect(needs.m.detail).toContain('405 method not implemented');
-    expect(needs.u.needs).toBe('unknown');
-    expect(needs.u.detail).toContain('404 (no SAP exception)');
-    expect(needs.g.needs).toBe('neither');
-    expect(needs.g.tableNotes).toEqual([
+    assertContains(needs.m.detail, '405 method not implemented');
+    assert.equal(needs.u.needs, 'unknown');
+    assertContains(needs.u.detail, '404 (no SAP exception)');
+    assert.equal(needs.g.needs, 'neither');
+    assertEqual(needs.g.tableNotes, [
       'the pair table lists Content-Type application/g+xml for a request without a body',
     ]);
-    expect(needs.s.needs).toBe('unknown');
-    expect(needs.s.detail).toContain('skipped: needs a URI');
-    expect(needs.h.needs).toBe('accept');
-    expect(needs.h.accept.reason).toBe(
+    assert.equal(needs.s.needs, 'unknown');
+    assertContains(needs.s.detail, 'skipped: needs a URI');
+    assert.equal(needs.h.needs, 'accept');
+    assert.equal(
+      needs.h.accept.reason,
       '400 acceptHeaderMissing without Accept',
     );
     const md = needsLines(classifyNeeds(rows)).join('\n');
-    expect(md).toContain('| both | 1 |');
-    expect(md).toContain('#### needs: accept');
+    assertContains(md, '| both | 1 |');
+    assertContains(md, '#### needs: accept');
   });
 });
 
@@ -1006,25 +1052,31 @@ describe('a clients run', () => {
       out: output().out,
     });
     const parts = system.seen.filter((s) => s.part);
-    expect(parts.some((p) => p.url.includes('_action=LOCK'))).toBe(false);
+    assert.equal(
+      parts.some((p) => p.url.includes('_action=LOCK')),
+      false,
+    );
     const create = parts.find(
       (p) => p.method === 'POST' && p.url === '/sap/bc/adt/oo/classes',
     );
-    expect(create?.body).toContain('probe:errorCorpus');
-    expect(create?.headers['content-type']).toBeDefined();
+    assertContains(create?.body, 'probe:errorCorpus');
+    assert.notEqual(create?.headers['content-type'], undefined);
     const read = parts.find(
       (p) =>
         p.method === 'GET' &&
         p.url ===
           `/sap/bc/adt/oo/classes/${PROBE_NAME.toLowerCase()}/source/main`,
     );
-    expect(read).toBeDefined();
-    expect(read?.headers['content-type']).toBeUndefined();
+    assert.notEqual(read, undefined);
+    assert.equal(read?.headers['content-type'], undefined);
     const lock = result.corpus?.rows.find(
       (r) => r.group === 'getClass()' && r.label === 'lock',
     );
-    expect(lock?.skipped).toMatch(/takes no locks/);
-    expect(result.corpus?.removals.every((r) => r.removed)).toBe(true);
+    assertMatch(lock?.skipped, /takes no locks/);
+    assert.equal(
+      result.corpus?.removals.every((r) => r.removed),
+      true,
+    );
   });
 });
 
@@ -1079,7 +1131,8 @@ describe('the header corpus', () => {
         }),
       ]),
     ]);
-    expect(md).toContain(
+    assertContains(
+      md,
       '| POST /sap/bc/adt/probe/things | Content-Type application/vnd.probe.thing+xml | application/vnd.probe.result+xml |  | application/x+xml | application/vnd.probe.thing+xml | both (Accept: checked (406); Content-Type: checked (415)) |',
     );
   });
@@ -1104,40 +1157,41 @@ describe('time', () => {
 
   it('records each envelope: parts, bytes, ms, ms per part; each row its envelope', async () => {
     const { corpus } = await run(false);
-    expect(corpus?.envelopes).toHaveLength(1);
+    assertLength(corpus?.envelopes, 1);
     const [envelope] = corpus?.envelopes ?? [];
     // Three probes and the read after the POST.
-    expect(envelope.parts).toBe(4);
-    expect(envelope.bytes).toBeGreaterThan(0);
-    expect(envelope.msPerPart).toBeCloseTo(envelope.ms / 4);
+    assert.equal(envelope.parts, 4);
+    assertCompare(envelope.bytes, '>', 0);
+    assertCloseTo(envelope.msPerPart, envelope.ms / 4);
     for (const r of corpus?.rows ?? []) {
-      expect(r.envelope).toBe(envelope.id);
-      expect(r.ms).toBe(envelope.msPerPart);
+      assert.equal(r.envelope, envelope.id);
+      assert.equal(r.ms, envelope.msPerPart);
     }
-    expect(renderCorpusMarkdown(corpus as ICorpus)).toContain(
+    assertContains(
+      renderCorpusMarkdown(corpus as ICorpus),
       '| parts per envelope | 1 | 4 | 4 | 4 |',
     );
   });
 
   it('--sequential: no envelope, the wall time of each request', async () => {
     const { corpus } = await run(true);
-    expect(corpus?.envelopes).toEqual([]);
-    expect(corpus?.sequential).toBe(true);
+    assertEqual(corpus?.envelopes, []);
+    assert.equal(corpus?.sequential, true);
     for (const r of corpus?.rows ?? []) {
-      expect(r.envelope).toBeUndefined();
-      expect(typeof r.ms).toBe('number');
-      expect(r.ran).toBe('sequential: --sequential');
+      assert.equal(r.envelope, undefined);
+      assert.equal(typeof r.ms, 'number');
+      assert.equal(r.ran, 'sequential: --sequential');
     }
   });
 
   it('gives total, median and p95', () => {
-    expect(stats([5, 1, 3, 2, 4])).toEqual({
+    assertEqual(stats([5, 1, 3, 2, 4]), {
       count: 5,
       total: 15,
       median: 3,
       p95: 5,
     });
-    expect(stats([])).toEqual({ count: 0, total: 0, median: 0, p95: 0 });
+    assertEqual(stats([]), { count: 0, total: 0, median: 0, p95: 0 });
   });
 });
 
@@ -1166,7 +1220,10 @@ describe('a refused corpus pair', () => {
         row({ label: 'd', status: 415, asked: { accept: 'application/y' } }),
       ]),
     );
-    expect(refused.map((r) => r.label)).toEqual(['b', 'c']);
+    assertEqual(
+      refused.map((r) => r.label),
+      ['b', 'c'],
+    );
   });
 });
 
@@ -1189,8 +1246,8 @@ describe('a call that throws on the answer', () => {
       direct: undefined,
       onBatch: () => undefined,
     });
-    expect(capture.wire).toBe(wire);
-    expect(capture.failure).toBe('Request failed with status code 404');
+    assert.equal(capture.wire, wire);
+    assert.equal(capture.failure, 'Request failed with status code 404');
   });
 });
 
@@ -1252,7 +1309,7 @@ describe('a poisoned envelope', () => {
     };
   };
 
-  it.each([
+  each(it, [
     // probes, the bad one, envelopes the splitting sends, calls sent alone
     [100, 37, 10 + 10, 1],
     [29, 17, 10 + 3, 1],
@@ -1261,8 +1318,8 @@ describe('a poisoned envelope', () => {
     async (count, badIndex, envelopes, alone) => {
       const { bad, system, run } = splitRun(count, badIndex);
       const { corpus } = await run;
-      expect(corpus?.splits).toEqual([
-        expect.objectContaining({
+      assertEqual(corpus?.splits, [
+        objectContaining({
           parts: count,
           envelopes,
           requestsAlone: alone,
@@ -1270,21 +1327,24 @@ describe('a poisoned envelope', () => {
         }),
       ]);
       // One first envelope, then the splitting's.
-      expect(corpus?.envelopes).toHaveLength(1 + envelopes);
+      assertLength(corpus?.envelopes, 1 + envelopes);
       // Nothing but the dumping call is sent on its own.
       const direct = system.seen.filter(
         (s) => !s.part && s.url.startsWith('/sap/bc/adt/probe/'),
       );
-      expect(direct.map((s) => s.url)).toEqual([bad]);
+      assertEqual(
+        direct.map((s) => s.url),
+        [bad],
+      );
       for (const r of corpus?.rows ?? []) {
         if (r.endpoint?.path === bad) {
-          expect(r.poisonCause).toBe(true);
-          expect(r.status).toBe(500);
+          assert.equal(r.poisonCause, true);
+          assert.equal(r.status, 500);
           continue;
         }
-        expect(r.status).toBe(404);
-        expect(r.settled?.path).toMatch(/^env 1 → group \d+( → group \d+)?$/);
-        expect(r.ran).toMatch(/^batched: env 1 → group/);
+        assert.equal(r.status, 404);
+        assertMatch(r.settled?.path, /^env 1 → group \d+( → group \d+)?$/);
+        assertMatch(r.ran, /^batched: env 1 → group/);
       }
     },
   );
@@ -1305,11 +1365,12 @@ describe('a poisoned envelope', () => {
       clientOptions: async () => ({}),
       out: output().out,
     });
-    expect(corpus?.splits).toEqual([]);
-    expect(corpus?.envelopes).toHaveLength(1);
-    expect(
+    assertEqual(corpus?.splits, []);
+    assertLength(corpus?.envelopes, 1);
+    assert.equal(
       corpus?.rows.every((r) => r.status === 500 && r.ran === 'batched'),
-    ).toBe(true);
+      true,
+    );
   });
 
   it('an envelope with no answer is neither split nor resent', async () => {
@@ -1333,11 +1394,12 @@ describe('a poisoned envelope', () => {
       clientOptions: async () => ({}),
       out: output().out,
     });
-    expect(
+    assertEqual(
       system.seen.filter((s) => s.url !== '/sap/bc/adt/discovery'),
-    ).toEqual([]);
+      [],
+    );
     for (const r of corpus?.rows ?? [])
-      expect(r.failure).toBe('envelope failed: socket hang up');
+      assert.equal(r.failure, 'envelope failed: socket hang up');
   });
 
   it('never resends a write', async () => {
@@ -1356,10 +1418,10 @@ describe('a poisoned envelope', () => {
       (s) => s.method === 'POST' && s.url.startsWith('/sap/bc/adt/probe/'),
     );
     // Each POST probe went out once, in the first envelope.
-    expect(posts).toHaveLength(4);
+    assertLength(posts, 4);
     for (const r of corpus?.rows ?? [])
       if (r.endpoint?.method === 'POST')
-        expect(r.failure).toBe('poisoned, not resent: write; after: absent');
+        assert.equal(r.failure, 'poisoned, not resent: write; after: absent');
   });
 });
 
@@ -1397,11 +1459,9 @@ describe('the ledger holds every write before it is sent', () => {
       out: output().out,
       sequential: true,
     });
-    expect(corpus?.error).toBe('interrupted (SIGINT)');
-    expect(exists).toBe(false);
-    expect(corpus?.removals).toEqual([
-      expect.objectContaining({ removed: true }),
-    ]);
+    assert.equal(corpus?.error, 'interrupted (SIGINT)');
+    assert.equal(exists, false);
+    assertEqual(corpus?.removals, [objectContaining({ removed: true })]);
   });
 
   it('a read that fails after the write: the finally still deletes', async () => {
@@ -1435,16 +1495,14 @@ describe('the ledger holds every write before it is sent', () => {
       out: output().out,
     });
     const post = corpus?.rows.find((r) => r.endpoint?.method === 'POST');
-    expect(post?.afterWrite?.exists).toBe('unknown');
-    expect(exists).toBe(false);
-    expect(corpus?.removals).toEqual([
-      expect.objectContaining({ removed: true }),
-    ]);
+    assert.equal(post?.afterWrite?.exists, 'unknown');
+    assert.equal(exists, false);
+    assertEqual(corpus?.removals, [objectContaining({ removed: true })]);
   });
 });
 
 describe('the logon is the authorization check', () => {
-  it.each([
+  each(it, [
     // What the connection's connect() throws, measured against a local server.
     [
       401,
@@ -1480,17 +1538,19 @@ describe('the logon is the authorization check', () => {
         },
         out,
       });
-      expect(result.exitCode).toBe(2);
-      expect(lines[lines.length - 1]).toBe(
+      assert.equal(result.exitCode, 2);
+      assert.equal(
+        lines[lines.length - 1],
         `Oops: no authorization (${status})`,
       );
-      expect(opened).toBe(1);
-      expect(asked).toBe(false);
+      assert.equal(opened, 1);
+      assert.equal(asked, false);
       // Nothing else was sent; the report is written, marked.
-      expect(result.corpus.error).toBe(
+      assert.equal(
+        result.corpus.error,
         `stopped: authorization (${status}, logon) at logon`,
       );
-      expect(fs.readdirSync(dir)).toHaveLength(2);
+      assertLength(fs.readdirSync(dir), 2);
     },
   );
 });
@@ -1544,15 +1604,17 @@ describe('a poisoned write', () => {
         r.endpoint?.path === '/sap/bc/adt/probe/c1' &&
         r.endpoint.method === 'POST',
     );
-    expect(post?.failure).toBe('poisoned, not resent: write; after: exists');
-    expect(corpus?.splits?.[0].writesThatExist).toEqual([
+    assert.equal(post?.failure, 'poisoned, not resent: write; after: exists');
+    assertEqual(corpus?.splits?.[0].writesThatExist, [
       'POST /sap/bc/adt/probe/c1',
     ]);
-    expect(created.size).toBe(0);
-    expect(
+    assert.equal(created.size, 0);
+    assertEqual(
       corpus?.removals.find((r) => r.label.includes('/probe/c1/')),
-    ).toEqual(expect.objectContaining({ removed: true }));
-    expect(fs.readFileSync(files[1], 'utf8')).toContain(
+      objectContaining({ removed: true }),
+    );
+    assertContains(
+      fs.readFileSync(files[1], 'utf8'),
       'Poisoned writes whose object exists after them: POST /sap/bc/adt/probe/c1.',
     );
   });
@@ -1593,36 +1655,41 @@ describe('the full run', () => {
         removals: [],
       }),
     });
-    expect(result.exitCode).toBe(0);
+    assert.equal(result.exitCode, 0);
     const file = result.file as NonNullable<typeof result.file>;
-    expect(file.phases.map((phase) => phase.name.split(':')[0])).toEqual([
-      'phase 1',
-      'phase 2',
-      'phase 2',
-    ]);
-    expect(file.updates).toEqual([
+    assertEqual(
+      file.phases.map((phase) => phase.name.split(':')[0]),
+      ['phase 1', 'phase 2', 'phase 2'],
+    );
+    assertEqual(file.updates, [
       { type: 'class', member: 'update', status: 406, applied: true },
     ]);
-    expect(file.totalMs).toBeGreaterThan(0);
+    assertCompare(file.totalMs, '>', 0);
     const entry = file.entries.find(
       (e) => e.endpoint === 'GET /sap/bc/adt/oo/classes/{name}',
     );
-    expect(entry?.needs).toBe('accept');
-    expect(entry?.settledBy).toBe('phase 1');
-    expect(entry?.exists).toBe('yes');
-    expect(entry?.namedAccept).toEqual([
+    assert.equal(entry?.needs, 'accept');
+    assert.equal(entry?.settledBy, 'phase 1');
+    assert.equal(entry?.exists, 'yes');
+    assertEqual(entry?.namedAccept, [
       'application/vnd.sap.adt.oo.classes.v4+xml',
     ]);
     // The writes still unknown went to the cycle, and only those.
     for (const keys of cycles)
-      expect(keys.every((key) => /— (POST|PUT|DELETE) /.test(key))).toBe(true);
+      assert.equal(
+        keys.every((key) => /— (POST|PUT|DELETE) /.test(key)),
+        true,
+      );
     const names = fs.readdirSync(dir);
-    expect(names.some((n) => /^header-corpus-.*\.json$/.test(n))).toBe(true);
+    assert.equal(
+      names.some((n) => /^header-corpus-.*\.json$/.test(n)),
+      true,
+    );
     const md = fs.readFileSync(result.files[result.files.length - 1], 'utf8');
-    expect(md).toContain('| accept |');
-    expect(md).toContain('| class | update | 406 | yes |');
-    expect(md).toContain('## Temporary objects');
-    expect(md).toContain('## Coverage');
+    assertContains(md, '| accept |');
+    assertContains(md, '| class | update | 406 | yes |');
+    assertContains(md, '## Temporary objects');
+    assertContains(md, '## Coverage');
   });
 
   it('a 401 at the logon is the Oops, and nothing runs', async () => {
@@ -1636,9 +1703,10 @@ describe('the full run', () => {
       clientOptions: async () => ({}),
       out,
     });
-    expect(result.exitCode).toBe(2);
-    expect(lines[lines.length - 1]).toBe('Oops: no authorization (401)');
-    expect(result.file?.endedBy).toBe(
+    assert.equal(result.exitCode, 2);
+    assert.equal(lines[lines.length - 1], 'Oops: no authorization (401)');
+    assert.equal(
+      result.file?.endedBy,
       'stopped: authorization (401, logon) at logon',
     );
   });
@@ -1678,11 +1746,11 @@ describe('the write cycle evidence', () => {
       ],
       new Set(['getClass().create']),
     );
-    expect(evidence).toHaveLength(1);
-    expect(evidence[0].endpoint).toBe('POST /sap/bc/adt/oo/classes');
-    expect(evidence[0].accept.verdict).toBe('checked');
-    expect(evidence[0].contentType.verdict).toBe('checked');
-    expect(evidence[0].namedAccept).toEqual([
+    assertLength(evidence, 1);
+    assert.equal(evidence[0].endpoint, 'POST /sap/bc/adt/oo/classes');
+    assert.equal(evidence[0].accept.verdict, 'checked');
+    assert.equal(evidence[0].contentType.verdict, 'checked');
+    assertEqual(evidence[0].namedAccept, [
       'application/vnd.sap.adt.oo.classes.v4+xml',
     ]);
   });
@@ -1690,14 +1758,18 @@ describe('the write cycle evidence', () => {
 
 describe('a removal proves what it claims', () => {
   it('removed only on positive evidence; unreadable or a failed delete may remain', () => {
-    expect(removalOutcome('absent', 403, 404, 'x').removed).toBe(true);
-    expect(removalOutcome('not found', 200, 200, 'x').removed).toBe(true);
-    expect(removalOutcome('not found', 403, 200, 'x').removed).toBe('unknown');
-    expect(removalOutcome('unreadable', 200, 403, 'x').removed).toBe('unknown');
-    expect(removalOutcome('unreadable', 403, 403, 'x').detail).toMatch(
+    assert.equal(removalOutcome('absent', 403, 404, 'x').removed, true);
+    assert.equal(removalOutcome('not found', 200, 200, 'x').removed, true);
+    assert.equal(removalOutcome('not found', 403, 200, 'x').removed, 'unknown');
+    assert.equal(
+      removalOutcome('unreadable', 200, 403, 'x').removed,
+      'unknown',
+    );
+    assertMatch(
+      removalOutcome('unreadable', 403, 403, 'x').detail,
       /^unknown 403: .*may remain$/,
     );
-    expect(removalOutcome('exists', 200, 200, 'x').removed).toBe(false);
+    assert.equal(removalOutcome('exists', 200, 200, 'x').removed, false);
   });
 
   it('a discovery write whose reads and delete answer 403 is listed loudly as may remain', async () => {
@@ -1724,12 +1796,10 @@ describe('a removal proves what it claims', () => {
       clientOptions: async () => ({}),
       out,
     });
-    expect(corpus?.removals).toEqual([
-      expect.objectContaining({ removed: 'unknown' }),
-    ]);
-    expect(loud.join('\n')).toContain('could not be removed or may remain');
-    expect(loud.join('\n')).toContain(`MAY REMAIN discovery: ${uri}`);
-    expect(fs.readFileSync(files[1], 'utf8')).toContain('**MAY REMAIN**');
+    assertEqual(corpus?.removals, [objectContaining({ removed: 'unknown' })]);
+    assertContains(loud.join('\n'), 'could not be removed or may remain');
+    assertContains(loud.join('\n'), `MAY REMAIN discovery: ${uri}`);
+    assertContains(fs.readFileSync(files[1], 'utf8'), '**MAY REMAIN**');
   });
 });
 
@@ -1787,18 +1857,23 @@ describe('phase 2 writes', () => {
       transportRequest: '',
     });
     // The bogus headers went to the update alone.
-    expect(bogusSent.length).toBeGreaterThan(0);
-    expect(
+    assertCompare(bogusSent.length, '>', 0);
+    assertEqual(
       new Set(
         bogusSent.map((s) => s.replace(/classes\/[^/]+/, 'classes/{name}')),
       ),
-    ).toEqual(new Set(['PUT /sap/bc/adt/oo/classes/{name}/source/main']));
-    expect(locks).toBe(unlocks);
-    expect(created.size).toBe(0);
-    expect(result.removals.every((r) => r.removed === true)).toBe(true);
-    expect(result.evidence.map((e) => e.who.split(' ')[0])).toEqual([
-      'getClass().update',
-    ]);
+      new Set(['PUT /sap/bc/adt/oo/classes/{name}/source/main']),
+    );
+    assert.equal(locks, unlocks);
+    assert.equal(created.size, 0);
+    assert.equal(
+      result.removals.every((r) => r.removed === true),
+      true,
+    );
+    assertEqual(
+      result.evidence.map((e) => e.who.split(' ')[0]),
+      ['getClass().update'],
+    );
   });
 });
 
@@ -1838,9 +1913,9 @@ describe('the write cycle settles a delete like the object run', () => {
       packageName: 'ZPKG',
       transportRequest: '',
     });
-    expect(theirs.size).toBeGreaterThan(0);
-    expect(cleanupTouched).toBe(false);
-    expect(
+    assertCompare(theirs.size, '>', 0);
+    assert.equal(cleanupTouched, false);
+    assert.equal(
       result.removals.some(
         (removal) =>
           removal.removed === true &&
@@ -1848,7 +1923,8 @@ describe('the write cycle settles a delete like the object run', () => {
             removal.detail,
           ),
       ),
-    ).toBe(true);
+      true,
+    );
   });
 });
 
@@ -1866,20 +1942,22 @@ describe('an authorization problem', () => {
   });
 
   it('is a 401, a CSRF refusal, or a 403 naming authorization — not a missing object or package', () => {
-    expect(authorizationProblem(wire(401, ''))).toEqual({
+    assertEqual(authorizationProblem(wire(401, '')), {
       status: 401,
       kind: 'no SAP exception',
     });
-    expect(
+    assertEqual(
       authorizationProblem(wire(403, 'CSRF token validation failed')),
-    ).toEqual({
-      status: 403,
-      kind: 'CSRF',
-    });
-    expect(
+      {
+        status: 403,
+        kind: 'CSRF',
+      },
+    );
+    assert.equal(
       authorizationProblem(wire(403, '', { 'x-csrf-token': 'Required' }))?.kind,
-    ).toBe('CSRF');
-    expect(
+      'CSRF',
+    );
+    assertEqual(
       authorizationProblem(
         wire(
           403,
@@ -1889,9 +1967,10 @@ describe('an authorization problem', () => {
           ),
         ),
       ),
-    ).toEqual({ status: 403, kind: 'ExceptionResourceNoAuthorization' });
+      { status: 403, kind: 'ExceptionResourceNoAuthorization' },
+    );
     // Measured 403s that are not the user's authorization:
-    expect(
+    assert.equal(
       authorizationProblem(
         wire(
           403,
@@ -1901,8 +1980,9 @@ describe('an authorization problem', () => {
           ),
         ),
       ),
-    ).toBeUndefined();
-    expect(
+      undefined,
+    );
+    assert.equal(
       authorizationProblem(
         wire(
           403,
@@ -1912,8 +1992,9 @@ describe('an authorization problem', () => {
           ),
         ),
       ),
-    ).toBeUndefined();
-    expect(
+      undefined,
+    );
+    assert.equal(
       authorizationProblem(
         wire(
           403,
@@ -1923,8 +2004,9 @@ describe('an authorization problem', () => {
           ),
         ),
       ),
-    ).toBeUndefined();
-    expect(authorizationProblem(wire(404, ''))).toBeUndefined();
+      undefined,
+    );
+    assert.equal(authorizationProblem(wire(404, '')), undefined);
   });
 
   it('in the middle of phase 1 stops the run: no new probe, the cleanup runs, the Oops, exit 2, the files marked', async () => {
@@ -1966,23 +2048,28 @@ describe('an authorization problem', () => {
       // One probe (and its read) per envelope: the stop falls between envelopes.
       envelopeProbes: 1,
     });
-    expect(result.exitCode).toBe(2);
-    expect(lines[lines.length - 1]).toBe(
+    assert.equal(result.exitCode, 2);
+    assert.equal(
+      lines[lines.length - 1],
       `Oops: authorization problem (403, ExceptionResourceNoAuthorization) at GET ${denied} — fix it and run again`,
     );
-    expect(result.corpus?.error).toBe(
+    assert.equal(
+      result.corpus?.error,
       `stopped: authorization (403, ExceptionResourceNoAuthorization) at GET ${denied}`,
     );
     // Nothing after the refused probe.
-    expect(
+    assert.equal(
       system.seen.some((s) => s.url.startsWith('/sap/bc/adt/probe/c4')),
-    ).toBe(false);
-    // The cleanup ran: what the POST before it created is gone.
-    expect(exists).toBe(false);
-    expect(result.corpus?.removals).toContainEqual(
-      expect.objectContaining({ removed: true }),
+      false,
     );
-    expect(fs.readFileSync(result.files[1], 'utf8')).toContain(
+    // The cleanup ran: what the POST before it created is gone.
+    assert.equal(exists, false);
+    assertContainsEqual(
+      result.corpus?.removals,
+      objectContaining({ removed: true }),
+    );
+    assertContains(
+      fs.readFileSync(result.files[1], 'utf8'),
       'stopped: authorization',
     );
   });
@@ -1990,7 +2077,7 @@ describe('an authorization problem', () => {
 
 describe('an authorization type decides first', () => {
   it('"not authorized to modify this package" with an authorization type is a stop', () => {
-    expect(
+    assertEqual(
       authorizationProblem({
         status: 403,
         data: AUTH_EXCEPTION(
@@ -1999,9 +2086,10 @@ describe('an authorization type decides first', () => {
         ),
         headers: {},
       }),
-    ).toEqual({ status: 403, kind: 'ExceptionResourceNoAuthorization' });
+      { status: 403, kind: 'ExceptionResourceNoAuthorization' },
+    );
     // A type that only mentions authorization is decided by its text.
-    expect(
+    assert.equal(
       authorizationProblem({
         status: 403,
         data: AUTH_EXCEPTION(
@@ -2010,7 +2098,8 @@ describe('an authorization type decides first', () => {
         ),
         headers: {},
       }),
-    ).toBeUndefined();
+      undefined,
+    );
   });
 });
 
@@ -2043,15 +2132,17 @@ describe('a stop in any phase of the full run', () => {
 
   it('at the first discovery read: the report, marked, exit 2', async () => {
     const { result, lines, dir } = await full(() => denied);
-    expect(result.exitCode).toBe(2);
-    expect(result.file?.error).toMatch(/^stopped: authorization \(401/);
-    expect(result.file?.phases).toEqual([]);
-    expect(lines[lines.length - 1]).toMatch(
+    assert.equal(result.exitCode, 2);
+    assertMatch(result.file?.error, /^stopped: authorization \(401/);
+    assertEqual(result.file?.phases, []);
+    assertMatch(
+      lines[lines.length - 1],
       /^Oops: authorization problem \(401, .*\) at GET \/sap\/bc\/adt\/discovery/,
     );
-    expect(
+    assert.equal(
       fs.readdirSync(dir).some((n) => n.startsWith('header-corpus-')),
-    ).toBe(true);
+      true,
+    );
   });
 
   it("at a later run's discovery read: no later run, exit 2", async () => {
@@ -2061,12 +2152,13 @@ describe('a stop in any phase of the full run', () => {
         return ++reads >= 3 ? denied : { status: 200, body: DISCOVERY };
       return { status: 404 };
     });
-    expect(result.exitCode).toBe(2);
-    expect(result.file?.error).toMatch(/^stopped: authorization \(401/);
+    assert.equal(result.exitCode, 2);
+    assertMatch(result.file?.error, /^stopped: authorization \(401/);
     // The third read (the second run's) stopped it: no fourth.
-    expect(
+    assertLength(
       system.seen.filter((s) => s.url === '/sap/bc/adt/discovery'),
-    ).toHaveLength(3);
+      3,
+    );
   });
 
   it('on a temporary object: the report, exit 2', async () => {
@@ -2086,10 +2178,10 @@ describe('a stop in any phase of the full run', () => {
       out: output().out,
       temporaryObjects: TEMPORARY,
     });
-    expect(result.exitCode).toBe(2);
-    expect(result.file?.error).toMatch(/^stopped: authorization \(401/);
+    assert.equal(result.exitCode, 2);
+    assertMatch(result.file?.error, /^stopped: authorization \(401/);
     // The cleanup still ran, and proved the objects gone.
-    expect(unprovenOf(result.file?.removals ?? [])).toEqual([]);
+    assertEqual(unprovenOf(result.file?.removals ?? []), []);
   });
 
   it('in phase 2 writes: the report, exit 2', async () => {
@@ -2112,8 +2204,9 @@ describe('a stop in any phase of the full run', () => {
         throw new Interrupted();
       },
     );
-    expect(result.exitCode).toBe(2);
-    expect(result.file?.error).toMatch(
+    assert.equal(result.exitCode, 2);
+    assertMatch(
+      result.file?.error,
       /^stopped: authorization \(401, .*\) at POST \/sap\/bc\/adt\/write-denied/,
     );
   });
@@ -2131,14 +2224,17 @@ describe('a stop in any phase of the full run', () => {
       },
       interrupt,
     );
-    expect(result.exitCode).toBe(130);
-    expect(result.file?.error).toBe('interrupted (SIGINT)');
+    assert.equal(result.exitCode, 130);
+    assert.equal(result.file?.error, 'interrupted (SIGINT)');
   });
 });
 
 /** The source of every tools/header-probe file but the gate's own module, comments removed. */
 function toolSources(): { file: string; text: string }[] {
-  const dir = path.resolve(__dirname, '../../../../tools/header-probe');
+  const dir = path.resolve(
+    sourceDirOf(__dirname),
+    '../../../../tools/header-probe',
+  );
   return fs
     .readdirSync(dir)
     .filter((name) => name.endsWith('.ts') && name !== 'capture.ts')
@@ -2237,7 +2333,7 @@ function gateViolations(
 
 describe('the gate', () => {
   it('is the one way any request leaves tools/header-probe', () => {
-    expect(gateViolations(toolSources())).toEqual([]);
+    assertEqual(gateViolations(toolSources()), []);
   });
 
   it('the scan sees a direct call', () => {
@@ -2248,16 +2344,16 @@ describe('the gate', () => {
         text: 'export const x = (c: any) => c.makeAdtRequest({ url: "/x" });\n',
       },
     ];
-    expect(gateViolations(sources)).toEqual([
+    assertEqual(gateViolations(sources), [
       'added.ts:1: makeAdtRequest outside the gate (use send() on a gated or traced connection)',
     ]);
   });
 
   it('traced, clientsOn and runCalls refuse a connection that is not gated', () => {
     const raw = fakeSystem(() => ({ status: 200 })).connection;
-    expect(() => traced(raw)).toThrow(/does not send through the gate/);
-    expect(() => clientsOn(raw)).toThrow(/does not send through the gate/);
-    expect(() => traced(gate(raw, {}))).not.toThrow();
+    assertThrows(() => traced(raw), /does not send through the gate/);
+    assertThrows(() => clientsOn(raw), /does not send through the gate/);
+    assert.doesNotThrow(() => traced(gate(raw, {})));
   });
 
   it('asks the interrupt before every request; its cleanup sibling does not', async () => {
@@ -2265,13 +2361,17 @@ describe('the gate', () => {
     const interrupt = new Interrupt();
     const gated = gate(system.connection, { interrupt });
     interrupt.stop();
-    expect(() =>
-      gated.makeAdtRequest({ url: '/x', method: 'GET', timeout: 0 }),
-    ).toThrow(Interrupted);
+    assertThrows(
+      () => gated.makeAdtRequest({ url: '/x', method: 'GET', timeout: 0 }),
+      Interrupted,
+    );
     await gated
       .cleanup()
       .makeAdtRequest({ url: '/x', method: 'GET', timeout: 0 });
-    expect(system.seen.map((s) => s.url)).toEqual(['/x']);
+    assertEqual(
+      system.seen.map((s) => s.url),
+      ['/x'],
+    );
   });
 });
 
@@ -2302,13 +2402,15 @@ describe('the run decides its exit once, from its state', () => {
       },
       out,
     });
-    expect(result.exitCode).toBe(2);
-    expect(lines[lines.length - 1]).toMatch(
+    assert.equal(result.exitCode, 2);
+    assertMatch(
+      lines[lines.length - 1],
       /^Oops: authorization problem \(401, .*\) at GET \/sap\/bc\/adt\/core\/http\/systeminformation/,
     );
-    expect(
+    assert.equal(
       system.seen.some((s) => s.url.startsWith('/sap/bc/adt/probe/')),
-    ).toBe(false);
+      false,
+    );
   });
 
   it('Ctrl-C during the discovery read: the system context is not sent, exit 130, the report marked', async () => {
@@ -2336,9 +2438,12 @@ describe('the run decides its exit once, from its state', () => {
       },
       out: output().out,
     });
-    expect(result.exitCode).toBe(130);
-    expect(result.corpus.endedBy).toBe('interrupted (SIGINT)');
-    expect(system.seen.map((s) => s.url)).toEqual(['/sap/bc/adt/discovery']);
+    assert.equal(result.exitCode, 130);
+    assert.equal(result.corpus.endedBy, 'interrupted (SIGINT)');
+    assertEqual(
+      system.seen.map((s) => s.url),
+      ['/sap/bc/adt/discovery'],
+    );
   });
 
   it('a later discovery read that fails: exit 1, in the full report, no later run', async () => {
@@ -2357,16 +2462,18 @@ describe('the run decides its exit once, from its state', () => {
       clientOptions: async () => ({}),
       out: output().out,
     });
-    expect(result.exitCode).toBe(1);
-    expect(result.file?.endedBy).toBe(
+    assert.equal(result.exitCode, 1);
+    assert.equal(
+      result.file?.endedBy,
       'failed: The discovery read answered 500 (discovery none)',
     );
-    expect(
+    assertLength(
       system.seen.filter((s) => s.url === '/sap/bc/adt/discovery'),
-    ).toHaveLength(3);
+      3,
+    );
   });
 
-  it.each(['single', 'full'] as const)(
+  each(it, ['single', 'full'] as const)(
     'the first discovery read failing after Ctrl-C (%s run): exit 130, the report written',
     async (kind) => {
       const interrupt = new Interrupt();
@@ -2390,8 +2497,8 @@ describe('the run decides its exit once, from its state', () => {
               mode: 'none',
             })
           : await runFull({ ...common, open: async () => system.connection });
-      expect(result.exitCode).toBe(130);
-      expect(fs.readdirSync(dir).length).toBeGreaterThan(0);
+      assert.equal(result.exitCode, 130);
+      assertCompare(fs.readdirSync(dir).length, '>', 0);
     },
   );
 });
@@ -2400,24 +2507,29 @@ describe('the command', () => {
   it('npm run header:discovery is the error corpus; the old probe has no command', () => {
     const scripts = JSON.parse(
       fs.readFileSync(
-        path.resolve(__dirname, '../../../../package.json'),
+        path.resolve(sourceDirOf(__dirname), '../../../../package.json'),
         'utf8',
       ),
     ).scripts as Record<string, string>;
-    expect(scripts['header:discovery']).toBe(
+    assert.equal(
+      scripts['header:discovery'],
       'ts-node tools/header-probe/errorCorpus.ts',
     );
-    expect(scripts['header:discovery:next']).toBeUndefined();
-    expect(
+    assert.equal(scripts['header:discovery:next'], undefined);
+    assert.equal(
       Object.values(scripts).some((command) =>
         command.includes('header-probe/probe.ts'),
       ),
-    ).toBe(false);
+      false,
+    );
     const probe = fs.readFileSync(
-      path.resolve(__dirname, '../../../../tools/header-probe/probe.ts'),
+      path.resolve(
+        sourceDirOf(__dirname),
+        '../../../../tools/header-probe/probe.ts',
+      ),
       'utf8',
     );
-    expect(probe.includes('require.main')).toBe(false);
+    assert.equal(probe.includes('require.main'), false);
   });
 });
 
@@ -2440,20 +2552,21 @@ describe('--isolate', () => {
       return { corpus, system };
     };
     const first = await once();
-    expect(first.corpus.splits?.[0].causes).toEqual([`GET ${bad}`]);
+    assertEqual(first.corpus.splits?.[0].causes, [`GET ${bad}`]);
     const keys = isolationKeys([first.corpus]);
     const second = await once(keys);
-    expect(second.corpus.splits).toEqual([]);
-    expect(second.corpus.envelopes).toHaveLength(1);
+    assertEqual(second.corpus.splits, []);
+    assertLength(second.corpus.envelopes, 1);
     const row = second.corpus.rows.find((r) => r.endpoint?.path === bad);
-    expect(row?.ran).toBe(
+    assert.equal(
+      row?.ran,
       'sequential: isolated: an earlier run found it poisoning its envelope (--isolate)',
     );
-    expect(row?.status).toBe(500);
+    assert.equal(row?.status, 500);
     for (const r of second.corpus.rows)
       if (r.endpoint?.path !== bad) {
-        expect(r.ran).toBe('batched');
-        expect(r.status).toBe(404);
+        assert.equal(r.ran, 'batched');
+        assert.equal(r.status, 404);
       }
   });
 });
@@ -2462,26 +2575,30 @@ describe('endpoint existence', () => {
   const r = (status: number | undefined, extra: Partial<ICorpusRow> = {}) =>
     row({ status, ...extra });
   it('no from a router 404, the ICF service missing, or a 405; yes from the resource; else unknown', () => {
-    expect(
+    assert.equal(
       existenceOf(r(404, { body: 'No suitable resource found' })).exists,
-    ).toBe('no');
-    expect(
+      'no',
+    );
+    assert.equal(
       existenceOf(
         r(404, { body: '<html><title>Service cannot be reached</title>' }),
       ).exists,
-    ).toBe('no');
-    expect(
+      'no',
+    );
+    assert.equal(
       existenceOf(r(405, { sapType: 'ExceptionMethodNotSupported' })).exists,
-    ).toBe('no');
+      'no',
+    );
     // The resource said the object is missing: the endpoint is there.
-    expect(
+    assert.equal(
       existenceOf(r(404, { sapType: 'ExceptionResourceNotFound' })).exists,
-    ).toBe('yes');
+      'yes',
+    );
     for (const status of [200, 400, 406, 415, 409])
-      expect(existenceOf(r(status)).exists).toBe('yes');
-    expect(existenceOf(r(500, { body: 'dump' })).exists).toBe('unknown');
-    expect(existenceOf(r(401)).exists).toBe('unknown');
-    expect(existenceOf(r(undefined, { failure: 'x' })).exists).toBe('unknown');
+      assert.equal(existenceOf(r(status)).exists, 'yes');
+    assert.equal(existenceOf(r(500, { body: 'dump' })).exists, 'unknown');
+    assert.equal(existenceOf(r(401)).exists, 'unknown');
+    assert.equal(existenceOf(r(undefined, { failure: 'x' })).exists, 'unknown');
   });
 
   it('per endpoint: any answer from the resource wins; every row is kept', () => {
@@ -2494,49 +2611,47 @@ describe('endpoint existence', () => {
       r(500, { endpoint: { method: 'GET', path: '/b' } }),
     ];
     const by = existencePerEndpoint(rows);
-    expect(by.get('GET /a')?.exists).toBe('yes');
-    expect(by.get('POST /a')).toEqual({
+    assert.equal(by.get('GET /a')?.exists, 'yes');
+    assertEqual(by.get('POST /a'), {
       exists: 'no',
       reason: '405 method not implemented',
     });
-    expect(by.get('GET /b')?.exists).toBe('unknown');
-    expect(rows).toHaveLength(5);
+    assert.equal(by.get('GET /b')?.exists, 'unknown');
+    assertLength(rows, 5);
   });
 });
 
 describe('the output folder', () => {
   it('defaults, as the auth chain keeps its sessions, to ~/.config on Linux and macOS and Documents on Windows, per system', () => {
     const target = { url: 'http://127.0.0.1:8000', client: '100' };
-    expect(
+    assert.equal(
       defaultOutputDir({ platform: 'linux', home: '/home/u', ...target }),
-    ).toBe(
       '/home/u/.config/mcp-abap-adt-clients/header-probe/127.0.0.1-8000-100',
     );
-    expect(
+    assert.equal(
       defaultOutputDir({ platform: 'darwin', home: '/Users/u', ...target }),
-    ).toBe(
       '/Users/u/.config/mcp-abap-adt-clients/header-probe/127.0.0.1-8000-100',
     );
-    expect(
+    assert.equal(
       defaultOutputDir({ platform: 'win32', home: 'C:\\Users\\u', ...target }),
-    ).toBe(
       'C:\\Users\\u\\Documents\\mcp-abap-adt-clients\\header-probe\\127.0.0.1-8000-100',
     );
   });
 
   it('names the system folder from host and client, lowercased, the rest replaced', () => {
-    expect(systemFolder('https://My.Host.example:44300/sap', '001')).toBe(
+    assert.equal(
+      systemFolder('https://My.Host.example:44300/sap', '001'),
       'my.host.example-44300-001',
     );
-    expect(systemFolder(undefined, undefined)).toBe('unknown-system');
+    assert.equal(systemFolder(undefined, undefined), 'unknown-system');
   });
 
   it('--out overrides the whole path; absolute and created', () => {
     const chosen = path.join(tempDir(), 'nested', 'out');
-    expect(outputDir(chosen)).toBe(chosen);
-    expect(fs.existsSync(chosen)).toBe(true);
+    assert.equal(outputDir(chosen), chosen);
+    assert.equal(fs.existsSync(chosen), true);
     const relative = path.relative(process.cwd(), path.join(tempDir(), 'rel'));
-    expect(path.isAbsolute(outputDir(relative))).toBe(true);
+    assert.equal(path.isAbsolute(outputDir(relative)), true);
   });
 });
 
@@ -2585,7 +2700,7 @@ describe('the update measurement', () => {
     return { system, sources, counts: () => ({ locks, unlocks }) };
   };
 
-  it.each([
+  each(it, [
     [true, true],
     [false, false],
   ])(
@@ -2600,24 +2715,27 @@ describe('the update measurement', () => {
         transportRequest: '',
         only: ['class'],
       });
-      expect(result.updates).toEqual([
-        expect.objectContaining({
+      assertEqual(result.updates, [
+        objectContaining({
           type: 'class',
           member: 'update',
           status: 406,
           applied,
         }),
       ]);
-      expect(counts().locks).toBe(1);
-      expect(counts().unlocks).toBe(1);
-      expect(sources.size).toBe(0);
-      expect(result.removals.every((r) => r.removed === true)).toBe(true);
+      assert.equal(counts().locks, 1);
+      assert.equal(counts().unlocks, 1);
+      assert.equal(sources.size, 0);
+      assert.equal(
+        result.removals.every((r) => r.removed === true),
+        true,
+      );
       // Hashes only: neither content reaches the record.
-      expect(JSON.stringify(result)).not.toContain('error corpus update');
-      expect(JSON.stringify(result)).not.toContain('ENDCLASS');
+      assertNotContains(JSON.stringify(result), 'error corpus update');
+      assertNotContains(JSON.stringify(result), 'ENDCLASS');
       // The update went with the bogus Accept.
       const put = system.seen.find((s) => s.method === 'PUT');
-      expect(put?.headers.accept).toBe(PROBE_TYPE);
+      assert.equal(put?.headers.accept, PROBE_TYPE);
     },
   );
 });
@@ -2672,14 +2790,15 @@ describe('a failed unlock', () => {
 
   it('fails the run, keeps its handle, and the cleanup unlocks again before it deletes', async () => {
     const { result, unlocks, sources, system } = await run([500]);
-    expect(result.error).toMatch(
+    assertMatch(
+      result.error,
       /^unlock failed: class .*: the unlock answered 500/,
     );
-    expect(unlocks()).toBe(2);
+    assert.equal(unlocks(), 2);
     const locked = result.removals.find((r) =>
       r.label.startsWith('(locked) class'),
     );
-    expect(locked).toEqual(expect.objectContaining({ removed: true }));
+    assertEqual(locked, objectContaining({ removed: true }));
     // The unlock came before the deletion.
     const order = system.seen
       .filter(
@@ -2688,8 +2807,8 @@ describe('a failed unlock', () => {
           s.url === '/sap/bc/adt/deletion/delete',
       )
       .map((s) => (s.url.includes('UNLOCK') ? 'unlock' : 'delete'));
-    expect(order).toEqual(['unlock', 'unlock', 'delete']);
-    expect(sources.size).toBe(0);
+    assertEqual(order, ['unlock', 'unlock', 'delete']);
+    assert.equal(sources.size, 0);
   });
 
   it('still refused in the cleanup: MAY REMAIN (locked)', async () => {
@@ -2697,8 +2816,9 @@ describe('a failed unlock', () => {
     const locked = result.removals.find((r) =>
       r.label.startsWith('(locked) class'),
     );
-    expect(locked?.removed).toBe('unknown');
-    expect(locked?.detail).toMatch(
+    assert.equal(locked?.removed, 'unknown');
+    assertMatch(
+      locked?.detail,
       /^MAY REMAIN \(locked\): the unlock answered 500 again/,
     );
   });
@@ -2727,8 +2847,9 @@ describe('a failed unlock', () => {
         error: 'unlock failed: class Z: the unlock answered 500',
       }),
     });
-    expect(result.exitCode).toBe(1);
-    expect(result.file?.endedBy).toBe(
+    assert.equal(result.exitCode, 1);
+    assert.equal(
+      result.file?.endedBy,
       'failed: unlock failed: class Z: the unlock answered 500',
     );
   });
@@ -2780,13 +2901,15 @@ describe('every phase counts', () => {
     const of = (endpoint: string) =>
       result.file?.entries.find((e) => e.endpoint === endpoint);
     // Phase 1 saw only 500s on these.
-    expect(of('PUT /sap/bc/adt/oo/classes/{name}/source/main')?.exists).toBe(
+    assert.equal(
+      of('PUT /sap/bc/adt/oo/classes/{name}/source/main')?.exists,
       'yes',
     );
-    expect(
+    assert.equal(
       of('PUT /sap/bc/adt/oo/classes/{name}/source/main')?.accept.verdict,
-    ).toBe('checked');
-    expect(of('POST /sap/bc/adt/oo/classes')?.exists).toBe('yes');
+      'checked',
+    );
+    assert.equal(of('POST /sap/bc/adt/oo/classes')?.exists, 'yes');
   });
 });
 
@@ -2816,11 +2939,12 @@ describe('knownWorking', () => {
     const entry = result.file?.entries.find(
       (e) => e.endpoint === 'GET /sap/bc/adt/oo/classes/{name}',
     );
-    expect(entry?.namedAccept).toEqual([]);
-    expect(entry?.workingAccept.length).toBeGreaterThan(0);
-    expect(
+    assertEqual(entry?.namedAccept, []);
+    assertCompare(entry?.workingAccept.length, '>', 0);
+    assert.equal(
       entry?.knownWorking.some((text) => text.endsWith('→ 200 (works)')),
-    ).toBe(true);
+      true,
+    );
     // The corpus-mode read went to the temporary class with the client's own Accept.
     const corpusRead = system.seen.find(
       (s) =>
@@ -2828,13 +2952,13 @@ describe('knownWorking', () => {
         s.headers.accept &&
         s.headers.accept !== PROBE_TYPE,
     );
-    expect(corpusRead).toBeDefined();
+    assert.notEqual(corpusRead, undefined);
   });
 });
 
 describe('stand-in arguments', () => {
   it('spots a parameter a stand-in produced', () => {
-    expect(
+    assertEqual(
       standInParameters([
         { url: '/x?query=undefined&objectType=program&maxResults=1' },
         {
@@ -2842,25 +2966,22 @@ describe('stand-in arguments', () => {
           params: { profilerId: undefined },
         },
       ]),
-    ).toEqual([
-      'query=undefined',
-      'objectType=program',
-      'profilerId=undefined',
-    ]);
+      ['query=undefined', 'objectType=program', 'profilerId=undefined'],
+    );
   });
 
   it('the search goes as a real call does; what still carries a stand-in is marked', async () => {
     const { members } = await recordMembers();
     const of = (handler: string, member: string) =>
       members.find((m) => m.handler === handler && m.member === member);
-    expect(of('getUtils()', 'search')?.standIn).toBeUndefined();
-    expect(of('getProgram()', 'update')?.standIn).toBeUndefined();
+    assert.equal(of('getUtils()', 'search')?.standIn, undefined);
+    assert.equal(of('getProgram()', 'update')?.standIn, undefined);
     const marked = members
       .filter((m) => m.standIn && !m.skipped)
       .map((m) => `${m.handler}.${m.member}: ${m.standIn?.join(', ')}`);
     // Left marked: a profiler id the system assigns; a service version the
     // service binding's internal publish helpers take positionally.
-    expect(marked).toEqual([
+    assertEqual(marked, [
       'getServiceBinding().publishByServiceType: serviceversion=undefined',
       'getServiceBinding().unpublishByServiceType: serviceversion=undefined',
       'getClassExecutor().runWithProfiler: profilerId=undefined',
@@ -2908,17 +3029,16 @@ describe('a 406 with T100 SADT_RESOURCE 037', () => {
         ],
       ).map((entry) => [entry.endpoint.split('.')[1].split(' ')[0], entry]),
     );
-    expect(needs.g.needs).toBe('unknown');
-    expect(needs.g.accept.reason).toBe(
+    assert.equal(needs.g.needs, 'unknown');
+    assert.equal(
+      needs.g.accept.reason,
       '406 generic (T100 037): not necessarily the Accept',
     );
-    expect(needs.c.needs).toBe('accept');
-    expect(needs.c.detail).toContain(
-      'checked (037, inferred from the contrast)',
-    );
-    expect(needs.f.needs).toBe('accept');
-    expect(needs.n.needs).toBe('unknown');
-    expect(t100Of(exc037)).toEqual({ id: 'SADT_RESOURCE', no: '037' });
+    assert.equal(needs.c.needs, 'accept');
+    assertContains(needs.c.detail, 'checked (037, inferred from the contrast)');
+    assert.equal(needs.f.needs, 'accept');
+    assert.equal(needs.n.needs, 'unknown');
+    assertEqual(t100Of(exc037), { id: 'SADT_RESOURCE', no: '037' });
   });
 });
 
@@ -2936,13 +3056,14 @@ describe('the write cycle verdicts', () => {
       supportedAccept: [],
       supportedContentType: [],
     };
-    expect(verdictOf(answer, 406).verdict).toBe('unknown');
-    expect(
+    assert.equal(verdictOf(answer, 406).verdict, 'unknown');
+    assert.equal(
       verdictOf(
         { ...answer, body: 'Accepted content types: application/xml' },
         406,
       ).verdict,
-    ).toBe('checked');
+      'checked',
+    );
   });
 });
 
@@ -2953,31 +3074,35 @@ describe('a 406 is checked only when it names the Accept', () => {
   it('T100 044 or a list: checked; 037, another T100 or none: unknown with its T100', () => {
     const at = (extra: Partial<ICorpusRow>) =>
       judge(row({ bogus: 'accept', status: 406, ...extra }), 406);
-    expect(at({ body: t100Body('SADT_RESOURCE', '044') }).verdict).toBe(
+    assert.equal(
+      at({ body: t100Body('SADT_RESOURCE', '044') }).verdict,
       'checked',
     );
-    expect(
+    assert.equal(
       at({ named: { ...emptyNamed(), supportedAccept: ['application/a+xml'] } })
         .verdict,
-    ).toBe('checked');
-    expect(
+      'checked',
+    );
+    assert.equal(
       at({
         named: {
           ...emptyNamed(),
           acceptedText: 'Accepted content types: application/a+xml',
         },
       }).verdict,
-    ).toBe('checked');
-    expect(at({})).toEqual({
+      'checked',
+    );
+    assertEqual(at({}), {
       verdict: 'unknown',
       status: 406,
       reason: '406 without a list (no T100): not necessarily the Accept',
       unnamed406: true,
     });
-    expect(at({ body: t100Body('SADT_RESOURCE', '037') }).reason).toBe(
+    assert.equal(
+      at({ body: t100Body('SADT_RESOURCE', '037') }).reason,
       '406 generic (T100 037): not necessarily the Accept',
     );
-    expect(at({ body: t100Body('SWB_TOOL', '012') })).toEqual({
+    assertEqual(at({ body: t100Body('SWB_TOOL', '012') }), {
       verdict: 'unknown',
       status: 406,
       reason:
@@ -2991,7 +3116,7 @@ describe('a 406 is checked only when it names the Accept', () => {
       [row({ label: 'q', bogus: 'accept', status: 406 })],
       [row({ label: 'q', status: 200 })],
     );
-    expect(needs[0].accept).toEqual({
+    assertEqual(needs[0].accept, {
       verdict: 'checked',
       status: 406,
       reason: '406 without a list (no T100), inferred from the contrast',
@@ -3028,13 +3153,13 @@ describe('the contrast on the write cycle and the update measurement', () => {
     )[0];
 
   it('the cycle: a 406/037 to the bogus Accept beside a 2xx or a 404 to the known one is checked', () => {
-    expect(cycle(200).accept).toEqual({
+    assertEqual(cycle(200).accept, {
       verdict: 'checked',
       status: 406,
       reason: '037, inferred from the contrast',
     });
-    expect(cycle(404).accept.verdict).toBe('checked');
-    expect(cycle(500).accept.verdict).toBe('unknown');
+    assert.equal(cycle(404).accept.verdict, 'checked');
+    assert.equal(cycle(500).accept.verdict, 'unknown');
   });
 
   it('phase 2 evidence: an unnamed 406 is checked when another row of the endpoint got a 2xx or a 404 without the bogus Accept', () => {
@@ -3059,15 +3184,17 @@ describe('the contrast on the write cycle and the update measurement', () => {
       text: 'x',
     };
     const known = row({ endpoint: { method: 'PUT', path }, status: 200 });
-    expect(withContrast([item], [known])[0].accept.verdict).toBe('checked');
+    assert.equal(withContrast([item], [known])[0].accept.verdict, 'checked');
     // The bogus Accept's own 2xx elsewhere is no contrast.
-    expect(
+    assert.equal(
       withContrast([item], [{ ...known, bogus: 'accept' }])[0].accept.verdict,
-    ).toBe('unknown');
+      'unknown',
+    );
     // A refused answer is no contrast.
-    expect(
+    assert.equal(
       withContrast([item], [{ ...known, status: 500 }])[0].accept.verdict,
-    ).toBe('unknown');
+      'unknown',
+    );
   });
 
   it("a full run: the update measurement's 406/037 is checked by the write cycle's known answer", async () => {
@@ -3109,7 +3236,7 @@ describe('the contrast on the write cycle and the update measurement', () => {
     const entry = result.file?.entries.find(
       (e) => e.endpoint === 'PUT /sap/bc/adt/oo/classes/{name}/source/main',
     );
-    expect(entry?.accept.verdict).toBe('checked');
+    assert.equal(entry?.accept.verdict, 'checked');
   });
 });
 
@@ -3119,23 +3246,26 @@ describe('a list counts only with a type after the marker', () => {
       judge(row({ bogus: 'accept', status: 406, ...extra }), 406).verdict;
     const bare =
       '<exc:exception><message lang="EN">Accepted content types:</message></exc:exception>';
-    expect(at({ body: bare })).toBe('unknown');
-    expect(
+    assert.equal(at({ body: bare }), 'unknown');
+    assert.equal(
       at({
         named: { ...emptyNamed(), acceptedText: 'Accepted content types: ' },
       }),
-    ).toBe('unknown');
-    expect(
+      'unknown',
+    );
+    assert.equal(
       at({
         body: `${t100Body('SADT_RESOURCE', '044')}${bare}`,
         named: { ...emptyNamed(), acceptedText: 'Accepted content types:' },
       }),
-    ).toBe('checked');
-    expect(
+      'checked',
+    );
+    assert.equal(
       at({
         body: '<exc:exception><message lang="EN">Accepted content types: application/a+xml</message></exc:exception>',
       }),
-    ).toBe('checked');
+      'checked',
+    );
   });
 });
 
@@ -3173,11 +3303,11 @@ describe('the final contrast takes every source and phase', () => {
     const entry = result.file?.entries.find(
       (e) => e.endpoint === 'POST /sap/bc/adt/oo/classes',
     );
-    expect(entry?.accept).toMatchObject({
+    assertMatchObject(entry?.accept, {
       verdict: 'checked',
       reason: '406 without a list (no T100), inferred from the contrast',
     });
-    expect(result.file?.selfCheck?.settledWithoutEvidence).toEqual([]);
+    assertEqual(result.file?.selfCheck?.settledWithoutEvidence, []);
   });
 });
 
@@ -3186,13 +3316,16 @@ const FUNCTION_GROUP_SENTENCE =
 
 describe('only media types count in a list', () => {
   it('a list item is type/subtype with optional parameters, in plain string code', () => {
-    expect(isMediaType('application/vnd.sap.adt.oo.classes.v4+xml')).toBe(true);
-    expect(isMediaType('text/plain; charset=utf-8')).toBe(true);
-    expect(isMediaType('*/*')).toBe(true);
-    expect(isMediaType('none')).toBe(false);
-    expect(isMediaType(FUNCTION_GROUP_SENTENCE)).toBe(false);
-    expect(isMediaType('a/b/c')).toBe(false);
-    expect(isMediaType('text/plain; charset')).toBe(false);
+    assert.equal(
+      isMediaType('application/vnd.sap.adt.oo.classes.v4+xml'),
+      true,
+    );
+    assert.equal(isMediaType('text/plain; charset=utf-8'), true);
+    assert.equal(isMediaType('*/*'), true);
+    assert.equal(isMediaType('none'), false);
+    assert.equal(isMediaType(FUNCTION_GROUP_SENTENCE), false);
+    assert.equal(isMediaType('a/b/c'), false);
+    assert.equal(isMediaType('text/plain; charset'), false);
   });
 
   it('a 406 whose list is `none` or a sentence names nothing; with T100 044 it is still the Accept check', () => {
@@ -3214,11 +3347,12 @@ describe('only media types count in a list', () => {
           }),
           406,
         );
-      expect(at({}).verdict).toBe('unknown');
-      expect(at({}).unnamed406).toBe(true);
-      expect(
+      assert.equal(at({}).verdict, 'unknown');
+      assert.equal(at({}).unnamed406, true);
+      assert.equal(
         at({ body: `${t100Body('SADT_RESOURCE', '044')}${body}` }).verdict,
-      ).toBe('checked');
+        'checked',
+      );
       const needs = classifyNeeds([
         row({
           label: 'z',
@@ -3228,7 +3362,7 @@ describe('only media types count in a list', () => {
           named: { ...emptyNamed(), supportedAccept: [listed] },
         }),
       ]);
-      expect(needs[0].namedAccept).toEqual([]);
+      assertEqual(needs[0].namedAccept, []);
     }
   });
 });
@@ -3259,11 +3393,11 @@ describe('settledBy names the phase whose answers decided', () => {
       [],
       rows(200),
     );
-    expect(item.accept.verdict).toBe('checked');
+    assert.equal(item.accept.verdict, 'checked');
     const [entry] = buildHeaderCorpus([item], extras);
-    expect(entry.needs).toBe('accept');
-    expect(entry.settledBy).toBe('phase 2');
-    expect(selfCheck([entry]).settledWithoutEvidence).toEqual([]);
+    assert.equal(entry.needs, 'accept');
+    assert.equal(entry.settledBy, 'phase 2');
+    assertEqual(selfCheck([entry]).settledWithoutEvidence, []);
   });
 
   it("the same 406 settled by phase 1's own contrast is settled by phase 1", () => {
@@ -3273,7 +3407,7 @@ describe('settledBy names the phase whose answers decided', () => {
       rows(200),
     );
     const [entry] = buildHeaderCorpus([item], extras);
-    expect(entry.settledBy).toBe('phase 1');
+    assert.equal(entry.settledBy, 'phase 1');
   });
 });
 
@@ -3293,8 +3427,8 @@ describe('the self-check', () => {
       ],
       extras,
     );
-    expect(entry.settledBy).toBe('phase 2');
-    expect(selfCheck([entry])).toEqual({
+    assert.equal(entry.settledBy, 'phase 2');
+    assertEqual(selfCheck([entry]), {
       settledWithoutEvidence: [],
       markerWithoutMediaType: [
         {
@@ -3307,7 +3441,7 @@ describe('the self-check', () => {
     });
     // A record whose claim the lines do not show.
     const wrong = { ...entry, settledBy: 'phase 1' as const };
-    expect(selfCheck([wrong]).settledWithoutEvidence).toEqual([
+    assertEqual(selfCheck([wrong]).settledWithoutEvidence, [
       {
         endpoint: 'GET /sap/bc/adt/probe/x',
         settledBy: 'phase 1',
@@ -3349,9 +3483,9 @@ describe('the self-check', () => {
       selfCheck: selfCheck([entry]),
     };
     const md = renderHeaderCorpus(file);
-    expect(md).toContain('### settledBy without evidence: 0');
-    expect(md).toContain('### A marker followed by no media type: 0');
-    expect(JSON.parse(JSON.stringify(file)).selfCheck).toEqual({
+    assertContains(md, '### settledBy without evidence: 0');
+    assertContains(md, '### A marker followed by no media type: 0');
+    assertEqual(JSON.parse(JSON.stringify(file)).selfCheck, {
       settledWithoutEvidence: [],
       markerWithoutMediaType: [],
     });
@@ -3386,25 +3520,26 @@ describe('long-poll endpoints', () => {
 
   it('in corpus mode a long-poll endpoint is not sent and records the skip', async () => {
     const { sent, rows } = await run('corpus');
-    expect(sent).toEqual([]);
-    expect(rows.length).toBeGreaterThan(0);
-    for (const r of rows) expect(r.skipped).toBe(LONG_POLL_SKIP);
+    assertEqual(sent, []);
+    assertCompare(rows.length, '>', 0);
+    for (const r of rows) assert.equal(r.skipped, LONG_POLL_SKIP);
   });
 
   it('in bogus and none mode it is sent as before', async () => {
     for (const mode of ['bogus', 'none'] as const) {
       const { sent, rows } = await run(mode);
-      expect(sent.length).toBeGreaterThan(0);
-      for (const r of rows) expect(r.skipped).toBeUndefined();
+      assertCompare(sent.length, '>', 0);
+      for (const r of rows) assert.equal(r.skipped, undefined);
     }
   });
 
   it('the list matches by method and segments', () => {
-    expect(isLongPoll('GET', '/sap/bc/adt/abapunit/runs/{name}')).toBe(true);
-    expect(isLongPoll('GET', '/sap/bc/adt/abapunit/runs/ABC123')).toBe(true);
-    expect(isLongPoll('POST', '/sap/bc/adt/abapunit/runs/{name}')).toBe(false);
-    expect(isLongPoll('GET', '/sap/bc/adt/abapunit/runs')).toBe(false);
-    expect(LONG_POLL_ENDPOINTS.every((entry) => entry.what.length > 0)).toBe(
+    assert.equal(isLongPoll('GET', '/sap/bc/adt/abapunit/runs/{name}'), true);
+    assert.equal(isLongPoll('GET', '/sap/bc/adt/abapunit/runs/ABC123'), true);
+    assert.equal(isLongPoll('POST', '/sap/bc/adt/abapunit/runs/{name}'), false);
+    assert.equal(isLongPoll('GET', '/sap/bc/adt/abapunit/runs'), false);
+    assert.equal(
+      LONG_POLL_ENDPOINTS.every((entry) => entry.what.length > 0),
       true,
     );
   });
@@ -3439,15 +3574,15 @@ describe('the Content-Type contrast', () => {
 
   it('the packages/settings shape: Content-Type checked, inferred from the contrast', () => {
     const [entry] = classifyNeeds(bogus(), [none, corpus(400)]);
-    expect(entry.contentType).toEqual({
+    assertEqual(entry.contentType, {
       verdict: 'checked',
       status: 406,
       reason:
         'inferred from the contrast: 406 without a working Content-Type, 400 with one',
     });
-    expect(entry.needs).toBe('content-type');
+    assert.equal(entry.needs, 'content-type');
     // The Accept verdict is not changed by it.
-    expect(entry.accept.verdict).toBe('unknown');
+    assert.equal(entry.accept.verdict, 'unknown');
   });
 
   it('a different Accept between the two answers gives no inference', () => {
@@ -3455,12 +3590,12 @@ describe('the Content-Type contrast', () => {
       at({ status: 406 }, 'application/xml', null),
       corpus(400, 'text/plain'),
     ]);
-    expect(entry.contentType.verdict).toBe('unknown');
+    assert.equal(entry.contentType.verdict, 'unknown');
   });
 
   it('both answers 406 give no inference', () => {
     const [entry] = classifyNeeds(bogus(), [none, corpus(406)]);
-    expect(entry.contentType.verdict).toBe('unknown');
+    assert.equal(entry.contentType.verdict, 'unknown');
   });
 
   it('a 406 to a working Content-Type is no refused side', () => {
@@ -3468,7 +3603,8 @@ describe('the Content-Type contrast', () => {
       at({ status: 406 }, null, 'application/a+xml'),
       at({ status: 400 }, null, 'application/b+xml'),
     ].map((r) => ({ row: r, phase: 1 as const }));
-    expect(contentTypeContrasts(rows, (r) => r.endpoint?.path ?? '').size).toBe(
+    assert.equal(
+      contentTypeContrasts(rows, (r) => r.endpoint?.path ?? '').size,
       0,
     );
   });
@@ -3479,13 +3615,13 @@ describe('the Content-Type contrast', () => {
       contentType: { verdict: 'unknown', status: 406, reason: '406' },
     });
     const [p2] = withContrast([item], [none], [corpus(400)]);
-    expect(p2.contentType).toMatchObject({ verdict: 'checked', decidedIn: 2 });
+    assertMatchObject(p2.contentType, { verdict: 'checked', decidedIn: 2 });
     const [entry] = buildHeaderCorpus([p2], extras);
-    expect(entry.settledBy).toBe('phase 2');
+    assert.equal(entry.settledBy, 'phase 2');
     const [p1] = withContrast([item], [none, corpus(400)], []);
-    expect(p1.contentType.verdict).toBe('checked');
-    expect(p1.contentType.decidedIn).toBeUndefined();
-    expect(buildHeaderCorpus([p1], extras)[0].settledBy).toBe('phase 1');
+    assert.equal(p1.contentType.verdict, 'checked');
+    assert.equal(p1.contentType.decidedIn, undefined);
+    assert.equal(buildHeaderCorpus([p1], extras)[0].settledBy, 'phase 1');
   });
 });
 
@@ -3610,17 +3746,17 @@ describe('members on temporary objects', () => {
     const system = objectSystem();
     const result = await run(system);
     const file = result.file as NonNullable<typeof result.file>;
-    expect(file.endedBy).toBe('complete');
-    expect(result.exitCode).toBe(0);
+    assert.equal(file.endedBy, 'complete');
+    assert.equal(result.exitCode, 0);
     const classes = file.objects.filter((object) => object.type === 'class');
-    expect(classes.map((object) => object.handler).sort()).toEqual([
+    assertEqual(classes.map((object) => object.handler).sort(), [
       'clients bogus',
       'clients corpus',
       'clients none',
     ]);
-    for (const object of classes) expect(object.name).toMatch(/^ZHP/);
-    expect(file.removals.length).toBeGreaterThan(0);
-    expect(unprovenOf(file.removals)).toEqual([]);
+    for (const object of classes) assertMatch(object.name, /^ZHP/);
+    assertCompare(file.removals.length, '>', 0);
+    assertEqual(unprovenOf(file.removals), []);
   });
 
   const objectOf = (
@@ -3665,19 +3801,26 @@ describe('members on temporary objects', () => {
         seen.method === 'DELETE' ||
         (seen.url.includes('/deletion/delete') && !seen.part),
     );
-    expect(created).toBeGreaterThan(-1);
-    expect(read).toBeGreaterThan(created);
-    expect(locked).toBeGreaterThan(read);
-    expect(written).toBeGreaterThan(locked);
-    expect(deletes).toBeGreaterThan(written);
+    assertCompare(created, '>', -1);
+    assertCompare(read, '>', created);
+    assertCompare(locked, '>', read);
+    assertCompare(written, '>', locked);
+    assertCompare(deletes, '>', written);
     // The cleanup's read answered 404: the object is gone.
     const removal = file.removals.find(
       (r) => r.label.toLowerCase() === `program ${name}`,
     );
-    expect(removal?.removed).toBe(true);
-    expect(last((seen) => seen.method === 'GET')).toBeGreaterThan(deletes);
+    assert.equal(removal?.removed, true);
+    assertCompare(
+      last((seen) => seen.method === 'GET'),
+      '>',
+      deletes,
+    );
     // Writes go one by one, never in an envelope.
-    expect(on.some((seen) => seen.method === 'PUT' && seen.part)).toBe(false);
+    assert.equal(
+      on.some((seen) => seen.method === 'PUT' && seen.part),
+      false,
+    );
   });
 
   it('a temporary object there after a write is not reported as the probe name created', async () => {
@@ -3691,7 +3834,8 @@ describe('members on temporary objects', () => {
       out,
       temporaryObjects: TEMPORARY,
     });
-    expect(loud.some((line) => line.includes('created the probe name'))).toBe(
+    assert.equal(
+      loud.some((line) => line.includes('created the probe name')),
       false,
     );
   });
@@ -3736,10 +3880,10 @@ describe('members on temporary objects', () => {
         held = false;
       else if (locked && seen.url.startsWith('/sap/bc/adt/activation')) {
         activations++;
-        expect(held).toBe(false);
+        assert.equal(held, false);
       }
     }
-    expect(activations).toBeGreaterThan(0);
+    assertCompare(activations, '>', 0);
     const bogus = JSON.parse(
       fs.readFileSync(
         file.corpora.find((f) =>
@@ -3754,12 +3898,12 @@ describe('members on temporary objects', () => {
         r.label === 'activate' &&
         r.bogus === 'accept',
     );
-    expect(refused.length).toBeGreaterThan(0);
+    assertCompare(refused.length, '>', 0);
     // No lock of ours held then: an answer, its message naming who holds it.
     for (const r of refused) {
-      expect(r.status).toBe(403);
-      expect(r.blocked).toBeUndefined();
-      expect(r.sapMessage).toContain('User X is currently editing');
+      assert.equal(r.status, 403);
+      assert.equal(r.blocked, undefined);
+      assertContains(r.sapMessage, 'User X is currently editing');
     }
   });
 
@@ -3790,12 +3934,12 @@ describe('members on temporary objects', () => {
     const blocked = rows.filter(
       (r) => r.temporary?.startsWith('domain ') && r.label === 'updateMetadata',
     );
-    expect(blocked.length).toBeGreaterThan(0);
-    for (const r of blocked) expect(r.blocked).toBe('blocked by our own lock');
+    assertCompare(blocked.length, '>', 0);
+    for (const r of blocked) assert.equal(r.blocked, 'blocked by our own lock');
     const entry = file.entries.find(
       (e) => e.endpoint === 'PUT /sap/bc/adt/ddic/domains/{name}',
     );
-    expect(entry?.evidence.join(' ')).toContain('blocked by our own lock');
+    assertContains(entry?.evidence.join(' '), 'blocked by our own lock');
   });
 
   const corpusOf = (
@@ -3841,23 +3985,23 @@ describe('members on temporary objects', () => {
     const domain = rows.filter(
       (r) => r.temporary?.startsWith('domain ') && r.label === 'updateMetadata',
     );
-    expect(domain.length).toBeGreaterThan(0);
-    for (const r of domain) expect(r.blocked).toBe('blocked by our own lock');
+    assertCompare(domain.length, '>', 0);
+    for (const r of domain) assert.equal(r.blocked, 'blocked by our own lock');
     const activation = rows.filter(
       (r) => r.temporary?.startsWith('program ') && r.label === 'activate',
     );
-    expect(activation.length).toBeGreaterThan(0);
+    assertCompare(activation.length, '>', 0);
     for (const r of activation) {
-      expect(r.status).toBe(423);
-      expect(r.blocked).toBeUndefined();
+      assert.equal(r.status, 423);
+      assert.equal(r.blocked, undefined);
     }
     const enhancement = rows.filter(
       (r) => r.group === 'getEnhancement()' && r.label === 'updateMetadata',
     );
-    expect(enhancement.length).toBeGreaterThan(0);
+    assertCompare(enhancement.length, '>', 0);
     for (const r of enhancement) {
-      expect(r.status).toBe(423);
-      expect(r.blocked).toBeUndefined();
+      assert.equal(r.status, 423);
+      assert.equal(r.blocked, undefined);
     }
   });
 
@@ -3879,10 +4023,11 @@ describe('members on temporary objects', () => {
         seen.method === 'PUT' &&
         seen.url.toLowerCase().startsWith(`/sap/bc/adt/ddic/domains/${name}?`),
     );
-    expect(puts.length).toBeGreaterThan(0);
+    assertCompare(puts.length, '>', 0);
     for (const put of puts) {
-      expect(put.body).toBe(metadata);
-      expect(put.headers['content-type']).toBe(
+      assert.equal(put.body, metadata);
+      assert.equal(
+        put.headers['content-type'],
         pairOf('getDomain()', 'updateMetadata')?.contentType,
       );
     }
@@ -3890,10 +4035,7 @@ describe('members on temporary objects', () => {
     const bogus = corpusOf(file, 'bogus').rows.filter(
       (r) => r.temporary?.startsWith('domain ') && r.label === 'updateMetadata',
     );
-    expect(bogus.map((r) => r.bogus).sort()).toEqual([
-      'accept',
-      'content-type',
-    ]);
+    assertEqual(bogus.map((r) => r.bogus).sort(), ['accept', 'content-type']);
   });
 
   it('a write gets a real lock handle, is sent once per row and read back', async () => {
@@ -3912,8 +4054,8 @@ describe('members on temporary objects', () => {
         url.startsWith(`/sap/bc/adt/programs/programs/${name}?`)
       );
     });
-    expect(puts.length).toBeGreaterThan(0);
-    for (const put of puts) expect(put.url).toContain('lockHandle=H1');
+    assertCompare(puts.length, '>', 0);
+    for (const put of puts) assertContains(put.url, 'lockHandle=H1');
     const corpus = JSON.parse(
       fs.readFileSync(
         file.corpora.find((f) =>
@@ -3927,9 +4069,10 @@ describe('members on temporary objects', () => {
         r.temporary === `program ${name.toUpperCase()}` &&
         r.endpoint?.method === 'PUT',
     );
-    expect(rows.length).toBe(puts.length);
+    assert.equal(rows.length, puts.length);
     for (const r of rows)
-      expect(r.afterWrite?.note).toBe(
+      assert.equal(
+        r.afterWrite?.note,
         'the temporary program read back after the write',
       );
   });
@@ -3951,7 +4094,7 @@ describe('members on temporary objects', () => {
         seen.body.toLowerCase().includes(`/oo/interfaces/${name}`);
       if (!own) continue;
       if (seen.url.includes('_action=LOCK')) {
-        expect(held).toBe(false);
+        assert.equal(held, false);
         held = true;
         locks++;
       } else if (
@@ -3961,20 +4104,21 @@ describe('members on temporary objects', () => {
       )
         held = false;
     }
-    expect(locks).toBeGreaterThan(0);
-    expect(held).toBe(false);
-    expect(file.coverage).toContainEqual({
+    assertCompare(locks, '>', 0);
+    assert.equal(held, false);
+    assertContainsEqual(file.coverage, {
       member: 'getRequest().readMetadata',
-      coverage: expect.stringMatching(/^not coverable: transport requests/),
+      coverage: stringMatching(/^not coverable: transport requests/),
     });
-    expect(file.coverage).toContainEqual({
+    assertContainsEqual(file.coverage, {
       member: 'getInterface().read',
       coverage: 'temporary interface',
     });
-    expect(
+    assert.equal(
       file.coverage?.find((c) => c.member === 'getUtils().searchObject')
         ?.coverage ?? 'no object: the probe name',
-    ).toBe('no object: the probe name');
+      'no object: the probe name',
+    );
   });
 
   it('every temporary object has a name of its own, parents of parents included', async () => {
@@ -3983,7 +4127,7 @@ describe('members on temporary objects', () => {
       Awaited<ReturnType<typeof run>>['file']
     >;
     // No create of a name another object still holds.
-    expect(system.collisions).toEqual([]);
+    assertEqual(system.collisions, []);
     const binding = file.objects.find(
       (object) =>
         object.type === 'serviceBinding' && object.handler === 'clients corpus',
@@ -3993,8 +4137,8 @@ describe('members on temporary objects', () => {
         object.type === 'serviceDefinition' &&
         object.handler === 'clients corpus',
     );
-    expect(binding?.parent).toBeDefined();
-    expect(binding?.parent).not.toBe(definition?.name);
+    assert.notEqual(binding?.parent, undefined);
+    assert.notEqual(binding?.parent, definition?.name);
   });
 
   it('a name that is there already is not ours: another name is made, that object is never touched', async () => {
@@ -4007,18 +4151,18 @@ describe('members on temporary objects', () => {
         : undefined,
     );
     const result = await run(system);
-    expect(result.file?.endedBy).toBe('complete');
+    assert.equal(result.file?.endedBy, 'complete');
     const classes = (result.file?.objects ?? []).filter(
       (object) => object.type === 'class',
     );
-    for (const object of classes) expect(object.name).toMatch(/CLKX$/);
+    for (const object of classes) assertMatch(object.name, /CLKX$/);
     // Nothing but reads ever went to the name that was there.
     const touched = system.seen.filter(
       (seen) =>
         (foreign.test(seen.url.toLowerCase()) && seen.method !== 'GET') ||
         /\/oo\/classes\/zhp[a-z0-9]{4}clk"/.test(seen.body.toLowerCase()),
     );
-    expect(touched).toEqual([]);
+    assertEqual(touched, []);
   });
 
   it('a create that failed while the name now reads as there: possibly ours, not deleted, and the run ends failed', async () => {
@@ -4041,12 +4185,13 @@ describe('members on temporary objects', () => {
       return undefined;
     });
     const result = await run(system);
-    expect(result.exitCode).toBe(1);
-    expect(result.file?.endedBy).toMatch(
+    assert.equal(result.exitCode, 1);
+    assertMatch(
+      result.file?.endedBy,
       /possibly ours, not deleted: program ZHP/,
     );
     // Not deleted: no delete of it was sent.
-    expect(
+    assert.equal(
       system.seen.some(
         (seen) =>
           (seen.method === 'DELETE' || seen.url.includes('/deletion/delete')) &&
@@ -4054,7 +4199,8 @@ describe('members on temporary objects', () => {
             `${seen.url} ${seen.body}`.toLowerCase().includes(path),
           ),
       ),
-    ).toBe(false);
+      false,
+    );
   });
 
   it('a create that failed, the name still free: nothing to report', async () => {
@@ -4066,10 +4212,11 @@ describe('members on temporary objects', () => {
         : undefined,
     );
     const result = await run(system);
-    expect(result.file?.endedBy).toBe('complete');
-    expect(
+    assert.equal(result.file?.endedBy, 'complete');
+    assertMatch(
       result.file?.objects.find((object) => object.type === 'program')?.reason,
-    ).toMatch(/^the create answered 500/);
+      /^the create answered 500/,
+    );
   });
 
   it('after a delete took our object, a name made again by a failed create is not ours: nothing deletes it, and the run ends failed', async () => {
@@ -4108,14 +4255,15 @@ describe('members on temporary objects', () => {
       return undefined;
     });
     const result = await run(system);
-    expect(failedAt).toBeGreaterThan(-1);
-    expect(result.exitCode).toBe(1);
-    expect(result.file?.endedBy).toMatch(
+    assertCompare(failedAt, '>', -1);
+    assert.equal(result.exitCode, 1);
+    assertMatch(
+      result.file?.endedBy,
       /possibly ours, not deleted: program ZHP/,
     );
     // Nothing after the failed make-again deletes that name.
     const after = system.seen.slice(failedAt);
-    expect(
+    assert.equal(
       after.some(
         (seen) =>
           (seen.method === 'DELETE' || seen.url.includes('/deletion/delete')) &&
@@ -4123,7 +4271,8 @@ describe('members on temporary objects', () => {
             `${seen.url} ${seen.body}`.toLowerCase().includes(path),
           ),
       ),
-    ).toBe(false);
+      false,
+    );
   });
 
   it('a metadata write whose read fails is not sent', async () => {
@@ -4151,18 +4300,19 @@ describe('members on temporary objects', () => {
     const rows = corpusOf(file, 'corpus').rows.filter(
       (r) => r.temporary?.startsWith('domain ') && r.label === 'updateMetadata',
     );
-    expect(rows.length).toBeGreaterThan(0);
+    assertCompare(rows.length, '>', 0);
     for (const r of rows)
-      expect(r.skipped).toBe('skipped: metadata could not be read (500)');
+      assert.equal(r.skipped, 'skipped: metadata could not be read (500)');
     // No PUT went to the corpus mode's domain.
     const name = objectOf(file, 'domain');
-    expect(
+    assert.equal(
       system.seen.some(
         (seen) =>
           seen.method === 'PUT' &&
           seen.url.toLowerCase().startsWith(`/sap/bc/adt/ddic/domains/${name}`),
       ),
-    ).toBe(false);
+      false,
+    );
   });
 
   it('a delete row that took the object: it is made again for the next row', async () => {
@@ -4177,7 +4327,7 @@ describe('members on temporary objects', () => {
         seen.url.split('?')[0] === '/sap/bc/adt/programs/programs' &&
         seen.body.toLowerCase().includes(`"${name}"`),
     );
-    expect(creates.length).toBeGreaterThan(1);
+    assertCompare(creates.length, '>', 1);
     const corpus = JSON.parse(
       fs.readFileSync(
         file.corpora.find((f) =>
@@ -4190,8 +4340,8 @@ describe('members on temporary objects', () => {
       (r) =>
         r.temporary === `program ${name.toUpperCase()}` && r.label === 'delete',
     );
-    expect(deletes.length).toBeGreaterThan(1);
-    for (const r of deletes) expect(r.skipped).toBeUndefined();
+    assertCompare(deletes.length, '>', 1);
+    for (const r of deletes) assert.equal(r.skipped, undefined);
   });
 
   it('any LOCK attempt on the object is followed by a LOCK and UNLOCK that free it, a refused one included', async () => {
@@ -4213,10 +4363,10 @@ describe('members on temporary objects', () => {
       (seen) =>
         seen.url.includes('_action=LOCK') && seen.headers.accept === PROBE_TYPE,
     );
-    expect(refused).toBeGreaterThan(-1);
-    expect(on[refused + 1]?.url).toContain('_action=LOCK');
-    expect(on[refused + 1]?.headers.accept).not.toBe(PROBE_TYPE);
-    expect(on[refused + 2]?.url).toContain('_action=UNLOCK');
+    assertCompare(refused, '>', -1);
+    assertContains(on[refused + 1]?.url, '_action=LOCK');
+    assert.notEqual(on[refused + 1]?.headers.accept, PROBE_TYPE);
+    assertContains(on[refused + 2]?.url, '_action=UNLOCK');
   });
 
   it('a LOCK member runs on a session of its own, closed after: a lock it holds with no handle is freed with it', async () => {
@@ -4269,10 +4419,13 @@ describe('members on temporary objects', () => {
       out: output().out,
       temporaryObjects: TEMPORARY,
     });
-    expect(sessions).toBeGreaterThan(1);
-    expect(closed.filter((session) => session > 0).length).toBe(sessions - 1);
-    expect(result.file?.endedBy).toBe('complete');
-    expect([...held.values()].filter((owner) => owner > 0)).toEqual([]);
+    assertCompare(sessions, '>', 1);
+    assert.equal(closed.filter((session) => session > 0).length, sessions - 1);
+    assert.equal(result.file?.endedBy, 'complete');
+    assertEqual(
+      [...held.values()].filter((owner) => owner > 0),
+      [],
+    );
   });
 
   describe('every session the run opens ends with a logoff, on every path', () => {
@@ -4309,12 +4462,12 @@ describe('members on temporary objects', () => {
         out: output().out,
         temporaryObjects: TEMPORARY,
       });
-      expect(sessions.opened.length).toBeGreaterThanOrEqual(3);
-      expect(sessions.closed).toHaveLength(sessions.opened.length);
+      assertCompare(sessions.opened.length, '>=', 3);
+      assertLength(sessions.closed, sessions.opened.length);
       for (const connection of sessions.opened)
-        expect(sessions.closed).toContain(connection);
-      expect(result.exitCode).toBe(130);
-      expect(result.file?.endedBy).toBe('interrupted (SIGINT)');
+        assertContains(sessions.closed, connection);
+      assert.equal(result.exitCode, 130);
+      assert.equal(result.file?.endedBy, 'interrupted (SIGINT)');
     });
 
     it('a run that fails while it works on the temporary objects', async () => {
@@ -4338,9 +4491,9 @@ describe('members on temporary objects', () => {
         },
         temporaryObjects: TEMPORARY,
       });
-      expect(result.exitCode).toBe(1);
-      expect(sessions.opened.length).toBeGreaterThan(1);
-      expect(sessions.closed).toHaveLength(sessions.opened.length);
+      assert.equal(result.exitCode, 1);
+      assertCompare(sessions.opened.length, '>', 1);
+      assertLength(sessions.closed, sessions.opened.length);
     });
   });
 
@@ -4374,7 +4527,7 @@ describe('members on temporary objects', () => {
       temporaryObjects: TEMPORARY,
     });
     // LOCK members ran on sessions of their own.
-    expect(sessions.length).toBeGreaterThan(1);
+    assertCompare(sessions.length, '>', 1);
     const file = result.file as NonNullable<typeof result.file>;
     const rows = JSON.parse(
       fs.readFileSync(
@@ -4387,10 +4540,10 @@ describe('members on temporary objects', () => {
     const activation = rows.filter(
       (r) => r.temporary?.startsWith('program ') && r.label === 'activate',
     );
-    expect(activation.length).toBeGreaterThan(0);
+    assertCompare(activation.length, '>', 0);
     for (const r of activation) {
-      expect(r.status).toBe(423);
-      expect(r.blocked).toBeUndefined();
+      assert.equal(r.status, 423);
+      assert.equal(r.blocked, undefined);
     }
   });
 
@@ -4433,7 +4586,7 @@ describe('members on temporary objects', () => {
       out: output().out,
       temporaryObjects: TEMPORARY,
     });
-    expect(ownSessions).toBeGreaterThan(0);
+    assertCompare(ownSessions, '>', 0);
     const file = result.file as NonNullable<typeof result.file>;
     const rows = JSON.parse(
       fs.readFileSync(
@@ -4446,10 +4599,10 @@ describe('members on temporary objects', () => {
     const activation = rows.filter(
       (r) => r.temporary?.startsWith('program ') && r.label === 'activate',
     );
-    expect(activation.length).toBeGreaterThan(0);
+    assertCompare(activation.length, '>', 0);
     for (const r of activation)
-      expect(r.blocked).toBe('blocked by our own lock');
-    expect(result.exitCode).toBe(1);
+      assert.equal(r.blocked, 'blocked by our own lock');
+    assert.equal(result.exitCode, 1);
   });
 
   it('without a session to end, a lock that cannot be freed ends the run failed', async () => {
@@ -4465,8 +4618,8 @@ describe('members on temporary objects', () => {
       return undefined;
     });
     const result = await run(system);
-    expect(result.exitCode).toBe(1);
-    expect(result.file?.endedBy).toMatch(/the object stays locked/);
+    assert.equal(result.exitCode, 1);
+    assertMatch(result.file?.endedBy, /the object stays locked/);
   });
 
   it('an object left behind is reported and the run ends failed', async () => {
@@ -4481,15 +4634,14 @@ describe('members on temporary objects', () => {
         : undefined,
     );
     const result = await run(system);
-    expect(result.exitCode).toBe(1);
-    expect(result.file?.endedBy).toMatch(
-      /^failed: .*may remain: .*program ZHP/,
-    );
-    expect(
+    assert.equal(result.exitCode, 1);
+    assertMatch(result.file?.endedBy, /^failed: .*may remain: .*program ZHP/);
+    assert.equal(
       unprovenOf(result.file?.removals ?? []).some((l) =>
         l.startsWith('program ZHP'),
       ),
-    ).toBe(true);
+      true,
+    );
   });
 
   it('records a Content-Type that got through: workingContentType', async () => {
@@ -4507,8 +4659,8 @@ describe('members on temporary objects', () => {
       (e) =>
         e.endpoint === 'PUT /sap/bc/adt/ddic/ddl/sources/{name}/source/main',
     );
-    expect(entry?.workingContentType.length).toBeGreaterThan(0);
-    expect(entry?.workingContentType).not.toContain(PROBE_TYPE);
+    assertCompare(entry?.workingContentType.length, '>', 0);
+    assertNotContains(entry?.workingContentType, PROBE_TYPE);
   });
 });
 
@@ -4524,14 +4676,14 @@ describe('where a member runs', () => {
     coverageOf({ handler, member, requests: [{ method: 'GET', path }] });
 
   it('an object handler member on a temporary object, but create and validate', () => {
-    expect(at('getClass()', 'read')).toEqual({ kind: 'object', type: 'class' });
-    expect(at('getClass()', 'create')).toEqual({ kind: 'no object' });
-    expect(at('getClass()', 'validate')).toEqual({ kind: 'no object' });
-    expect(at('getUtils()', 'getTableColumns', '/x')).toEqual({
+    assertEqual(at('getClass()', 'read'), { kind: 'object', type: 'class' });
+    assertEqual(at('getClass()', 'create'), { kind: 'no object' });
+    assertEqual(at('getClass()', 'validate'), { kind: 'no object' });
+    assertEqual(at('getUtils()', 'getTableColumns', '/x'), {
       kind: 'object',
       type: 'table',
     });
-    expect(at('getUtils()', 'searchObject', '/x')).toEqual({
+    assertEqual(at('getUtils()', 'searchObject', '/x'), {
       kind: 'no object',
     });
   });
@@ -4549,13 +4701,15 @@ describe('where a member runs', () => {
       ['getServiceBinding()', 'publishByServiceType'],
     ]) {
       const coverage = at(handler, member);
-      expect(coverage.kind).toBe('not coverable');
-      expect(
+      assert.equal(coverage.kind, 'not coverable');
+      assertCompare(
         coverage.kind === 'not coverable' && coverage.reason.length,
-      ).toBeGreaterThan(10);
+        '>',
+        10,
+      );
     }
     // The rest of the binding's members do run on one.
-    expect(at('getServiceBinding()', 'lock').kind).toBe('object');
+    assert.equal(at('getServiceBinding()', 'lock').kind, 'object');
   });
 
   it('the order: reads, writes, lock members, deletes', () => {
@@ -4564,19 +4718,20 @@ describe('where a member runs', () => {
         member,
         requests: [{ method, path: '/x', ...(action ? { action } : {}) }],
       });
-    expect(step('read', 'GET')).toBe('read');
-    expect(step('update', 'PUT')).toBe('write');
-    expect(
+    assert.equal(step('read', 'GET'), 'read');
+    assert.equal(step('update', 'PUT'), 'write');
+    assert.equal(
       stepOf({
         member: 'update',
         requests: [{ method: 'PUT', path: '/x', lockHandle: true }],
       }),
-    ).toBe('locked');
-    expect(step('activate', 'POST')).toBe('write');
-    expect(step('lock', 'POST', 'LOCK')).toBe('lock');
-    expect(step('unlock', 'POST', 'UNLOCK')).toBe('lock');
-    expect(step('delete', 'POST')).toBe('delete');
-    expect(step('remove', 'DELETE')).toBe('delete');
+      'locked',
+    );
+    assert.equal(step('activate', 'POST'), 'write');
+    assert.equal(step('lock', 'POST', 'LOCK'), 'lock');
+    assert.equal(step('unlock', 'POST', 'UNLOCK'), 'lock');
+    assert.equal(step('delete', 'POST'), 'delete');
+    assert.equal(step('remove', 'DELETE'), 'delete');
   });
 });
 
@@ -4598,7 +4753,7 @@ describe('workingContentType', () => {
       at(200, PROBE_TYPE),
       at(200, null),
     ]);
-    expect(found.get('PUT /sap/bc/adt/x/{name}')).toEqual([
+    assertEqual(found.get('PUT /sap/bc/adt/x/{name}'), [
       'text/plain',
       'application/a+xml',
     ]);
@@ -4696,10 +4851,11 @@ describe('every lock the run takes is released on every path', () => {
   ])
     it(`a throw while a lock is held (${point}): released`, async () => {
       const system = lockingSystem();
-      await expect(
+      await assertRejects(
         runPrograms(system, (label) => label === point),
-      ).rejects.toThrow('the run broke');
-      expect([...system.held]).toEqual([]);
+        'the run broke',
+      );
+      assertEqual([...system.held], []);
     });
 
   const interruptAt: [string, (request: ISeen) => boolean][] = [
@@ -4722,8 +4878,8 @@ describe('every lock the run takes is released on every path', () => {
       await runPrograms(system, () => false, interrupt).catch((error) => {
         if (!(error instanceof Interrupted)) throw error;
       });
-      expect(stopped).toBe(true);
-      expect([...system.held]).toEqual([]);
+      assert.equal(stopped, true);
+      assertEqual([...system.held], []);
     });
 });
 
@@ -4732,7 +4888,7 @@ describe("another package's client set", () => {
   const withSet = () => {
     let members: typeof import('../../../../tools/header-probe/members') =
       undefined as never;
-    jest.isolateModules(() => {
+    isolatedRegistry(() => {
       members = require('../../../../tools/header-probe/members');
     });
     const { AdtClient: Client } = require('../../../clients/AdtClient');
@@ -4753,37 +4909,43 @@ describe("another package's client set", () => {
     const row = rows.find(
       (m) => m.handler === 'extra getClass()' && m.member === 'delete',
     );
-    expect(row?.pair).toEqual({ accept: 'x/extra' });
-    expect(
+    assertEqual(row?.pair, { accept: 'x/extra' });
+    assert.equal(
       rows.find((m) => m.handler === 'extra getClass()' && m.member === 'read')
         ?.pair,
-    ).toBeUndefined();
-    expect(members.pairOf('getClass()', 'delete')).toBeDefined();
+      undefined,
+    );
+    assert.notEqual(members.pairOf('getClass()', 'delete'), undefined);
   });
 
   it("reads a set's handler as the base one, and only a word and a space as a prefix", () => {
     const members = withSet();
-    expect(members.baseHandler('extra getClass()')).toBe('getClass()');
-    expect(members.baseHandler('getClass()')).toBe('getClass()');
-    expect(members.isSetHandler('extra getClass()')).toBe(true);
-    expect(members.isSetHandler('getClass()')).toBe(false);
-    expect(() =>
-      members.registerClientSet({
-        prefix: 'bad',
-        build: () => ({}),
-        pairOf: () => undefined,
-      }),
-    ).toThrow('a word and a space');
+    assert.equal(members.baseHandler('extra getClass()'), 'getClass()');
+    assert.equal(members.baseHandler('getClass()'), 'getClass()');
+    assert.equal(members.isSetHandler('extra getClass()'), true);
+    assert.equal(members.isSetHandler('getClass()'), false);
+    assertThrows(
+      () =>
+        members.registerClientSet({
+          prefix: 'bad',
+          build: () => ({}),
+          pairOf: () => undefined,
+        }),
+      'a word and a space',
+    );
   });
 
   it('is not probed unless registered', async () => {
     let members: typeof import('../../../../tools/header-probe/members') =
       undefined as never;
-    jest.isolateModules(() => {
+    isolatedRegistry(() => {
       members = require('../../../../tools/header-probe/members');
     });
     const { members: rows } = await members.recordMembers();
-    expect(rows.some((m) => m.handler.startsWith('extra '))).toBe(false);
+    assert.equal(
+      rows.some((m) => m.handler.startsWith('extra ')),
+      false,
+    );
   });
 });
 
@@ -4803,12 +4965,12 @@ async function refusalOn(
 
 describe('--except', () => {
   it('is parsed as --only is: split on commas, empties dropped, both may be given', () => {
-    expect(parseArgs(['--except', 'a,,b'])).toEqual({ except: ['a', 'b'] });
-    expect(parseArgs(['--only', 'x', '--except', 'a,b'])).toEqual({
+    assertEqual(parseArgs(['--except', 'a,,b']), { except: ['a', 'b'] });
+    assertEqual(parseArgs(['--only', 'x', '--except', 'a,b']), {
       only: ['x'],
       except: ['a', 'b'],
     });
-    expect(parseArgs(['--except'])).toEqual({ except: [] });
+    assertEqual(parseArgs(['--except']), { except: [] });
   });
 
   const discoveryRun = (filter: { only?: string[]; except?: string[] }) => {
@@ -4834,13 +4996,20 @@ describe('--except', () => {
 
   it('discovery: a collection whose href matches is never sent, the others are', async () => {
     const { corpus, sent } = await discoveryRun({ except: ['probe/things'] });
-    expect(sent.length).toBeGreaterThan(0);
-    expect(sent.every((s) => !s.url.includes('/probe/things'))).toBe(true);
-    expect(sent.some((s) => s.url.includes('/probe/reads'))).toBe(true);
-    expect(corpus.rows.some((r) => r.endpoint?.path.includes('things'))).toBe(
+    assertCompare(sent.length, '>', 0);
+    assert.equal(
+      sent.every((s) => !s.url.includes('/probe/things')),
+      true,
+    );
+    assert.equal(
+      sent.some((s) => s.url.includes('/probe/reads')),
+      true,
+    );
+    assert.equal(
+      corpus.rows.some((r) => r.endpoint?.path.includes('things')),
       false,
     );
-    expect(corpus.except).toEqual(['probe/things']);
+    assertEqual(corpus.except, ['probe/things']);
   });
 
   it('discovery: with --only, an endpoint must pass --only and match no --except', async () => {
@@ -4848,10 +5017,13 @@ describe('--except', () => {
       only: ['/sap/bc/adt/probe'],
       except: ['reads'],
     });
-    expect(sent.length).toBeGreaterThan(0);
-    expect(sent.every((s) => s.url.includes('/probe/things'))).toBe(true);
+    assertCompare(sent.length, '>', 0);
+    assert.equal(
+      sent.every((s) => s.url.includes('/probe/things')),
+      true,
+    );
     const none = await discoveryRun({ only: ['things'], except: ['things'] });
-    expect(none.sent).toHaveLength(0);
+    assertLength(none.sent, 0);
   });
 
   it('clients: a member whose handler.member matches is dropped, the others kept', async () => {
@@ -4879,12 +5051,12 @@ describe('--except', () => {
     });
     const labels = (r: Awaited<ReturnType<typeof run>>) =>
       new Set(r.corpus.rows.map((row) => `${row.group}.${row.label}`));
-    expect(labels(all).has('getClass().create')).toBe(true);
-    expect(labels(all).has('getClass().update')).toBe(true);
-    expect(labels(without).has('getClass().create')).toBe(false);
-    expect(labels(without).has('getClass().update')).toBe(false);
-    expect(labels(without).has('getClass().readMetadata')).toBe(true);
-    expect(without.corpus.only).toEqual(['getClass()']);
+    assert.equal(labels(all).has('getClass().create'), true);
+    assert.equal(labels(all).has('getClass().update'), true);
+    assert.equal(labels(without).has('getClass().create'), false);
+    assert.equal(labels(without).has('getClass().update'), false);
+    assert.equal(labels(without).has('getClass().readMetadata'), true);
+    assertEqual(without.corpus.only, ['getClass()']);
   });
 
   it('the full run passes both down to phase 1 and phase 2, and records them', async () => {
@@ -4916,26 +5088,31 @@ describe('--except', () => {
       },
     });
     // Phase 1: no request for the excluded handler, in any run.
-    expect(
+    assert.equal(
       system.seen.some((s) => s.url.startsWith('/sap/bc/adt/programs/')),
-    ).toBe(false);
-    expect(
+      false,
+    );
+    assert.equal(
       system.seen.some((s) => s.url.startsWith('/sap/bc/adt/oo/classes')),
-    ).toBe(true);
+      true,
+    );
     // Phase 2: the gate refuses the excluded handler's endpoints, not the selected ones.
     const refused = 'excluded by --except: getProgram()';
-    expect(cycles.every((reason) => reason === refused)).toBe(true);
-    expect(measures).toEqual([refused]);
-    expect(classes).toEqual([undefined]);
+    assert.equal(
+      cycles.every((reason) => reason === refused),
+      true,
+    );
+    assertEqual(measures, [refused]);
+    assertEqual(classes, [undefined]);
     const file = result.file as NonNullable<typeof result.file>;
-    expect(file.only).toEqual(['getClass()', 'getProgram()']);
-    expect(file.except).toEqual(['getProgram()']);
+    assertEqual(file.only, ['getClass()', 'getProgram()']);
+    assertEqual(file.except, ['getProgram()']);
     const md = fs.readFileSync(result.files[result.files.length - 1], 'utf8');
-    expect(md).toContain('Excluded by --except: getProgram()');
-    expect(md).toContain('Only: getClass(), getProgram()');
+    assertContains(md, 'Excluded by --except: getProgram()');
+    assertContains(md, 'Only: getClass(), getProgram()');
     for (const written of result.files.filter((f) => f.endsWith('.json')))
       if (!written.includes('header-corpus-'))
-        expect(JSON.parse(fs.readFileSync(written, 'utf8')).except).toEqual([
+        assertEqual(JSON.parse(fs.readFileSync(written, 'utf8')).except, [
           'getProgram()',
         ]);
   });
@@ -4959,21 +5136,25 @@ describe('--except', () => {
     });
     const at = (method: string, url: string) =>
       refuse({ method: method as 'GET', url });
-    expect(at('PUT', '/x/zabc')).toBe(
+    assert.equal(
+      at('PUT', '/x/zabc'),
       'not authorized for this user: PUT /x/{name}',
     );
-    expect(at('GET', '/sap/bc/adt/oo/classes/zabc/source/main')).toBe(
+    assert.equal(
+      at('GET', '/sap/bc/adt/oo/classes/zabc/source/main'),
       'excluded by --except: getClass().read',
     );
-    expect(at('GET', '/sap/bc/adt/bopf/businessobjects')).toBe(
+    assert.equal(
+      at('GET', '/sap/bc/adt/bopf/businessobjects'),
       'excluded by --except: /bopf/',
     );
-    expect(at('GET', '/sap/bc/adt/programs/programs/zp')).toBe(
+    assert.equal(
+      at('GET', '/sap/bc/adt/programs/programs/zp'),
       'not selected by --only',
     );
-    expect(at('POST', '/sap/bc/adt/oo/classes')).toBeUndefined();
+    assert.equal(at('POST', '/sap/bc/adt/oo/classes'), undefined);
     // The envelope itself is not a member's request: its parts are checked.
-    expect(at('POST', '/sap/bc/adt/communication/batch')).toBeUndefined();
+    assert.equal(at('POST', '/sap/bc/adt/communication/batch'), undefined);
   });
 });
 
@@ -5062,20 +5243,23 @@ describe('the gate refuses what phase 2 may not send', () => {
       }),
     };
     const connection = gate(fake.connection, { refusal });
-    await expect(
-      send(connection, {
-        url: '/sap/bc/adt/probe/x',
-        method: 'GET',
-        timeout: 0,
-      }),
-    ).rejects.toBeInstanceOf(RequestRefused);
-    expect(fake.seen).toHaveLength(0);
+    assertInstanceOf(
+      await rejectionOf(
+        send(connection, {
+          url: '/sap/bc/adt/probe/x',
+          method: 'GET',
+          timeout: 0,
+        }),
+      ),
+      RequestRefused,
+    );
+    assertLength(fake.seen, 0);
     await send(cleanupOf(connection), {
       url: '/sap/bc/adt/probe/x',
       method: 'GET',
       timeout: 0,
     });
-    expect(fake.seen).toHaveLength(1);
+    assertLength(fake.seen, 1);
     // An envelope: the refused part is rejected, the other goes out.
     const captures = await runCalls({
       calls: [
@@ -5090,13 +5274,16 @@ describe('the gate refuses what phase 2 may not send', () => {
       onBatch: (batch) => batch,
       interrupt: new Interrupt(),
     });
-    expect(captures[0]?.failure).toBe(
+    assert.equal(
+      captures[0]?.failure,
       'skipped: excluded by --except: /sap/bc/adt/probe/',
     );
-    expect(fake.seen.some((seen) => seen.url === '/sap/bc/adt/other/z')).toBe(
+    assert.equal(
+      fake.seen.some((seen) => seen.url === '/sap/bc/adt/other/z'),
       true,
     );
-    expect(fake.seen.some((seen) => seen.url === '/sap/bc/adt/probe/y')).toBe(
+    assert.equal(
+      fake.seen.some((seen) => seen.url === '/sap/bc/adt/probe/y'),
       false,
     );
   });
@@ -5104,7 +5291,7 @@ describe('the gate refuses what phase 2 may not send', () => {
   it('an update unauthorized in phase 1 is not sent again, and is recorded skipped with the reason', async () => {
     const control = system();
     await measure(gated(control), 'class');
-    expect(sent(control, 'PUT', /\/source\/main/)).toBe(true);
+    assert.equal(sent(control, 'PUT', /\/source\/main/), true);
     const fake = system();
     const result = await measure(
       gated(fake, {
@@ -5115,12 +5302,13 @@ describe('the gate refuses what phase 2 may not send', () => {
       }),
       'class',
     );
-    expect(sent(fake, 'PUT', /\/source\/main/)).toBe(false);
-    expect(result.updates[0]?.note).toContain(
+    assert.equal(sent(fake, 'PUT', /\/source\/main/), false);
+    assertContains(
+      result.updates[0]?.note,
       `not authorized for this user: ${UPDATE}`,
     );
     // What it created, it removed: the cleanup is not refused.
-    expect(fake.created.size).toBe(0);
+    assert.equal(fake.created.size, 0);
   });
 
   it('--except getClass().create: no class create in phase 2; the measurement and the cycle are skipped with the reason', async () => {
@@ -5133,17 +5321,19 @@ describe('the gate refuses what phase 2 may not send', () => {
     const filter = { ...none, members, except: ['getClass().create'] };
     const fake = system();
     const result = await measure(gated(fake, filter), 'class');
-    expect(result.updates[0]?.note).toContain(
+    assertContains(
+      result.updates[0]?.note,
       'excluded by --except: getClass().create',
     );
     const cycled = system();
     const written = await cycle(gated(cycled, filter), CLASS_UPDATE);
     for (const run of [fake, cycled])
-      expect(sent(run, 'POST', /^\/sap\/bc\/adt\/oo\/classes$/)).toBe(false);
-    expect(written.skipped?.join(' ')).toContain(
+      assert.equal(sent(run, 'POST', /^\/sap\/bc\/adt\/oo\/classes$/), false);
+    assertContains(
+      written.skipped?.join(' '),
       'excluded by --except: getClass().create',
     );
-    expect(written.error).toBeUndefined();
+    assert.equal(written.error, undefined);
   });
 
   it("an excluded read inside a write's recipe is not sent (the message class source)", async () => {
@@ -5162,8 +5352,9 @@ describe('the gate refuses what phase 2 may not send', () => {
       }),
       ['getMessageClassMessage().update — PUT /sap/bc/adt/messageclass/{name}'],
     );
-    expect(sent(fake, 'GET', /\/sap\/bc\/adt\/messageclass\//)).toBe(false);
-    expect(written.skipped?.join(' ')).toContain(
+    assert.equal(sent(fake, 'GET', /\/sap\/bc\/adt\/messageclass\//), false);
+    assertContains(
+      written.skipped?.join(' '),
       'excluded by --except: getMessageClassMessage().read',
     );
   });
@@ -5177,11 +5368,12 @@ describe('the gate refuses what phase 2 may not send', () => {
       }),
       'accessControl',
     );
-    expect(sent(fake, 'POST', /\/sap\/bc\/adt\/activation/)).toBe(false);
-    expect(result.updates[0]?.note).toBe(
+    assert.equal(sent(fake, 'POST', /\/sap\/bc\/adt\/activation/), false);
+    assert.equal(
+      result.updates[0]?.note,
       'skipped: not authorized for this user: POST /sap/bc/adt/activation',
     );
-    expect(fake.created.size).toBe(0);
+    assert.equal(fake.created.size, 0);
   });
 
   it("a parent's refused update skips the dependent measurement with that reason, and activates nothing", async () => {
@@ -5201,14 +5393,16 @@ describe('the gate refuses what phase 2 may not send', () => {
       gated(fake, { ...none, members, except: ['getDdl().update'] }),
       'accessControl',
     );
-    expect(sent(fake, 'PUT', /\/ddic\/ddl\/sources\/.+\/source\/main/)).toBe(
+    assert.equal(
+      sent(fake, 'PUT', /\/ddic\/ddl\/sources\/.+\/source\/main/),
       false,
     );
-    expect(sent(fake, 'POST', /\/sap\/bc\/adt\/activation/)).toBe(false);
-    expect(result.updates[0]?.note).toBe(
+    assert.equal(sent(fake, 'POST', /\/sap\/bc\/adt\/activation/), false);
+    assert.equal(
+      result.updates[0]?.note,
       'skipped: excluded by --except: getDdl().update',
     );
-    expect(fake.created.size).toBe(0);
+    assert.equal(fake.created.size, 0);
   });
 
   it('a refused read of the object to write back names its reason in the skip', async () => {
@@ -5223,14 +5417,16 @@ describe('the gate refuses what phase 2 may not send', () => {
       gated(fake, { ...none, members, except: ['getClass().read'] }),
       CLASS_UPDATE,
     );
-    expect(sent(fake, 'GET', /\/oo\/classes\/.+\/source\/main/)).toBe(false);
-    expect(written.skipped?.join(' ')).toContain(
+    assert.equal(sent(fake, 'GET', /\/oo\/classes\/.+\/source\/main/), false);
+    assertContains(
+      written.skipped?.join(' '),
       'excluded by --except: getClass().read',
     );
-    expect(written.skipped?.join(' ')).not.toContain(
+    assertNotContains(
+      written.skipped?.join(' '),
       'the object could not be read to write it back',
     );
-    expect(fake.created.size).toBe(0);
+    assert.equal(fake.created.size, 0);
   });
 
   it('what phase 2 made is still deleted and unlocked when those endpoints match --except', async () => {
@@ -5242,14 +5438,16 @@ describe('the gate refuses what phase 2 may not send', () => {
       }),
       CLASS_UPDATE,
     );
-    expect(sent(fake, 'POST', /^\/sap\/bc\/adt\/oo\/classes$/)).toBe(true);
-    expect(fake.created.size).toBe(0);
-    expect(written.removals.every((removal) => removal.removed === true)).toBe(
+    assert.equal(sent(fake, 'POST', /^\/sap\/bc\/adt\/oo\/classes$/), true);
+    assert.equal(fake.created.size, 0);
+    assert.equal(
+      written.removals.every((removal) => removal.removed === true),
       true,
     );
-    expect(
+    assert.equal(
       fake.seen.some((seen) => seen.url === '/sap/bc/adt/deletion/delete'),
-    ).toBe(true);
+      true,
+    );
   });
 
   it('phase 1 is unchanged: no gate refusal there', async () => {
@@ -5263,9 +5461,10 @@ describe('the gate refuses what phase 2 may not send', () => {
       clientOptions: async () => ({}),
       out: output().out,
     });
-    expect(
+    assert.equal(
       result.corpus.rows.some((row) => row.failure?.startsWith('skipped: ')),
-    ).toBe(false);
+      false,
+    );
   });
 });
 
@@ -5280,13 +5479,14 @@ describe('--except, the summary', () => {
     };
     const first: ICorpus = { ...base, except: ['bopf', 'atc'] };
     const second: ICorpus = { ...base, headers: 'none', except: ['bopf'] };
-    expect(renderCorpusMarkdown(first)).toContain(
+    assertContains(
+      renderCorpusMarkdown(first),
       'Excluded by --except: bopf, atc',
     );
-    expect(renderCorpusMarkdown(base)).not.toContain('--except');
+    assertNotContains(renderCorpusMarkdown(base), '--except');
     const summary = renderNamedSummary([first, second]);
-    expect(summary).toContain('Excluded by --except: bopf, atc');
-    expect(summary.split('Excluded by --except:')).toHaveLength(2);
+    assertContains(summary, 'Excluded by --except: bopf, atc');
+    assertLength(summary.split('Excluded by --except:'), 2);
   });
 });
 
@@ -5325,10 +5525,10 @@ describe('--record-unauthorized', () => {
   const FORBIDDEN = { status: 403, body: NO_AUTH };
 
   it('is parsed as a flag with no value', () => {
-    expect(parseArgs(['--record-unauthorized'])).toEqual({
+    assertEqual(parseArgs(['--record-unauthorized']), {
       recordUnauthorized: true,
     });
-    expect(parseArgs(['--record-unauthorized', '--except', 'a'])).toEqual({
+    assertEqual(parseArgs(['--record-unauthorized', '--except', 'a']), {
       recordUnauthorized: true,
       except: ['a'],
     });
@@ -5336,53 +5536,54 @@ describe('--record-unauthorized', () => {
 
   it('without it an authorization 403 stops the run, as before', async () => {
     const { exitCode, corpus } = await discoveryRun(FORBIDDEN, false);
-    expect(exitCode).toBe(2);
-    expect(corpus.endedBy).toMatch(/^stopped: authorization \(403/);
-    expect(corpus.recordUnauthorized).toBeUndefined();
+    assert.equal(exitCode, 2);
+    assertMatch(corpus.endedBy, /^stopped: authorization \(403/);
+    assert.equal(corpus.recordUnauthorized, undefined);
   });
 
   it('with it the row is recorded, marked, and the run goes on to the later rows', async () => {
     const { exitCode, corpus, lines } = await discoveryRun(FORBIDDEN, true);
-    expect(exitCode).toBe(0);
-    expect(corpus.endedBy).toBe('complete');
+    assert.equal(exitCode, 0);
+    assert.equal(corpus.endedBy, 'complete');
     const things = corpus.rows.filter((r) =>
       r.endpoint?.path.endsWith('/things'),
     );
-    expect(things.length).toBeGreaterThan(0);
+    assertCompare(things.length, '>', 0);
     for (const row of things) {
-      expect(row.status).toBe(403);
-      expect(row.unauthorized).toBe(true);
+      assert.equal(row.status, 403);
+      assert.equal(row.unauthorized, true);
     }
     const reads = corpus.rows.find((r) => r.endpoint?.path.endsWith('/reads'));
-    expect(reads?.status).toBe(200);
-    expect(reads?.unauthorized).toBeUndefined();
-    expect(corpus.recordUnauthorized).toBe(true);
-    expect(corpus.unauthorized).toEqual(
-      expect.arrayContaining(['GET /sap/bc/adt/probe/things']),
+    assert.equal(reads?.status, 200);
+    assert.equal(reads?.unauthorized, undefined);
+    assert.equal(corpus.recordUnauthorized, true);
+    assertEqual(
+      corpus.unauthorized,
+      arrayContaining(['GET /sap/bc/adt/probe/things']),
     );
-    expect(new Set(corpus.unauthorized).size).toBe(corpus.unauthorized?.length);
-    expect(lines[lines.length - 1]).toMatch(
+    assert.equal(
+      new Set(corpus.unauthorized).size,
+      corpus.unauthorized?.length,
+    );
+    assertMatch(
+      lines[lines.length - 1],
       /^\d+ endpoint\(s\) not authorized for this user — recorded, not judged$/,
     );
     const md = renderCorpusMarkdown(corpus);
-    expect(md).toContain('## Not authorized for this user');
-    expect(md).toContain('- GET /sap/bc/adt/probe/things');
+    assertContains(md, '## Not authorized for this user');
+    assertContains(md, '- GET /sap/bc/adt/probe/things');
   });
 
   it('a 401 still stops with it, and so does a CSRF 403', async () => {
     const unauthorized = await discoveryRun({ status: 401 }, true);
-    expect(unauthorized.exitCode).toBe(2);
-    expect(unauthorized.corpus.endedBy).toMatch(
-      /^stopped: authorization \(401/,
-    );
+    assert.equal(unauthorized.exitCode, 2);
+    assertMatch(unauthorized.corpus.endedBy, /^stopped: authorization \(401/);
     const csrf = await discoveryRun(
       { status: 403, body: 'CSRF token validation failed' },
       true,
     );
-    expect(csrf.exitCode).toBe(2);
-    expect(csrf.corpus.endedBy).toMatch(
-      /^stopped: authorization \(403, CSRF\)/,
-    );
+    assert.equal(csrf.exitCode, 2);
+    assertMatch(csrf.corpus.endedBy, /^stopped: authorization \(403, CSRF\)/);
   });
 
   it('the first discovery read still stops with it', async () => {
@@ -5397,14 +5598,15 @@ describe('--record-unauthorized', () => {
       out: output().out,
       recordUnauthorized: true,
     });
-    expect(result.exitCode).toBe(2);
+    assert.equal(result.exitCode, 2);
   });
 
   it('an unauthorized row is no header verdict: not in needs, not in the summary values', async () => {
     const { corpus } = await discoveryRun(FORBIDDEN, true, 'bogus');
-    expect(
+    assert.equal(
       (corpus.needs ?? []).some((entry) => entry.endpoint.includes('/things')),
-    ).toBe(false);
+      false,
+    );
     const named = namedPerEndpoint([
       {
         ...corpus,
@@ -5414,10 +5616,14 @@ describe('--record-unauthorized', () => {
         })),
       },
     ]);
-    expect(named.some((entry) => entry.endpoint.includes('/things'))).toBe(
+    assert.equal(
+      named.some((entry) => entry.endpoint.includes('/things')),
       false,
     );
-    expect(named.some((entry) => entry.endpoint.includes('/reads'))).toBe(true);
+    assert.equal(
+      named.some((entry) => entry.endpoint.includes('/reads')),
+      true,
+    );
   });
 
   it('the summary lists the endpoints unauthorized in every file that probed them, apart from the table', () => {
@@ -5443,8 +5649,8 @@ describe('--record-unauthorized', () => {
       { ...base, headers: 'none', rows: [row('/a', true), row('/b', false)] },
     ]);
     const section = summary.split('## Not authorized for this user')[1] ?? '';
-    expect(section).toContain('- GET /a');
-    expect(section).not.toContain('- GET /b');
+    assertContains(section, '- GET /a');
+    assertNotContains(section, '- GET /b');
   });
 
   const fullRun = async (denied: boolean) => {
@@ -5508,9 +5714,10 @@ describe('--record-unauthorized', () => {
         return { updates: [], removals: [] };
       },
     });
-    expect(result.exitCode).toBe(0);
-    expect(reasons).toHaveLength(1);
-    expect(reasons[0]).toBe(
+    assert.equal(result.exitCode, 0);
+    assertLength(reasons, 1);
+    assert.equal(
+      reasons[0],
       'not authorized for this user: PUT /sap/bc/adt/oo/classes/{name}/source/main',
     );
   });
@@ -5518,22 +5725,27 @@ describe('--record-unauthorized', () => {
   it('the full run records them in the header corpus and its .md, and phase 2 never tries them', async () => {
     // Control: the same endpoint answering 404 is still unknown after phase 1.
     const control = await fullRun(false);
-    expect(control.cycles.flat()).toContain(CREATE);
+    assertContains(control.cycles.flat(), CREATE);
     const { result, lines, cycles, measured } = await fullRun(true);
-    expect(result.exitCode).toBe(0);
+    assert.equal(result.exitCode, 0);
     const file = result.file as NonNullable<typeof result.file>;
-    expect(file.recordUnauthorized).toBe(true);
-    expect(file.unauthorized).toEqual(
-      expect.arrayContaining(['POST /sap/bc/adt/oo/classes']),
+    assert.equal(file.recordUnauthorized, true);
+    assertEqual(
+      file.unauthorized,
+      arrayContaining(['POST /sap/bc/adt/oo/classes']),
     );
-    expect(new Set(file.unauthorized).size).toBe(file.unauthorized?.length);
-    expect(file.endedBy).toBe('complete');
-    expect(cycles.flat()).not.toContain(CREATE);
-    expect(measured).toHaveLength(1);
-    expect(file.entries.some((entry) => entry.endpoint === CREATE)).toBe(false);
+    assert.equal(new Set(file.unauthorized).size, file.unauthorized?.length);
+    assert.equal(file.endedBy, 'complete');
+    assertNotContains(cycles.flat(), CREATE);
+    assertLength(measured, 1);
+    assert.equal(
+      file.entries.some((entry) => entry.endpoint === CREATE),
+      false,
+    );
     const md = fs.readFileSync(result.files[result.files.length - 1], 'utf8');
-    expect(md).toContain('## Not authorized for this user');
-    expect(lines[lines.length - 1]).toBe(
+    assertContains(md, '## Not authorized for this user');
+    assert.equal(
+      lines[lines.length - 1],
       `${file.unauthorized?.length} endpoint(s) not authorized for this user — recorded, not judged`,
     );
   });
