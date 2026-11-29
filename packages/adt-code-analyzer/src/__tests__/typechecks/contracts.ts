@@ -130,24 +130,24 @@ const accepted: SourcePartRefusal[] = [
 void accepted;
 // @ts-expect-error not_found carries a target
 const noTarget: SourcePartRefusal = { code: 'not_found', message: '' };
-// @ts-expect-error start_mismatch's field is a closed list
 const badField: SourcePartRefusal = {
   code: 'start_mismatch',
   message: '',
   address,
+  // @ts-expect-error start_mismatch's field is a closed list
   field: 'kind',
   line: 1,
 };
-// @ts-expect-error ref_invalid's reason is a closed list
 const badReason: SourcePartRefusal = {
   code: 'ref_invalid',
   message: '',
+  // @ts-expect-error ref_invalid's reason is a closed list
   reason: 'stale',
 };
-// @ts-expect-error spans_includes names two includes
 const oneInclude: SourcePartRefusal = {
   code: 'spans_includes',
   message: '',
+  // @ts-expect-error spans_includes names two includes
   includes: ['a'],
 };
 void [noTarget, badField, badReason, oneInclude];
