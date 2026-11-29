@@ -5,7 +5,7 @@
  */
 
 import { includeOf } from './includes';
-import { addressKey, getHandlersOf } from './outline';
+import { addressKey } from './outline';
 import { encodeRef } from './ref';
 import { refuse } from './refusals';
 import type { ElementMatch, Match, ProvisionalMatch } from './resolution';
@@ -16,7 +16,6 @@ import type {
   GetHandlers,
   Located,
   NavigationStart,
-  SourceOutline,
   Target,
 } from './types';
 
@@ -39,10 +38,7 @@ type Resolution = Located<ResolvedTarget>;
 
 export const OK = <T>(value: T): Located<T> => ({ kind: 'ok', value });
 
-export function fromElement(
-  match: ElementMatch,
-  outline: SourceOutline | undefined,
-): ResolvedTarget {
+export function fromElement(match: ElementMatch): ResolvedTarget {
   const { content } = match;
   return {
     target: match.target,
@@ -50,13 +46,11 @@ export function fromElement(
     ref: encodeRef(content),
     link: content.link,
     position: content.position,
-    // The outline in use decides a handler's count (its element's ref) and
-    // the GET handlers (O under the lock); a ref read alone, the ref's.
+    // A match against an outline carries that outline element's own ref, so
+    // its count and GET handlers are the outline's (both of a function
+    // group's outlines); a ref read alone, the ref's.
     handlers: content.handlers,
-    getHandlers:
-      outline === undefined
-        ? (content.get_handlers ?? [])
-        : getHandlersOf(outline.tree),
+    getHandlers: content.get_handlers ?? [],
   };
 }
 
@@ -64,13 +58,9 @@ export function fromElement(
  * Every match resolved: the provisional candidates navigated in the
  * call's envelope (queued by the caller), then made canonical.
  */
-export function settle(
-  match: Match,
-  session: CallSession,
-  outline: SourceOutline | undefined,
-): Resolution {
+export function settle(match: Match, session: CallSession): Resolution {
   if (match.kind === 'refusal') return match;
-  if (match.kind === 'element') return OK(fromElement(match, outline));
+  if (match.kind === 'element') return OK(fromElement(match));
   return settleProvisional(match, session);
 }
 
@@ -158,7 +148,7 @@ export function settleProvisional(
     return refuse.ambiguous(match.target, [...distinct.values()]);
   const [part] = parts;
   if (part !== undefined && kept.length === 0 && parts.length === 1)
-    return OK(fromElement(part, undefined));
+    return OK(fromElement(part));
   const [only] = kept;
   const [address] = distinct.values();
   if (

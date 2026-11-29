@@ -110,7 +110,7 @@ export class AdtCodeAnalyzer {
     if (envelope.kind !== 'ok') return envelope;
     return OK(
       matches.map((match): Located<Resolved> => {
-        const settled = settle(match, session, options.outline);
+        const settled = settle(match, session);
         if (settled.kind !== 'ok') return settled;
         const { target, address, ref, start } = settled.value;
         return OK(
@@ -156,7 +156,7 @@ export class AdtCodeAnalyzer {
     }
     const envelope = await session.envelope();
     if (envelope.kind !== 'ok') return envelope;
-    const resolutions = matches.map((match) => settle(match, session, outline));
+    const resolutions = matches.map((match) => settle(match, session));
     // (5) one source GET per distinct include not yet read.
     const plans = resolutions.map((resolution) =>
       AdtCodeAnalyzer.startOf(resolution, session),
