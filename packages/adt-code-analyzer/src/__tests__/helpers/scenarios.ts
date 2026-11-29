@@ -165,3 +165,11 @@ export function world(refusals: Refusals = {}) {
   });
   return { connection, analyzer };
 }
+
+/** The group include's outline with a second provisional RUN of LCL_FG, linked into `…D02`, which SAP places in `…P01` too. */
+export function twoRuns(): string {
+  return fixture('group-include-outline.xml').replace(
+    '<abapsource:objectStructureElement adtcore:name="FG_FORM"',
+    `<abapsource:objectStructureElement adtcore:name="LCL_FG" include="LZFGD02" adtcore:type="FUGR/PL"><atom:link rel="http://www.sap.com/adt/relations/source/definitionIdentifier" href="${GROUP}/includes/lzfgd02/source/main#type=FUGR%2FPL;name=LCL_FG"/><abapsource:objectStructureElement adtcore:name="RUN" clif_name="LCL_FG" adtcore:type="FUGR/PLM"><atom:link rel="http://www.sap.com/adt/relations/source/implementationIdentifier" href="${GROUP}/includes/lzfgd02/source/main#type=FUGR%2FPLM;name=LCL_FG%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20RUN"/></abapsource:objectStructureElement></abapsource:objectStructureElement>\n  <abapsource:objectStructureElement adtcore:name="FG_FORM"`,
+  );
+}
