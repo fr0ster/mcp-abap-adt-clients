@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [34.2.0] - 2026-11-29
+
+### Added
+
+- **`mainPrograms` on the ABAP cloud table's `PROG/I` row** (for mcp-abap-adt
+  `GetMainPrograms` on cloud). Measured on the ABAP cloud trial: a delivered
+  include's `GET …/programs/includes/<include>/mainprograms` (`Accept:
+  application/vnd.sap.adt.programs.includes.mainprograms+xml`) answers 200 and
+  names its main program. Delivered programs and includes exist on ABAP cloud
+  and are readable; only creating them is not. 25.0.1 left the operation off
+  that row as unmeasured.
+
 ## [34.1.0] - 2026-11-29
 
 ### Added
