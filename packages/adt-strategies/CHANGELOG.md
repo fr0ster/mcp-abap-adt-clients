@@ -38,6 +38,12 @@ The readings of the support reads (fr0ster/mcp-abap-adt#404).
 - **`readNavigationTarget` / `navigationTarget`** — the include a navigation answer leads to and
   its `start`; a refusal or a reference without a readable start reads as `undefined`
   (fr0ster/mcp-abap-adt#401).
+- **`readProgramLogicalDatabase`** and **`readIncludeContexts`** (`IIncludeContext`):
+  a program's logical database from its metadata
+  (`program:logicalDatabase/program:ref/@adtcore:name`, `undefined` when the
+  document states none) and an include's main programs (every
+  `include:contextRef` with its `adtcore:uri` and `adtcore:name`), for the code
+  analyzer's `GET` context (fr0ster/mcp-abap-adt#401). Plain parsing.
 - **`readUnstatedActivation(answer)`** and its type `AdtUnstatedActivation`:
   whether a 2xx `chkl:messages` leaves the activation's outcome to the inactive
   list — `silent` (`activationExecuted="false"`, no message) or `unstated` (no
