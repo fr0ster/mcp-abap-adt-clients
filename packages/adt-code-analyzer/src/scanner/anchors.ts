@@ -88,11 +88,18 @@ export function anchors(
   }
   const definition = within(statements, container.definition);
   const terminator = (part: LocatedPart): Anchored | number => {
-    const index = statements.findIndex(
-      (statement) =>
+    let index = -1;
+    for (let at = statements.length - 1; at >= 0; at -= 1) {
+      const statement = statements[at];
+      if (
+        statement !== undefined &&
         statement.period.line === part.lastLine &&
-        statement.first.line >= part.firstLine,
-    );
+        statement.first.line >= part.firstLine
+      ) {
+        index = at;
+        break;
+      }
+    }
     const found = statements[index];
     if (found === undefined) return refuse.noEnd(part.address);
     if (sharesLastLine(statements, index))
