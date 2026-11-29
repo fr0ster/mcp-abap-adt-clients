@@ -114,7 +114,7 @@ alone does not prove access.
 | `getProgram()` | `IAdtEnhancementHost` | `readEnhancementElements`, `readEnhancementOptions` | `enhancementElements`, `enhancementOptions` |
 | `getFunctionGroup()` | `IAdtEnhancementHost` | `readEnhancementElements`, `readEnhancementOptions` | `enhancementElements`, `enhancementOptions` |
 | `getInclude()` | `IAdtIncludeEnhancementHost` | `readEnhancementElements`, `readEnhancementOptions` | `enhancementElements`, `enhancementOptions` |
-| `getInclude()` (on premise) | `IAdtMainProgramsReadable` | `readMainPrograms` | `mainPrograms` |
+| `getInclude()` (on premise and ABAP cloud, the `PROG/I` rows of interfaces-adt 34.2.0) | `IAdtMainProgramsReadable` | `readMainPrograms` | `mainPrograms` |
 
 Each read is one GET: `{host}/source/main/enhancements/elements` lists existing
 implementations, while `{host}/enhancements/options` lists places that can be
