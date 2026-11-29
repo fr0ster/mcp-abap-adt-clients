@@ -2,6 +2,27 @@
 
 This package's own changelog. Tags are `adt-code-analyzer-v<version>`.
 
+## [0.1.1] - 2026-11-29
+
+On `@mcp-abap-adt/adt-clients` ^49.0.0, `@mcp-abap-adt/adt-strategies`
+^0.30.0 and `@mcp-abap-adt/interfaces-adt` ^34.2.0, as 0.1.0.
+
+### Fixed
+
+- **Declaration blocks `BEGIN OF <name>` … `END OF <name>`** are located
+  whole instead of refused `end_mismatch` (measured on premise and on
+  cloud: 2 of `CL_ABAP_TYPEDESCR`'s 87 parts). A declaration whose part
+  opens one — `TYPES`, `DATA`, `CONSTANTS`, `STATICS`, `CLASS-DATA`, and
+  `TYPES BEGIN OF ENUM | MESH <name>` (ABAP keyword documentation,
+  `ABAPTYPES_ENUM`, `ABAPTYPES_MESH`) — runs from its statement's start to
+  the period of the statement holding the matching `END OF <name>`: nested,
+  chained or as separate statements, `INCLUDE TYPE | STRUCTURE` between;
+  when other chain items follow the `END OF`, the part ends at that item
+  and `shares` its `statement`. A mismatched name or an `END OF` without its
+  `BEGIN OF` is `unbalanced`; a missing `END OF` is `no_end`. Plain string
+  code over the lexer's tokens, no regular expression. Live:
+  `CL_ABAP_TYPEDESCR` 87 of 87 on cloud.
+
 ## [0.1.0] - 2026-11-29
 
 First release (fr0ster/mcp-abap-adt-clients#343, PR B of
