@@ -8,7 +8,6 @@
 //
 // A recorded file or title node:test owns that does not run, or a file that
 // runs in an entry point that did not record it, fails the check (exit 1).
-// Files still on Jest are not looked for: they have not moved.
 const { spawnSync } = require('node:child_process');
 const fs = require('node:fs');
 const os = require('node:os');
@@ -44,16 +43,23 @@ async function main() {
   let problems = [];
   for (const [pkg, served] of Object.entries(SERVED)) {
     const dir = path.join(ROOT, 'packages', pkg);
-    const owners = JSON.parse(
-      fs.readFileSync(path.join(dir, 'tools', 'test-owners.json'), 'utf8'),
-    );
     const entries = JSON.parse(
       fs.readFileSync(path.join(dir, 'tools', 'test-entries.json'), 'utf8'),
     );
-    const nodeFiles = Object.entries(owners)
-      .filter(([, o]) => o === 'node')
-      .map(([f]) => f);
-    if (nodeFiles.length === 0) continue;
+    // Every test file of the package, as the test build compiles them.
+    const testFiles = (d) =>
+      fs
+        .readdirSync(path.join(dir, d), { withFileTypes: true })
+        .flatMap((e) =>
+          e.isDirectory()
+            ? e.name === 'node_modules'
+              ? []
+              : testFiles(`${d}/${e.name}`)
+            : e.name.endsWith('.test.ts')
+              ? [`${d}/${e.name}`]
+              : [],
+        );
+    const nodeFiles = testFiles('src');
     // Each entry point runs its own default selection, the way its npm
     // script does (with its setup and teardown, which skip: no system is
     // configured here), except one whose files an entry run before already

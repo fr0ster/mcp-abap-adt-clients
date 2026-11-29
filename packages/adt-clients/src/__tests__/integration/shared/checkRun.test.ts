@@ -157,7 +157,6 @@ describe('Shared - what check answers', () => {
       // them would call a refusal a clean check.
       assert.equal(statusOf(report), 'processed');
     },
-    60000,
   );
 
   /**
@@ -194,7 +193,6 @@ describe('Shared - what check answers', () => {
       assert.equal(statusOf(report), 'processed');
       assertCompare(messageCountOf(report), '>', 0);
     },
-    60000,
   );
 
   /**
@@ -265,6 +263,5 @@ describe('Shared - what check answers', () => {
       // The document reached the strategy, rather than a summary of it.
       assertContains(failure.message, 'chkrun:');
     },
-    60000,
   );
 });

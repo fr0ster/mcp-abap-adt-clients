@@ -164,7 +164,6 @@ describe('Activation answers (fr0ster/mcp-abap-adt#351)', () => {
       assert.equal(collections.has('/sap/bc/adt/activation'), true);
       assert.equal(collections.has(ACTIVATION_RUNS_COLLECTION), true);
     },
-    getTimeout('read') ?? 120000,
   );
 
   gate(HANDLER, CASE)(
@@ -272,7 +271,6 @@ describe('Activation answers (fr0ster/mcp-abap-adt#351)', () => {
       }
       cleanup.finish();
     },
-    getTimeout('long') ?? 600000,
   );
 
   gate(HANDLER, CASE)(
@@ -427,7 +425,6 @@ describe('Activation answers (fr0ster/mcp-abap-adt#351)', () => {
       }
       cleanup.finish();
     },
-    getTimeout('long') ?? 600000,
   );
 });
 

@@ -24,5 +24,4 @@ await main({
       source.replace(/\.[tj]s$/, '.js'),
     ),
   preloads: [],
-  jestArgs: { default: ['-c', 'jest.config.js'] },
 });

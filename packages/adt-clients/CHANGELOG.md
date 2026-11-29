@@ -160,6 +160,13 @@ documentation. On `@mcp-abap-adt/interfaces-adt` ^34.0.0.
   by call (`patch.test.ts`). The live suites read the list and patch the
   settings as a caller. README, CLIENT_API_REFERENCE, ERRATA, DECISIONS
   (decision 20) and MIGRATION-49.
+- **The tests run on node:test** (fr0ster/mcp-abap-adt-clients#317), Jest and
+  its configuration gone: every test file in a process of its own through
+  `tools/run-tests.mjs`, over the test build; the live harness's setup and
+  teardown in the runner's process, the session marker
+  `.test-shared-session.json`. A path is an exact source path, never a
+  pattern; Node 22.3.0 or later. Nothing in the published package changes.
+  See [RUNNING_TESTS.md](docs/development/RUNNING_TESTS.md).
 
 fr0ster/mcp-abap-adt#391: the library picks no bound of its own. A bound the
 caller gives goes out exactly as given, `0` included; without one the request

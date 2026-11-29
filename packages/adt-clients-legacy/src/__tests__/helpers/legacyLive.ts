@@ -9,6 +9,7 @@
  * them: lock, `DELETE ?lockHandle=`, unlock.
  */
 
+import { it } from 'node:test';
 import {
   analyseDeletion,
   analyseException,
@@ -47,7 +48,6 @@ import {
   createConnectionLogger,
   createLibraryLogger,
 } from '../../../../adt-clients/src/__tests__/helpers/testLogger';
-import { it } from '../../../../adt-clients/src/__tests__/helpers/testRunner';
 import type { AdtClientLegacy } from '../../clients/AdtClientLegacy';
 import { AdtExecutorLegacy } from '../../clients/AdtExecutorLegacy';
 import { legacyClientOn, legacyConnectionOptions } from './legacyRegistrations';

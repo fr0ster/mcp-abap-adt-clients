@@ -31,5 +31,4 @@ await main({
   compiled,
   preloads: [hook, compiled('src/__tests__/helpers/legacySetup.ts')],
   hostPreloads: [hook],
-  jestArgs: { default: ['-c', 'jest.unit.config.js'] },
 });

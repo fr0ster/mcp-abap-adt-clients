@@ -402,45 +402,41 @@ describe('Memory under the debugger (AbapDebugger, MemorySnapshots)', () => {
 
   // --- read back ------------------------------------------------------------------
 
-  snapshotsCase(
-    'both snapshots reach the list',
-    async () => {
-      needs(stops.after, 'both snapshots written');
-      const snapshots = new MemorySnapshots(triggerConnection as Connection, {
-        logger: connectionLogger,
-        results: memorySnapshotsDocuments,
+  snapshotsCase('both snapshots reach the list', async () => {
+    needs(stops.after, 'both snapshots written');
+    const snapshots = new MemorySnapshots(triggerConnection as Connection, {
+      logger: connectionLogger,
+      results: memorySnapshotsDocuments,
+    });
+    const deadline = Date.now() + LIST_WAIT_SECONDS * 1000;
+    for (;;) {
+      const list = await snapshots.list({
+        analyse: analyseException,
+        user: identity.requestUser,
       });
-      const deadline = Date.now() + LIST_WAIT_SECONDS * 1000;
-      for (;;) {
-        const list = await snapshots.list({
-          analyse: analyseException,
-          user: identity.requestUser,
-        });
-        expectResult(list, 'the snapshot list');
-        const matches = { before: 0, after: 0 };
-        for (const entry of documentOf(list).split('</mi:snapshot>')) {
-          const file = tag(entry, 'fileName') ?? '';
-          for (const stop of ['before', 'after'] as const) {
-            if (file.endsWith(`/${stops[stop]?.file}`)) {
-              ids[stop] = tag(entry, 'id');
-              matches[stop] += 1;
-            }
+      expectResult(list, 'the snapshot list');
+      const matches = { before: 0, after: 0 };
+      for (const entry of documentOf(list).split('</mi:snapshot>')) {
+        const file = tag(entry, 'fileName') ?? '';
+        for (const stop of ['before', 'after'] as const) {
+          if (file.endsWith(`/${stops[stop]?.file}`)) {
+            ids[stop] = tag(entry, 'id');
+            matches[stop] += 1;
           }
         }
-        // What the read-back below works on: which listed snapshot each stop
-        // took, and how many listed snapshots carried its file name.
-        logTestStep(
-          `listed: before ${ids.before} (${matches.before} of that name), after ${ids.after} (${matches.after} of that name)`,
-          testsLogger,
-        );
-        if ((ids.before && ids.after) || Date.now() > deadline) break;
-        await new Promise((r) => setTimeout(r, 30_000));
       }
-      assert.notEqual(ids.before, undefined);
-      assert.notEqual(ids.after, undefined);
-    },
-    LIST_WAIT_SECONDS * 1000 + STEP_TIMEOUT,
-  );
+      // What the read-back below works on: which listed snapshot each stop
+      // took, and how many listed snapshots carried its file name.
+      logTestStep(
+        `listed: before ${ids.before} (${matches.before} of that name), after ${ids.after} (${matches.after} of that name)`,
+        testsLogger,
+      );
+      if ((ids.before && ids.after) || Date.now() > deadline) break;
+      await new Promise((r) => setTimeout(r, 30_000));
+    }
+    assert.notEqual(ids.before, undefined);
+    assert.notEqual(ids.after, undefined);
+  });
 
   snapshotsCase(
     'reads a snapshot, its overview, ranking list and references, and the delta',

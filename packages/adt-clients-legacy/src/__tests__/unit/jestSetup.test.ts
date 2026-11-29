@@ -2,7 +2,7 @@
  * Every suite of this package runs with the legacy registrations and the
  * legacy test configuration in place, with no import of its own: the runner
  * loads `legacySetup.ts` in every test file's process (tools/run-tests.mjs),
- * as Jest's configurations did until the live move. Without it
+ * as Jest's `setupFiles` did until 49.0.0. Without it
  * `integrationHeadersOf` would answer `AdtFunctionIncludeLegacy.create` with
  * the root class's v2 pair, which 7.40 refuses.
  *
@@ -19,6 +19,7 @@ import { functionIncludeDocuments } from '@mcp-abap-adt/adt-clients';
 import { integrationHeadersOf } from '../../../../adt-clients/src/__tests__/helpers/adtHeaders';
 import {
   assertCompare,
+  assertContains,
   assertEqual,
 } from '../../../../adt-clients/src/__tests__/helpers/assertions';
 import { each } from '../../../../adt-clients/src/__tests__/helpers/eachTitle';
@@ -28,17 +29,28 @@ import { AdtFunctionIncludeLegacy } from '../../core/functionInclude/AdtFunction
 
 const PACKAGE = path.resolve(sourceDirOf(__dirname), '../../..');
 
-describe('the Jest setup', () => {
-  // Jest runs no file of this package since the live move: node:test's
-  // processes get legacySetup by the runner's preload, which the two cases
-  // below prove in a file that imports none.
-  each(it, ['jest.unit.config.js', 'jest.live.config.js'])(
-    '%s loads no setup: Jest runs no file of this package',
-    (config) => {
-      const { setupFiles } = require(path.join(PACKAGE, config)) as {
-        setupFiles?: string[];
-      };
-      assertEqual(setupFiles, undefined);
+describe('the setup of every test file', () => {
+  // The runner loads legacySetup in every test file's process, by --require
+  // (tools/run-tests.mjs), whatever the entry point; the two cases below
+  // prove its effect in a file that imports none.
+  each(it, ['unit', 'live'])(
+    '%s: every test file of the entry point preloads legacySetup',
+    (entry) => {
+      const entries = JSON.parse(
+        fs.readFileSync(
+          path.join(PACKAGE, 'tools', 'test-entries.json'),
+          'utf8',
+        ),
+      ) as Record<string, unknown>;
+      assert.notEqual(entries[entry], undefined);
+      const runner = fs.readFileSync(
+        path.join(PACKAGE, 'tools', 'run-tests.mjs'),
+        'utf8',
+      );
+      assertContains(
+        runner,
+        "preloads: [hook, compiled('src/__tests__/helpers/legacySetup.ts')]",
+      );
     },
   );
 

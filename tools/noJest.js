@@ -17,13 +17,10 @@
 // jest config file; `.husky/*` naming lint-staged or jest; a tsconfig with
 // jest in `types`; a `.snap` file or a `__snapshots__` directory.
 //
-// Until Jest leaves (plan Task 10) the source rules apply to the files the
-// packages' ownership lists give to node:test, and the tree rules are off;
-// TREE_RULES switches them on.
+// The source rules apply to every source file of the packages (`src`,
+// `scripts`, `tools`), the tree rules to every tracked file.
 const fs = require('node:fs');
 const path = require('node:path');
-
-const TREE_RULES = false;
 
 /** TypeScript, resolved from the repository. */
 function typescript() {
@@ -169,22 +166,6 @@ function treeFindings(root, files) {
   return found;
 }
 
-/** The files the packages' ownership lists give to node:test, relative to `root`. */
-function nodeOwnedFiles(root) {
-  const out = [];
-  const packages = path.join(root, 'packages');
-  for (const p of fs.readdirSync(packages)) {
-    const list = path.join(packages, p, 'tools', 'test-owners.json');
-    if (!fs.existsSync(list)) continue;
-    for (const [file, owner] of Object.entries(
-      JSON.parse(fs.readFileSync(list, 'utf8')),
-    )) {
-      if (owner === 'node') out.push(`packages/${p}/${file}`);
-    }
-  }
-  return out;
-}
-
 function main() {
   const root = path.resolve(__dirname, '..');
   const { execFileSync } = require('node:child_process');
@@ -194,32 +175,28 @@ function main() {
   })
     .split('\n')
     .filter((f) => f !== '' && fs.existsSync(path.join(root, f)));
-  const sources = TREE_RULES
-    ? tracked.filter((f) => {
-        const parts = f.split('/');
-        return (
-          parts[0] === 'packages' &&
-          ['src', 'scripts', 'tools'].includes(parts[2] ?? '') &&
-          ['.ts', '.js', '.mjs'].some((e) => f.endsWith(e))
-        );
-      })
-    : nodeOwnedFiles(root);
+  const sources = tracked.filter((f) => {
+    const parts = f.split('/');
+    return (
+      parts[0] === 'packages' &&
+      ['src', 'scripts', 'tools'].includes(parts[2] ?? '') &&
+      ['.ts', '.js', '.mjs'].some((e) => f.endsWith(e))
+    );
+  });
   const found = [];
   for (const f of sources)
     found.push(
       ...sourceFindings(fs.readFileSync(path.join(root, f), 'utf8'), f),
     );
-  if (TREE_RULES) found.push(...treeFindings(root, tracked));
+  found.push(...treeFindings(root, tracked));
   if (found.length > 0) {
     console.error(
       `noJest: Jest is back:\n${found.map((f) => `  ${f}`).join('\n')}`,
     );
     process.exit(1);
   }
-  console.log(
-    `  ok  noJest: ${sources.length} source files${TREE_RULES ? ' and the tree' : ''}`,
-  );
+  console.log(`  ok  noJest: ${sources.length} source files and the tree`);
 }
 
-module.exports = { sourceFindings, treeFindings, nodeOwnedFiles };
+module.exports = { sourceFindings, treeFindings };
 if (require.main === module) main();

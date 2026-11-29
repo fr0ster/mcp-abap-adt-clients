@@ -267,68 +267,64 @@ describe('Profiler Traces (using AdtRuntimeClient)', () => {
     },
   );
 
-  notSwitchedOff('skip_create')(
-    'should create trace parameters',
-    async () => {
-      const testName = 'Profiler Traces - create parameters';
-      const testCase = configuredCase('profiler_traces', 'adt_profiler_traces');
+  notSwitchedOff('skip_create')('should create trace parameters', async () => {
+    const testName = 'Profiler Traces - create parameters';
+    const testCase = configuredCase('profiler_traces', 'adt_profiler_traces');
 
-      logTestStart(testsLogger, testName, {
-        name: 'adt_profiler_traces',
-        params: testCase?.params || {},
-      });
+    logTestStart(testsLogger, testName, {
+      name: 'adt_profiler_traces',
+      params: testCase?.params || {},
+    });
 
-      if (!testCase) {
-        throw new Error(
-          missingCaseMessage('profiler_traces', 'adt_profiler_traces'),
-        );
-      }
+    if (!testCase) {
+      throw new Error(
+        missingCaseMessage('profiler_traces', 'adt_profiler_traces'),
+      );
+    }
 
-      try {
-        // Note: GET /parameters returns 405 — only POST is supported
-        logTestStep(
-          'create profiler trace parameters with defaults (POST)',
-          testsLogger,
-        );
-        // Scheduling moved to the executors, and it answers with the request
-        // id rather than a response: reading the created resource back gives
-        // `200` with an EMPTY body, measured, so the id is only ever in the
-        // Location header.
-        const requestId = expectResult(
-          await classRunner.scheduleTrace({
-            analyse: analyseException,
-            headers: integrationHeadersOf(classRunner, 'scheduleTrace'),
-            description: 'adt-clients integration test',
-          }),
-          'schedule a trace',
-        );
+    try {
+      // Note: GET /parameters returns 405 — only POST is supported
+      logTestStep(
+        'create profiler trace parameters with defaults (POST)',
+        testsLogger,
+      );
+      // Scheduling moved to the executors, and it answers with the request
+      // id rather than a response: reading the created resource back gives
+      // `200` with an EMPTY body, measured, so the id is only ever in the
+      // Location header.
+      const requestId = expectResult(
+        await classRunner.scheduleTrace({
+          analyse: analyseException,
+          headers: integrationHeadersOf(classRunner, 'scheduleTrace'),
+          description: 'adt-clients integration test',
+        }),
+        'schedule a trace',
+      );
 
-        logTestStep(`trace request id: ${requestId}`, testsLogger);
-        assertContains(
-          requestId,
-          '/sap/bc/adt/runtime/traces/abaptraces/parameters/',
-        );
+      logTestStep(`trace request id: ${requestId}`, testsLogger);
+      assertContains(
+        requestId,
+        '/sap/bc/adt/runtime/traces/abaptraces/parameters/',
+      );
 
-        logTestSuccess(testsLogger, testName);
-      } catch (error) {
-        if ((error as any)?.response?.status === 406) {
-          if (isHttpStatusAllowed(406, testCase)) {
-            logTestSkip(
-              testsLogger,
-              testName,
-              'HTTP 406 Not Acceptable is allowed for this test case',
-            );
-            return;
-          }
+      logTestSuccess(testsLogger, testName);
+    } catch (error) {
+      if ((error as any)?.response?.status === 406) {
+        if (isHttpStatusAllowed(406, testCase)) {
+          logTestSkip(
+            testsLogger,
+            testName,
+            'HTTP 406 Not Acceptable is allowed for this test case',
+          );
+          return;
         }
-        logTestError(testsLogger, testName, error);
-        throw error;
-      } finally {
-        logTestEnd(testsLogger, testName);
       }
-    },
-    getTimeout('test'),
-  );
+      logTestError(testsLogger, testName, error);
+      throw error;
+    } finally {
+      logTestEnd(testsLogger, testName);
+    }
+  });
 
   notSwitchedOff('skip_run_with_profiling')(
     'should run shared class with profiling',
@@ -430,7 +426,6 @@ describe('Profiler Traces (using AdtRuntimeClient)', () => {
         logTestEnd(testsLogger, testName);
       }
     },
-    getTimeout('test'),
   );
 
   gate('profiler_traces', 'adt_profiler_traces')(

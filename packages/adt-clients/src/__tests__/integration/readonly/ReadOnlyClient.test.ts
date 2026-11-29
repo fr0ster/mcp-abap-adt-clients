@@ -269,7 +269,6 @@ describe('AdtClient read operations', () => {
         'read_program',
         'readonly_read_program',
       ),
-      getTimeout('test'),
     );
   });
 
@@ -287,7 +286,6 @@ describe('AdtClient read operations', () => {
         'read_class',
         'readonly_read_class',
       ),
-      getTimeout('test'),
     );
   });
 
@@ -305,7 +303,6 @@ describe('AdtClient read operations', () => {
         'read_interface',
         'readonly_read_interface',
       ),
-      getTimeout('test'),
     );
   });
 
@@ -323,7 +320,6 @@ describe('AdtClient read operations', () => {
         'read_domain',
         'readonly_read_domain',
       ),
-      getTimeout('test'),
     );
   });
 
@@ -341,7 +337,6 @@ describe('AdtClient read operations', () => {
         'read_data_element',
         'readonly_read_data_element',
       ),
-      getTimeout('test'),
     );
   });
 
@@ -359,7 +354,6 @@ describe('AdtClient read operations', () => {
         'read_structure',
         'readonly_read_structure',
       ),
-      getTimeout('test'),
     );
   });
 
@@ -567,7 +561,6 @@ describe('AdtClient read operations', () => {
         'read_view',
         'readonly_read_view',
       ),
-      getTimeout('test'),
     );
   });
 
@@ -585,7 +578,6 @@ describe('AdtClient read operations', () => {
         'read_function_group',
         'readonly_read_function_group',
       ),
-      getTimeout('test'),
     );
   });
 
@@ -606,7 +598,6 @@ describe('AdtClient read operations', () => {
         'read_function_module',
         'readonly_read_function_module',
       ),
-      getTimeout('test'),
     );
   });
 
@@ -624,7 +615,6 @@ describe('AdtClient read operations', () => {
         'read_package',
         'readonly_read_package',
       ),
-      getTimeout('test'),
     );
   });
 
@@ -642,7 +632,6 @@ describe('AdtClient read operations', () => {
         'read_service_definition',
         'readonly_read_service_definition',
       ),
-      getTimeout('test'),
     );
   });
 

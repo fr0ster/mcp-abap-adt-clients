@@ -222,7 +222,6 @@ describe('Master language on create (#105)', () => {
         },
       );
     },
-    getTimeout('create') ?? 120000,
   );
 
   gateOn(() => configured !== undefined)(
@@ -258,6 +257,5 @@ describe('Master language on create (#105)', () => {
         assert.equal(masterLangOf(String(meta ?? '')), configured);
       });
     },
-    getTimeout('create') ?? 120000,
   );
 });

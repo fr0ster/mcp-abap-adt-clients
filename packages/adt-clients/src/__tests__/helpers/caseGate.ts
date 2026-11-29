@@ -1,6 +1,6 @@
+import { it as nodeIt } from 'node:test';
 import { sapIsConfigured } from './sapConfigured';
 import { TestConfigResolver } from './TestConfigResolver';
-import { it as runnerIt } from './testRunner';
 
 const { loadTestConfig, loadTestEnv, isTestConfigTemplate } =
   require('./test-helper');
@@ -32,27 +32,18 @@ export function configuredCase(
 }
 
 /**
- * How a test is registered: the runner's `it`, or a skip with its reason (`./testRunner`:
- * Jest's globals in a Jest file, node:test's otherwise). Typed as the call
- * both runners take: a name, the body and, for Jest's live suites, a timeout
- * (node:test ignores a third argument that is not its body).
+ * How a test is registered: node:test's `it`, or a skip with its reason. The
+ * call a gate answers: a name and the body.
  */
 export type Registrar = {
-  // Declared as a method, whose parameters TypeScript compares both ways:
-  // Jest's `it` and node:test's take bodies of their own callback types.
-  register(
-    name: string,
-    fn?: (...args: never[]) => unknown,
-    timeout?: number,
-  ): unknown;
+  // Declared as a method, whose parameters TypeScript compares both ways, so
+  // node:test's `it`, whose body takes its own context, is one.
+  register(name: string, fn?: (...args: never[]) => unknown): unknown;
 }['register'];
 
-// The runner's own registration functions, held as the Registrar both
-// runners' are: testRunner picks Jest's globals or node:test's at load time,
-// and the two type their bodies differently (transitional, plan Task 10).
-const it = runnerIt as unknown as Registrar & { skip: Registrar };
+const it = nodeIt as unknown as Registrar & { skip: Registrar };
 
-/** The runner's `it`, for a test that picks between it and a skip itself. */
+/** node:test's `it`, for a test that picks between it and a skip itself. */
 export const registered: Registrar = it;
 
 /** Every skip a gate answered, with its reason. */
@@ -64,7 +55,7 @@ const SKIP_REASONS = new WeakMap<Registrar, string>();
  */
 export function skipping(reason: string): Registrar {
   const skip: Registrar = (name) =>
-    (runnerIt as unknown as (n: string, o: { skip: string }) => unknown)(name, {
+    (nodeIt as unknown as (n: string, o: { skip: string }) => unknown)(name, {
       skip: reason,
     });
   SKIP_REASONS.set(skip, reason);
@@ -106,7 +97,7 @@ function preflight(
   loadConfig: ConfigLoader,
   dependencies: GateDependencies,
 ): Preflight {
-  // Reuse the helper loader in this Jest context; globalSetup is separate.
+  // Reuse the helper loader in this test file's process; globalSetup is separate.
   (dependencies.loadEnv ?? loadTestEnv)();
   if (!(dependencies.sapConfigured ?? sapIsConfigured)())
     return {
@@ -131,7 +122,7 @@ function preflight(
 }
 
 /**
- * Decide applicability before Jest starts the test body.
+ * Decide applicability before the runner starts the test body.
  *
  * | Configuration | Registration |
  * | --- | --- |

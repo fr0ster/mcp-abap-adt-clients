@@ -1,8 +1,7 @@
 /**
  * The node:test runner (spec §3.6), run for real over a package of its own:
- * a temporary directory with an entry table, an ownership list, source files
- * and their "compiled" twins (plain JavaScript written by the test), and a
- * stand-in Jest that records what it was asked to run.
+ * a temporary directory with an entry table, source files
+ * and their "compiled" twins (plain JavaScript written by the test).
  *
  * Every case starts the runner as a child process, as an npm script does,
  * and reads its exit code, its output and what the fixture files wrote.
@@ -10,7 +9,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import {
-  chmodSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -66,19 +64,18 @@ function testFile(name: string, body = ''): string {
 
 /**
  * Writes a fixture package: `files` maps a source path under
- * `src/__tests__/` to [owner, compiled JavaScript]; `entries` is the entry
- * table; `jestExit` the stand-in Jest's exit code.
+ * `src/__tests__/` to [`'node'`, compiled JavaScript]; `entries` is the
+ * entry table.
  */
 function fixture(
-  files: Record<string, ['jest' | 'node', string]>,
+  files: Record<string, ['node', string]>,
   entries: object,
-  extra: { jestExit?: number; setup?: string; teardown?: string } = {},
+  extra: { setup?: string; teardown?: string } = {},
 ): Fixture {
   const dir = mkdtempSync(path.join(tmpdir(), 'runner-'));
   dirs.push(dir);
   const out = path.join(dir, 'out.jsonl');
-  const owners: Record<string, string> = {};
-  for (const [file, [owner, js]] of Object.entries(files)) {
+  for (const [file, [, js]] of Object.entries(files)) {
     const source = path.join(dir, 'src', '__tests__', file);
     mkdirSync(path.dirname(source), { recursive: true });
     writeFileSync(source, '// source\n');
@@ -91,7 +88,6 @@ function fixture(
     );
     mkdirSync(path.dirname(compiled), { recursive: true });
     writeFileSync(compiled, js);
-    owners[`src/__tests__/${file}`] = owner;
   }
   for (const [name, js] of [
     ['setup', extra.setup],
@@ -114,23 +110,6 @@ function fixture(
     JSON.stringify(entries),
   );
   writeFileSync(
-    path.join(dir, 'tools', 'test-owners.json'),
-    JSON.stringify(owners),
-  );
-  // The stand-in Jest: records its arguments, exits as told.
-  const bin = path.join(dir, 'node_modules', '.bin');
-  mkdirSync(bin, { recursive: true });
-  writeFileSync(
-    path.join(bin, 'jest'),
-    [
-      `#!${process.execPath}`,
-      "require('node:fs').appendFileSync(process.env.FIXTURE_OUT, JSON.stringify({ jest: process.argv.slice(2) }) + '\\n');",
-      `process.exit(${extra.jestExit ?? 0});`,
-      '',
-    ].join('\n'),
-  );
-  chmodSync(path.join(bin, 'jest'), 0o755);
-  writeFileSync(
     path.join(dir, 'tools', 'run-tests.mjs'),
     [
       "import path from 'node:path';",
@@ -141,7 +120,6 @@ function fixture(
       '  repoRoot: dir,',
       "  compiled: (s) => path.join(dir, '.test-build', s.replace(/\\.[tj]s$/, '.js')),",
       '  preloads: [],',
-      '  jestArgs: { default: [] },',
       '});',
       '',
     ].join('\n'),
@@ -421,67 +399,6 @@ describe('the selection', () => {
       r.seen.map((s) => s.file),
       ['a'],
     );
-  });
-});
-
-describe('the two partitions', () => {
-  it('runs Jest over its files and node:test over its own', () => {
-    const f = fixture(
-      {
-        'unit/a.test.ts': ['jest', ''],
-        'unit/b.test.ts': ['node', testFile('b')],
-      },
-      UNIT,
-    );
-    const r = runner(f, ['--entry', 'unit']);
-    assert.equal(r.status, 0, r.output);
-    assert.deepEqual(r.seen[0], {
-      jest: ['--runTestsByPath', 'src/__tests__/unit/a.test.ts'],
-    });
-    assert.equal(r.seen[1]?.file, 'b');
-  });
-
-  it('skips Jest when its partition is empty', () => {
-    const r = runner(twoNodeFiles(), ['--entry', 'unit']);
-    assert.equal(r.status, 0, r.output);
-    assert.equal(
-      r.seen.some((s) => 'jest' in s),
-      false,
-    );
-  });
-
-  it('skips node:test when its partition is empty', () => {
-    const f = fixture({ 'unit/a.test.ts': ['jest', ''] }, UNIT);
-    const r = runner(f, ['--entry', 'unit']);
-    assert.equal(r.status, 0, r.output);
-    assert.deepEqual(r.seen, [
-      { jest: ['--runTestsByPath', 'src/__tests__/unit/a.test.ts'] },
-    ]);
-  });
-
-  it('runs the second partition when the first fails, and fails', () => {
-    const f = fixture(
-      {
-        'unit/a.test.ts': ['jest', ''],
-        'unit/b.test.ts': ['node', testFile('b')],
-      },
-      UNIT,
-      { jestExit: 1 },
-    );
-    const r = runner(f, ['--entry', 'unit']);
-    assert.equal(r.status, 1);
-    assert.equal(r.seen[1]?.file, 'b');
-  });
-
-  it('fails on a file with no owner', () => {
-    const f = twoNodeFiles();
-    writeFileSync(
-      path.join(f.dir, 'tools', 'test-owners.json'),
-      JSON.stringify({ 'src/__tests__/unit/a.test.ts': 'node' }),
-    );
-    const r = runner(f, ['--entry', 'unit']);
-    assert.equal(r.status, 1);
-    assert.match(r.output, /src\/__tests__\/unit\/b\.test\.ts has no owner/);
   });
 });
 

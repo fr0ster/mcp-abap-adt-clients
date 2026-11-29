@@ -9,10 +9,8 @@
 //   teardown it runs (spec §8).
 // - A path is an exact source file or directory under the package's `src/`,
 //   as `src/__tests__/…` or relative to `src/__tests__/`. No pattern.
-// - The selection is split by `tools/test-owners.json`: Jest's files run on
-//   Jest (`--runTestsByPath`), node:test's on `node --test` over their compiled
-//   twins in `.test-build/`. A partition with no file is skipped; a selection
-//   with no file at all fails. Both partitions run even when the first fails.
+// - The selection runs on `node --test` over its compiled twins in
+//   `.test-build/`; a selection with no file fails.
 // - The permitted options: `--test-name-pattern`, `--test-skip-pattern`,
 //   `--test-reporter`, `--test-reporter-destination`, each with one value.
 //   Anything else that starts with `--` is refused (exit 2), so nothing can
@@ -177,7 +175,7 @@ export function childEnvironment(base, env) {
   return out;
 }
 
-/** The arguments given to node for the node:test partition, in order (spec §3.1). */
+/** The arguments given to node for the test files, in order (spec §3.1). */
 export function nodeTestArguments({ preloads, options, files }) {
   return [
     '--experimental-test-module-mocks',
@@ -189,19 +187,9 @@ export function nodeTestArguments({ preloads, options, files }) {
   ];
 }
 
-/** Jest's equivalents of the permitted options it understands. */
-function jestOptions(options) {
-  const out = [];
-  for (let i = 0; i < options.length; i += 2) {
-    if (options[i] === '--test-name-pattern')
-      out.push('--testNamePattern', options[i + 1]);
-  }
-  return out;
-}
-
 /**
- * Runs an entry point. `config`: `{ packageDir, buildRoot, compiled(src) →
- * build path, preloads: [build paths], jest: { args } }`.
+ * Runs an entry point. `config`: `{ packageDir, repoRoot, compiled(src) →
+ * build path, preloads: [build paths], hostPreloads?: [build paths] }`.
  */
 export async function run(
   config,
@@ -225,41 +213,10 @@ export async function run(
   if (rules === undefined)
     throw new Refusal(`run-tests: unknown entry point ${entry}`, 2);
   Object.assign(process.env, env);
-  const owners = JSON.parse(
-    readFileSync(
-      path.join(config.packageDir, 'tools', 'test-owners.json'),
-      'utf8',
-    ),
-  );
-  const files = select(config.packageDir, rules, paths);
-  const jestFiles = [];
-  const nodeFiles = [];
-  for (const f of files) {
-    const owner = owners[f];
-    if (owner === 'node') nodeFiles.push(f);
-    else if (owner === 'jest') jestFiles.push(f);
-    else
-      throw new Refusal(
-        `run-tests: ${f} has no owner in tools/test-owners.json`,
-        1,
-      );
-  }
+  const nodeFiles = select(config.packageDir, rules, paths);
+  const files = nodeFiles;
   const childEnv = childEnvironment(process.env, {});
   let failed = false;
-  if (jestFiles.length > 0) {
-    const jest = path.join(config.repoRoot, 'node_modules', '.bin', 'jest');
-    const r = spawnSync(
-      jest,
-      [
-        ...(config.jestArgs?.[rules.jest ?? 'default'] ?? []),
-        ...jestOptions(options),
-        '--runTestsByPath',
-        ...jestFiles,
-      ],
-      { cwd: config.packageDir, stdio: 'inherit', env: childEnv },
-    );
-    if (r.status !== 0) failed = true;
-  }
   if (nodeFiles.length > 0) {
     const compiled = nodeFiles.map((f) => config.compiled(f));
     for (const [i, c] of compiled.entries()) {

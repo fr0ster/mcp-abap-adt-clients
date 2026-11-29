@@ -71,11 +71,8 @@
     "@mcp-abap-adt/adt-clients": "^48.0.0",
     "@mcp-abap-adt/adt-strategies": "^0.29.0",
     "@mcp-abap-adt/interfaces-auth": "^7.5.0",
-    "@types/jest": "^30.0.0",
     "@types/node": "^25.3.3",
     "fast-xml-parser": "^5.12.0",
-    "jest": "^30.0.5",
-    "ts-jest": "^29.4.1",
     "ts-node": "^10.9.2",
     "typescript": "^5.9.2",
     "yaml": "^2.8.1"

@@ -3,14 +3,28 @@
     "package": "adt-clients-legacy",
     "file": "src/__tests__/unit/jestSetup.test.ts",
     "from": "the Jest setup jest.unit.config.js loads legacySetup before every file",
-    "to": "the Jest setup jest.unit.config.js loads no setup: Jest runs no file of this package",
-    "reason": "The live move takes setupFiles out of the Jest configurations (plan Task 8): node:test's processes load legacySetup by the runner's preload, so the case now proves the configuration carries none."
+    "to": "the setup of every test file unit: every test file of the entry point preloads legacySetup",
+    "reason": "Jest leaves (plan Task 10): its configurations are gone, so the file's suite names the setup it proves, and its two configuration cases prove the runner's preload, the one that loads legacySetup in every test file's process."
   },
   {
     "package": "adt-clients-legacy",
     "file": "src/__tests__/unit/jestSetup.test.ts",
     "from": "the Jest setup jest.live.config.js loads legacySetup before every file",
-    "to": "the Jest setup jest.live.config.js loads no setup: Jest runs no file of this package",
-    "reason": "The live move takes setupFiles out of the Jest configurations (plan Task 8): node:test's processes load legacySetup by the runner's preload, so the case now proves the configuration carries none."
+    "to": "the setup of every test file live: every test file of the entry point preloads legacySetup",
+    "reason": "Jest leaves (plan Task 10): its configurations are gone, so the file's suite names the setup it proves, and its two configuration cases prove the runner's preload, the one that loads legacySetup in every test file's process."
+  },
+  {
+    "package": "adt-clients-legacy",
+    "file": "src/__tests__/unit/jestSetup.test.ts",
+    "from": "the Jest setup has the legacy pairs registered in a file that imports none",
+    "to": "the setup of every test file has the legacy pairs registered in a file that imports none",
+    "reason": "Jest leaves (plan Task 10): its configurations are gone, so the file's suite names the setup it proves, and its two configuration cases prove the runner's preload, the one that loads legacySetup in every test file's process."
+  },
+  {
+    "package": "adt-clients-legacy",
+    "file": "src/__tests__/unit/jestSetup.test.ts",
+    "from": "the Jest setup has the legacy test configuration registered in a file that imports none",
+    "to": "the setup of every test file has the legacy test configuration registered in a file that imports none",
+    "reason": "Jest leaves (plan Task 10): its configurations are gone, so the file's suite names the setup it proves, and its two configuration cases prove the runner's preload, the one that loads legacySetup in every test file's process."
   }
 ]

@@ -242,10 +242,6 @@ describe('teardown runs whatever the outcome, once setup ran', () => {
       }),
     );
     write(
-      'tools/test-owners.json',
-      JSON.stringify({ 'src/__tests__/integration/a.test.ts': 'node' }),
-    );
-    write(
       'tools/run-tests.mjs',
       [
         "import path from 'node:path';",
@@ -256,7 +252,6 @@ describe('teardown runs whatever the outcome, once setup ran', () => {
         '  repoRoot: dir,',
         "  compiled: (s) => path.join(dir, '.test-build', s.replace(/\\.[tj]s$/, '.js')),",
         '  preloads: [],',
-        '  jestArgs: { default: [] },',
         '});',
         '',
       ].join('\n'),
