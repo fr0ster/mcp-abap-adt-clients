@@ -105,7 +105,11 @@ export function blockEnd(
   const opening = statements[index];
   if (opening === undefined) return { kind: 'no_end' };
   const keyword = keywordOf(opening);
+  // The blocks open before the located one in its opening statement.
   const open: string[] = [];
+  const before = follow(keyword, opening.parts.slice(0, part), open);
+  if (before !== undefined) return { kind: 'unbalanced', line: before };
+  const outer = open.length;
   for (let at = index; at < statements.length; at += 1) {
     const statement = statements[at];
     if (statement === undefined) break;
@@ -117,58 +121,45 @@ export function blockEnd(
     for (let each = from; each < statement.parts.length; each += 1) {
       const marker = markerOf(keyword, statement.parts[each] ?? []);
       if (marker === undefined) continue;
-      if (marker.kind === 'begin') {
-        open.push(marker.name);
-        continue;
-      }
-      if (open[open.length - 1] !== marker.name)
-        return { kind: 'unbalanced', line: marker.line };
-      open.pop();
-      if (open.length > 0) continue;
-      const stray = strayAfter(
-        keyword,
-        statement.parts.slice(each + 1),
-        enclosing(keyword, opening.parts.slice(0, part)),
-      );
-      if (stray !== undefined) return { kind: 'unbalanced', line: stray };
+      const mismatch = apply(open, marker);
+      if (mismatch !== undefined) return { kind: 'unbalanced', line: mismatch };
+      if (marker.kind === 'begin' || open.length > outer) continue;
+      // The located block is closed: the rest of its statement is checked too.
+      const after = follow(keyword, statement.parts.slice(each + 1), open);
+      if (after !== undefined) return { kind: 'unbalanced', line: after };
       return { kind: 'end', statement: at, part: each };
     }
   }
   return { kind: 'no_end' };
 }
 
-/** The blocks the parts open and leave open, outermost first: those enclosing the next part. */
-function enclosing(keyword: string, parts: readonly Token[][]): string[] {
-  const open: string[] = [];
-  for (const part of parts) {
-    const marker = markerOf(keyword, part);
-    if (marker?.kind === 'begin') open.push(marker.name);
-    else if (marker?.kind === 'end') open.pop();
+/**
+ * The one rule for a marker, before, inside and after the block: a
+ * `BEGIN OF` opens a block; an `END OF` closes the innermost open one only
+ * when its name and qualifier are that block's. The line of an `END OF`
+ * that does not, else `undefined`.
+ */
+function apply(open: string[], marker: Marker): number | undefined {
+  if (marker.kind === 'begin') {
+    open.push(marker.name);
+    return undefined;
   }
-  return open;
+  if (open[open.length - 1] !== marker.name) return marker.line;
+  open.pop();
+  return undefined;
 }
 
-/**
- * The line of the first `END OF` among the parts after a block's end that
- * does not close the innermost block open there: one opened among them, or
- * else one of the `outer` blocks opened before the block in its opening
- * statement. Its name and qualifier must be that block's, at every depth.
- */
-function strayAfter(
+/** Every marker of the parts applied to `open` in order; the first mismatch's line. */
+function follow(
   keyword: string,
   parts: readonly Token[][],
-  outer: readonly string[],
+  open: string[],
 ): number | undefined {
-  const open = [...outer];
   for (const part of parts) {
     const marker = markerOf(keyword, part);
     if (marker === undefined) continue;
-    if (marker.kind === 'begin') {
-      open.push(marker.name);
-      continue;
-    }
-    if (open[open.length - 1] !== marker.name) return marker.line;
-    open.pop();
+    const mismatch = apply(open, marker);
+    if (mismatch !== undefined) return mismatch;
   }
   return undefined;
 }
