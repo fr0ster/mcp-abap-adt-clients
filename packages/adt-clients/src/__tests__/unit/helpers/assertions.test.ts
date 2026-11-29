@@ -366,3 +366,29 @@ describe('never looser than the Jest matcher', () => {
     assertNotMatchObject({}, { toString: Object.prototype.toString });
   });
 });
+
+// Second review of #317 (Codex): the cases its five fixes still left looser.
+describe('never looser, the second review', () => {
+  it('objectContaining reads properties of Object.prototype, as before', () => {
+    fails(() =>
+      assertNotEqual(
+        {},
+        objectContaining({ toString: Object.prototype.toString }),
+      ),
+    );
+    assertEqual({}, objectContaining({ toString: Object.prototype.toString }));
+  });
+
+  it('a negation passes its lenient equality into arrayContaining and objectContaining', () => {
+    fails(() => assertNotEqual([[1]], arrayContaining([[1, undefined]])));
+    fails(() =>
+      assertNotEqual({ a: [1] }, objectContaining({ a: [1, undefined] })),
+    );
+  });
+
+  it('a path keeps an empty segment: a. is not a', () => {
+    fails(() => assertHasProperty({ a: 1 }, 'a.'));
+    fails(() => assertNoProperty({ a: { '': 1 } }, 'a.', 1));
+    assertHasProperty({ a: { '': 1 } }, 'a.', 1);
+  });
+});

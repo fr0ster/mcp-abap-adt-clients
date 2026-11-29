@@ -42,12 +42,13 @@ const ASYMMETRIC = Symbol('assertions: asymmetric matcher');
 export interface Asymmetric {
   readonly [ASYMMETRIC]: true;
   readonly name: string;
-  matches(actual: unknown): boolean;
+  /** `lenient`: Jest's own equality inside, as a negation compares (lenientEquals). */
+  matches(actual: unknown, lenient?: boolean): boolean;
 }
 
 function asymmetric(
   name: string,
-  matches: (actual: unknown) => boolean,
+  matches: (actual: unknown, lenient?: boolean) => boolean,
 ): Asymmetric {
   return {
     [ASYMMETRIC]: true,
@@ -67,24 +68,35 @@ function isAsymmetric(value: unknown): value is Asymmetric {
 
 /** Jest's `expect.objectContaining(o)`: every property of `o` present and equal. */
 export function objectContaining(expected: object): Asymmetric {
-  return asymmetric(`objectContaining(${shown(expected)})`, (actual) => {
-    if (typeof actual !== 'object' || actual === null) return false;
-    for (const key of Reflect.ownKeys(expected)) {
-      if (!Object.prototype.propertyIsEnumerable.call(expected, key)) continue;
-      if (!hasProperty(actual, key)) return false;
-      if (!equals(Reflect.get(actual, key), Reflect.get(expected, key)))
-        return false;
-    }
-    return true;
-  });
+  return asymmetric(
+    `objectContaining(${shown(expected)})`,
+    (actual, lenient = false) => {
+      if (typeof actual !== 'object' || actual === null) return false;
+      const same = lenient ? lenientEquals : equals;
+      for (const key of Reflect.ownKeys(expected)) {
+        if (!Object.prototype.propertyIsEnumerable.call(expected, key))
+          continue;
+        // Jest's objectContaining reads the whole prototype chain,
+        // Object.prototype included.
+        if (!(key in Object(actual))) return false;
+        if (!same(Reflect.get(actual, key), Reflect.get(expected, key)))
+          return false;
+      }
+      return true;
+    },
+  );
 }
 
 /** Jest's `expect.arrayContaining(a)`: every element of `a` has an equal element. */
 export function arrayContaining(expected: readonly unknown[]): Asymmetric {
-  return asymmetric(`arrayContaining(${shown(expected)})`, (actual) => {
-    if (!Array.isArray(actual)) return false;
-    return expected.every((want) => actual.some((got) => equals(got, want)));
-  });
+  return asymmetric(
+    `arrayContaining(${shown(expected)})`,
+    (actual, lenient = false) => {
+      if (!Array.isArray(actual)) return false;
+      const same = lenient ? lenientEquals : equals;
+      return expected.every((want) => actual.some((got) => same(got, want)));
+    },
+  );
 }
 
 /** Jest's `expect.stringContaining(s)`. */
@@ -143,9 +155,9 @@ export function anything(): Asymmetric {
 // Jest's recursive equality (toEqual)
 
 /**
- * Whether `key` is a property of `value`, own or inherited, as Jest's
- * `hasPropertyInObject`: the prototype chain up to, not including,
- * `Object.prototype`.
+ * toMatchObject's lookup: whether `key` is a property of `value`, own or
+ * inherited, as Jest's `hasPropertyInObject` — the prototype chain up to,
+ * not including, `Object.prototype` (objectContaining reads the whole chain).
  */
 function hasProperty(value: unknown, key: string | symbol): boolean {
   if (value === null || value === undefined) return false;
@@ -233,8 +245,8 @@ function equalsAt(
   seen: Array<[unknown, unknown]>,
   lenient: boolean,
 ): boolean {
-  if (isAsymmetric(b)) return b.matches(a);
-  if (isAsymmetric(a)) return a.matches(b);
+  if (isAsymmetric(b)) return b.matches(a, lenient);
+  if (isAsymmetric(a)) return a.matches(b, lenient);
   if (Object.is(a, b)) return true;
   if (
     typeof a !== 'object' ||
@@ -372,7 +384,7 @@ function subsetAt(
 ): void {
   const same = lenient ? lenientEquals : equals;
   if (isAsymmetric(expected)) {
-    if (!expected.matches(actual)) mismatch(path, actual, expected);
+    if (!expected.matches(actual, lenient)) mismatch(path, actual, expected);
     return;
   }
   if (Array.isArray(expected)) {
@@ -682,21 +694,31 @@ export function assertNotMatch(
 
 /**
  * A path as Jest's `toHaveProperty` reads it: an array as given; a string
- * split at its dots and brackets (`a[0].b` is `a`, `0`, `b`). Plain string code.
+ * cut into its names at dots and brackets (`a[0].b` is `a`, `0`, `b`), an
+ * empty name kept where a dot is followed by a dot or the end (`a.` is `a`
+ * and `''`), as Jest's `pathAsArray`. Plain string code.
  */
 function pathOf(
   path: string | readonly (string | number)[],
 ): Array<string | number> {
   if (Array.isArray(path)) return [...path];
+  const text = path as string;
+  const separator = (c: string | undefined) =>
+    c === '.' || c === '[' || c === ']';
   const out: string[] = [];
-  let current = '';
-  for (const c of path as string) {
-    if (c === '.' || c === '[' || c === ']') {
-      if (current !== '') out.push(current);
-      current = '';
-    } else current += c;
+  let i = 0;
+  while (i < text.length) {
+    if (!separator(text[i])) {
+      let j = i;
+      while (j < text.length && !separator(text[j])) j += 1;
+      out.push(text.slice(i, j));
+      i = j;
+      continue;
+    }
+    if (text[i] === '.' && (i + 1 === text.length || text[i + 1] === '.'))
+      out.push('');
+    i += 1;
   }
-  if (current !== '') out.push(current);
   return out;
 }
 
