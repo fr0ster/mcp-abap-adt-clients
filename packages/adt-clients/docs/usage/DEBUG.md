@@ -18,6 +18,11 @@ DEBUG_ADT_TESTS=true npm test
 DEBUG_ADT_HELPER_TESTS=true npm test
 ```
 
+The lines go to **stderr**, with `AUTH_LOG_LEVEL` setting the level: a test
+file's stdout carries node:test's report to the runner, so no test logger
+writes there (`helpers/testLogger.ts`). The runner passes a file's stderr
+through, so the lines appear in the run's output and in `test-run.log`.
+
 ## Logger Usage in Tests
 
 Integration tests typically create three loggers:
