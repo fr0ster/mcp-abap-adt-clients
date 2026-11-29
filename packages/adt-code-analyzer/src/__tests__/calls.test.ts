@@ -182,7 +182,10 @@ describe('part: a program', () => {
       { version: 'active' },
     );
     const [part] = result.kind === 'ok' ? result.value : [];
-    assert.equal(part?.kind === 'ok' && part.value.text, fixture('zprog.abap.txt'));
+    assert.equal(
+      part?.kind === 'ok' && part.value.text,
+      fixture('zprog.abap.txt'),
+    );
     assert.equal(part?.kind === 'ok' && part.value.etag, 'etag-zprog.abap.txt');
   });
 
