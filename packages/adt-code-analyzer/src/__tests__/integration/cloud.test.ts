@@ -508,16 +508,17 @@ describe('the analyzer on ABAP cloud, read only', { skip }, () => {
         );
         if (part.kind !== 'ok') continue;
         const { address } = part.value;
-        const kind = address.type.slice(5);
+        // The branch is the requested target's (its ref's address, not the
+        // answer's), so a target answered as another kind fails.
+        const asked = targets[index];
+        const requested =
+          asked !== undefined && 'ref' in asked
+            ? decodeRef(asked.ref)?.address
+            : undefined;
+        const kind = (requested ?? address).type.slice(5);
         if (kind === 'PE') {
-          // The requested handler (its ref's address, not the answer's): the
-          // occurrence-th statement of that event in that include, found
+          // The occurrence-th statement of that event in that include, found
           // independently.
-          const asked = targets[index];
-          const requested =
-            asked !== undefined && 'ref' in asked
-              ? decodeRef(asked.ref)?.address
-              : undefined;
           assert.ok(
             requested !== undefined,
             `${object.name}: the requested handler`,
