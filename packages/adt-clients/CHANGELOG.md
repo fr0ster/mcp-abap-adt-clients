@@ -33,7 +33,7 @@ decision 53). See [MIGRATION-49.md](docs/usage/MIGRATION-49.md).
 
 The support reads (fr0ster/mcp-abap-adt#404): the definitions of application
 log objects, application job catalogs and templates, and the ABAP keyword
-documentation. On `@mcp-abap-adt/interfaces-adt` ^34.1.0.
+documentation. On `@mcp-abap-adt/interfaces-adt` ^34.2.0.
 
 ### Added
 

@@ -60,7 +60,7 @@
     "node": ">=22"
   },
   "dependencies": {
-    "@mcp-abap-adt/interfaces-adt": "^34.1.0",
+    "@mcp-abap-adt/interfaces-adt": "^34.2.0",
     "@mcp-abap-adt/interfaces-adt-connection": "^5.0.0",
     "@mcp-abap-adt/interfaces-utils": "^1.1.1"
   },

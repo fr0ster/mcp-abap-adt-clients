@@ -7,7 +7,7 @@ This package's own changelog. Tags are `adt-code-analyzer-v<version>`.
 First release (to be released as 0.1.0), for fr0ster/mcp-abap-adt#401, on
 `@mcp-abap-adt/adt-clients` (its `getNavigationTarget` with the source
 body), `@mcp-abap-adt/adt-strategies` and `@mcp-abap-adt/interfaces-adt`
-^34.1.0.
+^34.2.0.
 
 ### Added
 

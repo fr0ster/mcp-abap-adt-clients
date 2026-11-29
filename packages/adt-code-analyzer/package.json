@@ -47,7 +47,7 @@
   "dependencies": {
     "@mcp-abap-adt/adt-clients": "^48.0.0",
     "@mcp-abap-adt/adt-strategies": "^0.29.0",
-    "@mcp-abap-adt/interfaces-adt": "^34.1.0",
+    "@mcp-abap-adt/interfaces-adt": "^34.2.0",
     "@mcp-abap-adt/interfaces-adt-connection": "^5.3.0",
     "@mcp-abap-adt/interfaces-utils": "^1.1.1"
   },
