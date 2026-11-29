@@ -41,6 +41,9 @@
   "publishConfig": {
     "access": "public"
   },
+  "engines": {
+    "node": ">=22"
+  },
   "dependencies": {
     "@mcp-abap-adt/adt-clients": "^48.0.0",
     "@mcp-abap-adt/adt-strategies": "^0.29.0",
