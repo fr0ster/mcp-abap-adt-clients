@@ -9,31 +9,51 @@
  *   enclosing blocks the address's `scope`. The `include` is the caller's to
  *   check: the text is the include's.
  * - **End**: a block's own terminator (the walk's); a declaration's end is
- *   its statement's, or its part's in a chain. SAP's end is only compared:
- *   another line is `end_mismatch`.
+ *   its statement's, or its part's in a chain; a declaration block's
+ *   (`BEGIN OF <name>` … `END OF <name>`, {@link blockEnd}) the period of
+ *   the statement holding its `END OF`, or that part's in a chain. SAP's
+ *   end is only compared: another line is `end_mismatch`.
  */
 
 import type { Statement, Token } from '../lexer/lexer';
 import { refuse } from '../refusals';
 import type { FullAddress, LocatedBlock, SourcePoint } from '../types';
 import { sharesOf } from './boundary';
+import {
+  blockEnd,
+  declaredName,
+  keywordOf,
+  markerOf,
+} from './declarationBlock';
 import { expectationOf, isMethodDeclaration } from './identity';
 import type { WalkedStatement } from './nesting';
 import { nestingRefusal, prepare, statementAt } from './prepare';
 
 type Field = 'type' | 'side' | 'name' | 'scope';
 
-/** The element's name in a declaration: a part's first word, or `BEGIN OF <name>`. */
+/**
+ * The element's name in a declaration: a part's first word, or
+ * `BEGIN OF [ENUM | MESH] <name>`.
+ */
 function partOf(statement: Statement, name: string): number {
+  const keyword = keywordOf(statement);
   return statement.parts.findIndex((part) => {
-    const [first, second, third] = part;
-    if (first?.upper === name) return true;
-    return (
-      first?.upper === 'BEGIN' &&
-      second?.upper === 'OF' &&
-      third?.upper === name
-    );
+    const marker = markerOf(keyword, part);
+    if (marker !== undefined)
+      return marker.kind === 'begin' && declaredName(marker) === name;
+    return part[0]?.upper === name;
   });
+}
+
+/** The line of an `END OF <name>` part of the statement, which opens nothing. */
+function strayEnd(statement: Statement, name: string): number | undefined {
+  const keyword = keywordOf(statement);
+  for (const part of statement.parts) {
+    const marker = markerOf(keyword, part);
+    if (marker?.kind === 'end' && declaredName(marker) === name)
+      return marker.line;
+  }
+  return undefined;
 }
 
 function scopeMatches(walked: WalkedStatement, scope: readonly string[]) {
@@ -105,6 +125,10 @@ export function locate(
     return refuse.startMismatch(address, 'type', start.line);
   if (walked.inMacro) return refuse.insideMacro(address, opening.first.line);
   const field = identityField(walked, address);
+  if (field === 'name') {
+    const stray = strayEnd(opening, address.name.toUpperCase());
+    if (stray !== undefined) return refuse.unbalanced(address, stray, 'END OF');
+  }
   if (field !== undefined)
     return refuse.startMismatch(address, field, opening.first.line);
   const checkEnd = (derived: number): LocatedBlock | undefined =>
@@ -129,9 +153,32 @@ export function locate(
       shares: sharesOf(statements, index, end, lastLine, false),
     };
   }
+  const part = partOf(opening, address.name.toUpperCase());
+  const marker = markerOf(keywordOf(opening), opening.parts[part] ?? []);
+  if (marker?.kind === 'begin') {
+    // A declaration block: to the period of the statement holding its END OF.
+    const found = blockEnd(statements, index, part);
+    if (found.kind === 'unbalanced')
+      return refuse.unbalanced(address, found.line, 'END OF');
+    if (found.kind === 'no_end') return refuse.noEnd(address);
+    const closing = statements[found.statement];
+    if (closing === undefined) return refuse.noEnd(address);
+    const words = closing.parts[found.part] ?? [];
+    const final = words[words.length - 1] ?? lastWord(closing);
+    const isLastPart = found.part === closing.parts.length - 1;
+    const shared = part > 0 || !isLastPart;
+    const mismatch = checkEnd(final.line);
+    if (mismatch !== undefined) return mismatch;
+    const lastLine = isLastPart ? closing.period.line : final.line;
+    return {
+      kind: 'ok',
+      firstLine: opening.first.line,
+      lastLine,
+      shares: sharesOf(statements, index, found.statement, lastLine, shared),
+    };
+  }
   // A declaration: its statement, or its part of a chain.
   const chainShared = opening.chained && opening.parts.length > 1;
-  const part = partOf(opening, address.name.toUpperCase());
   const words = opening.parts[part] ?? [];
   const final = words[words.length - 1] ?? lastWord(opening);
   const isLastPart = part === opening.parts.length - 1;

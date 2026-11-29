@@ -1,6 +1,6 @@
 {
   "name": "@mcp-abap-adt/adt-code-analyzer",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "An ABAP object's source in parts: its outline, each element located in its one include, and each piece's interface, over @mcp-abap-adt/adt-clients' members",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
