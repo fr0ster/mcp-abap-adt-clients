@@ -569,6 +569,9 @@ export type Basis740Refusals = [
 export type NewerShapes = [
   // Only these execute and profile; `EXECUTE` and `PROFILE` are listed for
   // `FUGR/FF` too, which the library does not run.
+  // An include's main programs: measured on premise and on ABAP cloud alike.
+  Assert<Equal<AdtTypeCodeWith<'onprem', 'mainPrograms'>, 'PROG/I'>>,
+  Assert<Equal<AdtTypeCodeWith<'cloud', 'mainPrograms'>, 'PROG/I'>>,
   Assert<Equal<AdtTypeCodeWith<'onprem', 'run'>, 'CLAS/OC' | 'PROG/P'>>,
   Assert<Equal<AdtTypeCodeWith<'onprem', 'profile'>, 'CLAS/OC' | 'PROG/P'>>,
   Assert<

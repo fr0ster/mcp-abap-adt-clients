@@ -1248,6 +1248,7 @@ export const ADT_TYPES_CLOUD = {
           'deletionCheck',
           'readEnhancementElements',
           'readEnhancementOptions',
+          'mainPrograms',
         ],
         evidence: 'system-description-abap-cloud--07-typestructure',
       },
