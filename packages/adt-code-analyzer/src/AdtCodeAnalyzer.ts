@@ -16,7 +16,11 @@ import { CallSession } from './session';
 import { OK, type ResolvedTarget, settle } from './settle';
 import type {
   AdtCodeAnalyzerOptions,
+  ContainerBlock,
   FullAddress,
+  InsertAnchors,
+  InsertContainer,
+  InsertElement,
   InterfaceAnswer,
   Located,
   LocatedPart,
@@ -28,6 +32,7 @@ import type {
   SourceOutline,
   Target,
 } from './types';
+import { insertion, member } from './writing';
 
 type Resolution = Located<ResolvedTarget>;
 
@@ -289,6 +294,29 @@ export class AdtCodeAnalyzer {
       lastLine: located.lastLine,
       shares: located.shares,
     });
+  }
+
+  /** Spec §1.4 `member`: whether an include is a source of the object, by the outline given. No request. */
+  member(
+    object: SourceObject,
+    include: string,
+    options: { outline: SourceOutline },
+  ): Located<{ include: string }> {
+    return member(object, include, options.outline);
+  }
+
+  /** Spec §1.4 `insertion`: where a new element goes in its container. No request. */
+  insertion(
+    _object: SourceObject,
+    container: InsertContainer,
+    element: InsertElement,
+    options: {
+      source: { include: string; text: string };
+      outline: SourceOutline;
+      located: readonly Located<LocatedPart>[];
+    },
+  ): Located<{ container: ContainerBlock; anchors: InsertAnchors }> {
+    return insertion(this.options.scanner, container, element, options);
   }
 
   /** Spec §1.4 `interfaces`: each element's interface, each text once. */
