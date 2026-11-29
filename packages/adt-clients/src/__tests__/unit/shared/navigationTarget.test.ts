@@ -102,6 +102,47 @@ describe('getNavigationTarget', () => {
   });
 });
 
+describe('getNavigationTarget with the source as its body', () => {
+  /** A recording connection that also keeps every session switch. */
+  class SwitchRecorder extends RecordingConnection {
+    readonly switches: string[] = [];
+    override setSessionType(type?: 'stateful' | 'stateless'): void {
+      this.switches.push(type ?? '');
+    }
+  }
+
+  it('sends no body and no Content-Type without source', async () => {
+    const connection = new SwitchRecorder();
+    await utils(connection).getNavigationTarget(FRAGMENT, { filter: 'f' });
+    const [request] = connection.sent;
+    expect(request?.data).toBeUndefined();
+    expect(Object.keys(request?.headers ?? {})).toEqual(['Accept']);
+  });
+
+  it.each([
+    ['an empty text', ''],
+    ['CRLF lines', 'REPORT z.\r\nWRITE 1.\r\n'],
+    ['non-ASCII text', "WRITE 'Größe – ÄÖÜ'.\n"],
+  ])(
+    'sends %s exactly as the text/plain body, one stateless request',
+    async (_name, source) => {
+      const connection = new SwitchRecorder();
+      await utils(connection).getNavigationTarget(FRAGMENT, { source });
+      expect(connection.sent).toHaveLength(1);
+      const [request] = connection.sent;
+      expect(request?.method).toBe('POST');
+      expect(request?.data).toBe(source);
+      expect(request?.headers).toEqual({
+        Accept: 'application/xml',
+        'Content-Type': 'text/plain; charset=utf-8',
+      });
+      const url = new URL(request?.url ?? '', 'http://adt.invalid');
+      expect([...url.searchParams.entries()]).toEqual([['uri', FRAGMENT]]);
+      expect(connection.switches).toEqual([]);
+    },
+  );
+});
+
 describe('the outline and navigation atoms', () => {
   it('AdtUtils is each atom of interfaces-adt, typed by its slot', () => {
     const connection = new RecordingConnection();

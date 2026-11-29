@@ -1251,7 +1251,7 @@ export class AdtUtils<
 
   /**
    * Where a reference leads — `POST /sap/bc/adt/navigation/target?uri=…`, one
-   * request, no body. Given an outline's name fragment
+   * request, with no body unless `source` is given. Given an outline's name fragment
    * (`<include>/source/main#type=PROG%2FPU;name=…`) SAP answers an
    * `adtcore:objectReference` whose `uri` names the include and the start,
    * `#start=line,column` (measured on premise and on ABAP cloud). The end is
@@ -1266,6 +1266,10 @@ export class AdtUtils<
    * @param options.filter - The template's `filter`, sent only when given
    * @param options.fullname - The template's `fullname`, sent only when given
    * @param options.accept - The Accept to send; `application/xml` by default
+   * @param options.source - The source the navigation starts in, sent as the
+   *   `text/plain; charset=utf-8` body exactly as given (SAP's handler reads
+   *   it as `source_code`: a local class's link then answers its
+   *   `CLASS … DEFINITION`, measured on premise); absent, no body
    */
   getNavigationTarget<E extends IAdtError>(
     uri: string,
@@ -1286,6 +1290,7 @@ export class AdtUtils<
           filter: options?.filter,
           fullname: options?.fullname,
           accept: options?.accept,
+          source: options?.source,
         }),
       this.results.navigationTarget,
       options?.analyse,

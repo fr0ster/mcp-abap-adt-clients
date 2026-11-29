@@ -243,6 +243,27 @@ declaration is part of its local class's definition. Take the include from the
 answer, never from the link, and never take the link's rel as proof of which
 statement a start is.
 
+## Navigation on an event dumps without a body; a local class's definition needs the body
+
+**Symptom.** `POST /sap/bc/adt/navigation/target` for an event's fragment
+(`#type=PROG%2FPE;name=START-OF-SELECTION`) answers `500`, and a local class's
+fragment (`#type=PROG%2FPL;name=…`) answers its `CLASS … IMPLEMENTATION`
+statement, not its definition, where both share one include.
+
+**What actually happened.** Read in `CL_SEDI_ADT_RES_NAVIGATION=>POST` on
+premise and measured against it (2026-11-29): the handler reads the request
+body as plain text into `source_code` (one empty line without a body); for an
+offset `0` it reads that line of `source_code` without checking it exists, so
+an event statement at column 0 dumps `GETWA_NOT_ASSIGNED` without a body and is
+refused `400` `ED` `053` with one; an `AT …` event answers its own start without
+a body. With the include's source as the body the handler navigates from the
+cursor as the editor does: a local class's link answers `CLASS … DEFINITION`.
+A local class's event (`PLE`) is refused (`500`, `EU` `117`) either way.
+
+**Rule.** Never navigate an event; find a handler in its include's text. Send a
+local class's include source as `getNavigationTarget(uri, { source })` for its
+definition; navigate everything else without a body.
+
 ## `HEAD` on a source is refused
 
 **Symptom.** `HEAD <object uri>/source/main` answers `400`, on premise and on

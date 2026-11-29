@@ -23,9 +23,17 @@ import { buildQueryString } from '../../utils/internalUtils';
 /** The Accept the target answers by default (discovery lists `application/xml`). */
 export const ACCEPT_NAVIGATION_TARGET = 'application/xml';
 
+/** The body's type when the source is sent: SAP's handler reads it as plain text. */
+export const CONTENT_TYPE_NAVIGATION_SOURCE = 'text/plain; charset=utf-8';
+
 /**
- * One request, no body. `uri` is the reference as given, encoded once as a
- * query value; `filter` and `fullname` only when given.
+ * One request. `uri` is the reference as given, encoded once as a query
+ * value; `filter` and `fullname` only when given. `source`, when given, is
+ * sent as the body exactly as it is, `text/plain`: SAP's handler
+ * (`CL_SEDI_ADT_RES_NAVIGATION=>POST`) reads it as `source_code` and
+ * navigates from the cursor in it (measured on premise, 2026-11-29: a local
+ * class's link answers its `CLASS … DEFINITION` with its include's source,
+ * its `IMPLEMENTATION` without). No `source`, no body and no `Content-Type`.
  */
 export async function getNavigationTarget(
   connection: IAbapConnection,
@@ -37,10 +45,23 @@ export async function getNavigationTarget(
     filter: options?.filter,
     fullname: options?.fullname,
   });
+  const accept = options?.accept ?? ACCEPT_NAVIGATION_TARGET;
+  const source = options?.source;
+  if (source === undefined)
+    return connection.makeAdtRequest({
+      url: `${NAVIGATION.target}?${query}`,
+      method: 'POST',
+      timeout: 0,
+      headers: { Accept: accept },
+    });
   return connection.makeAdtRequest({
     url: `${NAVIGATION.target}?${query}`,
     method: 'POST',
     timeout: 0,
-    headers: { Accept: options?.accept ?? ACCEPT_NAVIGATION_TARGET },
+    data: source,
+    headers: {
+      Accept: accept,
+      'Content-Type': CONTENT_TYPE_NAVIGATION_SOURCE,
+    },
   });
 }
