@@ -11,7 +11,13 @@ import * as ts from 'typescript';
 export interface ScanFinding {
   file: string;
   line: number;
-  rule: 'request' | 'adt-path' | 'regex' | 'timer' | 'abaplint';
+  rule:
+    | 'request'
+    | 'adt-path'
+    | 'regex'
+    | 'timer'
+    | 'abaplint'
+    | 'module-state';
   text: string;
 }
 
@@ -40,6 +46,14 @@ export function scanSource(text: string, file: string): ScanFinding[] {
     const { line } = source.getLineAndCharacterOfPosition(node.getStart());
     findings.push({ file, line: line + 1, rule, text: node.getText() });
   };
+  // Nothing outlives a call (spec §4.1: no cache): no mutable module-level
+  // binding.
+  for (const statement of source.statements)
+    if (
+      ts.isVariableStatement(statement) &&
+      (statement.declarationList.flags & ts.NodeFlags.Const) === 0
+    )
+      add(statement, 'module-state');
   const visit = (node: ts.Node) => {
     if (node.kind === ts.SyntaxKind.RegularExpressionLiteral)
       add(node, 'regex');

@@ -30,7 +30,7 @@ const rules: { findForbidden(tsconfigPath: string): IFinding[] } = require(
 );
 
 describe('the package source', () => {
-  it('holds no request, ADT path, regex, timer or abaplint', () => {
+  it('holds no request, ADT path, regex, timer, abaplint or module state', () => {
     const findings = productionFiles(srcRoot).flatMap((file) =>
       scanSource(fs.readFileSync(file, 'utf8'), path.relative(srcRoot, file)),
     );
@@ -85,6 +85,12 @@ describe('the scan finds each planted violation', () => {
       rulesOf("import { setTimeout as s } from 'node:timers';"),
       ['timer', 'timer'],
     );
+  });
+  it('a mutable module-level binding', () => {
+    assert.deepEqual(rulesOf('let last: string | undefined;'), [
+      'module-state',
+    ]);
+    assert.deepEqual(rulesOf('const kept = 1;'), []);
   });
   it('an abaplint import or require, and a declared dependency', () => {
     assert.deepEqual(rulesOf("import { Registry } from '@abaplint/core';"), [

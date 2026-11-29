@@ -1,8 +1,6 @@
 /**
- * One include lexed and walked for a scanner call. The last include read is
- * kept while the next call passes the very same text, so several elements of
- * one include are located over one lexing; any other text is lexed afresh.
- * Nothing of SAP's is kept: only this computation over the text given.
+ * One include lexed and walked for a scanner call: every call lexes the
+ * text it is given. Nothing outlives the call (spec §4.1: no cache).
  */
 
 import { type Lexed, lex } from '../lexer/lexer';
@@ -16,27 +14,14 @@ export interface Prepared {
   walk: Walk;
 }
 
-let last: { text: string; lexed: Lexed; walk: Walk | undefined } | undefined;
-
 /** The include's statements and walk, or the unlexable refusal. */
 export function prepare(
   text: string,
   address: FullAddress,
 ): Prepared | AnalyzerRefusal {
-  if (last === undefined || last.text !== text) {
-    const lexed = lex(text);
-    last = {
-      text,
-      lexed,
-      walk: lexed.kind === 'ok' ? walk(lexed.statements) : undefined,
-    };
-  }
-  const { lexed, walk: walked } = last;
-  if (lexed.kind !== 'ok' || walked === undefined)
-    return refuse.unlexable(
-      address.include,
-      lexed.kind === 'ok' ? 0 : lexed.line,
-    );
+  const lexed = lex(text);
+  if (lexed.kind !== 'ok') return refuse.unlexable(address.include, lexed.line);
+  const walked = walk(lexed.statements);
   return { kind: 'prepared', lexed, walk: walked };
 }
 
