@@ -281,6 +281,21 @@ describe('refused', () => {
       terminator: 'END OF',
     });
   });
+  it('the END OF of an enclosing block must name it', () => {
+    const text = inClass(
+      '    TYPES: BEGIN OF a,', //  3
+      '             BEGIN OF b,', // 4
+      '               x TYPE i,', // 5
+      '             END OF b,', //  6
+      '           END OF z.', //    7
+    );
+    assert.deepEqual(located(locate(text, START, type('B'))), {
+      code: 'unbalanced',
+      address: type('B'),
+      line: 7,
+      terminator: 'END OF',
+    });
+  });
   it('the END OF of a block opened before it in the same chain is no stray', () => {
     const text = inClass(
       '    TYPES: BEGIN OF x,', //  3
