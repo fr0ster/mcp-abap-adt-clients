@@ -137,38 +137,38 @@ export function blockEnd(
   return { kind: 'no_end' };
 }
 
-/** How many blocks the parts open and leave open: those enclosing the next part. */
-function enclosing(keyword: string, parts: readonly Token[][]): number {
-  let open = 0;
+/** The blocks the parts open and leave open, outermost first: those enclosing the next part. */
+function enclosing(keyword: string, parts: readonly Token[][]): string[] {
+  const open: string[] = [];
   for (const part of parts) {
     const marker = markerOf(keyword, part);
-    if (marker?.kind === 'begin') open += 1;
-    else if (marker?.kind === 'end' && open > 0) open -= 1;
+    if (marker?.kind === 'begin') open.push(marker.name);
+    else if (marker?.kind === 'end') open.pop();
   }
   return open;
 }
 
 /**
  * The line of the first `END OF` among the parts after a block's end that
- * closes nothing: neither a block opened among them nor one of the
- * `outer` blocks opened before the block in its opening statement.
+ * does not close the innermost block open there: one opened among them, or
+ * else one of the `outer` blocks opened before the block in its opening
+ * statement. Its name and qualifier must be that block's, at every depth.
  */
 function strayAfter(
   keyword: string,
   parts: readonly Token[][],
-  outer: number,
+  outer: readonly string[],
 ): number | undefined {
-  const open: string[] = [];
-  let enclosingLeft = outer;
+  const open = [...outer];
   for (const part of parts) {
     const marker = markerOf(keyword, part);
     if (marker === undefined) continue;
-    if (marker.kind === 'begin') open.push(marker.name);
-    else if (open.length > 0) {
-      if (open[open.length - 1] !== marker.name) return marker.line;
-      open.pop();
-    } else if (enclosingLeft > 0) enclosingLeft -= 1;
-    else return marker.line;
+    if (marker.kind === 'begin') {
+      open.push(marker.name);
+      continue;
+    }
+    if (open[open.length - 1] !== marker.name) return marker.line;
+    open.pop();
   }
   return undefined;
 }
