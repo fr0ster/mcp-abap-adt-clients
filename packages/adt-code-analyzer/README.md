@@ -173,6 +173,14 @@ const scanner: BlockEndScanner = {
   `CLAS/OCL` are `CLASS` blocks, `INTF/OI` an `INTERFACE` block; `CLAS/OM`,
   `CLAS/OLD` and `INTF/IO` methods; any other positioned element a
   declaration.
+- **Declaration blocks** (`src/scanner/declarationBlock.ts`): a declaration
+  whose part opens `BEGIN OF <name>` (`TYPES`, `DATA`, `CONSTANTS`,
+  `STATICS`, `CLASS-DATA`; `TYPES BEGIN OF ENUM | MESH <name>`) ends at the
+  period of the statement holding its matching `END OF <name>`, nested,
+  chained or as separate statements, `INCLUDE TYPE | STRUCTURE` between; a
+  mismatched name or an `END OF` without its `BEGIN OF` is `unbalanced`, a
+  missing `END OF` `no_end`. Any other declaration ends at its statement's
+  period, or at its item in a chain.
 - **Include shapes** (`src/includes.ts`): a class's `source/main` and
   `includes/{implementations,definitions,macros,testclasses}`; an
   interface's, a program's and a program include's `source/main`; a
