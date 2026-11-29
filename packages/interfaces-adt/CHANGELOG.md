@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [34.1.0] - 2026-11-29
+
+### Added
+
+- **`IAdtNavigationTargetOptions.source`** (for mcp-abap-adt #401): the source of
+  the include the `uri` names, sent as the navigation request's
+  `text/plain; charset=utf-8` body. Measured on premise: with it, a local
+  class's outline link navigates to `CLASS … DEFINITION`; without it, to
+  `CLASS … IMPLEMENTATION`. Optional; an implementation that does not send it
+  keeps today's request.
+
 ## [34.0.0] - 2026-11-28
 
 The outline and navigation atoms (for mcp-abap-adt #401), type groups (`TYPE/DG`,
