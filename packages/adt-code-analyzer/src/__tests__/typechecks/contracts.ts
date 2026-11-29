@@ -7,7 +7,6 @@ import type {
   AnalyzerRefusal,
   BlockEndScanner,
   FullAddress,
-  GetContext,
   InterfaceAnswer,
   Located,
   LocatedPart,
@@ -25,7 +24,6 @@ const codes: Record<SourcePartRefusalCode, true> = {
   not_found: true,
   ambiguous: true,
   not_readable: true,
-  get_unclassified: true,
   event_count_mismatch: true,
   duplicate_address: true,
   ref_invalid: true,
@@ -46,9 +44,12 @@ const codes: Record<SourcePartRefusalCode, true> = {
   already_exists: true,
 };
 void codes;
-// @ts-expect-error a lib code is not the analyzer's
-const libCode: SourcePartRefusalCode = 'source_changed';
+// @ts-expect-error a code no longer the analyzer's
+const libCode: SourcePartRefusalCode = 'get_unclassified';
 void libCode;
+// @ts-expect-error a lib code is not the analyzer's
+const lib: SourcePartRefusalCode = 'source_changed';
+void lib;
 
 // Each code with its payload; a wrong payload refused.
 const accepted: SourcePartRefusal[] = [
@@ -74,14 +75,6 @@ const accepted: SourcePartRefusal[] = [
     message: '',
     type: 'PROG/PNM',
     reason: 'informational',
-  },
-  {
-    code: 'get_unclassified',
-    message: '',
-    address,
-    include: 'i',
-    line: 1,
-    reason: 'both',
   },
   {
     code: 'event_count_mismatch',
@@ -152,18 +145,9 @@ const oneInclude: SourcePartRefusal = {
 };
 void [noTarget, badField, badReason, oneInclude];
 
-// GetContext's three kinds; a handler call without a context refused.
-const contexts: GetContext[] = [
-  { kind: 'no_logical_database' },
-  { kind: 'logical_database', name: 'F1S' },
-  { kind: 'unknown' },
-];
-void contexts;
-// @ts-expect-error a logical database has a name
-const unnamed: GetContext = { kind: 'logical_database' };
-void unnamed;
-scanner.handler('', address, 1, { kind: 'unknown' });
-// @ts-expect-error the scanner reads nothing: the context is given
+// The outline's GET handlers are given; a handler call without them refused.
+scanner.handler('', address, 1, ['GET PERNR']);
+// @ts-expect-error the scanner reads nothing: the GET handlers are given
 scanner.handler('', address, 1);
 
 // Resolved with its start; OutlineElement.provisional.

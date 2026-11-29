@@ -7,7 +7,6 @@ import type {
   AnalyzerRefusal,
   DroppedCandidate,
   FullAddress,
-  GetContext,
   Shares,
   ShortAddress,
   SourceObject,
@@ -69,20 +68,6 @@ export const refuse = {
       code: 'not_readable',
       message: `An element of type ${type} is not a part (${reason})`,
       type,
-      reason,
-    });
-  },
-  getUnclassified(
-    address: FullAddress,
-    line: number,
-    reason: 'neither' | 'both' | 'no_context',
-  ): AnalyzerRefusal {
-    return wrap({
-      code: 'get_unclassified',
-      message: `The GET statement at line ${line} of ${address.include} cannot be classified (${reason}), so the end of ${describeAddress(address)} is not known`,
-      address,
-      include: address.include,
-      line,
       reason,
     });
   },
@@ -266,10 +251,3 @@ export const refuse = {
     });
   },
 };
-
-/** The context in words, for a log line. */
-export function describeContext(context: GetContext): string {
-  return context.kind === 'logical_database'
-    ? `logical database ${context.name}`
-    : context.kind;
-}

@@ -9,15 +9,12 @@
 import type {
   INavigationTarget,
   IOutlinePoint,
-  readIncludeContexts,
   readNavigationTarget,
   readObjectOutline,
-  readProgramLogicalDatabase,
 } from '@mcp-abap-adt/adt-strategies';
 import type {
   AdtReadVersion,
   IAdtError,
-  IAdtMetadataReadable,
   IAdtNavigationTargetReadable,
   IAdtObjectOutlineReadable,
   IAdtReadable,
@@ -166,14 +163,6 @@ export type SourcePartRefusal =
       reason: 'informational' | 'abbreviated_name';
     }
   | {
-      code: 'get_unclassified';
-      message: string;
-      address: FullAddress;
-      include: string;
-      line: number;
-      reason: 'neither' | 'both' | 'no_context';
-    }
-  | {
       code: 'event_count_mismatch';
       message: string;
       address: FullAddress;
@@ -267,19 +256,6 @@ export type AnalyzerRefusal = { kind: 'refusal'; refusal: SourcePartRefusal };
 export type SapAnswer = { kind: 'sap'; error: IAdtError };
 export type Located<T> = { kind: 'ok'; value: T } | AnalyzerRefusal | SapAnswer;
 
-/** The metadata read of a program (rawDocument): its logical database. */
-export type ProgramMetadataReader = IAdtMetadataReadable<
-  IProgramConfig,
-  string,
-  'programName'
->;
-/** The metadata read of a program include (rawDocument): its main programs. */
-export type IncludeMetadataReader = IAdtMetadataReadable<
-  IIncludeConfig,
-  string,
-  'includeName'
->;
-
 /**
  * One reader per include shape of spec §2.2, each the `read` atom of that
  * kind's accessor answering the wire response itself (text and headers).
@@ -330,11 +306,6 @@ export interface AnalyzerMembers {
   navigation: IAdtNavigationTargetReadable<string>;
   /** wireItself: text and headers */
   sources: IncludeReaders;
-  /** The logical-database context: the program's and the include's metadata reads (rawDocument). */
-  metadata: {
-    program: ProgramMetadataReader;
-    include: IncludeMetadataReader;
-  };
 }
 
 export type AnalyzerMembersFactory = (
@@ -342,14 +313,13 @@ export type AnalyzerMembersFactory = (
 ) => AnalyzerMembers;
 
 /**
- * Spec §2.1: what the `GET` rule needs, acquired by the analyzer from the
- * metadata reads (the scanner reads nothing). `unknown`: a program include
- * with no or several `contextRef`s.
+ * The `GET` rule (spec §2.1, the owner's rule): the names of the `GET <node>`
+ * handlers the program's outline lists among its events, as SAP writes them.
+ * A `GET` statement whose words equal one of them opens a handler; every
+ * other `GET` is an ordinary statement and ends nothing. Given by the
+ * analyzer from the outline (or a `ref`): the scanner reads nothing.
  */
-export type GetContext =
-  | { kind: 'no_logical_database' }
-  | { kind: 'logical_database'; name: string }
-  | { kind: 'unknown' };
+export type GetHandlers = readonly string[];
 
 /** What locating a block answers. */
 export type LocatedBlock =
@@ -419,13 +389,14 @@ export interface BlockEndScanner {
    * for it: the `address.occurrence`-th handler of that event there, found
    * by its statement, never navigated; its end and its boundary check as
    * any block's. `outlineCount` is how many handlers of that event the
-   * outline lists in that include.
+   * outline lists in that include; `getHandlers` the `GET` handlers the
+   * outline names.
    */
   handler(
     text: string,
     address: FullAddress,
     outlineCount: number,
-    context: GetContext,
+    getHandlers: GetHandlers,
   ): LocatedBlock;
 }
 
@@ -471,10 +442,6 @@ export interface Resolved {
 export interface AnalyzerReadings {
   outline: typeof readObjectOutline;
   navigation: typeof readNavigationTarget;
-  /** `program:logicalDatabase/program:ref/@adtcore:name`, absent when none. */
-  logicalDatabase: typeof readProgramLogicalDatabase;
-  /** Every `include:contextRef` of an include's metadata. */
-  includeContexts: typeof readIncludeContexts;
 }
 
 export interface AdtCodeAnalyzerOptions {

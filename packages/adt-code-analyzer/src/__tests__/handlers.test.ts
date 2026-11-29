@@ -7,12 +7,11 @@
 import * as assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { handler } from '../scanner/handlers';
-import type { FullAddress, GetContext, LocatedBlock } from '../types';
+import type { FullAddress, GetHandlers, LocatedBlock } from '../types';
 
 const INCLUDE = '/sap/bc/adt/programs/programs/zp/source/main';
-const NONE: GetContext = { kind: 'no_logical_database' };
-const LDB: GetContext = { kind: 'logical_database', name: 'F1S' };
-const UNKNOWN: GetContext = { kind: 'unknown' };
+/** An outline that names no GET handler. */
+const NONE: GetHandlers = [];
 
 const at = (name: string, occurrence = 1): FullAddress => ({
   include: INCLUDE,
@@ -409,133 +408,81 @@ describe('the GET rule', () => {
     'GET TIME.',
     '  WRITE b.',
   );
-  it('no logical database: every GET is ordinary and ends nothing', () => {
+  it('an outline naming no GET handler: every GET is ordinary and ends nothing', () => {
     assert.equal(
       located(handler(withGets, at('START-OF-SELECTION'), 1, NONE)),
       '1-6 none',
     );
   });
-  it('a logical database: GET spfli. a start ending the handler before; GET TIME. both', () => {
+  it('the outline naming GET SPFLI: a start ending the handler before; GET TIME. stays ordinary', () => {
+    const named = ['GET SPFLI'];
     assert.equal(
-      located(handler(withGets, at('START-OF-SELECTION'), 1, LDB)),
+      located(handler(withGets, at('START-OF-SELECTION'), 1, named)),
       '1-2 none',
     );
-    assert.deepEqual(located(handler(withGets, at('GET SPFLI'), 1, LDB)), {
-      code: 'get_unclassified',
+    assert.equal(
+      located(handler(withGets, at('GET SPFLI'), 1, named)),
+      '3-6 none',
+    );
+  });
+  it('a GET the outline does not name is no candidate: event_not_found', () => {
+    assert.deepEqual(located(handler(withGets, at('GET SPFLI'), 1, NONE)), {
+      code: 'event_not_found',
       address: at('GET SPFLI'),
       include: INCLUDE,
-      line: 5,
-      reason: 'both',
     });
   });
-  it('every ordinary GET form inside a handler is no end', () => {
+  it('every GET form inside a handler is no end unless the outline names it', () => {
     const text = lines(
-      'GET spfli.',
+      'GET pernr.',
       'GET TIME FIELD t.',
       'GET TIME STAMP FIELD ts.',
       'GET RUN TIME FIELD r.',
       'GET BIT 1 OF x INTO b.',
       'GET BADI b.',
       'GET CURSOR FIELD f.',
-      'GET DATASET d POSITION p.',
-      'GET LOCALE LANGUAGE l COUNTRY c MODIFIER m.',
       'GET PARAMETER ID p FIELD f.',
-      'GET PF-STATUS s.',
-      'GET PROPERTY OF o p = v.',
       'GET REFERENCE OF x INTO r.',
-      'GET PERMISSIONS ONLY GLOBAL AUTHORIZATION ENTITY e REQUEST r RESULT x.',
+      'GET TIME.',
+      'GET spfli INTO x.',
+      'GET.',
     );
-    assert.equal(located(handler(text, at('GET SPFLI'), 1, LDB)), '1-14 none');
+    assert.equal(
+      located(handler(text, at('GET PERNR'), 1, ['GET PERNR'])),
+      '1-12 none',
+    );
   });
-  it('the four GET <node> shapes as starts', () => {
+  it('GET <node>, LATE and FIELDS handlers as the outline names them', () => {
     const text = lines(
-      'GET spfli.',
+      'GET pernr.',
       'WRITE 1.',
-      'GET sflight LATE.',
+      'GET pernr LATE.',
       'WRITE 2.',
       'GET sbook FIELDS a b.',
       'WRITE 3.',
-      'GET scarr LATE FIELDS c.',
-      'WRITE 4.',
     );
-    assert.equal(located(handler(text, at('GET SPFLI'), 1, LDB)), '1-2 none');
+    const named = ['GET PERNR', 'GET PERNR LATE', 'GET SBOOK FIELDS A B'];
+    assert.equal(located(handler(text, at('GET PERNR'), 1, named)), '1-2 none');
     assert.equal(
-      located(handler(text, at('GET SFLIGHT LATE'), 1, LDB)),
+      located(handler(text, at('GET PERNR LATE'), 1, named)),
       '3-4 none',
     );
     assert.equal(
-      located(handler(text, at('GET SBOOK FIELDS A B'), 1, LDB)),
+      located(handler(text, at('GET SBOOK FIELDS A B'), 1, named)),
       '5-6 none',
     );
-    assert.equal(
-      located(handler(text, at('GET SCARR LATE FIELDS C'), 1, LDB)),
-      '7-8 none',
-    );
   });
-  it('GET spfli INTO x. and GET. are neither, refusing the handler spanning them', () => {
-    assert.deepEqual(
-      located(
-        handler(
-          'START-OF-SELECTION.\nGET spfli INTO x.',
-          at('START-OF-SELECTION'),
-          1,
-          LDB,
-        ),
-      ),
-      {
-        code: 'get_unclassified',
-        address: at('START-OF-SELECTION'),
-        include: INCLUDE,
-        line: 2,
-        reason: 'neither',
-      },
-    );
-    assert.deepEqual(
-      located(
-        handler('START-OF-SELECTION.\nGET.', at('START-OF-SELECTION'), 1, LDB),
-      ),
-      {
-        code: 'get_unclassified',
-        address: at('START-OF-SELECTION'),
-        include: INCLUDE,
-        line: 2,
-        reason: 'neither',
-      },
-    );
-  });
-  it('a refused GET inside a FORM refuses no handler before the FORM', () => {
+  it('a named GET inside a FORM ends no handler before the FORM', () => {
     const text = lines(
       'START-OF-SELECTION.',
       'WRITE a.',
       'FORM f.',
-      'GET TIME.',
+      'GET pernr.',
       'ENDFORM.',
     );
     assert.equal(
-      located(handler(text, at('START-OF-SELECTION'), 1, LDB)),
+      located(handler(text, at('START-OF-SELECTION'), 1, ['GET PERNR'])),
       '1-2 none',
-    );
-  });
-  it('an unknown context: every GET of the include no_context; handlers without one read as usual', () => {
-    const text = lines(
-      'INITIALIZATION.',
-      'WRITE i.',
-      'START-OF-SELECTION.',
-      'GET spfli.',
-    );
-    assert.equal(
-      located(handler(text, at('INITIALIZATION'), 1, UNKNOWN)),
-      '1-2 none',
-    );
-    assert.deepEqual(
-      located(handler(text, at('START-OF-SELECTION'), 1, UNKNOWN)),
-      {
-        code: 'get_unclassified',
-        address: at('START-OF-SELECTION'),
-        include: INCLUDE,
-        line: 4,
-        reason: 'no_context',
-      },
     );
   });
 });
