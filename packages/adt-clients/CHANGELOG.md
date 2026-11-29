@@ -24,18 +24,42 @@ same consequence of independent versions.
   
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) and the package follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [49.0.0] - 2026-11-29
 
-C7 of the owner's rule — one member, one endpoint, one request: the two kinds
-of member that still sent two requests are split (to be released as 49.0.0,
-with `@mcp-abap-adt/adt-strategies` 0.30.0 and the interfaces-adt change of
-decision 53). See [MIGRATION-49.md](docs/usage/MIGRATION-49.md).
+A major: see [MIGRATION-49.md](docs/usage/MIGRATION-49.md). On
+`@mcp-abap-adt/interfaces-adt` ^34.2.0 (was ^33.0.0) and
+`@mcp-abap-adt/adt-strategies` ^0.30.0.
 
-The support reads (fr0ster/mcp-abap-adt#404): the definitions of application
-log objects, application job catalogs and templates, and the ABAP keyword
-documentation. On `@mcp-abap-adt/interfaces-adt` ^34.2.0.
-With it, ABAP cloud's `PROG/I` row lists `mainPrograms`: a cloud client's
-`getInclude().readMainPrograms` now compiles, as on premise.
+**Breaking:**
+
+- **C7 of the owner's rule — one member, one endpoint, one request** (#336):
+  every `activate` sends the activation alone (`answeringActivation` is gone;
+  the caller reads the inactive list), and `AdtTableSettings.patchMetadata` is
+  gone, split into the read and `patchTableSettings`, with
+  `TableSettingsPatchConfig` and the `variant: 'cloud'` constructor option;
+- **Node 22 or later** (#317): `engines.node` is `>=22`.
+
+What it carries, by pull request of fr0ster/mcp-abap-adt-clients:
+
+- #334 (fr0ster/mcp-abap-adt#391): no bound of the library's own on the data
+  preview, quick search, ATC run and object types;
+- #335 (#305): type groups, `getTypeGroup()` (interfaces-adt 34.0.0);
+- #336: the C7 split above;
+- #337 (fr0ster/mcp-abap-adt#401, PR A): `AdtUtils.getNavigationTarget` and
+  `getObjectOutline` as declared atoms;
+- #341 (fr0ster/mcp-abap-adt#404): the support reads — the definitions of
+  application log objects, application job catalogs and templates, and the
+  ABAP keyword documentation;
+- #342: a lock leaves the registry only when SAP released it, in every
+  handler's unlock;
+- #338, #339, #340: CI cancels a pull request's superseded runs; the live
+  baseline follows what SAP and the connection answer; the abapGit unlink case
+  asserts what unlink does (nothing in the published package changes);
+- #317: the tests on node:test, and Node 22 or later;
+- #343 (fr0ster/mcp-abap-adt#401, PR B): `getNavigationTarget(uri, { source })`
+  sends the source as the body (interfaces-adt 34.1.0), and with
+  interfaces-adt 34.2.0 ABAP cloud's `PROG/I` row lists `mainPrograms`: a
+  cloud client's `getInclude().readMainPrograms` now compiles, as on premise.
 
 ### Added
 

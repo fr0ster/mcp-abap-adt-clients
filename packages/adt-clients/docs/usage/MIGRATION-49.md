@@ -3,8 +3,9 @@
 49.0.0 is C7 of the owner's rule: **one member, one endpoint, one request**.
 The two kinds of member that still sent two requests are split. It pairs with
 `@mcp-abap-adt/adt-strategies` 0.30.0 (`readUnstatedActivation`) and
-`@mcp-abap-adt/adt-clients-legacy` 0.13.0; its interfaces-adt change (decision
-53, the table settings patch contract removed) is released with it. Every
+`@mcp-abap-adt/adt-clients-legacy` 0.13.0, on `@mcp-abap-adt/interfaces-adt`
+^34.2.0, which carries its interfaces-adt change (decision 53, the table
+settings patch contract removed). Every
 change below is breaking for a consumer that uses what it names; the rest is
 in [the changelog](../../CHANGELOG.md).
 
@@ -242,7 +243,8 @@ Add both slots (`rawDocument` for the document as it came, or adt-strategies'
 ### What changed
 
 `engines.node` is `>=22` in `@mcp-abap-adt/adt-clients`,
-`@mcp-abap-adt/adt-clients-legacy` and `@mcp-abap-adt/adt-strategies`. Node 18
+`@mcp-abap-adt/adt-clients-legacy` and `@mcp-abap-adt/adt-strategies` (and in
+`@mcp-abap-adt/adt-code-analyzer`, new in this release). Node 18
 and 20 are no longer supported: the packages follow the Node lines SAP BTP
 Cloud Foundry offers, 22 and 24, and CI runs on both.
 

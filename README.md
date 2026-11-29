@@ -9,7 +9,7 @@ The repository of four packages, each with its README and CHANGELOG in its direc
 - [`packages/adt-clients-legacy`](packages/adt-clients-legacy/README.md) —
   `@mcp-abap-adt/adt-clients-legacy`, the clients for legacy systems (SAP_BASIS 7.40,
   measured on 7.40 SP04, over RFC only). It takes `@mcp-abap-adt/adt-clients`
-  as a peer, `^48.0.0`; `adt-clients` holds no legacy code, and the consumer declares the system type by
+  as a peer, `^49.0.0`; `adt-clients` holds no legacy code, and the consumer declares the system type by
   constructing `AdtClientLegacy` from it;
 - [`packages/adt-code-analyzer`](packages/adt-code-analyzer/README.md) —
   `@mcp-abap-adt/adt-code-analyzer`, an ABAP object's source read in parts: its outline, each
