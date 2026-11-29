@@ -192,12 +192,6 @@ export type SourcePartRefusal =
       derived_end_line: number;
     }
   | {
-      code: 'include_not_member';
-      message: string;
-      include: string;
-      object: SourceObject;
-    }
-  | {
       code: 'bad_nesting';
       message: string;
       address: FullAddress;
@@ -231,21 +225,7 @@ export type SourcePartRefusal =
       message: string;
       address: FullAddress;
       include: string;
-    }
-  | {
-      code: 'shares_lines';
-      message: string;
-      address: FullAddress;
-      shares: Shares;
-    }
-  | { code: 'spans_includes'; message: string; includes: [string, string] }
-  | {
-      code: 'section_missing';
-      message: string;
-      address: FullAddress;
-      section: 'public' | 'protected' | 'private';
-    }
-  | { code: 'already_exists'; message: string; address: FullAddress };
+    };
 
 /** Every analyzer code. */
 export type SourcePartRefusalCode = SourcePartRefusal['code'];
@@ -326,35 +306,6 @@ export type LocatedBlock =
   | { kind: 'ok'; firstLine: number; lastLine: number; shares: Shares }
   | AnalyzerRefusal;
 
-/** What an insert needs, all derived from the text the call works on. */
-export type InsertElement =
-  | {
-      type: 'form' | 'module' | 'event' | 'local_class' | 'local_interface';
-      name: string;
-    }
-  | {
-      type: 'method';
-      name: string;
-      section?: 'public' | 'protected' | 'private' | undefined;
-    };
-
-export type ContainerBlock =
-  | { kind: 'include' }
-  | { kind: 'class'; definition: LocatedPart; implementation: LocatedPart }
-  | { kind: 'interface'; definition: LocatedPart };
-
-export type InsertAnchors =
-  /** After the include's last statement's last line. */
-  | { kind: 'include'; afterLine: number }
-  /** After the section's last statement; before the ENDCLASS line. */
-  | {
-      kind: 'class';
-      definitionAfterLine: number;
-      implementationBeforeLine: number;
-    }
-  /** Before the ENDINTERFACE line. */
-  | { kind: 'interface'; definitionBeforeLine: number };
-
 export interface BlockEndScanner {
   /**
    * The block that opens at `start` in `text`: the identity check against
@@ -368,12 +319,6 @@ export interface BlockEndScanner {
     address: FullAddress,
     sapEnd?: SourcePoint,
   ): LocatedBlock;
-  /** Where an insert goes in `text`, for a container already located. */
-  anchors(
-    text: string,
-    container: ContainerBlock,
-    element: InsertElement,
-  ): { kind: 'ok'; anchors: InsertAnchors } | AnalyzerRefusal;
   /**
    * The opening statement of the form or module that opens at `start`: the
    * identity check against `address`, then the statement's extent up to its
@@ -452,12 +397,6 @@ export interface AdtCodeAnalyzerOptions {
   scanner: BlockEndScanner;
   logger?: ILogger | undefined;
 }
-
-/** Where an insert goes: an include, or a class, local class or interface. */
-export type InsertContainer =
-  | { include: string }
-  | { address: FullAddress | ShortAddress }
-  | { ref: string };
 
 /** The read version every call takes. */
 export type ReadVersion = AdtReadVersion;

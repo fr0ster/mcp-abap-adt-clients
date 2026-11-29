@@ -7,9 +7,7 @@ import type {
   AnalyzerRefusal,
   DroppedCandidate,
   FullAddress,
-  Shares,
   ShortAddress,
-  SourceObject,
   SourcePartRefusal,
   Target,
 } from './types';
@@ -137,14 +135,7 @@ export const refuse = {
       derived_end_line: derivedEndLine,
     });
   },
-  includeNotMember(include: string, object: SourceObject): AnalyzerRefusal {
-    return wrap({
-      code: 'include_not_member',
-      message: `${include} is not a source of ${object.type} ${object.name}`,
-      include,
-      object,
-    });
-  },
+
   badNesting(
     address: FullAddress,
     line: number,
@@ -215,39 +206,6 @@ export const refuse = {
       message: `${describeAddress(address)}: no such handler statement in ${address.include}`,
       address,
       include: address.include,
-    });
-  },
-  sharesLines(address: FullAddress, shares: Shares): AnalyzerRefusal {
-    return wrap({
-      code: 'shares_lines',
-      message: `${describeAddress(address)} shares its ${shares} with another statement`,
-      address,
-      shares,
-    });
-  },
-  spansIncludes(includes: [string, string]): AnalyzerRefusal {
-    return wrap({
-      code: 'spans_includes',
-      message: `The container lies in two includes, ${includes[0]} and ${includes[1]}`,
-      includes,
-    });
-  },
-  sectionMissing(
-    address: FullAddress,
-    section: 'public' | 'protected' | 'private',
-  ): AnalyzerRefusal {
-    return wrap({
-      code: 'section_missing',
-      message: `${describeAddress(address)} has no ${section} section`,
-      address,
-      section,
-    });
-  },
-  alreadyExists(address: FullAddress): AnalyzerRefusal {
-    return wrap({
-      code: 'already_exists',
-      message: `${describeAddress(address)} exists already`,
-      address,
     });
   },
 };

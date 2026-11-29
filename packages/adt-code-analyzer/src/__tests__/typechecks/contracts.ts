@@ -29,7 +29,6 @@ const codes: Record<SourcePartRefusalCode, true> = {
   ref_invalid: true,
   start_mismatch: true,
   end_mismatch: true,
-  include_not_member: true,
   bad_nesting: true,
   unbalanced: true,
   crosses_include: true,
@@ -38,10 +37,6 @@ const codes: Record<SourcePartRefusalCode, true> = {
   unlexable: true,
   include_unknown: true,
   event_not_found: true,
-  shares_lines: true,
-  spans_includes: true,
-  section_missing: true,
-  already_exists: true,
 };
 void codes;
 // @ts-expect-error a code no longer the analyzer's
@@ -101,12 +96,6 @@ const accepted: SourcePartRefusal[] = [
     sap_end_line: 1,
     derived_end_line: 2,
   },
-  {
-    code: 'include_not_member',
-    message: '',
-    include: 'i',
-    object: { type: 'PROG/P', name: 'P' },
-  },
   { code: 'bad_nesting', message: '', address, line: 1, statement: 'FORM' },
   { code: 'unbalanced', message: '', address, line: 1, terminator: 'ENDFORM' },
   { code: 'crosses_include', message: '', address, line: 1 },
@@ -115,10 +104,6 @@ const accepted: SourcePartRefusal[] = [
   { code: 'unlexable', message: '', include: 'i', line: 1 },
   { code: 'include_unknown', message: '', include: 'i' },
   { code: 'event_not_found', message: '', address, include: 'i' },
-  { code: 'shares_lines', message: '', address, shares: 'line' },
-  { code: 'spans_includes', message: '', includes: ['a', 'b'] },
-  { code: 'section_missing', message: '', address, section: 'public' },
-  { code: 'already_exists', message: '', address },
 ];
 void accepted;
 // @ts-expect-error not_found carries a target
@@ -137,13 +122,16 @@ const badReason: SourcePartRefusal = {
   // @ts-expect-error ref_invalid's reason is a closed list
   reason: 'stale',
 };
-const oneInclude: SourcePartRefusal = {
-  code: 'spans_includes',
+const textCount: SourcePartRefusal = {
+  code: 'event_count_mismatch',
   message: '',
-  // @ts-expect-error spans_includes names two includes
-  includes: ['a'],
+  address,
+  include: 'i',
+  // @ts-expect-error a count is a number
+  outline_count: 'one',
+  found_count: 2,
 };
-void [noTarget, badField, badReason, oneInclude];
+void [noTarget, badField, badReason, textCount];
 
 // The outline's GET handlers are given; a handler call without them refused.
 scanner.handler('', address, 1, ['GET PERNR']);

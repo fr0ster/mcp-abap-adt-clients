@@ -686,45 +686,6 @@ describe('part: a class on SAP’s positions', () => {
   });
 });
 
-describe('part: the locked form (source and outline given)', () => {
-  it('no outline and no source GET; the given text is the local class’s body', async () => {
-    const setup = world();
-    const outline = await setup.analyzer.outline(PROG, { version: 'inactive' });
-    assert.equal(outline.kind, 'ok');
-    if (outline.kind !== 'ok') return;
-    const text = fixture('zprog.abap.txt');
-    const { connection, analyzer } = world();
-    const result = await analyzer.part(
-      PROG,
-      [
-        { address: { type: 'PROG/PL', name: 'LCL', side: 'definition' } },
-        { address: { type: 'PROG/PU', name: 'CALC' } },
-        { address: { type: 'PROG/PU', name: 'INC_FORM' } },
-      ],
-      {
-        version: 'inactive',
-        source: { include: PROGRAM, text },
-        outline: outline.value,
-      },
-    );
-    assert.deepEqual(shape(result), [
-      `${PROGRAM} 5-10 none`,
-      `${PROGRAM} 23-27 none`,
-      {
-        code: 'start_mismatch',
-        address: at(INCLUDE, 'PROG/PU', 'INC_FORM', 'implementation'),
-        field: 'include',
-        line: 0,
-      },
-    ]);
-    assert.deepEqual(connection.lines(), [
-      NAV(1, link(PROGRAM, 'PROG/PL', 'LCL')),
-      NAV(1, link(PROGRAM, 'PROG/PU', 'CALC')),
-    ]);
-    assert.equal(connection.trace[0]?.body, text);
-  });
-});
-
 describe('resolve', () => {
   it('a local method’s short form in one envelope, its start kept', async () => {
     const setup = world();

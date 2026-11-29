@@ -5,6 +5,9 @@ An ABAP object's source read whole or in parts, over the members of
 the object's outline, each element located in its one include, and each
 piece's interface, without holding the whole object.
 
+It reads only: it summarises an object (the outline with each piece's
+interface) and reads separate parts. It has no write path.
+
 It is a composer above adt-clients' one-request members, not a member of
 any client: it builds no request and writes no ADT address. Every request it
 causes is a member's (`getObjectOutline`, `getNavigationTarget`, an include's
@@ -97,10 +100,8 @@ call's answer.
 |---|---|---|
 | `outline(object, { version })` | SAP's document, its tree (`readObjectOutline`) and every element with its status: a part with its canonical `address` and `ref`; a local method `provisional`; an informational element with its `informational.reason` | `GET <object>/objectstructure`; a function group: its own, then its first listed include's; a function module: none |
 | `resolve(object, targets, { version, outline })` | each target made canonical, a local method's navigation answer kept as its `start` | one envelope with the short forms' provisional local methods and their siblings |
-| `part(object, targets, { version, source?, outline? })` | each target located in its one include: the include's text and `etag`, the element's first and last line, whether it `shares` a line or a statement | the outline when a target needs it; the link include of a local class's definition (its navigation's body); **one** envelope with every navigation; one source `GET` per include not yet read. With `source` and `outline` (a locked write): none of the reads, the given text as the body |
+| `part(object, targets, { version, outline? })` | each target located in its one include: the include's text and `etag`, the element's first and last line, whether it `shares` a line or a statement | the outline when a target needs it; the link include of a local class's definition (its navigation's body); **one** envelope with every navigation; one source `GET` per include not yet read; with `outline` given, no outline read |
 | `interfaces(object, elements, { version, outline })` | how each kept element is called: a form's or a module's opening statement, a local class's or interface's definition, a method's declaration; each text once | the link includes of the local classes needed; one envelope; one source `GET` per include not yet read |
-| `member(object, include, { outline })` | whether an include is the object's, by the outline | none |
-| `insertion(object, container, element, { source, outline, located })` | where a new element goes in its container | none |
 
 **One include holds a part.** What is read, navigated and located for an
 element is its address's include; a navigation answered in another include
@@ -200,11 +201,6 @@ payload's values, never SAP's text:
 | `inside_macro` | `address`, `line` |
 | `unlexable` | `include`, `line` |
 | `include_unknown` | `include` |
-| `include_not_member` | `include`, `object` |
-| `shares_lines` | `address`, `shares` |
-| `spans_includes` | `includes` |
-| `section_missing` | `address`, `section` |
-| `already_exists` | `address` |
 
 ## A `ref`
 

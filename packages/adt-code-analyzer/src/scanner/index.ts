@@ -4,14 +4,12 @@
  */
 
 import type { BlockEndScanner } from '../types';
-import { anchors } from './anchors';
 import { handler } from './handlers';
 import { locate } from './locate';
 import { statement } from './statement';
 
 export const blockEndScanner: BlockEndScanner = {
   locate,
-  anchors,
   statement,
   handler,
 };

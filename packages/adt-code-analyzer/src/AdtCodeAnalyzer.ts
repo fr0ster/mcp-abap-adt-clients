@@ -16,11 +16,7 @@ import { CallSession } from './session';
 import { OK, type ResolvedTarget, settle } from './settle';
 import type {
   AdtCodeAnalyzerOptions,
-  ContainerBlock,
   FullAddress,
-  InsertAnchors,
-  InsertContainer,
-  InsertElement,
   InterfaceAnswer,
   Located,
   LocatedPart,
@@ -32,7 +28,6 @@ import type {
   SourceOutline,
   Target,
 } from './types';
-import { insertion, member } from './writing';
 
 type Resolution = Located<ResolvedTarget>;
 
@@ -133,7 +128,6 @@ export class AdtCodeAnalyzer {
     targets: readonly Target[],
     options: {
       version: ReadVersion;
-      source?: { include: string; text: string } | undefined;
       outline?: SourceOutline | undefined;
     },
   ): Promise<Located<readonly Located<LocatedPart>[]>> {
@@ -145,12 +139,7 @@ export class AdtCodeAnalyzer {
     );
     if (used.kind !== 'ok') return used;
     const outline = used.value;
-    const session = new CallSession(
-      this.options,
-      options.version,
-      options.source,
-    );
-    const locked = options.source;
+    const session = new CallSession(this.options, options.version);
     const matches = targets.map((target) =>
       matchTarget(object, target, outline),
     );
@@ -158,26 +147,23 @@ export class AdtCodeAnalyzer {
     // with its include's text as the body.
     for (const match of matches) {
       const definition = AdtCodeAnalyzer.definitionInclude(match);
-      if (definition === undefined) continue;
-      if (locked !== undefined) continue;
-      await session.read(definition);
+      if (definition !== undefined) await session.read(definition);
     }
     // (4) one envelope: every navigation the targets need.
     for (const match of matches) {
       AdtCodeAnalyzer.queueResolution(match, session);
-      this.queueLocating(match, session, locked);
+      AdtCodeAnalyzer.queueLocating(match, session);
     }
     const envelope = await session.envelope();
     if (envelope.kind !== 'ok') return envelope;
     const resolutions = matches.map((match) => settle(match, session, outline));
     // (5) one source GET per distinct include not yet read.
     const plans = resolutions.map((resolution) =>
-      this.startOf(resolution, session, locked),
+      AdtCodeAnalyzer.startOf(resolution, session),
     );
-    if (locked === undefined)
-      for (const plan of plans)
-        if (plan.kind === 'ok' && !session.has(plan.value.include))
-          await session.read(plan.value.include);
+    for (const plan of plans)
+      if (plan.kind === 'ok' && !session.has(plan.value.include))
+        await session.read(plan.value.include);
     return OK(plans.map((plan) => this.locatePlan(plan, session)));
   }
 
@@ -190,32 +176,22 @@ export class AdtCodeAnalyzer {
   }
 
   /** The navigation a resolved element needs (design §4.5's target table). */
-  private queueLocating(
-    match: Match,
-    session: CallSession,
-    locked: { include: string } | undefined,
-  ): void {
+  private static queueLocating(match: Match, session: CallSession): void {
     if (match.kind !== 'element') return;
-    // Under the lock a target of another include is refused, not navigated.
-    if (locked !== undefined && match.address.include !== locked.include)
-      return;
-    const navigation = navigationOf(match.address, match.content.link, locked);
+    const navigation = navigationOf(match.address, match.content.link);
     if (navigation !== undefined) session.queue(navigation);
   }
 
   /** Where a resolved target starts, and in which include its text is. */
-  private startOf(
+  private static startOf(
     resolution: Resolution,
     session: CallSession,
-    locked: { include: string; text: string } | undefined,
   ): Located<Plan> {
     if (resolution.kind !== 'ok') return resolution;
     const target = resolution.value;
     const { address } = target;
     const mismatch = (line: number, answered?: string) =>
       refuse.startMismatch(address, 'include', line, answered);
-    if (locked !== undefined && locked.include !== address.include)
-      return mismatch(0);
     const kind =
       address.type.startsWith('PROG/') || address.type.startsWith('FUGR/')
         ? address.type.slice(5)
@@ -238,7 +214,7 @@ export class AdtCodeAnalyzer {
     const answer: Located<NavigationStart> | undefined =
       target.start === undefined
         ? (() => {
-            const navigation = navigationOf(address, target.link, locked);
+            const navigation = navigationOf(address, target.link);
             return navigation === undefined
               ? undefined
               : session.navigation(session.queue(navigation));
@@ -296,29 +272,6 @@ export class AdtCodeAnalyzer {
     });
   }
 
-  /** Spec §1.4 `member`: whether an include is a source of the object, by the outline given. No request. */
-  member(
-    object: SourceObject,
-    include: string,
-    options: { outline: SourceOutline },
-  ): Located<{ include: string }> {
-    return member(object, include, options.outline);
-  }
-
-  /** Spec §1.4 `insertion`: where a new element goes in its container. No request. */
-  insertion(
-    _object: SourceObject,
-    container: InsertContainer,
-    element: InsertElement,
-    options: {
-      source: { include: string; text: string };
-      outline: SourceOutline;
-      located: readonly Located<LocatedPart>[];
-    },
-  ): Located<{ container: ContainerBlock; anchors: InsertAnchors }> {
-    return insertion(this.options.scanner, container, element, options);
-  }
-
   /** Spec §1.4 `interfaces`: each element's interface, each text once. */
   interfaces(
     object: SourceObject,
@@ -351,13 +304,12 @@ export type Plan =
 export function navigationOf(
   address: FullAddress,
   link: string,
-  locked: { include: string } | undefined,
 ): { link: string; bodyOf?: string | undefined } | undefined {
   if (!(address.type.startsWith('PROG/') || address.type.startsWith('FUGR/')))
     return undefined;
   const kind = address.type.slice(5);
   if (kind === 'PL' && address.side === 'definition')
-    return { link, bodyOf: locked?.include ?? address.include };
+    return { link, bodyOf: address.include };
   if (
     kind === 'PU' ||
     kind === 'PM' ||
