@@ -178,7 +178,9 @@ const scanner: BlockEndScanner = {
   `STATICS`, `CLASS-DATA`; `TYPES BEGIN OF ENUM | MESH <name>`) ends at the
   period of the statement holding its matching `END OF <name>`, nested,
   chained or as separate statements, `INCLUDE TYPE | STRUCTURE` between; a
-  mismatched name or an `END OF` without its `BEGIN OF` is `unbalanced`, a
+  mismatched name, an `END OF` without its `BEGIN OF` or one left over
+  after the block's `END OF` in its chain is `unbalanced` (`BEGIN OF` and
+  `END OF` count only under those five keywords), a
   missing `END OF` `no_end`. Any other declaration ends at its statement's
   period, or at its item in a chain.
 - **Include shapes** (`src/includes.ts`): a class's `source/main` and

@@ -19,8 +19,10 @@ On `@mcp-abap-adt/adt-clients` ^49.0.0, `@mcp-abap-adt/adt-strategies`
   the period of the statement holding the matching `END OF <name>`: nested,
   chained or as separate statements, `INCLUDE TYPE | STRUCTURE` between;
   when other chain items follow the `END OF`, the part ends at that item
-  and `shares` its `statement`. A mismatched name or an `END OF` without its
-  `BEGIN OF` is `unbalanced`; a missing `END OF` is `no_end`. Plain string
+  and `shares` its `statement`. A mismatched name, an `END OF` without its
+  `BEGIN OF`, or one left over after the block's `END OF` in its chain is
+  `unbalanced`; `BEGIN OF` and `END OF` count only under those five
+  keywords; a missing `END OF` is `no_end`. Plain string
   code over the lexer's tokens, no regular expression. Live, read only:
   `CL_ABAP_TYPEDESCR` 87 of 87 on cloud and 86 of 86 on premise (84 of 86
   before), no refusal and no 401.
