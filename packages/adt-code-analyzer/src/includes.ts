@@ -241,3 +241,13 @@ export function textOf(answer: IAdtWireResponse): {
       return { text, etag: value };
   return { text };
 }
+
+/** A name as a link segment: lower case, URI-encoded (as SAP writes it). */
+function segmentOf(name: string): string {
+  return encodeURIComponent(name.toLowerCase()).split('%2F').join('%2f');
+}
+
+/** A function module's source, the one include of a module object. */
+export function functionModuleInclude(group: string, module: string): string {
+  return `${ADT}functions/groups/${segmentOf(group)}/fmodules/${segmentOf(module)}/source/main`;
+}
