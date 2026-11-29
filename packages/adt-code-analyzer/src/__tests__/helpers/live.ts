@@ -16,8 +16,7 @@ export function endOf(
 ): number | undefined {
   const lines = text.split('\n');
   for (let index = from - 1; index < lines.length; index += 1) {
-    // A `*` comment line starts with `*`, never with a terminator.
-    if (codeOf(lines[index] ?? '').startsWith(terminator)) return index + 1;
+    if (tokensOf(lines[index] ?? '')[0] === terminator) return index + 1;
   }
   return undefined;
 }
@@ -37,14 +36,19 @@ export function edgesOf(part: LocatedPart): { first: string; last: string } {
  */
 export function assertBlock(
   part: LocatedPart,
-  sapStart: number,
+  sapStart: { include: string; line: number },
   opener: string,
   terminator: string,
   label: string,
 ): void {
   const { first } = edgesOf(part);
-  assert.equal(part.firstLine, sapStart, `${label}: SAP's start`);
-  assert.ok(first.toUpperCase().startsWith(opener), `${label}: ${first}`);
+  assert.equal(
+    part.include,
+    sapStart.include,
+    `${label}: the include SAP names`,
+  );
+  assert.equal(part.firstLine, sapStart.line, `${label}: SAP's start`);
+  assert.ok(opensWith(first, opener), `${label}: ${first}`);
   assert.equal(
     part.lastLine,
     endOf(part.text, part.firstLine, terminator),
@@ -95,4 +99,44 @@ export function handlerEndOf(text: string, from: number): number {
     last = index + 1;
   }
   return last;
+}
+
+/** A line's statement tokens, comments aside, upper case, without `.`, `,` and `:`. */
+export function tokensOf(raw: string): string[] {
+  return codeOf(raw)
+    .split(' ')
+    .map((token) => {
+      let end = token.length;
+      while (end > 0 && '.,:'.includes(token.charAt(end - 1))) end -= 1;
+      return token.slice(0, end);
+    })
+    .filter((token) => token !== '');
+}
+
+/** Whether a line's statement begins with exactly the tokens of `opener`. */
+export function opensWith(line: string, opener: string): boolean {
+  const tokens = tokensOf(line);
+  const expected = opener
+    .toUpperCase()
+    .split(' ')
+    .filter((token) => token !== '');
+  return expected.every((token, index) => tokens[index] === token);
+}
+
+/** The lines (from 1) whose statement is exactly the event `name`, in order. */
+export function handlerStarts(text: string, name: string): number[] {
+  const expected = name
+    .toUpperCase()
+    .split(' ')
+    .filter((token) => token !== '');
+  const starts: number[] = [];
+  for (const [index, line] of text.split('\n').entries()) {
+    const tokens = tokensOf(line);
+    if (
+      tokens.length === expected.length &&
+      expected.every((token, at) => tokens[at] === token)
+    )
+      starts.push(index + 1);
+  }
+  return starts;
 }

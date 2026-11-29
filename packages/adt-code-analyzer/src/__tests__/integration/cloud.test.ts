@@ -34,7 +34,13 @@ import type {
   SourceOutline,
   Target,
 } from '../../types';
-import { assertBlock, handlerEndOf } from '../helpers/live';
+import {
+  assertBlock,
+  endOf,
+  handlerEndOf,
+  handlerStarts,
+  opensWith,
+} from '../helpers/live';
 import { adtMembers } from '../helpers/recording';
 import { newRun, Watched } from '../helpers/watched';
 
@@ -223,14 +229,13 @@ describe('the analyzer on ABAP cloud, read only', { skip }, () => {
     link: string,
     opener: string,
     local: boolean,
-  ): Promise<number | undefined> {
+  ): Promise<{ include: string; line: number } | undefined> {
     for (const withBody of local ? [true, false] : [false]) {
       const answer = await navigatedLine(link, withBody);
       if (answer === undefined) continue;
-      const line = (answer.text.split('\n')[answer.line - 1] ?? '')
-        .trim()
-        .toUpperCase();
-      if (line.startsWith(opener)) return answer.line;
+      const line = answer.text.split('\n')[answer.line - 1] ?? '';
+      if (opensWith(line, opener))
+        return { include: answer.include, line: answer.line };
     }
     return undefined;
   }
@@ -310,6 +315,51 @@ describe('the analyzer on ABAP cloud, read only', { skip }, () => {
       const module = outline.elements.find(
         (each) => each.type === 'FUGR/PM' && each.ref !== undefined,
       );
+      // Every function module the group lists: read, its whole source from
+      // FUNCTION to ENDFUNCTION.
+      const modules = outline.elements.filter(
+        (each) => each.type === 'FUGR/FF' && each.ref !== undefined,
+      );
+      assert.ok(
+        modules.length > 0,
+        `${object.name}: a function module in the outline`,
+      );
+      const sources = await analyzer.part(
+        object,
+        modules.map((each) => ({ ref: each.ref ?? '' })),
+        { version: 'active', outline },
+      );
+      assert.equal(sources.kind, 'ok');
+      if (sources.kind !== 'ok') return;
+      assert.equal(sources.value.length, modules.length);
+      for (const [index, part] of sources.value.entries()) {
+        const expected = modules[index];
+        assert.equal(
+          part.kind,
+          'ok',
+          `${expected?.name}: ${JSON.stringify(part).slice(0, 300)}`,
+        );
+        if (part.kind !== 'ok' || expected === undefined) continue;
+        keep('function module', object, part.value);
+        assert.equal(part.value.include, expected.address?.include);
+        const lines = part.value.text.split('\n');
+        const count =
+          lines[lines.length - 1] === '' ? lines.length - 1 : lines.length;
+        const opening =
+          lines.findIndex((line) =>
+            opensWith(line, `FUNCTION ${expected.name}`),
+          ) + 1;
+        assert.ok(opening > 0, `${expected.name}: its FUNCTION statement`);
+        assert.ok(
+          endOf(part.value.text, opening, 'ENDFUNCTION') !== undefined,
+          `${expected.name}: its ENDFUNCTION`,
+        );
+        assert.deepEqual(
+          [part.value.firstLine, part.value.lastLine],
+          [1, count],
+          `${expected.name}: its whole source`,
+        );
+      }
       if (!procedures) return;
       assert.ok(
         local !== undefined && owner !== undefined,
@@ -395,7 +445,7 @@ describe('the analyzer on ABAP cloud, read only', { skip }, () => {
         assert.ok(start !== undefined, `${kind}: SAP's start`);
         assertBlock(
           part.value,
-          start ?? 0,
+          start ?? { include: '', line: 0 },
           open,
           close,
           `${object.name} ${kind}`,
@@ -432,6 +482,11 @@ describe('the analyzer on ABAP cloud, read only', { skip }, () => {
         );
       assert.deepEqual(navigatedEvents, []);
       if (parts.kind !== 'ok') return;
+      assert.equal(
+        parts.value.length,
+        targets.length,
+        `${object.name}: one part per target`,
+      );
       const blocks: Record<
         string,
         (name: string, side: string) => [string, string]
@@ -455,15 +510,14 @@ describe('the analyzer on ABAP cloud, read only', { skip }, () => {
         const { address } = part.value;
         const kind = address.type.slice(5);
         if (kind === 'PE') {
-          const first = (
-            part.value.text.split('\n')[part.value.firstLine - 1] ?? ''
-          )
-            .trim()
-            .toUpperCase();
-          assert.ok(
-            first.startsWith(address.name.toUpperCase()),
-            `${address.name}: ${first}`,
+          // The occurrence-th statement of that event, found independently.
+          const starts = handlerStarts(part.value.text, address.name);
+          assert.equal(
+            part.value.firstLine,
+            starts[(address.occurrence ?? 1) - 1],
+            `${address.name} #${address.occurrence}: its statement`,
           );
+          assert.equal(part.value.include, address.include);
           assert.equal(
             part.value.lastLine,
             handlerEndOf(part.value.text, part.value.firstLine),
@@ -495,7 +549,7 @@ describe('the analyzer on ABAP cloud, read only', { skip }, () => {
         );
         assertBlock(
           part.value,
-          start ?? 0,
+          start ?? { include: '', line: 0 },
           open,
           close,
           `${object.name} ${address.type} ${address.name}`,

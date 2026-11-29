@@ -8,7 +8,7 @@ import type {
   IAbapConnection,
   IAdtWireResponse,
 } from '@mcp-abap-adt/interfaces-adt-connection';
-import { endOf, handlerEndOf } from './helpers/live';
+import { endOf, handlerEndOf, handlerStarts, opensWith } from './helpers/live';
 import { newRun, Watched } from './helpers/watched';
 
 function inner(answer: () => Promise<IAdtWireResponse>): IAbapConnection {
@@ -116,5 +116,37 @@ describe('handlerEndOf', () => {
     assert.equal(handlerEndOf(text, 1), 2);
     assert.equal(handlerEndOf(text, 6), 7);
     assert.equal(handlerEndOf(text, 10), 11);
+  });
+});
+
+describe('exact statement tokens (second review of #343)', () => {
+  it('a terminator only as its own token', () => {
+    const text = ['FORM f.', 'ENDFORMX = 1.', 'ENDFORM.'].join('\n');
+    assert.equal(endOf(text, 1, 'ENDFORM'), 3);
+  });
+  it('an opener by its exact tokens: FORM a is not FORM ab', () => {
+    assert.equal(opensWith('FORM ab USING x.', 'FORM A'), false);
+    assert.equal(opensWith('form a using x.', 'FORM A'), true);
+    assert.equal(opensWith('FORM a.', 'FORM A'), true);
+    assert.equal(
+      opensWith('CLASS lcl DEFINITION FINAL.', 'CLASS LCL DEFINITION'),
+      true,
+    );
+    assert.equal(
+      opensWith('CLASS lcl2 DEFINITION.', 'CLASS LCL DEFINITION'),
+      false,
+    );
+  });
+  it('the handler statements of an event, in order', () => {
+    const text = [
+      'START-OF-SELECTION.',
+      '  WRITE a.',
+      'END-OF-SELECTION.',
+      '* START-OF-SELECTION.',
+      'START-OF-SELECTION. " again',
+      'START-OF-SELECTIONX.',
+    ].join('\n');
+    assert.deepEqual(handlerStarts(text, 'START-OF-SELECTION'), [1, 5]);
+    assert.deepEqual(handlerStarts(text, 'END-OF-SELECTION'), [3]);
   });
 });

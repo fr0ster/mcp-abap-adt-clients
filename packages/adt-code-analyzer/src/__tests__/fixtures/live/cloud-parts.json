@@ -32,6 +32,470 @@
     "last": "ENDMETHOD."
   },
   {
+    "kind": "function module",
+    "object": "SEWORKINGAREA",
+    "address": {
+      "include": "/sap/bc/adt/functions/groups/seworkingarea/fmodules/rs_activation_environment_get/source/main",
+      "type": "FUGR/FF",
+      "name": "RS_ACTIVATION_ENVIRONMENT_GET",
+      "scope": ["SEWORKINGAREA"],
+      "side": "implementation"
+    },
+    "include": "/sap/bc/adt/functions/groups/seworkingarea/fmodules/rs_activation_environment_get/source/main",
+    "firstLine": 1,
+    "lastLine": 21,
+    "first": "FUNCTION rs_activation_environment_get",
+    "last": "ENDFUNCTION."
+  },
+  {
+    "kind": "function module",
+    "object": "SEWORKINGAREA",
+    "address": {
+      "include": "/sap/bc/adt/functions/groups/seworkingarea/fmodules/rs_activation_environment_set/source/main",
+      "type": "FUGR/FF",
+      "name": "RS_ACTIVATION_ENVIRONMENT_SET",
+      "scope": ["SEWORKINGAREA"],
+      "side": "implementation"
+    },
+    "include": "/sap/bc/adt/functions/groups/seworkingarea/fmodules/rs_activation_environment_set/source/main",
+    "firstLine": 1,
+    "lastLine": 23,
+    "first": "FUNCTION rs_activation_environment_set",
+    "last": "ENDFUNCTION."
+  },
+  {
+    "kind": "function module",
+    "object": "SEWORKINGAREA",
+    "address": {
+      "include": "/sap/bc/adt/functions/groups/seworkingarea/fmodules/rs_check_ddic_object/source/main",
+      "type": "FUGR/FF",
+      "name": "RS_CHECK_DDIC_OBJECT",
+      "scope": ["SEWORKINGAREA"],
+      "side": "implementation"
+    },
+    "include": "/sap/bc/adt/functions/groups/seworkingarea/fmodules/rs_check_ddic_object/source/main",
+    "firstLine": 1,
+    "lastLine": 61,
+    "first": "FUNCTION rs_check_ddic_object",
+    "last": "ENDFUNCTION."
+  },
+  {
+    "kind": "function module",
+    "object": "SEWORKINGAREA",
+    "address": {
+      "include": "/sap/bc/adt/functions/groups/seworkingarea/fmodules/rs_check_object/source/main",
+      "type": "FUGR/FF",
+      "name": "RS_CHECK_OBJECT",
+      "scope": ["SEWORKINGAREA"],
+      "side": "implementation"
+    },
+    "include": "/sap/bc/adt/functions/groups/seworkingarea/fmodules/rs_check_object/source/main",
+    "firstLine": 1,
+    "lastLine": 130,
+    "first": "FUNCTION rs_check_object",
+    "last": "ENDFUNCTION."
+  },
+  {
+    "kind": "function module",
+    "object": "SEWORKINGAREA",
+    "address": {
+      "include": "/sap/bc/adt/functions/groups/seworkingarea/fmodules/rs_delete_from_working_area/source/main",
+      "type": "FUGR/FF",
+      "name": "RS_DELETE_FROM_WORKING_AREA",
+      "scope": ["SEWORKINGAREA"],
+      "side": "implementation"
+    },
+    "include": "/sap/bc/adt/functions/groups/seworkingarea/fmodules/rs_delete_from_working_area/source/main",
+    "firstLine": 1,
+    "lastLine": 162,
+    "first": "FUNCTION rs_delete_from_working_area",
+    "last": "ENDFUNCTION."
+  },
+  {
+    "kind": "function module",
+    "object": "SEWORKINGAREA",
+    "address": {
+      "include": "/sap/bc/adt/functions/groups/seworkingarea/fmodules/rs_get_inactive_objects/source/main",
+      "type": "FUGR/FF",
+      "name": "RS_GET_INACTIVE_OBJECTS",
+      "scope": ["SEWORKINGAREA"],
+      "side": "implementation"
+    },
+    "include": "/sap/bc/adt/functions/groups/seworkingarea/fmodules/rs_get_inactive_objects/source/main",
+    "firstLine": 1,
+    "lastLine": 70,
+    "first": "FUNCTION rs_get_inactive_objects",
+    "last": "ENDFUNCTION."
+  },
+  {
+    "kind": "function module",
+    "object": "SEWORKINGAREA",
+    "address": {
+      "include": "/sap/bc/adt/functions/groups/seworkingarea/fmodules/rs_inactive_objects_in_object/source/main",
+      "type": "FUGR/FF",
+      "name": "RS_INACTIVE_OBJECTS_IN_OBJECT",
+      "scope": ["SEWORKINGAREA"],
+      "side": "implementation"
+    },
+    "include": "/sap/bc/adt/functions/groups/seworkingarea/fmodules/rs_inactive_objects_in_object/source/main",
+    "firstLine": 1,
+    "lastLine": 225,
+    "first": "FUNCTION rs_inactive_objects_in_object",
+    "last": "ENDFUNCTION."
+  },
+  {
+    "kind": "function module",
+    "object": "SEWORKINGAREA",
+    "address": {
+      "include": "/sap/bc/adt/functions/groups/seworkingarea/fmodules/rs_inactive_objects_warning/source/main",
+      "type": "FUGR/FF",
+      "name": "RS_INACTIVE_OBJECTS_WARNING",
+      "scope": ["SEWORKINGAREA"],
+      "side": "implementation"
+    },
+    "include": "/sap/bc/adt/functions/groups/seworkingarea/fmodules/rs_inactive_objects_warning/source/main",
+    "firstLine": 1,
+    "lastLine": 573,
+    "first": "FUNCTION rs_inactive_objects_warning",
+    "last": "ENDFORM."
+  },
+  {
+    "kind": "function module",
+    "object": "SEWORKINGAREA",
+    "address": {
+      "include": "/sap/bc/adt/functions/groups/seworkingarea/fmodules/rs_inactive_part/source/main",
+      "type": "FUGR/FF",
+      "name": "RS_INACTIVE_PART",
+      "scope": ["SEWORKINGAREA"],
+      "side": "implementation"
+    },
+    "include": "/sap/bc/adt/functions/groups/seworkingarea/fmodules/rs_inactive_part/source/main",
+    "firstLine": 1,
+    "lastLine": 121,
+    "first": "FUNCTION rs_inactive_part",
+    "last": "ENDFUNCTION."
+  },
+  {
+    "kind": "function module",
+    "object": "SEWORKINGAREA",
+    "address": {
+      "include": "/sap/bc/adt/functions/groups/seworkingarea/fmodules/rs_inactive_working_objects/source/main",
+      "type": "FUGR/FF",
+      "name": "RS_INACTIVE_WORKING_OBJECTS",
+      "scope": ["SEWORKINGAREA"],
+      "side": "implementation"
+    },
+    "include": "/sap/bc/adt/functions/groups/seworkingarea/fmodules/rs_inactive_working_objects/source/main",
+    "firstLine": 1,
+    "lastLine": 88,
+    "first": "FUNCTION rs_inactive_working_objects",
+    "last": "ENDFUNCTION."
+  },
+  {
+    "kind": "function module",
+    "object": "SEWORKINGAREA",
+    "address": {
+      "include": "/sap/bc/adt/functions/groups/seworkingarea/fmodules/rs_insert_into_working_area/source/main",
+      "type": "FUGR/FF",
+      "name": "RS_INSERT_INTO_WORKING_AREA",
+      "scope": ["SEWORKINGAREA"],
+      "side": "implementation"
+    },
+    "include": "/sap/bc/adt/functions/groups/seworkingarea/fmodules/rs_insert_into_working_area/source/main",
+    "firstLine": 1,
+    "lastLine": 125,
+    "first": "FUNCTION rs_insert_into_working_area",
+    "last": "ENDFUNCTION."
+  },
+  {
+    "kind": "function module",
+    "object": "SEWORKINGAREA",
+    "address": {
+      "include": "/sap/bc/adt/functions/groups/seworkingarea/fmodules/rs_objects_generate/source/main",
+      "type": "FUGR/FF",
+      "name": "RS_OBJECTS_GENERATE",
+      "scope": ["SEWORKINGAREA"],
+      "side": "implementation"
+    },
+    "include": "/sap/bc/adt/functions/groups/seworkingarea/fmodules/rs_objects_generate/source/main",
+    "firstLine": 1,
+    "lastLine": 97,
+    "first": "FUNCTION rs_objects_generate",
+    "last": "ENDFUNCTION."
+  },
+  {
+    "kind": "function module",
+    "object": "SEWORKINGAREA",
+    "address": {
+      "include": "/sap/bc/adt/functions/groups/seworkingarea/fmodules/rs_objects_inactive_version/source/main",
+      "type": "FUGR/FF",
+      "name": "RS_OBJECTS_INACTIVE_VERSION",
+      "scope": ["SEWORKINGAREA"],
+      "side": "implementation"
+    },
+    "include": "/sap/bc/adt/functions/groups/seworkingarea/fmodules/rs_objects_inactive_version/source/main",
+    "firstLine": 1,
+    "lastLine": 16,
+    "first": "FUNCTION rs_objects_inactive_version",
+    "last": "ENDFUNCTION."
+  },
+  {
+    "kind": "function module",
+    "object": "SEWORKINGAREA",
+    "address": {
+      "include": "/sap/bc/adt/functions/groups/seworkingarea/fmodules/rs_objects_of_objecttype/source/main",
+      "type": "FUGR/FF",
+      "name": "RS_OBJECTS_OF_OBJECTTYPE",
+      "scope": ["SEWORKINGAREA"],
+      "side": "implementation"
+    },
+    "include": "/sap/bc/adt/functions/groups/seworkingarea/fmodules/rs_objects_of_objecttype/source/main",
+    "firstLine": 1,
+    "lastLine": 21,
+    "first": "FUNCTION rs_objects_of_objecttype",
+    "last": "ENDFUNCTION."
+  },
+  {
+    "kind": "function module",
+    "object": "SEWORKINGAREA",
+    "address": {
+      "include": "/sap/bc/adt/functions/groups/seworkingarea/fmodules/rs_object_in_working_area/source/main",
+      "type": "FUGR/FF",
+      "name": "RS_OBJECT_IN_WORKING_AREA",
+      "scope": ["SEWORKINGAREA"],
+      "side": "implementation"
+    },
+    "include": "/sap/bc/adt/functions/groups/seworkingarea/fmodules/rs_object_in_working_area/source/main",
+    "firstLine": 1,
+    "lastLine": 193,
+    "first": "FUNCTION rs_object_in_working_area",
+    "last": "ENDFUNCTION."
+  },
+  {
+    "kind": "function module",
+    "object": "SEWORKINGAREA",
+    "address": {
+      "include": "/sap/bc/adt/functions/groups/seworkingarea/fmodules/rs_wa_get_devclass/source/main",
+      "type": "FUGR/FF",
+      "name": "RS_WA_GET_DEVCLASS",
+      "scope": ["SEWORKINGAREA"],
+      "side": "implementation"
+    },
+    "include": "/sap/bc/adt/functions/groups/seworkingarea/fmodules/rs_wa_get_devclass/source/main",
+    "firstLine": 1,
+    "lastLine": 211,
+    "first": "FUNCTION rs_wa_get_devclass",
+    "last": "ENDFUNCTION."
+  },
+  {
+    "kind": "function module",
+    "object": "SEWORKINGAREA",
+    "address": {
+      "include": "/sap/bc/adt/functions/groups/seworkingarea/fmodules/rs_working_area_active_check/source/main",
+      "type": "FUGR/FF",
+      "name": "RS_WORKING_AREA_ACTIVE_CHECK",
+      "scope": ["SEWORKINGAREA"],
+      "side": "implementation"
+    },
+    "include": "/sap/bc/adt/functions/groups/seworkingarea/fmodules/rs_working_area_active_check/source/main",
+    "firstLine": 1,
+    "lastLine": 13,
+    "first": "FUNCTION RS_WORKING_AREA_ACTIVE_CHECK",
+    "last": "ENDFUNCTION."
+  },
+  {
+    "kind": "function module",
+    "object": "SEWORKINGAREA",
+    "address": {
+      "include": "/sap/bc/adt/functions/groups/seworkingarea/fmodules/rs_working_area_delete/source/main",
+      "type": "FUGR/FF",
+      "name": "RS_WORKING_AREA_DELETE",
+      "scope": ["SEWORKINGAREA"],
+      "side": "implementation"
+    },
+    "include": "/sap/bc/adt/functions/groups/seworkingarea/fmodules/rs_working_area_delete/source/main",
+    "firstLine": 1,
+    "lastLine": 28,
+    "first": "FUNCTION rs_working_area_delete",
+    "last": "ENDFUNCTION."
+  },
+  {
+    "kind": "function module",
+    "object": "SEWORKINGAREA",
+    "address": {
+      "include": "/sap/bc/adt/functions/groups/seworkingarea/fmodules/rs_working_area_get/source/main",
+      "type": "FUGR/FF",
+      "name": "RS_WORKING_AREA_GET",
+      "scope": ["SEWORKINGAREA"],
+      "side": "implementation"
+    },
+    "include": "/sap/bc/adt/functions/groups/seworkingarea/fmodules/rs_working_area_get/source/main",
+    "firstLine": 1,
+    "lastLine": 12,
+    "first": "FUNCTION rs_working_area_get",
+    "last": "ENDFUNCTION."
+  },
+  {
+    "kind": "function module",
+    "object": "SEWORKINGAREA",
+    "address": {
+      "include": "/sap/bc/adt/functions/groups/seworkingarea/fmodules/rs_working_area_init/source/main",
+      "type": "FUGR/FF",
+      "name": "RS_WORKING_AREA_INIT",
+      "scope": ["SEWORKINGAREA"],
+      "side": "implementation"
+    },
+    "include": "/sap/bc/adt/functions/groups/seworkingarea/fmodules/rs_working_area_init/source/main",
+    "firstLine": 1,
+    "lastLine": 75,
+    "first": "FUNCTION rs_working_area_init",
+    "last": "ENDFORM."
+  },
+  {
+    "kind": "function module",
+    "object": "SEWORKINGAREA",
+    "address": {
+      "include": "/sap/bc/adt/functions/groups/seworkingarea/fmodules/rs_working_area_prepare/source/main",
+      "type": "FUGR/FF",
+      "name": "RS_WORKING_AREA_PREPARE",
+      "scope": ["SEWORKINGAREA"],
+      "side": "implementation"
+    },
+    "include": "/sap/bc/adt/functions/groups/seworkingarea/fmodules/rs_working_area_prepare/source/main",
+    "firstLine": 1,
+    "lastLine": 345,
+    "first": "FUNCTION rs_working_area_prepare",
+    "last": "ENDFORM."
+  },
+  {
+    "kind": "function module",
+    "object": "SEWORKINGAREA",
+    "address": {
+      "include": "/sap/bc/adt/functions/groups/seworkingarea/fmodules/rs_working_area_prepare_info/source/main",
+      "type": "FUGR/FF",
+      "name": "RS_WORKING_AREA_PREPARE_INFO",
+      "scope": ["SEWORKINGAREA"],
+      "side": "implementation"
+    },
+    "include": "/sap/bc/adt/functions/groups/seworkingarea/fmodules/rs_working_area_prepare_info/source/main",
+    "firstLine": 1,
+    "lastLine": 38,
+    "first": "FUNCTION rs_working_area_prepare_info",
+    "last": "ENDFUNCTION."
+  },
+  {
+    "kind": "function module",
+    "object": "SEWORKINGAREA",
+    "address": {
+      "include": "/sap/bc/adt/functions/groups/seworkingarea/fmodules/rs_working_area_prepare_switch/source/main",
+      "type": "FUGR/FF",
+      "name": "RS_WORKING_AREA_PREPARE_SWITCH",
+      "scope": ["SEWORKINGAREA"],
+      "side": "implementation"
+    },
+    "include": "/sap/bc/adt/functions/groups/seworkingarea/fmodules/rs_working_area_prepare_switch/source/main",
+    "firstLine": 1,
+    "lastLine": 10,
+    "first": "FUNCTION rs_working_area_prepare_switch",
+    "last": "ENDFUNCTION."
+  },
+  {
+    "kind": "function module",
+    "object": "SEWORKINGAREA",
+    "address": {
+      "include": "/sap/bc/adt/functions/groups/seworkingarea/fmodules/rs_working_area_read/source/main",
+      "type": "FUGR/FF",
+      "name": "RS_WORKING_AREA_READ",
+      "scope": ["SEWORKINGAREA"],
+      "side": "implementation"
+    },
+    "include": "/sap/bc/adt/functions/groups/seworkingarea/fmodules/rs_working_area_read/source/main",
+    "firstLine": 1,
+    "lastLine": 24,
+    "first": "FUNCTION rs_working_area_read",
+    "last": "ENDFUNCTION."
+  },
+  {
+    "kind": "function module",
+    "object": "SEWORKINGAREA",
+    "address": {
+      "include": "/sap/bc/adt/functions/groups/seworkingarea/fmodules/rs_working_area_set/source/main",
+      "type": "FUGR/FF",
+      "name": "RS_WORKING_AREA_SET",
+      "scope": ["SEWORKINGAREA"],
+      "side": "implementation"
+    },
+    "include": "/sap/bc/adt/functions/groups/seworkingarea/fmodules/rs_working_area_set/source/main",
+    "firstLine": 1,
+    "lastLine": 24,
+    "first": "FUNCTION rs_working_area_set",
+    "last": "ENDFUNCTION."
+  },
+  {
+    "kind": "function module",
+    "object": "SEWORKINGAREA",
+    "address": {
+      "include": "/sap/bc/adt/functions/groups/seworkingarea/fmodules/rs_working_area_shift/source/main",
+      "type": "FUGR/FF",
+      "name": "RS_WORKING_AREA_SHIFT",
+      "scope": ["SEWORKINGAREA"],
+      "side": "implementation"
+    },
+    "include": "/sap/bc/adt/functions/groups/seworkingarea/fmodules/rs_working_area_shift/source/main",
+    "firstLine": 1,
+    "lastLine": 35,
+    "first": "FUNCTION rs_working_area_shift",
+    "last": "ENDFUNCTION."
+  },
+  {
+    "kind": "function module",
+    "object": "SEWORKINGAREA",
+    "address": {
+      "include": "/sap/bc/adt/functions/groups/seworkingarea/fmodules/rs_working_objects_activate/source/main",
+      "type": "FUGR/FF",
+      "name": "RS_WORKING_OBJECTS_ACTIVATE",
+      "scope": ["SEWORKINGAREA"],
+      "side": "implementation"
+    },
+    "include": "/sap/bc/adt/functions/groups/seworkingarea/fmodules/rs_working_objects_activate/source/main",
+    "firstLine": 1,
+    "lastLine": 405,
+    "first": "FUNCTION rs_working_objects_activate",
+    "last": "ENDFUNCTION."
+  },
+  {
+    "kind": "function module",
+    "object": "SEWORKINGAREA",
+    "address": {
+      "include": "/sap/bc/adt/functions/groups/seworkingarea/fmodules/rs_working_object_activate/source/main",
+      "type": "FUGR/FF",
+      "name": "RS_WORKING_OBJECT_ACTIVATE",
+      "scope": ["SEWORKINGAREA"],
+      "side": "implementation"
+    },
+    "include": "/sap/bc/adt/functions/groups/seworkingarea/fmodules/rs_working_object_activate/source/main",
+    "firstLine": 1,
+    "lastLine": 715,
+    "first": "FUNCTION rs_working_object_activate",
+    "last": "ENDFORM."
+  },
+  {
+    "kind": "function module",
+    "object": "SEWORKINGAREA",
+    "address": {
+      "include": "/sap/bc/adt/functions/groups/seworkingarea/fmodules/wb_activation_trobjtype_filter/source/main",
+      "type": "FUGR/FF",
+      "name": "WB_ACTIVATION_TROBJTYPE_FILTER",
+      "scope": ["SEWORKINGAREA"],
+      "side": "implementation"
+    },
+    "include": "/sap/bc/adt/functions/groups/seworkingarea/fmodules/wb_activation_trobjtype_filter/source/main",
+    "firstLine": 1,
+    "lastLine": 62,
+    "first": "FUNCTION wb_activation_trobjtype_filter",
+    "last": "ENDFUNCTION."
+  },
+  {
     "kind": "local class definition",
     "object": "SEWORKINGAREA",
     "address": {
@@ -110,6 +574,22 @@
     "lastLine": 17,
     "first": "MODULE exit INPUT.",
     "last": "ENDMODULE."
+  },
+  {
+    "kind": "function module",
+    "object": "ZAC_SHR_FUGR",
+    "address": {
+      "include": "/sap/bc/adt/functions/groups/zac_shr_fugr/fmodules/z_ac_shr_fm01/source/main",
+      "type": "FUGR/FF",
+      "name": "Z_AC_SHR_FM01",
+      "scope": ["ZAC_SHR_FUGR"],
+      "side": "implementation"
+    },
+    "include": "/sap/bc/adt/functions/groups/zac_shr_fugr/fmodules/z_ac_shr_fm01/source/main",
+    "firstLine": 1,
+    "lastLine": 10,
+    "first": "FUNCTION z_ac_shr_fm01",
+    "last": "ENDFUNCTION."
   },
   {
     "kind": "local interface",
