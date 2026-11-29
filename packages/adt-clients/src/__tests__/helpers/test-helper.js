@@ -1600,7 +1600,8 @@ async function readDocumentForUpdate(read, what, logger) {
  */
 function domainDocumentFor(current, depConfig) {
   // Required here rather than at the top: this module is loaded by plain node
-  // as well as by ts-jest, and only the latter can resolve a TypeScript path.
+  // scripts as well as by the compiled test build, and only the build has the
+  // TypeScript module compiled.
   const { patchDomainDocument } = require('../../core/domain/patch');
   const { patchedDocument } = require('./patchedDocument');
   // The values are this helper's to choose (the defaults, the 60 characters);

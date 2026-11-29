@@ -6,7 +6,7 @@ import { sourceDirOf } from '../../../../adt-clients/src/__tests__/helpers/packa
  * file — the one `MCP_TEST_OVERLAY` names — then carries the root's keys and
  * these.
  *
- * Loaded by this package's Jest setup (`legacySetup.ts`) and its globalSetup
+ * Loaded by this package's setup (`legacySetup.ts`, the runner's preload) and its globalSetup
  * and globalTeardown, so every configuration a legacy suite, helper or admin
  * script reads has these sections; the root package reads none of it.
  */

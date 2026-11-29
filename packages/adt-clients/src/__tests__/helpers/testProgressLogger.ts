@@ -245,7 +245,7 @@ export function logTestSuccess(
     testResults.set(testName, 'PASS');
   } catch (_error) {
     // Ignore logging errors if test already completed
-    // This can happen when tests are run in parallel and Jest considers test done
+    // This can happen when tests are run in parallel and the runner considers a test done
   }
 }
 

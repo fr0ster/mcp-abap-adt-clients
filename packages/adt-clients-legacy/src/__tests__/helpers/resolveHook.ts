@@ -69,7 +69,7 @@ export function install(): void {
   ) => string;
   // adt-clients' sources compiled into this build resolve their own
   // dependencies (adt-clients' devDependencies, not hoisted) from where their
-  // sources lie, as they do under Jest.
+  // sources lie, as their own build resolves them.
   const dir = packageDir(__dirname);
   const clientBuild = `${path.sep}.test-build${path.sep}adt-clients${path.sep}`;
   const clientDir = path.join(dir, '..', 'adt-clients');

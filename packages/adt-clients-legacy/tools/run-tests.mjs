@@ -3,7 +3,8 @@
 // its two preloads, loaded by --require in every test file's process before
 // any test module: the resolve hook for `@mcp-abap-adt/adt-clients`, then
 // `legacySetup` (the legacy registrations and test configuration), as Jest's
-// `setupFiles` did. The runner's own process gets the hook alone, before
+// `setupFiles` did until the live move. The runner's own process gets the
+// hook alone, before
 // legacy's global setup loads.
 //
 //   node tools/run-tests.mjs --entry <entry> [--env NAME=VALUE]… [option]… [path]…
