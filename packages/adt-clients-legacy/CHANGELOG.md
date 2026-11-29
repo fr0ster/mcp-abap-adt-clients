@@ -4,10 +4,30 @@ All notable changes to this package are documented here. The package follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html); the repository keeps
 one changelog per package.
 
-## [Unreleased]
+## [0.13.0] - 2026-11-29
 
-For adt-clients 49.0.0 (C7: one member, one endpoint, one request; to be
-released as 0.13.0 on `@mcp-abap-adt/adt-clients` `^49.0.0`).
+For adt-clients 49.0.0: a peer `@mcp-abap-adt/adt-clients` ^49.0.0 (was
+^48.0.0), on `@mcp-abap-adt/interfaces-adt` ^34.2.0 (was ^33.0.0; 34.1.0 and
+34.2.0 change nothing the legacy client serves).
+
+**Not run live on the legacy system this release:** every change below is
+covered by unit tests only. The owner's decision; the live run on the legacy
+system is owed.
+
+What it carries, by pull request of fr0ster/mcp-abap-adt-clients:
+
+- #336 (C7: one member, one endpoint, one request): the function group's
+  activation sends the activation alone; no `patchMetadata`;
+- #335 (#305): the type group getter, absent on 7.40;
+- #337 and #343 (fr0ster/mcp-abap-adt#401): `getNavigationTarget` inherited
+  and decided in the inventory; the utilities' result slots;
+- #341 (fr0ster/mcp-abap-adt#404): the support-read getters, refusing with no
+  request;
+- #342: the legacy handlers share the client's lock registry, so a lock leaves
+  it only when SAP released it;
+- #317: the tests on node:test, and Node 22 or later (breaking).
+
+#334 and #338–#340 change nothing in this package.
 
 ### Added
 
@@ -16,6 +36,15 @@ released as 0.13.0 on `@mcp-abap-adt/adt-clients` `^49.0.0`).
   so the getter does not compile on the legacy client, and called from outside
   the type system every member is refused with no request (not measured, not
   advertised).
+- **`getApplicationLog()`, `getApplicationJobCatalog()` and
+  `getApplicationJobTemplate()`** on `AdtClientLegacy` answer handlers whose
+  every operation refuses with no request: the recorded 7.40 SP04 discovery
+  lists none of their collections and its typestructure none of their codes.
+- `getNavigationTarget`, inherited from adt-clients' `AdtUtils`, is decided in the member
+  inventory and in `docs/LEGACY.md`: not measured on 7.40, sent as the modern client sends it
+  (fr0ster/mcp-abap-adt#401).
+- `getUtils(results)` takes adt-clients' `AdtUtilResults`, which names the `objectOutline` and
+  `navigationTarget` slots, as adt-clients' does.
 
 ### Tests
 
@@ -35,18 +64,6 @@ released as 0.13.0 on `@mcp-abap-adt/adt-clients` `^49.0.0`).
   group's reference is `buildObjectUri(name, 'FUGR/F')`.
 - **The absent table settings handler has no `patchMetadata`**, as adt-clients
   has none.
-
-### Added
-
-- **`getApplicationLog()`, `getApplicationJobCatalog()` and
-  `getApplicationJobTemplate()`** on `AdtClientLegacy` answer handlers whose
-  every operation refuses with no request: the recorded 7.40 SP04 discovery
-  lists none of their collections and its typestructure none of their codes.
-- `getNavigationTarget`, inherited from adt-clients' `AdtUtils`, is decided in the member
-  inventory and in `docs/LEGACY.md`: not measured on 7.40, sent as the modern client sends it
-  (fr0ster/mcp-abap-adt#401).
-- `getUtils(results)` takes adt-clients' `AdtUtilResults`, which names the `objectOutline` and
-  `navigationTarget` slots, as adt-clients' does.
 
 ## [0.12.0] - 2026-11-27
 

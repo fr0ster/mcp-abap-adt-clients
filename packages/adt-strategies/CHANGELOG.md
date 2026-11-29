@@ -14,13 +14,23 @@ Tags follow the same rule: these releases are tagged
 The tags made before the packages moved under `packages/` are
 `adt-strategies@<version>`.
 
-## [Unreleased]
+## [0.30.0] - 2026-11-29
 
-For adt-clients 49.0.0 (C7: one member, one endpoint, one request), whose
-activation members no longer read the inactive list (to be released as
-0.30.0).
+Released with adt-clients 49.0.0, on `@mcp-abap-adt/interfaces-adt` ^34.2.0
+(was ^33.0.0; 34.1.0 and 34.2.0 are the navigation source body and the cloud
+`PROG/I` row's `mainPrograms`). What it carries, by pull request of
+fr0ster/mcp-abap-adt-clients:
 
-The readings of the support reads (fr0ster/mcp-abap-adt#404).
+- #336 (C7: one member, one endpoint, one request): adt-clients' activation
+  members no longer read the inactive list, so the caller hands it;
+  `readUnstatedActivation`; the settings reading's safe-integer count;
+- #337 (fr0ster/mcp-abap-adt#401, PR A): `readNavigationTarget`;
+- #341 (fr0ster/mcp-abap-adt#404): the readings of the support reads —
+  `docuPage`, `jsonDocument`, `bluesMetadata`, `utilDiscoveryTemplates`;
+- #317: the tests on node:test, and Node 22 or later (breaking);
+- #343: the navigation readings held to the new recordings (tests only).
+
+#334, #335, #338–#340 and #342 change nothing in this package.
 
 ### Tests
 
