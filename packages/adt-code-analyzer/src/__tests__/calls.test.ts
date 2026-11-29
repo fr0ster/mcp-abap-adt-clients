@@ -1044,3 +1044,44 @@ describe('a local class’s implementation: with the body first, then without (o
     ]);
   });
 });
+
+describe('an outline’s elements carry everything they resolve by (third review of #343)', () => {
+  it('a structured clone of the outline resolves a local method and an informational element the same way', async () => {
+    const read = await world().analyzer.outline(FUGR, { version: 'active' });
+    const program = await world().analyzer.outline(PROG, { version: 'active' });
+    if (read.kind !== 'ok' || program.kind !== 'ok')
+      return assert.fail('no outline');
+    const run = { address: { type: 'FUGR/PLM', name: 'RUN' } };
+    const asGiven = await world().analyzer.resolve(FUGR, [run], {
+      version: 'active',
+      outline: read.value,
+    });
+    const cloned = await world().analyzer.resolve(FUGR, [run], {
+      version: 'active',
+      outline: structuredClone(read.value),
+    });
+    assert.deepEqual(cloned, asGiven);
+    assert.equal(cloned.kind === 'ok' && cloned.value[0]?.kind, 'ok');
+    const abbreviated = {
+      address: at(
+        PROGRAM,
+        'PROG/PE',
+        'AT ... VALUE ... P_A',
+        'implementation',
+        [],
+        1,
+      ),
+    };
+    const viaClone = await world().analyzer.part(PROG, [abbreviated], {
+      version: 'active',
+      outline: structuredClone(program.value),
+    });
+    assert.deepEqual(shape(viaClone), [
+      {
+        code: 'not_readable',
+        address: abbreviated.address,
+        reason: 'abbreviated_name',
+      },
+    ]);
+  });
+});

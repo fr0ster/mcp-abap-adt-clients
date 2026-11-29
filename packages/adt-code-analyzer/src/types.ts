@@ -105,6 +105,14 @@ export interface OutlineElement {
    * `interfaces`) turns it into a canonical one.
    */
   provisional?: FullAddress | undefined;
+  /** With `provisional` only: the link the local method is navigated by (its `implementationIdentifier`). */
+  link?: string | undefined;
+  /**
+   * With `informational` only, for a duplicate or an abbreviated handler:
+   * the address it would have as a part, so a full address names it on
+   * every field before it is refused.
+   */
+  intended?: FullAddress | undefined;
 }
 
 export interface SourceOutline {

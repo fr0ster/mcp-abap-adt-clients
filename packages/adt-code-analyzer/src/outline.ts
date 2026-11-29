@@ -12,7 +12,7 @@ import type {
   IOutlineLink,
 } from '@mcp-abap-adt/adt-strategies';
 import { functionModuleInclude, includeOf, resolveLink } from './includes';
-import { decodeRef, encodeRef } from './ref';
+import { encodeRef } from './ref';
 import { isGetHandlerName } from './scanner/getStatements';
 import { isClassElement, programKind } from './scanner/identity';
 import type {
@@ -31,45 +31,16 @@ import type {
  * carries no link of its own, so the element itself keys it. An outline
  * passed back as it was answered keeps them.
  */
-const PROVISIONAL_LINK = 'provisionalLink';
-
-/**
- * A value kept on an element itself, non-enumerable: no serialised outline
- * carries it, and it lives as long as the element (nothing module-level).
- */
-function attach(element: OutlineElement, key: string, value: unknown): void {
-  Object.defineProperty(element, key, { value, enumerable: false });
-}
-
-function attached(element: OutlineElement, key: string): unknown {
-  const value: unknown = Object.getOwnPropertyDescriptor(element, key)?.value;
-  return value;
-}
-
-/** The navigation link of a provisional element of an outline this analyzer answered. */
+/** The navigation link of a provisional element. */
 export function provisionalLinkOf(element: OutlineElement): string | undefined {
-  const link = attached(element, PROVISIONAL_LINK);
-  return typeof link === 'string' ? link : undefined;
+  return element.provisional === undefined ? undefined : element.link;
 }
 
-/**
- * The address an informational element would have as a part: a duplicate's
- * and an abbreviated handler's, so a full address names it exactly (every
- * field, side and occurrence included) before it is refused.
- */
-const INTENDED_ADDRESS = 'intendedAddress';
-
-/** The address an informational element of an outline this analyzer answered would have. */
+/** The address an informational element would have as a part. */
 export function intendedAddressOf(
   element: OutlineElement,
 ): FullAddress | undefined {
-  const kept = attached(element, INTENDED_ADDRESS);
-  return typeof kept === 'string' ? decodeRef(kept)?.address : undefined;
-}
-
-/** Keeps the address an informational element would have, as a ref's text. */
-function intend(element: OutlineElement, address: FullAddress): void {
-  attach(element, INTENDED_ADDRESS, encodeRef({ v: 1, address, link: '' }));
+  return element.informational === undefined ? undefined : element.intended;
 }
 
 /** An element's type code, as SAP wrote it. */
@@ -299,8 +270,8 @@ function programElements(
           scope,
           side: 'implementation',
         },
+        link: navigated,
       };
-      attach(provisional, PROVISIONAL_LINK, navigated);
       elements.push(provisional);
       continue;
     }
@@ -314,21 +285,17 @@ function programElements(
       const occurrence = (occurrences.get(key) ?? 0) + 1;
       occurrences.set(key, occurrence);
       if (element.name.includes('...')) {
-        const abbreviated = informational(
-          element,
-          scope,
-          include,
-          'abbreviated_name',
-        );
-        intend(abbreviated, {
-          include,
-          type,
-          name: element.name,
-          scope,
-          side: 'implementation',
-          occurrence,
+        elements.push({
+          ...informational(element, scope, include, 'abbreviated_name'),
+          intended: {
+            include,
+            type,
+            name: element.name,
+            scope,
+            side: 'implementation',
+            occurrence,
+          },
         });
-        elements.push(abbreviated);
         continue;
       }
       const address: FullAddress = {
@@ -409,8 +376,8 @@ function markDuplicates(elements: OutlineElement[]): OutlineElement[] {
       ...(element.lines === undefined ? {} : { lines: element.lines }),
       readable: false,
       informational: { reason: 'duplicate_address' },
+      intended: element.address,
     };
-    intend(duplicate, element.address);
     return duplicate;
   });
 }
