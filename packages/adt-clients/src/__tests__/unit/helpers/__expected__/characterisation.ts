@@ -317,6 +317,15 @@ export const EACH_CASES: ReadonlyArray<{
   titles: string[];
 }> = [
   {
+    // A key path that runs past what the row holds stops at the last value
+    // found, and the rest of the path goes with it; a name the row lacks
+    // stays as written.
+    name: '$key.path past the value',
+    title: '$label.runSync of $missing, $none.x',
+    table: [{ label: 'R', none: null }],
+    titles: ['R of $missing, null'],
+  },
+  {
     name: '%s over array rows',
     title: 'reads %s as %s',
     table: [

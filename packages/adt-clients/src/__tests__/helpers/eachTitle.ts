@@ -61,11 +61,18 @@ function interpolateKeys(title: string, row: object): string {
   return title.replace(
     /\$([A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*)/g,
     (whole, path: string) => {
-      let current: unknown = row;
-      for (const step of path.split('.')) {
-        if (current === null || current === undefined) return whole;
+      const [key, ...rest] = path.split('.');
+      if (key === undefined || !Object.hasOwn(row, key)) return whole;
+      // jest-each's getPath: a step the value does not own ends the walk at
+      // that value, and the rest of the path is consumed with it.
+      let current: unknown = Reflect.get(row, key);
+      for (const step of rest) {
+        if (current === null || current === undefined) break;
+        if (!Object.hasOwn(Object(current), step)) break;
         current = Reflect.get(Object(current), step);
       }
+      if (current === null) return 'null';
+      if (current === undefined) return 'undefined';
       return typeof current === 'string' ? current : pretty(current);
     },
   );
