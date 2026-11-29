@@ -19,9 +19,9 @@
   "scripts": {
     "clean": "node -e \"const fs=require('fs');try{fs.rmSync('dist',{recursive:true,force:true})}catch{}\"",
     "build": "npm run --silent clean && tsc -p tsconfig.json",
-    "test": "npm run --silent test:build && node tools/run-tests.mjs",
-    "test:build": "node -e \"const fs=require('fs');try{fs.rmSync('.test-build',{recursive:true,force:true})}catch{}\" && tsc -p tsconfig.test.json",
-    "test:check": "tsc --noEmit -p tsconfig.test.json",
+    "test": "npm run --silent test:build && node tools/run-tests.mjs --entry unit",
+    "test:build": "node ../../tools/node-test/build.mjs",
+    "test:check": "tsc --noEmit --project tsconfig.test.json",
     "prepack": "npm run --silent build"
   },
   "keywords": [

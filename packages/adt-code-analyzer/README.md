@@ -210,11 +210,16 @@ The outline's `ref` for an element is base64url of the UTF-8 JSON
 
 ## Tests
 
-The tests run on `node:test`: `npm test` compiles `src` with
-`tsconfig.test.json` into `.test-build/` and runs every compiled `*.test.js`
-there (`tools/run-tests.mjs`). This setup is **temporary**: it is replaced
-by the repository's shared runner (`tools/node-test/runner.mjs`,
-fr0ster/mcp-abap-adt-clients#317) once that lands. The call tests run over
-a recording connection with adt-clients' own members, the fixtures of
+The tests run on `node:test` through the repository's shared runner
+(`tools/node-test/runner.mjs`): `npm test` builds them into `.test-build/`
+and runs the `unit` entry (`tools/test-entries.json`). The call tests run
+over a recording connection with adt-clients' own members, the fixtures of
 `src/__tests__/fixtures/` (shapes measured on premise) and adt-clients'
-recorded corpus.
+recorded corpus. The live test (`src/__tests__/integration/onprem.test.ts`)
+runs only on premise, named by its session file:
+
+```bash
+npm run test:build && node tools/run-tests.mjs --entry unit \
+  --env ANALYZER_LIVE_ENV=$HOME/.config/mcp-abap-adt/sessions/<system>.env \
+  --env ANALYZER_LIVE_SYSTEM=onprem src/__tests__/integration/onprem.test.ts
+```

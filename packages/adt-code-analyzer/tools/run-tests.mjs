@@ -1,29 +1,27 @@
-// The package's test run until clients #317 lands its shared runner
-// (`tools/node-test/runner.mjs`): every compiled `*.test.js` under
-// `.test-build/` on `node --test`, or the compiled files and directories
-// given. Temporary; replaced by #317's thin `run-tests.mjs` at the rebase.
-import { spawnSync } from 'node:child_process';
-import { readdirSync, statSync } from 'node:fs';
+// The node:test runner of adt-code-analyzer: the shared runner
+// (`tools/node-test/runner.mjs` at the root) with this package's layout. The
+// test build's rootDir is `src`, so `src/x.ts` is compiled to
+// `.test-build/x.js`.
+//
+//   node tools/run-tests.mjs --entry <entry> [--env NAME=VALUE]… [option]… [path]…
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { main } from '../../../tools/node-test/runner.mjs';
 
-const root = path.resolve(import.meta.dirname, '..', '.test-build');
+const packageDir = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  '..',
+);
 
-function collect(entry, files) {
-  if (statSync(entry).isDirectory()) {
-    for (const name of readdirSync(entry).sort())
-      collect(path.join(entry, name), files);
-  } else if (entry.endsWith('.test.js')) files.push(entry);
-}
-
-const given = process.argv.slice(2);
-const files = [];
-for (const entry of given.length ? given : [root])
-  collect(path.resolve(entry), files);
-if (!files.length) {
-  process.stderr.write('No compiled test file found\n');
-  process.exit(1);
-}
-const run = spawnSync(process.execPath, ['--test', ...files], {
-  stdio: 'inherit',
+await main({
+  packageDir,
+  repoRoot: path.resolve(packageDir, '..', '..'),
+  // `src/x.ts` → `.test-build/x.js`, by plain string code.
+  compiled: (source) =>
+    path.join(
+      packageDir,
+      '.test-build',
+      `${source.slice('src/'.length, -3)}.js`,
+    ),
+  preloads: [],
 });
-process.exit(run.status ?? 1);

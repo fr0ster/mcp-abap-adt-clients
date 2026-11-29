@@ -10,8 +10,9 @@
  * stated (`ANALYZER_LIVE_SYSTEM=onprem`). Elsewhere it skips, saying why.
  * Any `401` stops the run; the session is logged off at the end.
  *
- *   npm run test:build && node --test .test-build/__tests__/integration/onprem.test.js
- *     (with ANALYZER_LIVE_ENV and ANALYZER_LIVE_SYSTEM=onprem set)
+ *   npm run test:build && node tools/run-tests.mjs --entry unit \
+ *     --env ANALYZER_LIVE_ENV=<session file> --env ANALYZER_LIVE_SYSTEM=onprem \
+ *     src/__tests__/integration/onprem.test.ts
  */
 import * as assert from 'node:assert/strict';
 import * as fs from 'node:fs';
