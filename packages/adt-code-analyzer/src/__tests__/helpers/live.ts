@@ -66,7 +66,6 @@ const HANDLERS = [
   'AT SELECTION-SCREEN',
   'AT LINE-SELECTION',
   'AT USER-COMMAND',
-  'AT PF',
 ];
 
 /** A line's code, comments aside, in upper case; `''` for a comment line. */
@@ -87,14 +86,15 @@ export function handlerEndOf(text: string, from: number): number {
   const lines = text.split('\n');
   let last = from;
   for (let index = from; index < lines.length; index += 1) {
-    const code = codeOf(lines[index] ?? '');
-    if (code === '') continue;
+    const line = lines[index] ?? '';
+    const tokens = tokensOf(line);
+    if (tokens.length === 0) continue;
+    const [first, , third] = tokens;
     const opens =
-      HANDLERS.some((keyword) => code.startsWith(keyword)) ||
-      ['FORM ', 'MODULE ', 'FUNCTION '].some((keyword) =>
-        code.startsWith(keyword),
-      ) ||
-      (code.startsWith('CLASS ') && code.includes(' IMPLEMENTATION'));
+      HANDLERS.some((keyword) => opensWith(line, keyword)) ||
+      (first === 'AT' && isPfKey(tokens[1] ?? '')) ||
+      ['FORM', 'MODULE', 'FUNCTION'].includes(first ?? '') ||
+      (first === 'CLASS' && third === 'IMPLEMENTATION');
     if (opens) break;
     last = index + 1;
   }
@@ -103,8 +103,7 @@ export function handlerEndOf(text: string, from: number): number {
 
 /** A line's statement tokens, comments aside, upper case, without `.`, `,` and `:`. */
 export function tokensOf(raw: string): string[] {
-  return codeOf(raw)
-    .split(' ')
+  return wordsOf(codeOf(raw))
     .map((token) => {
       let end = token.length;
       while (end > 0 && '.,:'.includes(token.charAt(end - 1))) end -= 1;
@@ -116,19 +115,13 @@ export function tokensOf(raw: string): string[] {
 /** Whether a line's statement begins with exactly the tokens of `opener`. */
 export function opensWith(line: string, opener: string): boolean {
   const tokens = tokensOf(line);
-  const expected = opener
-    .toUpperCase()
-    .split(' ')
-    .filter((token) => token !== '');
+  const expected = wordsOf(opener.toUpperCase());
   return expected.every((token, index) => tokens[index] === token);
 }
 
 /** The lines (from 1) whose statement is exactly the event `name`, in order. */
 export function handlerStarts(text: string, name: string): number[] {
-  const expected = name
-    .toUpperCase()
-    .split(' ')
-    .filter((token) => token !== '');
+  const expected = wordsOf(name.toUpperCase());
   const starts: number[] = [];
   for (const [index, line] of text.split('\n').entries()) {
     const tokens = tokensOf(line);
@@ -139,4 +132,31 @@ export function handlerStarts(text: string, name: string): number[] {
       starts.push(index + 1);
   }
   return starts;
+}
+
+/** A text split on ABAP whitespace (blanks, tabs, line breaks), empty pieces dropped. */
+function wordsOf(text: string): string[] {
+  const words: string[] = [];
+  let word = '';
+  for (const character of text) {
+    if (
+      character === ' ' ||
+      character === '\t' ||
+      character === '\n' ||
+      character === '\r'
+    ) {
+      if (word !== '') words.push(word);
+      word = '';
+    } else word += character;
+  }
+  if (word !== '') words.push(word);
+  return words;
+}
+
+/** `PF` and digits: an `AT PF<nn>` handler's key. */
+function isPfKey(token: string): boolean {
+  if (!token.startsWith('PF') || token.length === 2) return false;
+  for (const character of token.slice(2))
+    if (character < '0' || character > '9') return false;
+  return true;
 }

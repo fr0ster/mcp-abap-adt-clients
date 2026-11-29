@@ -150,3 +150,31 @@ describe('exact statement tokens (second review of #343)', () => {
     assert.deepEqual(handlerStarts(text, 'END-OF-SELECTION'), [3]);
   });
 });
+
+describe('the oracle on any ABAP whitespace, by tokens (third review of #343)', () => {
+  it('tab-separated tokens read as space-separated ones', () => {
+    assert.equal(opensWith('FORM\ta\tUSING x.', 'FORM A'), true);
+    assert.deepEqual(
+      handlerStarts('AT\tUSER-COMMAND.\n  WRITE a.', 'AT USER-COMMAND'),
+      [1],
+    );
+  });
+  it('START-OF-SELECTIONX = 1. ends no handler', () => {
+    const text = [
+      'START-OF-SELECTION.',
+      '  START-OF-SELECTIONX = 1.',
+      '  WRITE a.',
+      'FORMULA = 2.',
+      'END-OF-SELECTION.',
+    ].join('\n');
+    assert.equal(handlerEndOf(text, 1), 4);
+    assert.equal(
+      handlerEndOf('START-OF-SELECTION.\n  WRITE a.\nAT PF13.\n  WRITE b.', 1),
+      2,
+    );
+    assert.equal(
+      handlerEndOf('START-OF-SELECTION.\n  AT PFX = 1.\nAT\tPF13.', 1),
+      2,
+    );
+  });
+});

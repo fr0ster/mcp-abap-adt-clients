@@ -510,14 +510,31 @@ describe('the analyzer on ABAP cloud, read only', { skip }, () => {
         const { address } = part.value;
         const kind = address.type.slice(5);
         if (kind === 'PE') {
-          // The occurrence-th statement of that event, found independently.
-          const starts = handlerStarts(part.value.text, address.name);
+          // The requested handler (its ref's address, not the answer's): the
+          // occurrence-th statement of that event in that include, found
+          // independently.
+          const asked = targets[index];
+          const requested =
+            asked !== undefined && 'ref' in asked
+              ? decodeRef(asked.ref)?.address
+              : undefined;
+          assert.ok(
+            requested !== undefined,
+            `${object.name}: the requested handler`,
+          );
+          if (requested === undefined) continue;
+          assert.deepEqual(
+            address,
+            requested,
+            `${requested.name} #${requested.occurrence}: the address asked`,
+          );
+          assert.equal(part.value.include, requested.include);
+          const starts = handlerStarts(part.value.text, requested.name);
           assert.equal(
             part.value.firstLine,
-            starts[(address.occurrence ?? 1) - 1],
-            `${address.name} #${address.occurrence}: its statement`,
+            starts[(requested.occurrence ?? 1) - 1],
+            `${requested.name} #${requested.occurrence}: its statement`,
           );
-          assert.equal(part.value.include, address.include);
           assert.equal(
             part.value.lastLine,
             handlerEndOf(part.value.text, part.value.firstLine),
