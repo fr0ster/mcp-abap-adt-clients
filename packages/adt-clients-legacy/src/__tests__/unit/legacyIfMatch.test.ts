@@ -12,7 +12,14 @@
  */
 
 import { join } from 'node:path';
+import { describe, it } from 'node:test';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
+import {
+  assertCompare,
+  assertContains,
+  assertEqual,
+} from '../../../../adt-clients/src/__tests__/helpers/assertions';
+import { sourceDirOf } from '../../../../adt-clients/src/__tests__/helpers/packagePaths';
 import { createLibraryLogger } from '../../../../adt-clients/src/__tests__/helpers/testLogger';
 import { factoryOf } from '../../../../adt-clients/src/__tests__/unit/capabilities/behaviourGuard';
 import type { HandlerEntry } from '../../../../adt-clients/src/__tests__/unit/capabilities/manifest';
@@ -94,7 +101,7 @@ let scanned: ReturnType<typeof scanImplementations> | undefined;
 
 /** The update members this package's `src` implements, as `<class>.<member>`. */
 function UPDATE_IMPLEMENTATIONS(): string[] {
-  scanned ??= scanImplementations(join(__dirname, '..', '..'));
+  scanned ??= scanImplementations(join(sourceDirOf(__dirname), '..', '..'));
   return scanned.found.filter((impl) =>
     UPDATE_MEMBERS.some((member) => impl.endsWith(`.${member}`)),
   );
@@ -112,12 +119,15 @@ describe('the table covers every legacy update implementation', () => {
   it('every legacy class implementing update or updateMetadata is reached by a row', () => {
     const reached = new Set(ROWS.map(ownerOfUpdateRow));
     const found = UPDATE_IMPLEMENTATIONS();
-    expect(found.length).toBeGreaterThan(0);
-    expect(found.filter((impl) => !reached.has(impl))).toEqual([]);
+    assertCompare(found.length, '>', 0);
+    assertEqual(
+      found.filter((impl) => !reached.has(impl)),
+      [],
+    );
   });
 
   it('every refusal still names a declared method', () => {
     const declared = new Set(UPDATE_IMPLEMENTATIONS());
-    for (const name of SENDS_NO_REQUEST) expect(declared).toContain(name);
+    for (const name of SENDS_NO_REQUEST) assertContains(declared, name);
   });
 });

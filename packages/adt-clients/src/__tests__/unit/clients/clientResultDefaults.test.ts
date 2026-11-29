@@ -15,6 +15,8 @@
  * two overloads (`unit/clients/handlerFactories.test.ts`).
  */
 
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import type { IResultStrategy } from '@mcp-abap-adt/interfaces-adt';
 import { AdtClient } from '../../../clients/AdtClient';
 import { AdtRuntimeClient } from '../../../clients/AdtRuntimeClient';
@@ -32,6 +34,7 @@ import {
 } from '../../../runtime/dumps/RuntimeDumps';
 import { noopLogger } from '../../../utils/noopLogger';
 import type { ResultValuesOf } from '../../../utils/resultStrategy';
+import { assertInstanceOf, assertLength } from '../../helpers/assertions';
 import { RecordingConnection } from '../../helpers/recordingConnection';
 
 /** `true` only when `A` and `B` are the same type. */
@@ -130,9 +133,9 @@ function constructorTypes(): void {
 
 describe('client getters and handler constructors', () => {
   it('are typed by what they are given (checked by npm run test:check)', () => {
-    expect(typeof clientGetterTypes).toBe('function');
-    expect(typeof runtimeGetterTypes).toBe('function');
-    expect(typeof constructorTypes).toBe('function');
+    assert.equal(typeof clientGetterTypes, 'function');
+    assert.equal(typeof runtimeGetterTypes, 'function');
+    assert.equal(typeof constructorTypes, 'function');
   });
 
   it('answer the shipped documents when given none', async () => {
@@ -141,8 +144,8 @@ describe('client getters and handler constructors', () => {
 
     const answer = await dumps.list();
 
-    expect(answer.ok).toBe(true);
-    expect(connection.sent).toHaveLength(1);
+    assert.equal(answer.ok, true);
+    assertLength(connection.sent, 1);
   });
 
   it('answer with the documents they are given', async () => {
@@ -154,12 +157,12 @@ describe('client getters and handler constructors', () => {
 
     const answer = await dumps.list();
 
-    expect(answer.ok).toBe(true);
-    expect(connection.sent).toHaveLength(1);
+    assert.equal(answer.ok, true);
+    assertLength(connection.sent, 1);
   });
 
   it('the client getter needs a connected client only', () => {
     const client = new AdtClient(new RecordingConnection());
-    expect(client.getClass()).toBeInstanceOf(AdtClass);
+    assertInstanceOf(client.getClass(), AdtClass);
   });
 });

@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { describe, it } from 'node:test';
 import type { IAdtWireResponse } from '@mcp-abap-adt/interfaces-adt-connection';
 import { parseBatchResponse } from '../../../batch/wire';
 import {
@@ -9,9 +10,11 @@ import {
   lines,
   multipartBoundary,
 } from '../../../utils/scan';
+import { assertCompare, assertEqual } from '../../helpers/assertions';
 import { differences, inputSets } from '../../helpers/differential';
+import { sourceDirOf } from '../../helpers/packagePaths';
 
-const ANSWERS = join(__dirname, '../../../../corpus/adt/answers');
+const ANSWERS = join(sourceDirOf(__dirname), '../../../../corpus/adt/answers');
 
 /** The regexes of the multipart reader (#304), as they were. */
 const BOUNDARY = /boundary=(?:"([^"]+)"|([^;\s]+))/i;
@@ -67,7 +70,7 @@ describe('multipartBoundary answers what the boundary regex answered', () => {
   });
   for (const [name, inputs] of Object.entries(sets))
     it(`on the ${name} inputs`, () => {
-      expect(
+      assertEqual(
         differences(
           inputs(),
           (s) => {
@@ -76,7 +79,8 @@ describe('multipartBoundary answers what the boundary regex answered', () => {
           },
           multipartBoundary,
         ),
-      ).toEqual([]);
+        [],
+      );
     });
 });
 
@@ -101,24 +105,26 @@ describe('delimiterLines answers what matchAll answered', () => {
   });
   for (const [name, inputs] of Object.entries(sets))
     it(`on the ${name} inputs`, () => {
-      expect(
+      assertEqual(
         differences(
           inputs(),
           (s) => delimiterOracle(s, boundary),
           (s) => delimiterLines(s, boundary),
         ),
-      ).toEqual([]);
+        [],
+      );
     });
   it('with a boundary holding regex characters', () => {
     const b = 'a.b*(c)';
     const inputs = ['--a.b*(c)\n', '--aXb*(c)\n', `\n--${b}--\n`, `--${b}`];
-    expect(
+    assertEqual(
       differences(
         inputs,
         (s) => delimiterOracle(s, b),
         (s) => delimiterLines(s, b),
       ),
-    ).toEqual([]);
+      [],
+    );
   });
 });
 
@@ -159,7 +165,7 @@ describe('innerStatusLine answers what the status regex answered', () => {
   });
   for (const [name, inputs] of Object.entries(sets))
     it(`on the ${name} inputs`, () => {
-      expect(
+      assertEqual(
         differences(
           inputs(),
           (s) => {
@@ -170,7 +176,8 @@ describe('innerStatusLine answers what the status regex answered', () => {
           },
           innerStatusLine,
         ),
-      ).toEqual([]);
+        [],
+      );
     });
 });
 
@@ -192,7 +199,7 @@ describe('headerBodySplit and lines answer what their regexes answered', () => {
   });
   for (const [name, inputs] of Object.entries(sets)) {
     it(`the split on the ${name} inputs`, () => {
-      expect(
+      assertEqual(
         differences(
           inputs(),
           (s) => {
@@ -201,10 +208,14 @@ describe('headerBodySplit and lines answer what their regexes answered', () => {
           },
           headerBodySplit,
         ),
-      ).toEqual([]);
+        [],
+      );
     });
     it(`the lines on the ${name} inputs`, () => {
-      expect(differences(inputs(), (s) => s.split(LINE), lines)).toEqual([]);
+      assertEqual(
+        differences(inputs(), (s) => s.split(LINE), lines),
+        [],
+      );
     });
   }
 });
@@ -312,8 +323,8 @@ describe('parseBatchResponse reads every batch as the old reader did', () => {
     ),
   ];
   it('on the recorded batches and the edges', () => {
-    expect(recorded.length).toBeGreaterThan(0);
+    assertCompare(recorded.length, '>', 0);
     for (const r of [...recorded, ...edges])
-      expect(outcome(parseBatchResponse, r)).toEqual(outcome(oldParse, r));
+      assertEqual(outcome(parseBatchResponse, r), outcome(oldParse, r));
   });
 });

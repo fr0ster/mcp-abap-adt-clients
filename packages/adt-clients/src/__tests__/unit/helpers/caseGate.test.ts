@@ -1,15 +1,22 @@
+import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { afterEach, beforeEach, describe, it, mock } from 'node:test';
+import { assertEqual, assertThrows } from '../../helpers/assertions';
 import {
   configurationDefect,
   gateAll,
   gateOn,
   MISSING_TEST_CONFIG,
   missingCaseMessage,
+  type Registrar,
   gate as registrationGate,
   gateStandardObject as registrationGateStandardObject,
 } from '../../helpers/caseGate';
+import { each } from '../../helpers/eachTitle';
+import { isolatedRegistry } from '../../helpers/isolatedRegistry';
+import { callsOf, implement } from '../../helpers/mockFn';
 
 const gate: typeof registrationGate = (handler, name, loader) =>
   registrationGate(handler, name, loader, {
@@ -39,52 +46,68 @@ function config(system = 'onprem', enabled = true, availableIn = ['onprem']) {
   };
 }
 
+/** node:test's own `it` and `it.skip`, as the gates' Registrar type holds them. */
+const IT = it as unknown as Registrar;
+const SKIP = it.skip as unknown as Registrar;
+
 describe('case registration gate', () => {
   it('registers an enabled, available case normally', () => {
-    expect(gate('enhancement', 'enhoxhh', () => config())).toBe(it);
+    assert.equal(
+      gate('enhancement', 'enhoxhh', () => config()),
+      it,
+    );
   });
 
   it('skips a disabled case', () => {
-    expect(gate('enhancement', 'enhoxhh', () => config('onprem', false))).toBe(
+    assert.equal(
+      gate('enhancement', 'enhoxhh', () => config('onprem', false)),
       it.skip,
     );
   });
 
   it('skips a case unavailable on the configured system', () => {
-    expect(gate('enhancement', 'enhoxhh', () => config('cloud'))).toBe(it.skip);
+    assert.equal(
+      gate('enhancement', 'enhoxhh', () => config('cloud')),
+      it.skip,
+    );
   });
 
   it('uses cloud from config for cloud-only cases', () => {
-    expect(
+    assert.equal(
       gate('enhancement', 'enhoxhh', () => config('cloud', true, ['cloud'])),
-    ).toBe(it);
+      it,
+    );
   });
 
-  it.each([undefined, {}, { environment: {} }, config('invalid')])(
+  each(it, [undefined, {}, { environment: {} }, config('invalid')])(
     'registers normally when config or system is missing or invalid: %p',
     (parsed) => {
-      expect(gate('enhancement', 'enhoxhh', () => parsed)).toBe(
+      assert.equal(
+        gate('enhancement', 'enhoxhh', () => parsed),
         configurationDefect,
       );
     },
   );
 
   it('registers normally when loading config fails', () => {
-    expect(
+    assert.equal(
       gate('enhancement', 'enhoxhh', () => {
         throw new Error('Unreadable config');
       }),
-    ).toBe(configurationDefect);
+      configurationDefect,
+    );
   });
 
   it('registers a missing case in an otherwise configured system normally', () => {
-    expect(gate('enhancement', 'missing', () => config())).toBe(
+    assert.equal(
+      gate('enhancement', 'missing', () => config()),
       configurationDefect,
     );
   });
 
   it('registers normally when the handler section is absent', () => {
-    expect(gate('missing', 'enhoxhh', () => config())).toBe(
+    assert.equal(
+      gate('missing', 'enhoxhh', () => config()),
       configurationDefect,
     );
   });
@@ -92,17 +115,18 @@ describe('case registration gate', () => {
   it('skips a case with enabled omitted', () => {
     const parsed = config();
     const { enabled: _enabled, ...testCase } = parsed.enhancement.test_cases[0];
-    expect(
+    assert.equal(
       gate('enhancement', 'enhoxhh', () => ({
         ...parsed,
         enhancement: { test_cases: [testCase] },
       })),
-    ).toBe(it.skip);
+      it.skip,
+    );
   });
 
   it('skips a case with a non-boolean enabled value', () => {
     const parsed = config();
-    expect(
+    assert.equal(
       gate('enhancement', 'enhoxhh', () => ({
         ...parsed,
         enhancement: {
@@ -111,26 +135,28 @@ describe('case registration gate', () => {
           ],
         },
       })),
-    ).toBe(it.skip);
+      it.skip,
+    );
   });
 
   it('allows cases with available_in omitted', () => {
     const parsed = config('cloud');
     const { available_in: _availableIn, ...testCase } =
       parsed.enhancement.test_cases[0];
-    expect(
+    assert.equal(
       gate('enhancement', 'enhoxhh', () => ({
         ...parsed,
         enhancement: { test_cases: [testCase] },
       })),
-    ).toBe(it);
+      it,
+    );
   });
 
-  it.each(['onprem', null, {}, true])(
+  each(it, ['onprem', null, {}, true])(
     'allows cases with non-array available_in: %p',
     (availableIn) => {
       const parsed = config('cloud');
-      expect(
+      assert.equal(
         gate('enhancement', 'enhoxhh', () => ({
           ...parsed,
           enhancement: {
@@ -142,14 +168,16 @@ describe('case registration gate', () => {
             ],
           },
         })),
-      ).toBe(it);
+        it,
+      );
     },
   );
 
   it('allows cases with no availability restriction', () => {
-    expect(
+    assert.equal(
       gate('enhancement', 'enhoxhh', () => config('cloud', true, [])),
-    ).toBe(it);
+      it,
+    );
   });
 });
 
@@ -160,7 +188,7 @@ describe('SAP configuration at registration', () => {
     else process.env.SAP_URL = originalUrl;
   });
 
-  it.each([
+  each(it, [
     [undefined, it.skip],
     ['   ', it.skip],
     ['sap.example.com', it],
@@ -168,12 +196,13 @@ describe('SAP configuration at registration', () => {
   ])('registers SAP_URL %p correctly', (url, expected) => {
     if (url === undefined) delete process.env.SAP_URL;
     else process.env.SAP_URL = url;
-    expect(
+    assert.equal(
       registrationGate('enhancement', 'enhoxhh', () => config(), {
         loadEnv: () => {},
         templateInUse: () => false,
       }),
-    ).toBe(expected);
+      expected,
+    );
   });
 
   it('registers an RFC address without SAP_URL: an RFC destination has no URL', () => {
@@ -181,12 +210,13 @@ describe('SAP configuration at registration', () => {
     const original = process.env.SAP_ASHOST;
     process.env.SAP_ASHOST = 'host';
     try {
-      expect(
+      assert.equal(
         registrationGate('enhancement', 'enhoxhh', () => config(), {
           loadEnv: () => {},
           templateInUse: () => false,
         }),
-      ).toBe(it);
+        it,
+      );
     } finally {
       if (original === undefined) delete process.env.SAP_ASHOST;
       else process.env.SAP_ASHOST = original;
@@ -195,7 +225,7 @@ describe('SAP configuration at registration', () => {
 
   it('skips without SAP before reading even broken configuration', () => {
     delete process.env.SAP_URL;
-    expect(
+    assert.equal(
       registrationGate(
         'enhancement',
         'enhoxhh',
@@ -204,23 +234,25 @@ describe('SAP configuration at registration', () => {
         },
         { loadEnv: () => {} },
       ),
-    ).toBe(it.skip);
+      it.skip,
+    );
   });
 
   it('loads the environment before deciding whether SAP is configured', () => {
     delete process.env.SAP_URL;
-    expect(
+    assert.equal(
       registrationGate('enhancement', 'enhoxhh', () => config(), {
         loadEnv: () => {
           process.env.SAP_URL = 'https://sap.invalid';
         },
         templateInUse: () => false,
       }),
-    ).toBe(it);
+      it,
+    );
   });
 
   it('registers a template case as a failure even when disabled', () => {
-    expect(
+    assert.equal(
       registrationGate(
         'enhancement',
         'enhoxhh',
@@ -231,7 +263,8 @@ describe('SAP configuration at registration', () => {
           templateInUse: () => true,
         },
       ),
-    ).toBe(configurationDefect);
+      configurationDefect,
+    );
   });
 });
 
@@ -249,7 +282,6 @@ describe('real environment loader and config provenance', () => {
   afterEach(() => {
     process.env = originalEnv;
     rmSync(directory, { recursive: true, force: true });
-    jest.restoreAllMocks();
   });
 
   it('chooses MCP_ENV_PATH over the repository .env', () => {
@@ -257,40 +289,45 @@ describe('real environment loader and config provenance', () => {
       process.env.MCP_ENV_PATH!,
       'SAP_URL=https://chosen.invalid\n',
     );
-    jest.isolateModules(() => {
+    isolatedRegistry(() => {
       const { gate } = require('../../helpers/caseGate');
-      expect(
+      assert.equal(
         gate('enhancement', 'enhoxhh', () => config(), {
           templateInUse: () => false,
         }),
-      ).toBe(it);
-      expect(process.env.SAP_URL).toBe('https://chosen.invalid');
+        it,
+      );
+      assert.equal(process.env.SAP_URL, 'https://chosen.invalid');
     });
   });
 
   it('does not fall back to the repository .env for a nonexistent MCP_ENV_PATH', () => {
-    jest.isolateModules(() => {
+    isolatedRegistry(() => {
       const { gate } = require('../../helpers/caseGate');
-      expect(gate('enhancement', 'enhoxhh', () => config())).toBe(it.skip);
-      expect(process.env.SAP_URL).toBeUndefined();
+      assert.equal(
+        gate('enhancement', 'enhoxhh', () => config()),
+        it.skip,
+      );
+      assert.equal(process.env.SAP_URL, undefined);
     });
   });
 
   it('preserves an already-set SAP_URL using dotenv precedence', () => {
     writeFileSync(process.env.MCP_ENV_PATH!, 'SAP_URL=https://file.invalid\n');
     process.env.SAP_URL = 'sap.example.com';
-    jest.isolateModules(() => {
+    isolatedRegistry(() => {
       const { gate } = require('../../helpers/caseGate');
-      expect(
+      assert.equal(
         gate('enhancement', 'enhoxhh', () => config(), {
           templateInUse: () => false,
         }),
-      ).toBe(it);
-      expect(process.env.SAP_URL).toBe('sap.example.com');
+        it,
+      );
+      assert.equal(process.env.SAP_URL, 'sap.example.com');
     });
   });
 
-  it('detects template provenance when the overlay is absent', () => {
+  it('detects template provenance when the overlay is absent', (t) => {
     writeFileSync(
       process.env.MCP_ENV_PATH!,
       'SAP_URL=https://chosen.invalid\n',
@@ -299,19 +336,20 @@ describe('real environment loader and config provenance', () => {
       join(directory, 'test-config.yaml.template'),
       'environment:\n  system: onprem\nenhancement:\n  test_cases:\n    - name: enhoxhh\n      enabled: false\n',
     );
-    const warning = jest.spyOn(console, 'warn').mockImplementation(() => {});
-    jest.isolateModules(() => {
+    const warning = implement(t.mock.method(console, 'warn'), () => {});
+    isolatedRegistry(() => {
       const helper = require('../../helpers/test-helper');
       const {
         gate,
         configurationDefect: isolatedDefect,
       } = require('../../helpers/caseGate');
-      expect(
+      assert.equal(
         gate('enhancement', 'enhoxhh', () => helper.loadTestConfig(directory)),
-      ).toBe(isolatedDefect);
-      expect(helper.isTestConfigTemplate()).toBe(true);
+        isolatedDefect,
+      );
+      assert.equal(helper.isTestConfigTemplate(), true);
     });
-    expect(warning.mock.calls).toEqual([
+    assertEqual(callsOf(warning), [
       [
         '⚠️ test-config.overlay.yaml not found. Using test-config.yaml.template alone; its values are placeholders (e.g. default_package <DEV_PACKAGE>).',
       ],
@@ -331,10 +369,10 @@ describe('template provenance follows the overlay', () => {
         'environment:\n  system: onprem\n  default_package: "<DEV_PACKAGE>"\n',
       );
       writeFileSync(join(dir, 'test-config.overlay.yaml'), 'unknown.key: 1\n');
-      jest.isolateModules(() => {
+      isolatedRegistry(() => {
         const helper = require('../../helpers/test-helper');
         // A defective overlay throws; gate() sends that to the normal failure path.
-        expect(() => helper.loadTestConfig(dir)).toThrow('unknown key');
+        assertThrows(() => helper.loadTestConfig(dir), 'unknown key');
       });
     } finally {
       rmSync(dir, { recursive: true, force: true });
@@ -344,13 +382,15 @@ describe('template provenance follows the overlay', () => {
 
 describe('enhancement configuration failure messages', () => {
   it('reports template use with the exact setup failure text', () => {
-    expect(MISSING_TEST_CONFIG).toBe(
+    assert.equal(
+      MISSING_TEST_CONFIG,
       'test-config.overlay.yaml missing — run `npm run test:init -- onprem` (or `cloud`) and fill it in',
     );
   });
 
   it('reports an absent case with the exact failure text', () => {
-    expect(missingCaseMessage('enhancement', 'enhoxhh')).toBe(
+    assert.equal(
+      missingCaseMessage('enhancement', 'enhoxhh'),
       'case enhancement/enhoxhh not in test-config.yaml',
     );
   });
@@ -358,13 +398,17 @@ describe('enhancement configuration failure messages', () => {
 
 describe('standard object registration gate', () => {
   it('registers when the system holds a standard object of the type', () => {
-    expect(
+    assert.equal(
       gateStandardObject('class', config(), () => ({ name: 'CL_ABAP_CHAR' })),
-    ).toBe(it);
+      it,
+    );
   });
 
   it('skips when the system holds none of the type', () => {
-    expect(gateStandardObject('class', config(), () => null)).toBe(it.skip);
+    assert.equal(
+      gateStandardObject('class', config(), () => null),
+      it.skip,
+    );
   });
 
   it('asks about the configured system, cloud included', () => {
@@ -375,23 +419,24 @@ describe('standard object registration gate', () => {
     };
     gateStandardObject('table', config('cloud'), record);
     gateStandardObject('table', config(), record);
-    expect(asked).toEqual([
+    assertEqual(asked, [
       ['table', true],
       ['table', false],
     ]);
   });
 
-  it.each([undefined, {}, config('invalid')])(
+  each(it, [undefined, {}, config('invalid')])(
     'registers normally when config or system is missing or invalid: %p',
     (parsed) => {
-      expect(gateStandardObject('class', parsed, () => null)).toBe(
+      assert.equal(
+        gateStandardObject('class', parsed, () => null),
         configurationDefect,
       );
     },
   );
 
   it('skips without SAP before reading even broken configuration', () => {
-    expect(
+    assert.equal(
       registrationGateStandardObject(
         'class',
         () => {
@@ -399,16 +444,17 @@ describe('standard object registration gate', () => {
         },
         { loadEnv: () => {}, sapConfigured: () => false },
       ),
-    ).toBe(it.skip);
+      it.skip,
+    );
   });
 });
 
 describe('gates combined', () => {
   it('registers only when every gate registers', () => {
-    expect(gateAll(it, it)).toBe(it);
-    expect(gateAll(it, it.skip)).toBe(it.skip);
-    expect(gateAll(it.skip, it)).toBe(it.skip);
-    expect(gateAll(it.skip, it.skip)).toBe(it.skip);
+    assert.equal(gateAll(IT, IT), it);
+    assert.equal(gateAll(IT, SKIP), it.skip);
+    assert.equal(gateAll(SKIP, IT), it.skip);
+    assert.equal(gateAll(SKIP, SKIP), it.skip);
   });
 });
 
@@ -421,26 +467,33 @@ describe('applicability gate', () => {
     });
 
   it('registers where the predicate holds and skips where it does not', () => {
-    expect(on(() => true, config())).toBe(it);
-    expect(on(() => false, config())).toBe(it.skip);
+    assert.equal(
+      on(() => true, config()),
+      it,
+    );
+    assert.equal(
+      on(() => false, config()),
+      it.skip,
+    );
   });
 
   it('hands the predicate the configured system', () => {
     const seen: unknown[] = [];
     on((system) => !!seen.push(system), config('cloud'));
-    expect(seen).toEqual([{ isCloud: true }]);
+    assertEqual(seen, [{ isCloud: true }]);
   });
 
   it('registers normally when the predicate cannot decide', () => {
-    expect(
+    assert.equal(
       on(() => {
         throw new Error('Unreadable configuration');
       }, config()),
-    ).toBe(configurationDefect);
+      configurationDefect,
+    );
   });
 
   it('skips without SAP before asking the predicate', () => {
-    expect(
+    assert.equal(
       gateOn(
         () => {
           throw new Error('Must not be asked without SAP');
@@ -448,7 +501,8 @@ describe('applicability gate', () => {
         () => config(),
         { loadEnv: () => {}, sapConfigured: () => false },
       ),
-    ).toBe(it.skip);
+      it.skip,
+    );
   });
 });
 
@@ -461,16 +515,16 @@ describe('a configuration defect wins over every applicability predicate', () =>
 
   it('keeps a missing case a failing test when another gate says skip', () => {
     const absent = gate('enhancement', 'missing', () => config());
-    expect(absent).toBe(configurationDefect);
+    assert.equal(absent, configurationDefect);
     const falsePredicate = gateOn(
       () => false,
       () => config(),
       quiet,
     );
-    expect(falsePredicate).toBe(it.skip);
-    expect(gateAll(absent, falsePredicate)).toBe(configurationDefect);
-    expect(gateAll(falsePredicate, absent)).toBe(configurationDefect);
-    expect(gateAll(absent, it.skip)).toBe(configurationDefect);
+    assert.equal(falsePredicate, it.skip);
+    assert.equal(gateAll(absent, falsePredicate), configurationDefect);
+    assert.equal(gateAll(falsePredicate, absent), configurationDefect);
+    assert.equal(gateAll(absent, SKIP), configurationDefect);
   });
 
   it('keeps a defect from a broken configuration over a skip', () => {
@@ -482,31 +536,27 @@ describe('a configuration defect wins over every applicability predicate', () =>
       },
       quiet,
     );
-    expect(gateAll(broken, it.skip)).toBe(configurationDefect);
+    assert.equal(gateAll(broken, SKIP), configurationDefect);
   });
 
   it('still skips an existing case that the predicate rules out', () => {
-    expect(
+    assert.equal(
       gateAll(
         gate('enhancement', 'enhoxhh', () => config(), quiet),
-        it.skip,
+        SKIP,
       ),
-    ).toBe(it.skip);
+      it.skip,
+    );
   });
 
-  it('runs the defect as a real test, under the name it was given', () => {
+  // Registered while this case runs, the defect is a subtest of it: the
+  // runner runs it under its name, before this case ends.
+  it('runs the defect as a real test, under the name it was given', async () => {
     const seen: string[] = [];
-    const real = global.it;
-    (global as { it: unknown }).it = Object.assign(
-      (name: string) => seen.push(name),
-      real,
-    );
-    try {
-      configurationDefect('the case');
-    } finally {
-      (global as { it: unknown }).it = real;
-    }
-    expect(seen).toEqual(['the case']);
+    await configurationDefect('the case', () => {
+      seen.push('the case');
+    });
+    assertEqual(seen, ['the case']);
   });
 });
 
@@ -517,7 +567,7 @@ describe('the overlay a run reads', () => {
     else process.env.MCP_TEST_OVERLAY = saved;
   });
 
-  it('is not the one MCP_TEST_OVERLAY names when a caller hands in its own directory', () => {
+  it('is not the one MCP_TEST_OVERLAY names when a caller hands in its own directory', (t) => {
     const dir = mkdtempSync(join(tmpdir(), 'case-gate-named-'));
     try {
       writeFileSync(
@@ -528,13 +578,12 @@ describe('the overlay a run reads', () => {
         dir,
         'test-config.overlay.absent.yaml',
       );
-      const warning = jest.spyOn(console, 'warn').mockImplementation(() => {});
-      jest.isolateModules(() => {
+      const warning = implement(t.mock.method(console, 'warn'), () => {});
+      isolatedRegistry(() => {
         const helper = require('../../helpers/test-helper');
-        expect(() => helper.loadTestConfig(dir)).not.toThrow();
-        expect(helper.isTestConfigTemplate()).toBe(true);
+        assert.doesNotThrow(() => helper.loadTestConfig(dir));
+        assert.equal(helper.isTestConfigTemplate(), true);
       });
-      warning.mockRestore();
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

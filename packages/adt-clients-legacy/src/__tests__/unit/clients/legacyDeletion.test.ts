@@ -7,9 +7,17 @@
  * API still send.
  */
 
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import { AdtObjectErrorCodes } from '@mcp-abap-adt/interfaces-adt';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import { headersOf } from '../../../../../adt-clients/src/__tests__/helpers/adtHeaders';
+import {
+  assertContains,
+  assertEqual,
+  assertNotContains,
+} from '../../../../../adt-clients/src/__tests__/helpers/assertions';
+import { each } from '../../../../../adt-clients/src/__tests__/helpers/eachTitle';
 import { AdtClientLegacy } from '../../../clients/AdtClientLegacy';
 import { LEGACY_REFUSED, LEGACY_SENDS } from '../../helpers/legacyMembers';
 
@@ -89,7 +97,7 @@ function handlerOf(
 }
 
 describe('no deletion API on legacy', () => {
-  it.each(REFUSED)(
+  each(it, REFUSED)(
     '%s().%s answers the refusal without a request',
     async (getter, member, endpoint) => {
       const row = LEGACY_REFUSED[getter]?.[member];
@@ -102,13 +110,13 @@ describe('no deletion API on legacy', () => {
         getError?: () => { origin: string; code: string; message: string };
       };
 
-      expect(sent).toEqual([]);
-      expect(answer.ok).toBe(false);
+      assertEqual(sent, []);
+      assert.equal(answer.ok, false);
       const error = answer.getError?.();
-      expect(error?.origin).toBe('refusal');
-      expect(error?.code).toBe(AdtObjectErrorCodes.UNSUPPORTED_OPERATION);
-      expect(error?.message).toContain(member);
-      expect(error?.message).toContain(endpoint);
+      assert.equal(error?.origin, 'refusal');
+      assert.equal(error?.code, AdtObjectErrorCodes.UNSUPPORTED_OPERATION);
+      assertContains(error?.message, member);
+      assertContains(error?.message, endpoint);
     },
   );
 
@@ -124,7 +132,7 @@ describe('no deletion API on legacy', () => {
     'getMessageClass',
   ];
 
-  it.each([
+  each(it, [
     ...DELETES_WITH_LOCK.map((getter) => [getter, 'checkDeletion']),
     ['getUtils', 'checkDeletionGroup'],
   ])(
@@ -139,14 +147,15 @@ describe('no deletion API on legacy', () => {
       const answer = (await row.call(handler, headersOf)) as {
         getError: () => { message: string };
       };
-      expect(answer.getError().message).toContain('no deletion check');
-      expect(answer.getError().message).toContain(
+      assertContains(answer.getError().message, 'no deletion check');
+      assertContains(
+        answer.getError().message,
         "delete() with the object's lock handle",
       );
     },
   );
 
-  it.each(['getPackage', 'getFunctionInclude'])(
+  each(it, ['getPackage', 'getFunctionInclude'])(
     '%s().checkDeletion says there is no deletion check, and names no delete that refuses',
     async (getter) => {
       const row = LEGACY_REFUSED[getter]?.checkDeletion;
@@ -158,12 +167,12 @@ describe('no deletion API on legacy', () => {
       const answer = (await row.call(handler, headersOf)) as {
         getError: () => { message: string };
       };
-      expect(answer.getError().message).toContain('no deletion check');
-      expect(answer.getError().message).not.toContain('lock handle');
+      assertContains(answer.getError().message, 'no deletion check');
+      assertNotContains(answer.getError().message, 'lock handle');
     },
   );
 
-  it.each(STILL_SENDS)(
+  each(it, STILL_SENDS)(
     '%s().%s still sends, and nothing to the deletion API',
     async (getter, member) => {
       const row = LEGACY_SENDS[getter]?.[member];
@@ -173,8 +182,14 @@ describe('no deletion API on legacy', () => {
 
       await row.call(handler, headersOf);
 
-      expect(sent.some((r) => r.method === 'PUT')).toBe(true);
-      expect(sent.filter((r) => r.path.includes('/deletion/'))).toEqual([]);
+      assert.equal(
+        sent.some((r) => r.method === 'PUT'),
+        true,
+      );
+      assertEqual(
+        sent.filter((r) => r.path.includes('/deletion/')),
+        [],
+      );
     },
   );
 });

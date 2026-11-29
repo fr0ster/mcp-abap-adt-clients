@@ -47,6 +47,7 @@ import {
   createConnectionLogger,
   createLibraryLogger,
 } from '../../../../adt-clients/src/__tests__/helpers/testLogger';
+import { it } from '../../../../adt-clients/src/__tests__/helpers/testRunner';
 import type { AdtClientLegacy } from '../../clients/AdtClientLegacy';
 import { AdtExecutorLegacy } from '../../clients/AdtExecutorLegacy';
 import { legacyClientOn, legacyConnectionOptions } from './legacyRegistrations';

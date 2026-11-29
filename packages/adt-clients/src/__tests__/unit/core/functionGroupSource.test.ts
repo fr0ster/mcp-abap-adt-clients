@@ -6,9 +6,13 @@
  *
  * Measured on S/4HANA 2025 and ABAP cloud, 2026-10-29: both 200 `text/plain`.
  */
+
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import type { IAbapRequestOptions } from '@mcp-abap-adt/interfaces-adt-connection';
 import { AdtClientOnPrem } from '../../../clients/AdtClientVariants';
 import { headersFor } from '../../helpers/adtHeaders';
+import { assertEqual, assertLength } from '../../helpers/assertions';
 import { RecordingConnection } from '../../helpers/recordingConnection';
 import { createLibraryLogger } from '../../helpers/testLogger';
 
@@ -32,10 +36,10 @@ describe('AdtFunctionGroup.read', () => {
     const { client, sent } = recordingClient();
     await client.getFunctionGroup().read({ functionGroupName: 'ZFG_SRC' });
 
-    expect(sent).toHaveLength(1);
-    expect(sent[0]?.method).toBe('GET');
-    expect(sent[0]?.url).toBe(GROUP);
-    expect(sent[0]?.headers).toStrictEqual({ Accept: 'text/plain' });
+    assertLength(sent, 1);
+    assert.equal(sent[0]?.method, 'GET');
+    assert.equal(sent[0]?.url, GROUP);
+    assert.deepStrictEqual(sent[0]?.headers, { Accept: 'text/plain' });
   });
 
   it('asks for the version it is given', async () => {
@@ -44,7 +48,10 @@ describe('AdtFunctionGroup.read', () => {
       .getFunctionGroup()
       .read({ functionGroupName: 'ZFG_SRC' }, 'inactive');
 
-    expect(sent.map((r) => r.url)).toEqual([`${GROUP}?version=inactive`]);
+    assertEqual(
+      sent.map((r) => r.url),
+      [`${GROUP}?version=inactive`],
+    );
   });
 });
 
@@ -67,9 +74,10 @@ describe('AdtFunctionGroup.update', () => {
     const { client, sent } = recordingClient();
     await write(client, 'DEVK900001');
 
-    expect(sent).toHaveLength(1);
-    expect(sent[0]?.method).toBe('PUT');
-    expect(sent[0]?.url).toBe(
+    assertLength(sent, 1);
+    assert.equal(sent[0]?.method, 'PUT');
+    assert.equal(
+      sent[0]?.url,
       `${GROUP}?lockHandle=LOCK%2F%2B%3D1&corrNr=DEVK900001`,
     );
   });
@@ -78,17 +86,18 @@ describe('AdtFunctionGroup.update', () => {
     const { client, sent } = recordingClient();
     await write(client, undefined);
 
-    expect(sent.map((r) => r.url)).toEqual([
-      `${GROUP}?lockHandle=LOCK%2F%2B%3D1`,
-    ]);
+    assertEqual(
+      sent.map((r) => r.url),
+      [`${GROUP}?lockHandle=LOCK%2F%2B%3D1`],
+    );
   });
 
   it('sends the body byte for byte and the headers as passed', async () => {
     const { client, sent } = recordingClient();
     await write(client, undefined);
 
-    expect(sent[0]?.data).toBe(SOURCE);
-    expect(sent[0]?.headers).toStrictEqual({
+    assert.equal(sent[0]?.data, SOURCE);
+    assert.deepStrictEqual(sent[0]?.headers, {
       Accept: 'text/plain',
       'Content-Type': 'text/plain; charset=utf-8',
     });

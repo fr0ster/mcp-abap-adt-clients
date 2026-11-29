@@ -4,10 +4,14 @@
  * once, in the body and as `sap-language` (fr0ster/mcp-abap-adt#348).
  */
 
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import type { IAdtHeaders } from '@mcp-abap-adt/interfaces-adt';
 import type { IAbapRequestOptions } from '@mcp-abap-adt/interfaces-adt-connection';
 import { AdtClient } from '../../../clients/AdtClient';
 import { TEST_HEADERS } from '../../helpers/adtHeaders';
+import { assertContains, assertNotContains } from '../../helpers/assertions';
+import { each } from '../../helpers/eachTitle';
 import { RecordingConnection } from '../../helpers/recordingConnection';
 
 type Create = (
@@ -347,33 +351,33 @@ async function createRequest(
 const body = (request: IAbapRequestOptions): string =>
   typeof request.data === 'string' ? request.data : '';
 
-describe.each(CREATES)(
+each(describe, CREATES)(
   '%s create: the language it states',
   (_label, create) => {
     it('takes the system context’s language when the config gives none', async () => {
       const request = await createRequest(create, 'DE', undefined);
-      expect(request.headers?.['sap-language']).toBe('DE');
-      expect(body(request)).toContain('adtcore:masterLanguage="DE"');
-      expect(body(request)).toContain('adtcore:language="DE"');
+      assert.equal(request.headers?.['sap-language'], 'DE');
+      assertContains(body(request), 'adtcore:masterLanguage="DE"');
+      assertContains(body(request), 'adtcore:language="DE"');
     });
 
     it('takes the config’s over the context’s', async () => {
       const request = await createRequest(create, 'DE', 'FR');
-      expect(request.headers?.['sap-language']).toBe('FR');
-      expect(body(request)).toContain('adtcore:masterLanguage="FR"');
-      expect(body(request)).not.toContain('"DE"');
+      assert.equal(request.headers?.['sap-language'], 'FR');
+      assertContains(body(request), 'adtcore:masterLanguage="FR"');
+      assertNotContains(body(request), '"DE"');
     });
 
     it('a blank config falls through to the context', async () => {
       const request = await createRequest(create, 'DE', '  ');
-      expect(request.headers?.['sap-language']).toBe('DE');
-      expect(body(request)).toContain('adtcore:masterLanguage="DE"');
+      assert.equal(request.headers?.['sap-language'], 'DE');
+      assertContains(body(request), 'adtcore:masterLanguage="DE"');
     });
 
     it('states none when neither gives one', async () => {
       const request = await createRequest(create, undefined, undefined);
-      expect(request.headers?.['sap-language']).toBeUndefined();
-      expect(body(request)).not.toContain('adtcore:masterLanguage=');
+      assert.equal(request.headers?.['sap-language'], undefined);
+      assertNotContains(body(request), 'adtcore:masterLanguage=');
     });
   },
 );

@@ -49,6 +49,7 @@ import { BaseTester } from './BaseTester';
 import { gateOn } from './caseGate';
 import { failureOf } from './contract';
 import { judged } from './judged';
+import { sourceDirOf } from './packagePaths';
 
 const {
   getEnabledTestCase,
@@ -58,7 +59,8 @@ const {
 } = require('./test-helper');
 
 const envPath =
-  process.env.MCP_ENV_PATH || path.resolve(__dirname, '../../../../.env');
+  process.env.MCP_ENV_PATH ||
+  path.resolve(sourceDirOf(__dirname), '../../../../.env');
 if (fs.existsSync(envPath)) {
   dotenv.config({ path: envPath, quiet: true });
 }
@@ -257,7 +259,6 @@ describe('ObjectType (using AdtClient)', () => {
           },
         });
       },
-      900000,
     );
   });
 });

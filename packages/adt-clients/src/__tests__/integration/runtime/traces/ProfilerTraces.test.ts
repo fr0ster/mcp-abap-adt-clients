@@ -40,6 +40,7 @@ import {
   gateAll,
   gateOn,
   missingCaseMessage,
+  type Registrar,
 } from '../../../helpers/caseGate';
 import { expectResult } from '../../../helpers/contract';
 import { resolveRunnableClassName } from '../../../helpers/runnableClassHelper';
@@ -98,7 +99,7 @@ function extractTraceId(payload: unknown): string | undefined {
 }
 
 /** The case is on and does not switch this test off with `flag`. */
-function notSwitchedOff(flag: string): jest.It {
+function notSwitchedOff(flag: string): Registrar {
   return gateAll(
     gate('profiler_traces', 'adt_profiler_traces'),
     gateOn(

@@ -13,10 +13,19 @@
  * `src/`-relative import would still pass with the barrel unwired and prove
  * nothing.
  */
+
+import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { describe, it } from 'node:test';
 import * as rootExports from '../../index';
 import { AdtSAPError } from '../../index';
+import {
+  assertEqual,
+  assertInstanceOf,
+  assertNotContains,
+} from '../helpers/assertions';
+import { sourceDirOf } from '../helpers/packagePaths';
 
 describe('public API surface', () => {
   it('hands out AdtSAPError from the package root', () => {
@@ -25,7 +34,7 @@ describe('public API surface', () => {
     // sent — is unreachable. It shipped that way in the first draft: the class
     // had `export`, the changelog named it, the tests asserted on it, and
     // nothing outside this package could see it.
-    expect(typeof AdtSAPError).toBe('function');
+    assert.equal(typeof AdtSAPError, 'function');
   });
 
   it('is the class the clients throw, with its fields intact', () => {
@@ -39,11 +48,11 @@ describe('public API surface', () => {
     // `instanceof` across the entry point is the check that matters: a second
     // copy reachable by a deep import would satisfy `typeof` and fail every
     // consumer's `catch`.
-    expect(raised).toBeInstanceOf(Error);
-    expect(raised.name).toBe('AdtSAPError');
-    expect(raised.document).toBe('<exc:exception/>');
-    expect(raised.adtType).toBe('ExceptionResourceNotFound');
-    expect(raised.namespace).toBe('com.sap.adt');
+    assertInstanceOf(raised, Error);
+    assert.equal(raised.name, 'AdtSAPError');
+    assert.equal(raised.document, '<exc:exception/>');
+    assert.equal(raised.adtType, 'ExceptionResourceNotFound');
+    assert.equal(raised.namespace, 'com.sap.adt');
   });
 });
 
@@ -278,17 +287,20 @@ describe('runtime export surface', () => {
   const actual = Object.keys(rootExports).sort();
 
   it('is exactly the manifest', () => {
-    expect(actual).toEqual([...RUNTIME_EXPORTS].sort());
+    assertEqual(actual, [...RUNTIME_EXPORTS].sort());
   });
 
   it('does not hand out SERVICE_BINDING_VARIANT_MAP', () => {
     // Removed in 9.0.0: it is defined in @mcp-abap-adt/interfaces.
-    expect(actual).not.toContain('SERVICE_BINDING_VARIANT_MAP');
+    assertNotContains(actual, 'SERVICE_BINDING_VARIANT_MAP');
   });
 });
 
 describe('README export claims', () => {
-  const readme = readFileSync(resolve(__dirname, '../../../README.md'), 'utf8');
+  const readme = readFileSync(
+    resolve(sourceDirOf(__dirname), '../../../README.md'),
+    'utf8',
+  );
   const runtime = new Set(Object.keys(rootExports));
 
   /** Every backticked name inside a `surface:begin`/`surface:end` fence. */
@@ -314,6 +326,6 @@ describe('README export claims', () => {
   it('names only values the package exports', () => {
     const unexported = claimedNames().filter((n) => !runtime.has(n));
 
-    expect(unexported).toEqual([]);
+    assertEqual(unexported, []);
   });
 });

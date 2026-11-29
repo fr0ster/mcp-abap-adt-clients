@@ -18,10 +18,13 @@
  * inherits the same method.
  */
 
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import { AdtClass } from '../../../../core/class/AdtClass';
 import { classDocuments } from '../../../../core/class/types';
 import { headersOf } from '../../../helpers/adtHeaders';
+import { assertContains } from '../../../helpers/assertions';
 import { expectFailure } from '../../../helpers/contract';
 import { createLibraryLogger } from '../../../helpers/testLogger';
 
@@ -57,9 +60,9 @@ describe('activation failure keeps its shape', () => {
     // `connection`, not `refusal`: the transport refused the status, so this is
     // the answer never arriving rather than SAP answering "no" — which is the
     // distinction a caller acts on.
-    expect(failure.origin).toBe('connection');
-    expect(failure.response?.status).toBe(400);
-    expect(failure.response?.data).toContain('cannot be activated');
+    assert.equal(failure.origin, 'connection');
+    assert.equal(failure.response?.status, 400);
+    assertContains(failure.response?.data, 'cannot be activated');
   });
 
   it('a 5xx keeps what came, not something reshaped', async () => {
@@ -76,8 +79,8 @@ describe('activation failure keeps its shape', () => {
       'activate against a server that failed',
     );
 
-    expect(failure.message).toBe('request failed');
-    expect(failure.response?.status).toBe(500);
-    expect(failure.response?.data).toBe('boom');
+    assert.equal(failure.message, 'request failed');
+    assert.equal(failure.response?.status, 500);
+    assert.equal(failure.response?.data, 'boom');
   });
 });

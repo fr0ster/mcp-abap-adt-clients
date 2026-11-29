@@ -8,10 +8,14 @@
  * Measured on S/4HANA 2025 and ABAP cloud (the program on premise only), every
  * one 200, with the media types the pairs below carry.
  */
+
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import type { IAdtHeaders } from '@mcp-abap-adt/interfaces-adt';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import { AdtClientOnPrem } from '../../../clients/AdtClientVariants';
 import { headersFor } from '../../helpers/adtHeaders';
+import { assertEqual, assertLength } from '../../helpers/assertions';
 import { createLibraryLogger } from '../../helpers/testLogger';
 
 interface ISent {
@@ -234,9 +238,10 @@ describe('updateMetadata writes the caller’s document as it is', () => {
         const { client, sent } = recordingClient();
         await write(client, headers, 'DEVK900001');
 
-        expect(sent).toHaveLength(1);
-        expect(sent[0]?.method).toBe('PUT');
-        expect(sent[0]?.url).toBe(
+        assertLength(sent, 1);
+        assert.equal(sent[0]?.method, 'PUT');
+        assert.equal(
+          sent[0]?.url,
           `${url}?lockHandle=LOCK%2F%2B%3D1&corrNr=DEVK900001`,
         );
       });
@@ -245,17 +250,18 @@ describe('updateMetadata writes the caller’s document as it is', () => {
         const { client, sent } = recordingClient();
         await write(client, headers, undefined);
 
-        expect(sent.map((r) => r.url)).toEqual([
-          `${url}?lockHandle=LOCK%2F%2B%3D1`,
-        ]);
+        assertEqual(
+          sent.map((r) => r.url),
+          [`${url}?lockHandle=LOCK%2F%2B%3D1`],
+        );
       });
 
       it('sends the body byte for byte and the headers as passed', async () => {
         const { client, sent } = recordingClient();
         await write(client, headers, undefined);
 
-        expect(sent[0]?.data).toBe(DOCUMENT);
-        expect(sent[0]?.headers).toStrictEqual({
+        assert.equal(sent[0]?.data, DOCUMENT);
+        assert.deepStrictEqual(sent[0]?.headers, {
           Accept: headers.accept,
           'Content-Type': headers.contentType,
         });

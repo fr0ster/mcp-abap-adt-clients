@@ -73,3 +73,20 @@ export function fixturePath(source: string): string {
   }
   return compiled;
 }
+
+/**
+ * The source directory of a compiled one: `__dirname` of a test running from
+ * a test build (`<package>/.test-build/<p>/src/…`) answers for its source
+ * (`packages/<p>/src/…`), and a source directory (under Jest) answers for
+ * itself. A test that reads a file beside its source keeps its own relative
+ * path, written from where its source lies: `join(sourceDirOf(__dirname), …)`.
+ */
+export function sourceDirOf(dir: string): string {
+  const parts = dir.split(path.sep);
+  const at = parts.lastIndexOf('.test-build');
+  if (at < 0) return dir;
+  const [pkg, ...rest] = parts.slice(at + 1);
+  if (pkg === undefined)
+    throw new Error(`sourceDirOf: ${dir} names no package`);
+  return path.join(REPO_ROOT, 'packages', pkg, ...rest);
+}

@@ -4,6 +4,7 @@
  * `/ACME/REPORT` into `%2FACME%2FREPORT`, a name no object has.
  */
 
+import { describe, it } from 'node:test';
 import type {
   IAbapConnection,
   IAdtWireResponse,
@@ -17,6 +18,8 @@ import {
   classTestRunnerDocuments,
   programTestRunnerDocuments,
 } from '../../../index.executors';
+import { assertContains, assertNotContains } from '../../helpers/assertions';
+import { each } from '../../helpers/eachTitle';
 
 type Call = { url: string; data?: unknown };
 
@@ -31,7 +34,7 @@ function makeConn() {
   return { conn, calls };
 }
 
-describe.each([
+each(describe, [
   ['report', ProgramTestRunner, '/acme/report', 'PROG'],
   ['function group', FunctionGroupTestRunner, '/acme/group', 'FUGR'],
   ['function module', FunctionModuleTestRunner, '/acme/module', 'FUNC'],
@@ -49,9 +52,9 @@ describe.each([
 
     const body = String(calls[0].data);
     const upper = name.toUpperCase();
-    expect(body).toContain(`<osl:object name="${upper}" type="${type}"/>`);
-    expect(body).toContain(`title="${upper}"`);
-    expect(body).not.toContain('%2F');
+    assertContains(body, `<osl:object name="${upper}" type="${type}"/>`);
+    assertContains(body, `title="${upper}"`);
+    assertNotContains(body, '%2F');
   });
 });
 
@@ -64,10 +67,11 @@ describe('a namespaced class, by test class', () => {
     ]);
 
     const body = String(calls[0].data);
-    expect(body).toContain(
+    assertContains(
+      body,
       '<aunit:test containerClass="/ACME/CL_CLASS" class="LTC_A"/>',
     );
-    expect(body).not.toContain('%2F');
+    assertNotContains(body, '%2F');
   });
 });
 
@@ -83,7 +87,7 @@ describe('what XML would read as markup', () => {
     });
 
     const body = String(calls[0].data);
-    expect(body).toContain('title="a &lt; b &amp; &quot;c&quot;"');
-    expect(body).toContain('context="it&apos;s"');
+    assertContains(body, 'title="a &lt; b &amp; &quot;c&quot;"');
+    assertContains(body, 'context="it&apos;s"');
   });
 });

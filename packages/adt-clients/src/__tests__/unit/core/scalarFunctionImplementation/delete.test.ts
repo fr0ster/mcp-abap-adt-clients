@@ -1,3 +1,4 @@
+import { describe, it } from 'node:test';
 import type {
   IAbapConnection,
   IAdtWireResponse,
@@ -7,6 +8,7 @@ import {
   deleteScalarFunctionImplementation,
 } from '../../../../core/scalarFunctionImplementation/delete';
 import { headersFor } from '../../../helpers/adtHeaders';
+import { assertContains } from '../../../helpers/assertions';
 
 function capConn() {
   const calls: Array<{ data?: string }> = [];
@@ -33,7 +35,8 @@ describe('scalarFunctionImplementation delete', () => {
       headersFor('AdtScalarFunctionImplementation.checkDeletion'),
       { implementation_name: 'ZOK_IMPL' },
     );
-    expect(calls[0].data).toContain(
+    assertContains(
+      calls[0].data,
       'adtcore:uri="/sap/bc/adt/ddic/dsfi/zok_impl"',
     );
   });
@@ -47,7 +50,8 @@ describe('scalarFunctionImplementation delete', () => {
         implementation_name: 'ZOK_IMPL',
       },
     );
-    expect(calls[0].data).toContain(
+    assertContains(
+      calls[0].data,
       'adtcore:uri="/sap/bc/adt/ddic/dsfi/zok_impl"',
     );
   });

@@ -5,8 +5,11 @@
  * whole-part body under the lock — and the lock registry following the wire
  * before any `analyse` runs.
  */
+
+import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { describe, it } from 'node:test';
 import { selectionTexts, textSymbols } from '@mcp-abap-adt/adt-strategies';
 import { ADT_NO_FAILURE } from '@mcp-abap-adt/interfaces-adt';
 import type {
@@ -18,8 +21,18 @@ import { LockRegistry } from '../../../../core/shared/LockRegistry';
 import { AdtTextElements } from '../../../../core/textElements/AdtTextElements';
 import { textElementsDocuments } from '../../../../core/textElements/types';
 import { recogniseFailure } from '../../../../utils/adtResponse';
+import {
+  assertEqual,
+  assertLength,
+  assertRejects,
+} from '../../../helpers/assertions';
+import { each } from '../../../helpers/eachTitle';
+import { sourceDirOf } from '../../../helpers/packagePaths';
 
-const ANSWERS = path.resolve(__dirname, '../../../../../corpus/adt/answers');
+const ANSWERS = path.resolve(
+  sourceDirOf(__dirname),
+  '../../../../../corpus/adt/answers',
+);
 
 /** A recorded exchange: the sidecar's status and headers, and its body. */
 function recorded(caseStep: string): IAdtWireResponse {
@@ -67,7 +80,7 @@ const headers = {
 };
 
 describe('the read', () => {
-  it.each([
+  each(it, [
     [
       'program',
       'zprog',
@@ -98,16 +111,16 @@ describe('the read', () => {
           ? { objectKind, objectName, part: 'symbols' as const }
           : { objectKind, objectName, part };
       await texts.read(config);
-      expect(requests).toHaveLength(1);
-      expect(requests[0]?.method).toBe('GET');
-      expect(requests[0]?.url).toBe(url);
-      expect(requests[0]?.headers).toEqual({
+      assertLength(requests, 1);
+      assert.equal(requests[0]?.method, 'GET');
+      assert.equal(requests[0]?.url, url);
+      assertEqual(requests[0]?.headers, {
         Accept: `application/vnd.sap.adt.textelements.${part}.v1`,
       });
     },
   );
 
-  it.each(['active', 'inactive', 'workingArea'] as const)(
+  each(it, ['active', 'inactive', 'workingArea'] as const)(
     'sends ?version=%s as given, and no version when absent',
     async (version) => {
       const { connection, requests } = recording(answer(200), answer(200));
@@ -121,10 +134,12 @@ describe('the read', () => {
       } as const;
       await texts.read(config, version);
       await texts.read(config);
-      expect(requests[0]?.url).toBe(
+      assert.equal(
+        requests[0]?.url,
         `/sap/bc/adt/textelements/programs/zprog/source/symbols?version=${version}`,
       );
-      expect(requests[1]?.url).toBe(
+      assert.equal(
+        requests[1]?.url,
         '/sap/bc/adt/textelements/programs/zprog/source/symbols',
       );
     },
@@ -142,9 +157,9 @@ describe('the read', () => {
       objectName: 'ZMCP_TXS253F',
       part: 'selections',
     });
-    expect(read.ok).toBe(true);
+    assert.equal(read.ok, true);
     if (!read.ok) return;
-    expect(read.getResult().value.selections[0]).toEqual({
+    assertEqual(read.getResult().value.selections[0], {
       name: 'P_ARBGB ',
       text: 'Application Area',
       ddicReference: true,
@@ -173,21 +188,23 @@ describe('the write', () => {
       },
       { headers, lockHandle: 'HANDLE1' },
     );
-    expect(requests).toHaveLength(1);
-    expect(requests[0]?.method).toBe('PUT');
-    expect(requests[0]?.url).toBe(
+    assertLength(requests, 1);
+    assert.equal(requests[0]?.method, 'PUT');
+    assert.equal(
+      requests[0]?.url,
       '/sap/bc/adt/textelements/classes/zcl_mcp_tx3d74/source/symbols?lockHandle=HANDLE1&corrNr=DEVK900001',
     );
-    expect(requests[0]?.data).toBe(
+    assert.equal(
+      requests[0]?.data,
       '@MaxLength:20\r\n001=Symbol one EN\r\n\r\n@MaxLength:20\r\n002=Symbol two EN',
     );
-    expect(requests[0]?.headers).toEqual({
+    assertEqual(requests[0]?.headers, {
       Accept: headers.accept,
       'Content-Type': headers.contentType,
     });
-    expect(put.ok).toBe(true);
+    assert.equal(put.ok, true);
     if (!put.ok) return;
-    expect(put.getResult().value.symbols).toHaveLength(2);
+    assertLength(put.getResult().value.symbols, 2);
   });
 
   it('a function group writes under its plain name', async () => {
@@ -209,7 +226,8 @@ describe('the write', () => {
       },
       { headers, lockHandle: 'H' },
     );
-    expect(requests[0]?.url).toBe(
+    assert.equal(
+      requests[0]?.url,
       '/sap/bc/adt/textelements/functiongroups/zmcp_txf253f/source/symbols?lockHandle=H',
     );
   });
@@ -219,7 +237,7 @@ describe('the write', () => {
     const texts = new AdtTextElements(connection, {
       results: textElementsDocuments,
     });
-    await expect(
+    await assertRejects(
       texts.update(
         {
           objectKind: 'program',
@@ -229,8 +247,9 @@ describe('the write', () => {
         },
         { headers, lockHandle: '' },
       ),
-    ).rejects.toThrow('lockHandle is required');
-    expect(requests).toEqual([]);
+      'lockHandle is required',
+    );
+    assertEqual(requests, []);
   });
 
   it('a refusal SAP answered (406 SEDX_ADT/102) is a failure, the answer kept', async () => {
@@ -251,7 +270,7 @@ describe('the write', () => {
       },
       { headers, lockHandle: 'H' },
     );
-    expect(put.ok).toBe(false);
+    assert.equal(put.ok, false);
   });
 });
 
@@ -265,20 +284,18 @@ describe('the lock, and the registry following the wire', () => {
     });
     const object = { objectKind: 'functionGroup', objectName: 'ZFG' } as const;
     const locked = await texts.lock(object);
-    expect(locked.ok && locked.getResult().value).toBe('HANDLE1');
-    expect(registry.pending).toEqual(['TextElements/functionGroup/ZFG']);
+    assert.equal(locked.ok && locked.getResult().value, 'HANDLE1');
+    assertEqual(registry.pending, ['TextElements/functionGroup/ZFG']);
     await texts.unlock(object, 'HANDLE1');
-    expect(registry.pending).toEqual([]);
-    expect(requests.map((r) => `${r.method} ${r.url}`)).toEqual([
-      'POST /sap/bc/adt/textelements/functiongroups/zfg?_action=LOCK&accessMode=MODIFY',
-      'POST /sap/bc/adt/textelements/functiongroups/zfg?_action=UNLOCK&lockHandle=HANDLE1',
-    ]);
-    expect(sessions).toEqual([
-      'stateful',
-      'stateless',
-      'stateful',
-      'stateless',
-    ]);
+    assertEqual(registry.pending, []);
+    assertEqual(
+      requests.map((r) => `${r.method} ${r.url}`),
+      [
+        'POST /sap/bc/adt/textelements/functiongroups/zfg?_action=LOCK&accessMode=MODIFY',
+        'POST /sap/bc/adt/textelements/functiongroups/zfg?_action=UNLOCK&lockHandle=HANDLE1',
+      ],
+    );
+    assertEqual(sessions, ['stateful', 'stateless', 'stateful', 'stateless']);
   });
 
   // A LOCK SAP granted is success: the analyser is not asked (ERRATA, "A
@@ -296,10 +313,11 @@ describe('the lock, and the registry following the wire', () => {
         analyse: () => ({ origin: 'refusal', code: 'X', message: 'no' }),
       },
     );
-    expect(locked.ok).toBe(true);
-    expect(registry.pending).toEqual(['TextElements/program/ZPROG']);
-    expect(await registry.unlockAll()).toEqual([]);
-    expect(requests[1]?.url).toBe(
+    assert.equal(locked.ok, true);
+    assertEqual(registry.pending, ['TextElements/program/ZPROG']);
+    assertEqual(await registry.unlockAll(), []);
+    assert.equal(
+      requests[1]?.url,
       '/sap/bc/adt/textelements/programs/zprog?_action=UNLOCK&lockHandle=HANDLE1',
     );
   });
@@ -312,7 +330,7 @@ describe('the lock, and the registry following the wire', () => {
       lockRegistry: registry,
     });
     await texts.lock({ objectKind: 'class', objectName: 'ZCL_X' });
-    expect(registry.pending).toEqual([]);
+    assertEqual(registry.pending, []);
   });
 
   it('keeps the lock when the UNLOCK resolved a failed status, even when an analyser calls it ok', async () => {
@@ -325,9 +343,9 @@ describe('the lock, and the registry following the wire', () => {
     const object = { objectKind: 'class', objectName: 'ZCL_X' } as const;
     await texts.lock(object);
     await texts.unlock(object, 'HANDLE1', { analyse: () => ADT_NO_FAILURE });
-    expect(registry.pending).toEqual(['TextElements/class/ZCL_X']);
-    expect(await registry.unlockAll()).toEqual([]);
-    expect(registry.pending).toEqual([]);
+    assertEqual(registry.pending, ['TextElements/class/ZCL_X']);
+    assertEqual(await registry.unlockAll(), []);
+    assertEqual(registry.pending, []);
   });
 
   it("a LOCK SAP refused and the connection resolved keeps SAP's classification, not LOCK_FAILED", async () => {
@@ -343,19 +361,20 @@ describe('the lock, and the registry following the wire', () => {
       objectKind: 'class',
       objectName: 'ZCL_X',
     });
-    expect(locked.ok).toBe(false);
+    assert.equal(locked.ok, false);
     const failure = !locked.ok ? locked.getError() : undefined;
-    expect(failure?.code).not.toBe('ADT_LOCK_FAILED');
-    expect(failure?.response?.status).toBe(403);
+    assert.notEqual(failure?.code, 'ADT_LOCK_FAILED');
+    assert.equal(failure?.response?.status, 403);
     // The verdict every member gives a refusal a connection resolved: the
     // one it would have had thrown, with SAP's answer as its response.
-    expect(failure).toEqual(
+    assertEqual(
+      failure,
       recogniseFailure({
         message: 'Request failed with status code 403',
         response: failure?.response,
       }),
     );
-    expect(registry.pending).toEqual([]);
+    assertEqual(registry.pending, []);
   });
 
   it('a LOCK answered with no handle is LOCK_FAILED, and nothing is tracked', async () => {
@@ -366,7 +385,7 @@ describe('the lock, and the registry following the wire', () => {
       lockRegistry: registry,
     });
     const locked = await texts.lock({ objectKind: 'program', objectName: 'Z' });
-    expect(locked.ok).toBe(false);
-    expect(registry.pending).toEqual([]);
+    assert.equal(locked.ok, false);
+    assertEqual(registry.pending, []);
   });
 });

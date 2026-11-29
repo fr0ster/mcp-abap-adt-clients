@@ -1,3 +1,4 @@
+import { describe, it } from 'node:test';
 import type {
   IAbapConnection,
   IAdtWireResponse,
@@ -7,6 +8,7 @@ import {
   deleteAppendStructure,
 } from '../../../../core/appendStructure/delete';
 import { headersFor } from '../../../helpers/adtHeaders';
+import { assertContains } from '../../../helpers/assertions';
 
 function capConn() {
   const calls: Array<{ data?: string }> = [];
@@ -31,7 +33,8 @@ describe('appendStructure delete', () => {
     await checkDeletion(conn, headersFor('AdtAppendStructure.checkDeletion'), {
       append_structure_name: 'ZOK_S_APPEND',
     });
-    expect(calls[0].data).toContain(
+    assertContains(
+      calls[0].data,
       'adtcore:uri="/sap/bc/adt/ddic/structures/zok_s_append"',
     );
   });
@@ -41,7 +44,8 @@ describe('appendStructure delete', () => {
     await deleteAppendStructure(conn, headersFor('AdtAppendStructure.delete'), {
       append_structure_name: 'ZOK_S_APPEND',
     });
-    expect(calls[0].data).toContain(
+    assertContains(
+      calls[0].data,
       'adtcore:uri="/sap/bc/adt/ddic/structures/zok_s_append"',
     );
   });

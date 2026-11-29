@@ -1,8 +1,11 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import {
   ADT_SESSION_ERROR,
   type IAbapConnection,
 } from '@mcp-abap-adt/interfaces-adt-connection';
 import { AdtClient } from '../../../clients/AdtClient';
+import { assertEqual, assertInstanceOf } from '../../helpers/assertions';
 
 /**
  * K8 of #304: the not-connected error is built with `Object.assign` instead
@@ -31,16 +34,17 @@ describe('the not-connected error', () => {
     } catch (error) {
       thrown = error;
     }
-    expect(thrown).toBeInstanceOf(Error);
-    expect(Object.getPrototypeOf(thrown)).toBe(Error.prototype);
-    expect(Object.keys(thrown as object)).toEqual(['code']);
-    expect(Object.getOwnPropertyDescriptor(thrown, 'code')).toEqual({
+    assertInstanceOf(thrown, Error);
+    assert.equal(Object.getPrototypeOf(thrown), Error.prototype);
+    assertEqual(Object.keys(thrown as object), ['code']);
+    assertEqual(Object.getOwnPropertyDescriptor(thrown, 'code'), {
       value: ADT_SESSION_ERROR.NOT_CONNECTED,
       writable: true,
       enumerable: true,
       configurable: true,
     });
-    expect((thrown as Error).message).toBe(
+    assert.equal(
+      (thrown as Error).message,
       'AdtClient: the connection is not connected. Call connect() on it before ' +
         'requesting a handler — this library does not connect on your behalf.',
     );

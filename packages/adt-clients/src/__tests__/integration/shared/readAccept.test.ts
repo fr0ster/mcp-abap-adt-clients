@@ -17,7 +17,13 @@ import type { ILogger } from '@mcp-abap-adt/interfaces-utils';
 import * as dotenv from 'dotenv';
 import type { AdtClient } from '../../../clients/AdtClient';
 import { isCloudEnvironment } from '../../../utils/systemInfo';
-import { configuredCase, gate, gateAll, gateOn } from '../../helpers/caseGate';
+import {
+  configuredCase,
+  gate,
+  gateAll,
+  gateOn,
+  type Registrar,
+} from '../../helpers/caseGate';
 import {
   createTestAdtClient,
   createTestConnection,
@@ -144,7 +150,7 @@ const functionModuleConfigured: Need = ({ isCloud }, testCase) => {
 };
 
 /** Applies where `read_accept` is on and every need is met. */
-function acceptCase(...needs: Need[]): jest.It {
+function acceptCase(...needs: Need[]): Registrar {
   return gateAll(
     gate('read_accept', 'read_accept'),
     gateOn((system) => {

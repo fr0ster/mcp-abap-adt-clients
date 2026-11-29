@@ -14,11 +14,21 @@
  * Driven over the capability manifest's lockable entries, so a new lockable
  * handler is covered as soon as the manifest names it.
  */
+
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import type {
   IAbapConnection,
   IAdtWireResponse,
 } from '@mcp-abap-adt/interfaces-adt-connection';
 import { AdtClient } from '../../../clients/AdtClient';
+import {
+  arrayContaining,
+  assertCompare,
+  assertEqual,
+  assertLength,
+} from '../../helpers/assertions';
+import { each } from '../../helpers/eachTitle';
 import { createLibraryLogger } from '../../helpers/testLogger';
 import { bodyFor, invoke, wireUrl } from '../capabilities/behaviourGuard';
 import { HANDLERS, type HandlerEntry } from '../capabilities/manifest';
@@ -81,27 +91,25 @@ function clientAnswering(unlock: UnlockAnswer) {
 
 describe('an UNLOCK SAP does not confirm keeps the lock in the registry', () => {
   it('finds the lockable handlers', () => {
-    expect(LOCKABLE.length).toBeGreaterThan(20);
+    assertCompare(LOCKABLE.length, '>', 20);
     // The include and the service binding record their locks too.
-    expect(LOCKABLE).toEqual(
-      expect.arrayContaining(['include', 'serviceBinding']),
-    );
+    assertEqual(LOCKABLE, arrayContaining(['include', 'serviceBinding']));
   });
 
-  describe.each(LOCKABLE)('%s', (name) => {
+  each(describe, LOCKABLE)('%s', (name) => {
     const entry = (HANDLERS as Record<string, HandlerEntry>)[name];
     if (!entry) throw new Error(`no manifest entry ${name}`);
 
-    it.each<UnlockAnswer>(['rejected 403', 'resolved 500'])(
+    each<UnlockAnswer>(it, ['rejected 403', 'resolved 500'])(
       'keeps the lock after an UNLOCK %s, with one UNLOCK sent',
       async (answer) => {
         const { client, unlocks } = clientAnswering(answer);
         const handler = entry.factory(client) as Record<string, unknown>;
         await invoke(handler, 'lock', entry.config);
-        expect(client.pendingLocks).toHaveLength(1);
+        assertLength(client.pendingLocks, 1);
         await invoke(handler, 'unlock', entry.config);
-        expect(unlocks).toHaveLength(1);
-        expect(client.pendingLocks).toHaveLength(1);
+        assertLength(unlocks, 1);
+        assertLength(client.pendingLocks, 1);
       },
     );
 
@@ -118,18 +126,18 @@ describe('an UNLOCK SAP does not confirm keeps the lock in the registry', () => 
         throw new Error("a granted lock is not the caller's to judge");
       };
       const answer = await lock.call(handler, entry.config, { analyse });
-      expect(answer.ok).toBe(true);
-      expect(asked).toBe(0);
-      expect(client.pendingLocks).toHaveLength(1);
+      assert.equal(answer.ok, true);
+      assert.equal(asked, 0);
+      assertLength(client.pendingLocks, 1);
     });
 
     it('drops the lock after an UNLOCK SAP answered 200', async () => {
       const { client } = clientAnswering('released');
       const handler = entry.factory(client) as Record<string, unknown>;
       await invoke(handler, 'lock', entry.config);
-      expect(client.pendingLocks).toHaveLength(1);
+      assertLength(client.pendingLocks, 1);
       await invoke(handler, 'unlock', entry.config);
-      expect(client.pendingLocks).toHaveLength(0);
+      assertLength(client.pendingLocks, 0);
     });
   });
 });
@@ -144,15 +152,15 @@ describe('an UNLOCK SAP does not confirm keeps the lock in the registry', () => 
 describe("a message's locks follow SAP's answers in the registry", () => {
   const message = { className: 'ZGUARD_MSG', msgno: '001' };
 
-  it.each<UnlockAnswer>(['rejected 403', 'resolved 500'])(
+  each<UnlockAnswer>(it, ['rejected 403', 'resolved 500'])(
     'keeps the message lock after an unlockMessages %s',
     async (answer) => {
       const { client } = clientAnswering(answer);
       const handler = client.getMessageClassMessage();
       await handler.lockMessage(message);
-      expect(client.pendingLocks).toHaveLength(1);
+      assertLength(client.pendingLocks, 1);
       await handler.unlockMessages(message);
-      expect(client.pendingLocks).toHaveLength(1);
+      assertLength(client.pendingLocks, 1);
     },
   );
 
@@ -160,24 +168,24 @@ describe("a message's locks follow SAP's answers in the registry", () => {
     const { client } = clientAnswering('released');
     const handler = client.getMessageClassMessage();
     await handler.lockMessage(message);
-    expect(client.pendingLocks).toHaveLength(1);
+    assertLength(client.pendingLocks, 1);
     await handler.unlockMessages(message);
-    expect(client.pendingLocks).toHaveLength(0);
+    assertLength(client.pendingLocks, 0);
   });
 
-  it.each<UnlockAnswer>(['rejected 403', 'resolved 500'])(
+  each<UnlockAnswer>(it, ['rejected 403', 'resolved 500'])(
     "keeps the class's lock for the save after the class's unlock %s",
     async (answer) => {
       const { client } = clientAnswering(answer);
       const locked = await client
         .getMessageClassMessage()
         .lockClassForMessage(message);
-      expect(client.pendingLocks).toHaveLength(1);
+      assertLength(client.pendingLocks, 1);
       const handle = locked.ok ? locked.getResult().value : '';
       await client
         .getMessageClass()
         .unlock({ name: message.className }, handle);
-      expect(client.pendingLocks).toHaveLength(1);
+      assertLength(client.pendingLocks, 1);
     },
   );
 
@@ -186,13 +194,13 @@ describe("a message's locks follow SAP's answers in the registry", () => {
     const locked = await client
       .getMessageClassMessage()
       .lockClassForMessage(message);
-    expect(client.pendingLocks).toHaveLength(1);
+    assertLength(client.pendingLocks, 1);
     const handle = locked.ok ? locked.getResult().value : '';
     await client.getMessageClass().unlock({ name: message.className }, handle);
-    expect(client.pendingLocks).toHaveLength(0);
+    assertLength(client.pendingLocks, 0);
   });
 
-  it.each(['lockMessage', 'lockClassForMessage'] as const)(
+  each(it, ['lockMessage', 'lockClassForMessage'] as const)(
     "%s answers a lock SAP granted as success without asking the caller's analyse",
     async (member) => {
       const { client } = clientAnswering('released');
@@ -203,9 +211,9 @@ describe("a message's locks follow SAP's answers in the registry", () => {
           throw new Error("a granted lock is not the caller's to judge");
         },
       });
-      expect(answer.ok).toBe(true);
-      expect(asked).toBe(0);
-      expect(client.pendingLocks).toHaveLength(1);
+      assert.equal(answer.ok, true);
+      assert.equal(asked, 0);
+      assertLength(client.pendingLocks, 1);
     },
   );
 });

@@ -1,3 +1,5 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import {
   isMetadataReadCode,
   isSourceReadCode,
@@ -5,6 +7,8 @@ import {
 import { supportsSourceCode } from '../../../core/shared/objectWire';
 import { isGroupOnlyCode } from '../../../endpoints/codes';
 import { buildObjectUri } from '../../../utils/activationUtils';
+import { assertThrows } from '../../helpers/assertions';
+import { each } from '../../helpers/eachTitle';
 
 /**
  * C6 of #304: the three code predicates over typed strings answer booleans,
@@ -20,28 +24,30 @@ describe('the code lookups answer as the predicates did', () => {
     'hasOwnProperty',
     'view/dv',
   ];
-  it.each(junk)('reads %j as no code', (text) => {
-    expect(isGroupOnlyCode(text)).toBe(false);
-    expect(isMetadataReadCode(text)).toBe(false);
-    expect(isSourceReadCode(text)).toBe(false);
-    expect(supportsSourceCode(text)).toBe(false);
+  each(it, junk)('reads %j as no code', (text) => {
+    assert.equal(isGroupOnlyCode(text), false);
+    assert.equal(isMetadataReadCode(text), false);
+    assert.equal(isSourceReadCode(text), false);
+    assert.equal(supportsSourceCode(text), false);
   });
   it('reads the listed codes as theirs', () => {
-    expect(isGroupOnlyCode('VIEW/DV')).toBe(true);
-    expect(isSourceReadCode('CLAS/OC')).toBe(true);
-    expect(supportsSourceCode('TABL/DS')).toBe(true);
-    expect(isMetadataReadCode('DEVC/K')).toBe(true);
+    assert.equal(isGroupOnlyCode('VIEW/DV'), true);
+    assert.equal(isSourceReadCode('CLAS/OC'), true);
+    assert.equal(supportsSourceCode('TABL/DS'), true);
+    assert.equal(isMetadataReadCode('DEVC/K'), true);
   });
   it('addresses a group-only code by its own builder', () => {
-    expect(buildObjectUri('ZV', 'VIEW/DV', undefined as never)).toBe(
+    assert.equal(
+      buildObjectUri('ZV', 'VIEW/DV', undefined as never),
       '/sap/bc/adt/ddic/views/zv',
     );
   });
   // Before and after alike: the no-own-address table answers an inherited
   // name with its value (a function's text), so the refusal reads as that.
   it('refuses an inherited name before any address, as before', () => {
-    expect(() =>
-      buildObjectUri('ZV', 'toString' as never, undefined as never),
-    ).toThrow('toString ZV: function toString()');
+    assertThrows(
+      () => buildObjectUri('ZV', 'toString' as never, undefined as never),
+      'toString ZV: function toString()',
+    );
   });
 });

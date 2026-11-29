@@ -1,6 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { describe, it } from 'node:test';
 import { utilDocuments } from '@mcp-abap-adt/adt-clients';
+import {
+  assertContains,
+  assertEqual,
+} from '../../../../../adt-clients/src/__tests__/helpers/assertions';
+import { sourceDirOf } from '../../../../../adt-clients/src/__tests__/helpers/packagePaths';
 
 /**
  * The legacy utils hold to the root package's invariant
@@ -12,7 +18,7 @@ import { utilDocuments } from '@mcp-abap-adt/adt-clients';
  */
 describe('AdtUtils readings', () => {
   const source = readFileSync(
-    join(__dirname, '../../../core/shared/AdtUtilsLegacy.ts'),
+    join(sourceDirOf(__dirname), '../../../core/shared/AdtUtilsLegacy.ts'),
     'utf-8',
   );
 
@@ -20,16 +26,17 @@ describe('AdtUtils readings', () => {
     const named = [...source.matchAll(/this\.results\.(\w+)/g)].map(
       (m) => m[1],
     );
-    expect(
+    assertEqual(
       named.filter((slot) => !Object.keys(utilDocuments).includes(slot ?? '')),
-    ).toEqual([]);
+      [],
+    );
   });
 
   it("hands every answer to the caller's error strategy", () => {
     const calls = source.split('return answering(').slice(1);
     for (const call of calls) {
       const body = call.slice(0, call.indexOf('\n    );'));
-      expect(body).toContain('options?.analyse');
+      assertContains(body, 'options?.analyse');
     }
   });
 });

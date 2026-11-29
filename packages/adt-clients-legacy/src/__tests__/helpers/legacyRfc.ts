@@ -8,6 +8,10 @@
  * included. A skip that says why is not a pass that ran nothing.
  */
 
+import {
+  describe,
+  it,
+} from '../../../../adt-clients/src/__tests__/helpers/testRunner';
 export const NOT_LEGACY_REASON =
   'not a legacy configuration (`is_legacy: true`)';
 export const RFC_ONLY_REASON = 'the legacy client is supported over RFC only';

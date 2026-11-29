@@ -29,6 +29,7 @@
 
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { sourceDirOf } from './packagePaths';
 
 /**
  * A connection that can hand its session to another, and take one.
@@ -51,7 +52,7 @@ export interface ISessionMaterial {
 
 /** Where globalSetup leaves it for the test files to find. */
 export const SHARED_SESSION_FILE = path.resolve(
-  __dirname,
+  sourceDirOf(__dirname),
   '../../../.jest-shared-session.json',
 );
 

@@ -1,3 +1,4 @@
+import { sourceDirOf } from '../../../../adt-clients/src/__tests__/helpers/packagePaths';
 /**
  * The legacy package's part of the test configuration
  * (`scripts/legacyTestConfig.js`: its sections and overlay keys), registered
@@ -20,7 +21,9 @@ export interface ITestConfigExtension {
   ])[];
 }
 
-const definition = require('../../../scripts/legacyTestConfig') as {
+const definition = require(
+  `${sourceDirOf(__dirname)}/../../../scripts/legacyTestConfig`,
+) as {
   LEGACY_CASES: readonly string[];
   LEGACY_OVERLAY_KEYS: ITestConfigExtension['keys'];
   LEGACY_TEST_CONFIG: ITestConfigExtension;

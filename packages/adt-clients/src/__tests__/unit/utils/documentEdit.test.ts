@@ -6,11 +6,16 @@
  * each attribute's value. Edits are splices: every byte outside them comes
  * back as it was read.
  */
+
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import {
   applySplices,
   childAt,
   scanDocument,
 } from '../../../utils/documentEdit';
+import { assertEqual } from '../../helpers/assertions';
+import { each } from '../../helpers/eachTitle';
 
 const EDGES =
   '<?xml version="1.0" encoding="utf-8"?>' +
@@ -32,8 +37,9 @@ function rootOf(text: string) {
 describe('scanDocument / childAt', () => {
   it('finds the root past the declaration and a comment', () => {
     const root = rootOf(EDGES);
-    expect(root.name).toBe('r');
-    expect(EDGES.slice(root.startTag.start, root.startTag.end)).toBe(
+    assert.equal(root.name, 'r');
+    assert.equal(
+      EDGES.slice(root.startTag.start, root.startTag.end),
       `<r a="1" b='x>y' c = "z">`,
     );
   });
@@ -45,7 +51,7 @@ describe('scanDocument / childAt', () => {
       EDGES.slice(attribute.value.start, attribute.value.end),
       attribute.quote,
     ]);
-    expect(values).toEqual([
+    assertEqual(values, [
       ['a', '1', '"'],
       ['b', 'x>y', "'"],
       ['c', 'z', '"'],
@@ -55,37 +61,40 @@ describe('scanDocument / childAt', () => {
   it('ends a start tag at its own `>`, not at one inside a quoted value', () => {
     const root = rootOf(EDGES);
     const d = childAt(root, ['c', 'd']);
-    expect(d).toBeDefined();
-    expect(EDGES.slice(d?.content?.start, d?.content?.end)).toBe('t');
+    assert.notEqual(d, undefined);
+    assert.equal(EDGES.slice(d?.content?.start, d?.content?.end), 't');
   });
 
   it('takes no element from a comment, a processing instruction or CDATA', () => {
     const root = rootOf(EDGES);
-    expect(root.children.map((child) => child.name)).toEqual(['c', 'e', 'f']);
+    assertEqual(
+      root.children.map((child) => child.name),
+      ['c', 'e', 'f'],
+    );
   });
 
   it('reports a self-closing element with no content', () => {
     const root = rootOf(EDGES);
     const e = childAt(root, ['e']);
-    expect(e?.content).toBeUndefined();
-    expect(EDGES.slice(e?.startTag.start, e?.startTag.end)).toBe('<e/>');
+    assert.equal(e?.content, undefined);
+    assert.equal(EDGES.slice(e?.startTag.start, e?.startTag.end), '<e/>');
     const f = childAt(root, ['f']);
-    expect(EDGES.slice(f?.tagClose.start, f?.tagClose.end)).toBe('/>');
+    assert.equal(EDGES.slice(f?.tagClose.start, f?.tagClose.end), '/>');
   });
 
   it('follows the path, never the first element of that name anywhere', () => {
     const text = '<r><x><y>inner</y></x><y>outer</y></r>';
     const y = childAt(rootOf(text), ['y']);
-    expect(text.slice(y?.content?.start, y?.content?.end)).toBe('outer');
+    assert.equal(text.slice(y?.content?.start, y?.content?.end), 'outer');
   });
 
   it('reports an absent path as absent', () => {
     const root = rootOf(EDGES);
-    expect(childAt(root, ['c', 'missing'])).toBeUndefined();
-    expect(childAt(root, ['d'])).toBeUndefined();
+    assert.equal(childAt(root, ['c', 'missing']), undefined);
+    assert.equal(childAt(root, ['d']), undefined);
   });
 
-  it.each([
+  each(it, [
     ['empty', ''],
     ['blank', '  \n '],
     ['not XML', 'Request failed'],
@@ -152,25 +161,26 @@ describe('scanDocument / childAt', () => {
     ['a BOM follows the root', '<r/>\ufeff'],
     ['a document is a BOM alone', '\ufeff'],
   ])('is not a document when %s', (_what, text) => {
-    expect(scanDocument(text)).toBeUndefined();
+    assert.equal(scanDocument(text), undefined);
   });
 
   it('accepts the predefined entities and well-formed character references', () => {
     const references =
       '&amp;&lt;&gt;&quot;&apos;&#10;&#9;&#13;&#65;&#0065;&#x41;&#xe9;&#x1F600;&#x10FFFF;';
     const text = `<r a="${references}" b='${references}'>${references}<c d="&amp;"/>&amp;</r>`;
-    expect(rootOf(text).name).toBe('r');
+    assert.equal(rootOf(text).name, 'r');
   });
 
   it('accepts every XML Char, the astral ones as surrogate pairs', () => {
     const chars =
       'tab\tLF\nCR\r \u007f\u0080\ud7ff\ue000\ufeff\ufffd\ud800\udc00\ud83d\ude00\udbff\udfff';
     const text = `<r a="${chars}"><!-- ${chars} --><?pi ${chars}?><![CDATA[${chars}]]>${chars}</r>`;
-    expect(rootOf(text).name).toBe('r');
+    assert.equal(rootOf(text).name, 'r');
   });
 
   it('accepts a comment with single hyphens and an empty one', () => {
-    expect(rootOf('<!-- a-b - c --><r><!----><!---a-b-c-->x</r>').name).toBe(
+    assert.equal(
+      rootOf('<!-- a-b - c --><r><!----><!---a-b-c-->x</r>').name,
       'r',
     );
   });
@@ -178,19 +188,20 @@ describe('scanDocument / childAt', () => {
   it('accepts a leading BOM and places the elements after it', () => {
     const text = '\ufeff<?xml version="1.0"?><r a="1"><c/></r>';
     const root = rootOf(text);
-    expect(root.name).toBe('r');
-    expect(root.startTag.start).toBe(text.indexOf('<r'));
-    expect(text.slice(root.startTag.start, root.startTag.end)).toBe(
+    assert.equal(root.name, 'r');
+    assert.equal(root.startTag.start, text.indexOf('<r'));
+    assert.equal(
+      text.slice(root.startTag.start, root.startTag.end),
       '<r a="1">',
     );
-    expect(rootOf('\ufeff<r/>').startTag.start).toBe(1);
+    assert.equal(rootOf('\ufeff<r/>').startTag.start, 1);
   });
 
   it('allows comments, processing instructions and white space around the root', () => {
     const text =
       '<?xml version="1.0"?>\n<!-- before -->\n<?pi a?>\n' +
       '<r><c/></r>\n<!-- after -->\n<?pi b?>\n';
-    expect(rootOf(text).name).toBe('r');
+    assert.equal(rootOf(text).name, 'r');
   });
 });
 
@@ -202,7 +213,7 @@ describe('applySplices', () => {
     const content = c?.content;
     if (content === undefined) throw new Error('no content');
     const out = applySplices(text, [{ ...content, text: 'new' }]);
-    expect(out).toBe(`<r  a = "1"  b='&apos;'>\n <c>new</c>\n</r>`);
+    assert.equal(out, `<r  a = "1"  b='&apos;'>\n <c>new</c>\n</r>`);
   });
 
   it('applies several splices whatever order they come in', () => {
@@ -215,8 +226,8 @@ describe('applySplices', () => {
       { ...content, text: 'x' },
     ];
     const expected = `<r  a = "2"  b='&apos;'>\n <c>x</c>\n</r>`;
-    expect(applySplices(text, splices)).toBe(expected);
-    expect(applySplices(text, [...splices].reverse())).toBe(expected);
+    assert.equal(applySplices(text, splices), expected);
+    assert.equal(applySplices(text, [...splices].reverse()), expected);
   });
 
   it('keeps insertions at one point in the order given', () => {
@@ -224,6 +235,6 @@ describe('applySplices', () => {
       { start: 2, end: 2, text: ' a="1"' },
       { start: 2, end: 2, text: ' b="2"' },
     ]);
-    expect(out).toBe('<r a="1" b="2"/>');
+    assert.equal(out, '<r a="1" b="2"/>');
   });
 });

@@ -1,5 +1,9 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { describe, it } from 'node:test';
+import { assertCompare, assertContains } from '../../helpers/assertions';
+import { each } from '../../helpers/eachTitle';
+import { sourceDirOf } from '../../helpers/packagePaths';
 
 /**
  * The rule that is easiest to miss and most expensive to miss.
@@ -14,7 +18,7 @@ import { join } from 'node:path';
  * consumer reading only the type they need is likelier to miss it than we were,
  * so the sentence is on every update, and this fails if one loses it.
  */
-const CORE = join(__dirname, '../../../core');
+const CORE = join(sourceDirOf(__dirname), '../../../core');
 const RULE = 'The whole content, every time';
 
 const modules = readdirSync(CORE, { withFileTypes: true })
@@ -33,13 +37,11 @@ describe('update states that it replaces', () => {
   });
 
   it('finds an update function to check', () => {
-    expect(lowLevel.length).toBeGreaterThan(20);
+    assertCompare(lowLevel.length, '>', 20);
   });
 
-  it.each(lowLevel)('%s/update.ts says so', (name) => {
-    expect(readFileSync(join(CORE, name, 'update.ts'), 'utf-8')).toContain(
-      RULE,
-    );
+  each(it, lowLevel)('%s/update.ts says so', (name) => {
+    assertContains(readFileSync(join(CORE, name, 'update.ts'), 'utf-8'), RULE);
   });
 
   const handlers = modules.flatMap((name) => {
@@ -60,10 +62,10 @@ describe('update states that it replaces', () => {
   });
 
   it('finds the public members to check', () => {
-    expect(handlers.length).toBeGreaterThan(20);
+    assertCompare(handlers.length, '>', 20);
   });
 
-  it.each(handlers)('%s/%s says so on its member', (name, file) => {
-    expect(readFileSync(join(CORE, name, file), 'utf-8')).toContain(RULE);
+  each(it, handlers)('%s/%s says so on its member', (name, file) => {
+    assertContains(readFileSync(join(CORE, name, file), 'utf-8'), RULE);
   });
 });

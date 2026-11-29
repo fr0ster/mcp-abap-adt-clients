@@ -11,11 +11,21 @@
  * refuses an empty package there (SEDI_ADT 003), so their config requires one
  * — a call without it does not compile (checked below).
  */
+
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import type {
   IAbapConnection,
   IAbapRequestOptions,
 } from '@mcp-abap-adt/interfaces-adt-connection';
 import { AdtClient } from '../../../clients/AdtClient';
+import {
+  assertContains,
+  assertEqual,
+  assertLength,
+  assertNotContains,
+} from '../../helpers/assertions';
+import { each } from '../../helpers/eachTitle';
 
 /** Records every request and answers none: only what was sent is asserted. */
 function recordingConnection(): {
@@ -104,27 +114,27 @@ function queryOf(request: IAbapRequestOptions | undefined): URLSearchParams {
 }
 
 describe('validate without a package', () => {
-  it.each(validations)(
+  each(it, validations)(
     '%s sends the package parameter empty',
     async (_name, validate, parameter) => {
       const { connection, sent } = recordingConnection();
       await validate(new AdtClient(connection), undefined);
 
-      expect(sent).toHaveLength(1);
+      assertLength(sent, 1);
       const query = queryOf(sent[0]);
-      expect(query.getAll(parameter)).toEqual(['']);
-      expect(sent[0]?.url).not.toContain('undefined');
+      assertEqual(query.getAll(parameter), ['']);
+      assertNotContains(sent[0]?.url, 'undefined');
     },
   );
 
-  it.each(validations)(
+  each(it, validations)(
     '%s sends a given package as before',
     async (_name, validate, parameter) => {
       const { connection, sent } = recordingConnection();
       await validate(new AdtClient(connection), 'ZMY_PACKAGE');
 
-      expect(sent).toHaveLength(1);
-      expect(queryOf(sent[0]).getAll(parameter)).toEqual(['ZMY_PACKAGE']);
+      assertLength(sent, 1);
+      assertEqual(queryOf(sent[0]).getAll(parameter), ['ZMY_PACKAGE']);
     },
   );
 
@@ -134,10 +144,10 @@ describe('validate without a package', () => {
       .getServiceBinding()
       .validate({ bindingName: 'ZSB_X' });
 
-    expect(sent).toHaveLength(1);
-    expect(sent[0]?.url).toBe('/sap/bc/adt/cts/transportchecks');
-    expect(String(sent[0]?.data)).toContain('<DEVCLASS></DEVCLASS>');
-    expect(String(sent[0]?.data)).not.toContain('UNDEFINED');
+    assertLength(sent, 1);
+    assert.equal(sent[0]?.url, '/sap/bc/adt/cts/transportchecks');
+    assertContains(String(sent[0]?.data), '<DEVCLASS></DEVCLASS>');
+    assertNotContains(String(sent[0]?.data), 'UNDEFINED');
   });
 
   it('AdtProgram and AdtInclude send the package they require', async () => {
@@ -150,8 +160,8 @@ describe('validate without a package', () => {
       .getInclude()
       .validate({ includeName: 'ZINC_X', packageName: 'zmy_package' });
 
-    expect(queryOf(sent[0]).getAll('packagename')).toEqual(['ZMY_PACKAGE']);
-    expect(queryOf(sent[1]).getAll('packagename')).toEqual(['ZMY_PACKAGE']);
+    assertEqual(queryOf(sent[0]).getAll('packagename'), ['ZMY_PACKAGE']);
+    assertEqual(queryOf(sent[1]).getAll('packagename'), ['ZMY_PACKAGE']);
   });
 
   it('AdtProgram and AdtInclude do not compile without a package', () => {
@@ -162,7 +172,7 @@ describe('validate without a package', () => {
       // @ts-expect-error -- the include validation is the program's handler
       client.getInclude().validate({ includeName: 'ZINC_X' }),
     ];
-    expect(typeof unused).toBe('function');
+    assert.equal(typeof unused, 'function');
   });
 
   it('AdtServiceBinding.readTransport sends an empty DEVCLASS without a package', async () => {
@@ -171,10 +181,10 @@ describe('validate without a package', () => {
       .getServiceBinding()
       .readTransport({ bindingName: 'ZSB_X' });
 
-    expect(sent).toHaveLength(1);
-    expect(sent[0]?.url).toBe('/sap/bc/adt/cts/transportchecks');
-    expect(String(sent[0]?.data)).toContain('<DEVCLASS></DEVCLASS>');
-    expect(String(sent[0]?.data)).not.toContain('UNDEFINED');
+    assertLength(sent, 1);
+    assert.equal(sent[0]?.url, '/sap/bc/adt/cts/transportchecks');
+    assertContains(String(sent[0]?.data), '<DEVCLASS></DEVCLASS>');
+    assertNotContains(String(sent[0]?.data), 'UNDEFINED');
   });
 
   it('AdtServiceBinding sends a given package as DEVCLASS', async () => {
@@ -183,6 +193,6 @@ describe('validate without a package', () => {
       .getServiceBinding()
       .validate({ bindingName: 'ZSB_X', packageName: 'zmy_package' });
 
-    expect(String(sent[0]?.data)).toContain('<DEVCLASS>ZMY_PACKAGE</DEVCLASS>');
+    assertContains(String(sent[0]?.data), '<DEVCLASS>ZMY_PACKAGE</DEVCLASS>');
   });
 });

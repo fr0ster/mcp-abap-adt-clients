@@ -5,6 +5,9 @@
  * cloud probe goes to its `systeminformation` fallback instead of reading the
  * absence as on-premise.
  */
+
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import type {
   IAbapConnection,
   IAbapRequestOptions,
@@ -12,6 +15,11 @@ import type {
 } from '@mcp-abap-adt/interfaces-adt-connection';
 import { AdtBatchConnection } from '../../../batch';
 import { isCloudEnvironment } from '../../../utils/systemInfo';
+import {
+  assertEqual,
+  assertLength,
+  assertRejects,
+} from '../../helpers/assertions';
 
 /** An RFC-like connection: no URL, every request refused with `status`. */
 class ConnectionWithoutUrl implements IAbapConnection {
@@ -44,20 +52,21 @@ describe('a connection without a URL', () => {
     const batch = new AdtBatchConnection(new ConnectionWithoutUrl(404), {
       endpoint: 'communication',
     });
-    expect(await batch.getBaseUrl()).toBeUndefined();
+    assert.equal(await batch.getBaseUrl(), undefined);
   });
 
   it('isCloudEnvironment asks systeminformation: a 404 is on-premise', async () => {
     const connection = new ConnectionWithoutUrl(404);
-    await expect(isCloudEnvironment(connection)).resolves.toBe(false);
-    expect(connection.requests.map((request) => request.url)).toEqual([
-      '/sap/bc/adt/core/http/systeminformation',
-    ]);
+    assert.equal(await isCloudEnvironment(connection), false);
+    assertEqual(
+      connection.requests.map((request) => request.url),
+      ['/sap/bc/adt/core/http/systeminformation'],
+    );
   });
 
   it('isCloudEnvironment raises a failed systeminformation, never reads the absence as on-premise', async () => {
     const connection = new ConnectionWithoutUrl(500);
-    await expect(isCloudEnvironment(connection)).rejects.toThrow();
-    expect(connection.requests).toHaveLength(1);
+    await assertRejects(isCloudEnvironment(connection));
+    assertLength(connection.requests, 1);
   });
 });

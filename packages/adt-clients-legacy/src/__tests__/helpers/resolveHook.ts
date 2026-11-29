@@ -14,6 +14,7 @@ import Module = require('node:module');
 
 import { readFileSync } from 'node:fs';
 import * as path from 'node:path';
+import { sourceDirOf } from '../../../../adt-clients/src/__tests__/helpers/packagePaths';
 
 /** The package directory: this file is compiled into `.test-build/adt-clients-legacy/src/__tests__/helpers`. */
 function packageDir(start: string): string {
@@ -61,18 +62,37 @@ const HOOKED = Symbol.for('adt-clients-legacy: resolve hook');
 export function install(): void {
   const host = Module as unknown as Record<string | symbol, unknown>;
   if (host[HOOKED] === true) return;
-  const files = compiledTable(packageDir(__dirname));
+  const files = compiledTable(packageDir(sourceDirOf(__dirname)));
   const original = host._resolveFilename as (
     request: string,
     ...rest: unknown[]
   ) => string;
+  // adt-clients' sources compiled into this build resolve their own
+  // dependencies (adt-clients' devDependencies, not hoisted) from where their
+  // sources lie, as they do under Jest.
+  const dir = packageDir(__dirname);
+  const clientBuild = `${path.sep}.test-build${path.sep}adt-clients${path.sep}`;
+  const clientDir = path.join(dir, '..', 'adt-clients');
   host._resolveFilename = function (
     this: unknown,
     request: string,
     ...rest: unknown[]
   ): string {
     const file = files.get(request);
-    return Reflect.apply(original, this, [file ?? request, ...rest]);
+    try {
+      return Reflect.apply(original, this, [file ?? request, ...rest]);
+    } catch (error) {
+      const parent = rest[0] as { filename?: unknown } | undefined;
+      const from = typeof parent?.filename === 'string' ? parent.filename : '';
+      if (
+        file === undefined &&
+        from.includes(clientBuild) &&
+        !request.startsWith('.')
+      ) {
+        return require.resolve(request, { paths: [clientDir] });
+      }
+      throw error;
+    }
   };
   host[HOOKED] = true;
 }

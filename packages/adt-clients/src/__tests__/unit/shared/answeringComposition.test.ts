@@ -11,12 +11,20 @@
  * a library that failed everything would pass it.
  */
 
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import type { IAdtError } from '@mcp-abap-adt/interfaces-adt';
 import { ADT_NO_FAILURE } from '@mcp-abap-adt/interfaces-adt';
 import type { IAdtWireResponse } from '@mcp-abap-adt/interfaces-adt-connection';
 import { AdtParseError, AdtSAPError } from '../../../utils/adtErrors';
 import { answering } from '../../../utils/adtResponse';
 import { rawDocument } from '../../../utils/resultStrategy';
+import {
+  assertContains,
+  assertMatchObject,
+  assertRejects,
+} from '../../helpers/assertions';
+import { each } from '../../helpers/eachTitle';
 
 const wire = (data: string, status = 200): IAdtWireResponse => ({
   data,
@@ -40,9 +48,9 @@ describe('answering', () => {
       rawDocument,
     );
 
-    expect(answer.ok).toBe(true);
+    assert.equal(answer.ok, true);
     if (!answer.ok) throw new Error('expected a result');
-    expect(answer.getResult().value).toBe('CLASS zcl_x.');
+    assert.equal(answer.getResult().value, 'CLASS zcl_x.');
   });
 
   it("carries SAP's own sentence, whole, when the request threw a refusal", async () => {
@@ -57,13 +65,13 @@ describe('answering', () => {
       );
     }, rawDocument);
 
-    expect(answer.ok).toBe(false);
+    assert.equal(answer.ok, false);
     if (answer.ok) throw new Error('expected a failure');
     const failure = answer.getError();
-    expect(failure.origin).toBe('refusal');
-    expect(failure.message).toContain('S_ABPLNGVS');
+    assert.equal(failure.origin, 'refusal');
+    assertContains(failure.message, 'S_ABPLNGVS');
     // Not truncated: the whole document is reachable.
-    expect(String(failure.response?.data)).toBe(REFUSAL);
+    assert.equal(String(failure.response?.data), REFUSAL);
   });
 
   it('consults analyse on a success, so an empty body can be called a failure', async () => {
@@ -82,9 +90,9 @@ describe('answering', () => {
 
     const answer = await answering(async () => wire(''), rawDocument, analyse);
 
-    expect(answer.ok).toBe(false);
+    assert.equal(answer.ok, false);
     if (answer.ok) throw new Error('expected a failure');
-    expect(answer.getError().message).toBe('the object is not there');
+    assert.equal(answer.getError().message, 'the object is not there');
   });
 
   it('reports no failure when there was none — the other direction', async () => {
@@ -95,9 +103,9 @@ describe('answering', () => {
       () => ADT_NO_FAILURE,
     );
 
-    expect(answer.ok).toBe(true);
+    assert.equal(answer.ok, true);
     if (!answer.ok) throw new Error('expected a result');
-    expect(answer.getResult().value).toBe('');
+    assert.equal(answer.getResult().value, '');
   });
 
   it('lets analyse clear a refusal, and the value comes from the same answer', async () => {
@@ -115,9 +123,9 @@ describe('answering', () => {
       () => ADT_NO_FAILURE,
     );
 
-    expect(answer.ok).toBe(true);
+    assert.equal(answer.ok, true);
     if (!answer.ok) throw new Error('expected a result');
-    expect(answer.getResult().value).toBe('<probe/>');
+    assert.equal(answer.getResult().value, '<probe/>');
   });
 
   it('cannot be cleared into a success when nothing came back', async () => {
@@ -132,9 +140,9 @@ describe('answering', () => {
       () => ADT_NO_FAILURE,
     );
 
-    expect(answer.ok).toBe(false);
+    assert.equal(answer.ok, false);
     if (answer.ok) throw new Error('expected a failure');
-    expect(answer.getError().origin).toBe('connection');
+    assert.equal(answer.getError().origin, 'connection');
   });
 
   it("does not catch the result strategy's own exception", async () => {
@@ -144,7 +152,8 @@ describe('answering', () => {
       throw new Error('the reading blew up');
     };
 
-    await expect(answering(async () => wire('<x/>'), boom)).rejects.toThrow(
+    await assertRejects(
+      answering(async () => wire('<x/>'), boom),
       'the reading blew up',
     );
   });
@@ -152,11 +161,12 @@ describe('answering', () => {
   it('does not dress an unreadable document as a verdict about SAP', async () => {
     // interfaces@31.0.0 removed 'parse' from AdtFailureOrigin: a document this
     // library cannot read is its own failure, not the server's.
-    await expect(
-      answering(async () => {
+    assertMatchObject(
+      await answering(async () => {
         throw new AdtParseError('adtcore:objectReferences', '<html/>');
       }, rawDocument),
-    ).resolves.toMatchObject({ ok: false });
+      { ok: false },
+    );
 
     const answer = await answering(async () => {
       throw new AdtParseError('adtcore:objectReferences', '<html/>');
@@ -164,7 +174,7 @@ describe('answering', () => {
     if (answer.ok) throw new Error('expected a failure');
     // It is reported as what it is at the transport boundary — never 'parse',
     // which no longer exists in the contract.
-    expect(['connection', 'refusal']).toContain(answer.getError().origin);
+    assertContains(['connection', 'refusal'], answer.getError().origin);
   });
 
   it('gives a failure no cause to read', async () => {
@@ -181,20 +191,20 @@ describe('answering', () => {
     }, rawDocument);
 
     if (answer.ok) throw new Error('expected a failure');
-    expect('cause' in answer.getError()).toBe(false);
+    assert.equal('cause' in answer.getError(), false);
   });
 });
 
 describe('answering: a refusal the connection resolved', () => {
-  it.each([403, 412, 500])(
+  each(it, [403, 412, 500])(
     'is a failure by default (%i), carrying the answer',
     async (status) => {
       const answer = await answering(
         async () => wire(REFUSAL, status),
         rawDocument,
       );
-      expect(answer.ok).toBe(false);
-      expect(!answer.ok && answer.getError().response?.status).toBe(status);
+      assert.equal(answer.ok, false);
+      assert.equal(!answer.ok && answer.getError().response?.status, status);
     },
   );
 
@@ -204,6 +214,6 @@ describe('answering: a refusal the connection resolved', () => {
       rawDocument,
       () => ADT_NO_FAILURE,
     );
-    expect(answer.ok && answer.getResult().value).toBe('kept');
+    assert.equal(answer.ok && answer.getResult().value, 'kept');
   });
 });

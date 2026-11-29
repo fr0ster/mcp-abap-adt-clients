@@ -1,8 +1,12 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import {
   KeywordDocumentation,
   keywordDocumentationDocuments,
 } from '../../../runtime/keywordDocumentation/KeywordDocumentation';
+import { assertEqual, assertLength } from '../../helpers/assertions';
+import { each } from '../../helpers/eachTitle';
 import {
   connectionAnswering,
   quietLogger,
@@ -44,19 +48,19 @@ function call(
 
 describe('KeywordDocumentation', () => {
   it('says which resource it is', () => {
-    expect(docs().handler.kind).toBe('abapKeywordDocumentation');
+    assert.equal(docs().handler.kind, 'abapKeywordDocumentation');
   });
 
-  describe.each(FORMS)('%s', (form, parameter) => {
+  each(describe, FORMS)('%s', (form, parameter) => {
     it(`sends only ${parameter}, on the collection, ${ACCEPT}, timeout 0, one request`, async () => {
       const { handler, requests } = docs();
       await call(handler, form, 'V');
-      expect(requests).toHaveLength(1);
-      expect(requests[0]?.method).toBe('GET');
-      expect(requests[0]?.url).toBe(COLLECTION);
-      expect(requests[0]?.params).toEqual({ [parameter]: 'V' });
-      expect(requests[0]?.headers).toEqual({ Accept: ACCEPT });
-      expect(requests[0]?.timeout).toBe(0);
+      assertLength(requests, 1);
+      assert.equal(requests[0]?.method, 'GET');
+      assert.equal(requests[0]?.url, COLLECTION);
+      assertEqual(requests[0]?.params, { [parameter]: 'V' });
+      assertEqual(requests[0]?.headers, { Accept: ACCEPT });
+      assert.equal(requests[0]?.timeout, 0);
     });
 
     it('sends language, version and format as given, each only when given', async () => {
@@ -66,7 +70,7 @@ describe('KeywordDocumentation', () => {
         version: 'X',
         format: 'eclipse',
       });
-      expect(requests[0]?.params).toEqual({
+      assertEqual(requests[0]?.params, {
         [parameter]: 'V',
         language: 'EN',
         version: 'X',
@@ -77,7 +81,7 @@ describe('KeywordDocumentation', () => {
     it("sends '' as an empty parameter, as a link carries it", async () => {
       const { handler, requests } = docs();
       await call(handler, form, 'V', { language: '', version: '' });
-      expect(requests[0]?.params).toEqual({
+      assertEqual(requests[0]?.params, {
         [parameter]: 'V',
         language: '',
         version: '',
@@ -87,10 +91,10 @@ describe('KeywordDocumentation', () => {
     it("sends the caller's Accept as given", async () => {
       const { handler, requests } = docs();
       await call(handler, form, 'V', {}, { accept: 'application/xml' });
-      expect(requests[0]?.headers).toEqual({ Accept: 'application/xml' });
+      assertEqual(requests[0]?.headers, { Accept: 'application/xml' });
     });
 
-    it.each([
+    each(it, [
       ['406', REFUSALS.notAcceptable],
       ['the HTML 500 of version=1', REFUSALS.versionPage],
     ])(
@@ -104,11 +108,11 @@ describe('KeywordDocumentation', () => {
           {},
           { analyse: analyseException },
         );
-        expect(requests).toHaveLength(1);
-        expect(answer.ok).toBe(false);
+        assertLength(requests, 1);
+        assert.equal(answer.ok, false);
         if (answer.ok) return;
-        expect(answer.getError().response?.status).toBe(refusal.status);
-        expect(answer.getError().response?.data).toBe(refusal.data);
+        assert.equal(answer.getError().response?.status, refusal.status);
+        assert.equal(answer.getError().response?.data, refusal.data);
       },
     );
   });

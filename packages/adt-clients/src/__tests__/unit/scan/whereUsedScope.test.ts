@@ -1,5 +1,7 @@
+import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { describe, it } from 'node:test';
 import {
   getWhereUsed,
   modifyWhereUsedScope,
@@ -12,9 +14,15 @@ import {
   typeTagNameEnd,
   withoutXmlDeclaration,
 } from '../../../utils/scan';
+import {
+  assertCompare,
+  assertContains,
+  assertEqual,
+} from '../../helpers/assertions';
 import { differences, inputSets } from '../../helpers/differential';
+import { sourceDirOf } from '../../helpers/packagePaths';
 
-const ANSWERS = join(__dirname, '../../../../corpus/adt/answers');
+const ANSWERS = join(sourceDirOf(__dirname), '../../../../corpus/adt/answers');
 
 /** The where-used regexes (#304), as they were. */
 const TYPE_TAG = /<[A-Za-z][\w-]*:type\b[^>]*?\/>/g;
@@ -81,21 +89,23 @@ const mark = (tag: string) => `[${tag}]`;
 describe('the where-used scanners answer what their regexes answered', () => {
   for (const [name, inputs] of Object.entries(sets)) {
     it(`the type tags on the ${name} inputs`, () => {
-      expect(
+      assertEqual(
         differences(
           inputs(),
           (s) => s.replace(TYPE_TAG, mark),
           (s) => replaceTypeTags(s, mark),
         ),
-      ).toEqual([]);
+        [],
+      );
     });
     it(`name= on the ${name} inputs`, () => {
-      expect(
+      assertEqual(
         differences(inputs(), (s) => s.match(NAME)?.[1], nameAttribute),
-      ).toEqual([]);
+        [],
+      );
     });
     it(`isSelected= on the ${name} inputs`, () => {
-      expect(
+      assertEqual(
         differences(
           inputs(),
           (s) => {
@@ -104,10 +114,11 @@ describe('the where-used scanners answer what their regexes answered', () => {
           },
           isSelectedAttribute,
         ),
-      ).toEqual([]);
+        [],
+      );
     });
     it(`the tag name on the ${name} inputs`, () => {
-      expect(
+      assertEqual(
         differences(
           inputs(),
           (s) => {
@@ -118,19 +129,21 @@ describe('the where-used scanners answer what their regexes answered', () => {
           },
           typeTagNameEnd,
         ),
-      ).toEqual([]);
+        [],
+      );
     });
     it(`the XML declaration on the ${name} inputs`, () => {
-      expect(
+      assertEqual(
         differences(
           inputs(),
           (s) => s.replace(XML_DECLARATION, ''),
           withoutXmlDeclaration,
         ),
-      ).toEqual([]);
+        [],
+      );
     });
     it(`the scope rewrap on the ${name} inputs`, () => {
-      expect(
+      assertEqual(
         differences(
           inputs(),
           (s) =>
@@ -139,7 +152,8 @@ describe('the where-used scanners answer what their regexes answered', () => {
               .replace(SCOPE_CLOSE, '</$1:scope>'),
           scopeResultAsScope,
         ),
-      ).toEqual([]);
+        [],
+      );
     });
   }
 });
@@ -199,10 +213,11 @@ describe('modifyWhereUsedScope and the scope sent rewrite as before', () => {
     {},
   ];
   it('modifies every recorded scope as the regexes did', () => {
-    expect(recorded.length).toBeGreaterThan(0);
+    assertCompare(recorded.length, '>', 0);
     for (const document of documents)
       for (const options of optionSets)
-        expect(modifyWhereUsedScope(document, options)).toBe(
+        assert.equal(
+          modifyWhereUsedScope(document, options),
           oldModify(document, options),
         );
   });
@@ -233,7 +248,7 @@ describe('modifyWhereUsedScope and the scope sent rewrite as before', () => {
         .replace(XML_DECLARATION, '')
         .replace(SCOPE_OPEN, '<$1:scope$2>')
         .replace(SCOPE_CLOSE, '</$1:scope>');
-      expect(sent[0]).toContain(old);
+      assertContains(sent[0], old);
     }
   });
 });

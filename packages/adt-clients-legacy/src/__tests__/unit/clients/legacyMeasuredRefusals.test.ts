@@ -5,9 +5,16 @@
  * DDL version reads, and the message class's metadata update.
  */
 
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import { AdtObjectErrorCodes } from '@mcp-abap-adt/interfaces-adt';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import { headersOf } from '../../../../../adt-clients/src/__tests__/helpers/adtHeaders';
+import {
+  assertContains,
+  assertEqual,
+} from '../../../../../adt-clients/src/__tests__/helpers/assertions';
+import { each } from '../../../../../adt-clients/src/__tests__/helpers/eachTitle';
 import { AdtClientLegacy } from '../../../clients/AdtClientLegacy';
 import { LEGACY_REFUSED, LEGACY_SENDS } from '../../helpers/legacyMembers';
 
@@ -28,12 +35,12 @@ const MEASURED: [getter: string, member: string][] = [
 ];
 
 describe('members measured not served on 7.40 SP04 are refused', () => {
-  it.each(MEASURED)(
+  each(it, MEASURED)(
     '%s().%s sends nothing and says it was measured',
     async (getter, member) => {
       const row = LEGACY_REFUSED[getter]?.[member];
       if (!row) throw new Error(`no refused row for ${getter}.${member}`);
-      expect(LEGACY_SENDS[getter]?.[member]).toBeUndefined();
+      assert.equal(LEGACY_SENDS[getter]?.[member], undefined);
       const sent: string[] = [];
       const connection = {
         getBaseUrl: async () => 'https://example',
@@ -55,13 +62,13 @@ describe('members measured not served on 7.40 SP04 are refused', () => {
         getError?: () => { origin: string; code: string; message: string };
       };
 
-      expect(sent).toEqual([]);
-      expect(answer.ok).toBe(false);
+      assertEqual(sent, []);
+      assert.equal(answer.ok, false);
       const error = answer.getError?.();
-      expect(error?.origin).toBe('refusal');
-      expect(error?.code).toBe(AdtObjectErrorCodes.UNSUPPORTED_OPERATION);
-      expect(error?.message).toContain(member);
-      expect(error?.message).toContain('measured on 7.40 SP04');
+      assert.equal(error?.origin, 'refusal');
+      assert.equal(error?.code, AdtObjectErrorCodes.UNSUPPORTED_OPERATION);
+      assertContains(error?.message, member);
+      assertContains(error?.message, 'measured on 7.40 SP04');
     },
   );
 });

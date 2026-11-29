@@ -4,9 +4,11 @@
  * client and the connection alike, and so is any file outside the install.
  */
 
+import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { after, before, describe, it } from 'node:test';
 import {
   installRootOf,
   isInside,
@@ -17,6 +19,12 @@ import {
   UNDER_TEST_VARIABLE,
   WORKSPACE_ROOT,
 } from '../../helpers/abapGitUnderTest';
+import {
+  assertContains,
+  assertEqual,
+  assertMatch,
+  assertThrows,
+} from '../../helpers/assertions';
 
 describe('the abapGit live suite loads only the isolated install', () => {
   let install: string;
@@ -31,12 +39,12 @@ describe('the abapGit live suite loads only the isolated install', () => {
     return file;
   }
 
-  beforeAll(() => {
+  before(() => {
     install = mkdtempSync(join(tmpdir(), 'abapgit-under-test-'));
     outside = mkdtempSync(join(tmpdir(), 'abapgit-elsewhere-'));
   });
 
-  afterAll(() => {
+  after(() => {
     rmSync(install, { recursive: true, force: true });
     rmSync(outside, { recursive: true, force: true });
   });
@@ -51,26 +59,29 @@ describe('the abapGit live suite loads only the isolated install', () => {
         join(WORKSPACE_ROOT, 'packages/adt-clients/dist/index.js'),
         install,
       );
-      expect(refusal).toMatch(/inside the workspace/);
-      expect(refusal).toContain(specifier);
+      assertMatch(refusal, /inside the workspace/);
+      assertContains(refusal, specifier);
     }
   });
 
   it('refuses a resolved file outside the install', () => {
-    expect(
+    assertMatch(
       refusalFor('@mcp-abap-adt/connection', join(outside, 'x.js'), install),
-    ).toMatch(/outside/);
-    expect(
+      /outside/,
+    );
+    assert.equal(
       refusalFor('@mcp-abap-adt/connection', join(install, 'x.js'), install),
-    ).toBeUndefined();
+      undefined,
+    );
   });
 
   it('refuses an install root inside the workspace, and a relative one', () => {
-    expect(() =>
-      installRootOf(join(WORKSPACE_ROOT, 'packages/adt-clients')),
-    ).toThrow(/overlaps the workspace/);
-    expect(() => installRootOf('relative/dir')).toThrow(/absolute/);
-    expect(installRootOf(install)).toBe(install);
+    assertThrows(
+      () => installRootOf(join(WORKSPACE_ROOT, 'packages/adt-clients')),
+      /overlaps the workspace/,
+    );
+    assertThrows(() => installRootOf('relative/dir'), /absolute/);
+    assert.equal(installRootOf(install), install);
   });
 
   it('checks every package and what each resolves of the others', () => {
@@ -85,7 +96,7 @@ describe('the abapGit live suite loads only the isolated install', () => {
     ])
       files.set(name, fakePackage(install, name));
     const inside = (specifier: string) => files.get(specifier) as string;
-    expect(Object.keys(resolveInsideInstall(install, inside))).toEqual([
+    assertEqual(Object.keys(resolveInsideInstall(install, inside)), [
       '@mcp-abap-adt/adt-clients',
       '@mcp-abap-adt/adt-strategies',
       '@mcp-abap-adt/connection',
@@ -97,7 +108,8 @@ describe('the abapGit live suite loads only the isolated install', () => {
       specifier === '@mcp-abap-adt/connection'
         ? join(WORKSPACE_ROOT, 'package.json')
         : inside(specifier);
-    expect(() => resolveInsideInstall(install, workspaceConnection)).toThrow(
+    assertThrows(
+      () => resolveInsideInstall(install, workspaceConnection),
       /@mcp-abap-adt\/connection resolved to .* inside the workspace/,
     );
 
@@ -106,27 +118,30 @@ describe('the abapGit live suite loads only the isolated install', () => {
       specifier === '@mcp-abap-adt/adt-strategies' && from !== install
         ? fakePackage(outside, specifier)
         : inside(specifier);
-    expect(() => resolveInsideInstall(install, strayStrategies)).toThrow(
+    assertThrows(
+      () => resolveInsideInstall(install, strayStrategies),
       /adt-strategies \(as .* resolves it\) resolved to .* outside/,
     );
   });
 
   it('refuses a workspace directory named as the install before loading anything', () => {
-    expect(() =>
-      loadAbapGitModules({ [UNDER_TEST_VARIABLE]: WORKSPACE_ROOT }),
-    ).toThrow(/overlaps the workspace/);
+    assertThrows(
+      () => loadAbapGitModules({ [UNDER_TEST_VARIABLE]: WORKSPACE_ROOT }),
+      /overlaps the workspace/,
+    );
   });
 
   it('names the workspace build in the title when the variable is unset', () => {
-    expect(originLabelFromEnv({})).toMatch(/workspace build/);
-    expect(originLabelFromEnv({ [UNDER_TEST_VARIABLE]: install })).toBe(
+    assertMatch(originLabelFromEnv({}), /workspace build/);
+    assert.equal(
+      originLabelFromEnv({ [UNDER_TEST_VARIABLE]: install }),
       `the isolated install at ${install}`,
     );
   });
 
   it('reads containment by path segments, not by prefix', () => {
-    expect(isInside('/a/b', '/a/b/c')).toBe(true);
-    expect(isInside('/a/b', '/a/bc')).toBe(false);
-    expect(isInside('/a/b', '/a')).toBe(false);
+    assert.equal(isInside('/a/b', '/a/b/c'), true);
+    assert.equal(isInside('/a/b', '/a/bc'), false);
+    assert.equal(isInside('/a/b', '/a'), false);
   });
 });

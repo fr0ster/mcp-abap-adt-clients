@@ -1,3 +1,5 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import { AdtAbapGitClient } from '../../index.abapgit';
 import { AdtClient } from '../../index.core';
 import { AdtExecutor } from '../../index.executors';
@@ -6,10 +8,10 @@ import { AdtClientsWS } from '../../index.ws';
 
 describe('subpath barrels', () => {
   it('each group barrel resolves its primary export', () => {
-    expect(typeof AdtClient).toBe('function');
-    expect(typeof AdtClientsWS).toBe('function');
-    expect(typeof AdtAbapGitClient).toBe('function');
-    expect(typeof AdtRuntimeClient).toBe('function');
-    expect(typeof AdtExecutor).toBe('function');
+    assert.equal(typeof AdtClient, 'function');
+    assert.equal(typeof AdtClientsWS, 'function');
+    assert.equal(typeof AdtAbapGitClient, 'function');
+    assert.equal(typeof AdtRuntimeClient, 'function');
+    assert.equal(typeof AdtExecutor, 'function');
   });
 });

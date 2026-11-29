@@ -6,9 +6,12 @@
  */
 
 import { join } from 'node:path';
+import { describe, it } from 'node:test';
+import { assertEqual } from '../helpers/assertions';
+import { sourceDirOf } from '../helpers/packagePaths';
 import { typeCodeFindings } from './typeCodeScan';
 
-const ROOT = join(__dirname, '../../..');
+const ROOT = join(sourceDirOf(__dirname), '../../..');
 const TSCONFIG = join(ROOT, 'tsconfig.json');
 const FIXTURE = join(ROOT, 'src/__typeCodeScanFixture__/fixture.ts');
 
@@ -23,18 +26,19 @@ function scan(text: string): string[] {
 
 describe('the literal scan of type codes', () => {
   it('passes a code literal whose contextual type is AdtTypeCode', () => {
-    expect(
+    assertEqual(
       scan(
         [
           "import type { AdtTypeCode } from '@mcp-abap-adt/interfaces-adt';",
           "export const code: AdtTypeCode = 'CLAS/OC';",
         ].join('\n'),
       ),
-    ).toEqual([]);
+      [],
+    );
   });
 
   it('fails a code literal with no code type, naming file and line', () => {
-    expect(scan("export const code: string = 'CLAS/OC';")).toEqual([
+    assertEqual(scan("export const code: string = 'CLAS/OC';"), [
       "src/__typeCodeScanFixture__/fixture.ts:1 'CLAS/OC' — contextual type string is not made of codes, main types or search names of the tables",
     ]);
   });
@@ -42,7 +46,7 @@ describe('the literal scan of type codes', () => {
   it('passes a code literal whose contextual type is AbapUnitRunObjectType', () => {
     // `CLAS/OCL` and `FUNC` are run types no type table lists: the registry
     // of ABAP Unit run types is one of "the tables".
-    expect(
+    assertEqual(
       scan(
         [
           "import type { AbapUnitRunObjectType } from '@mcp-abap-adt/interfaces-adt';",
@@ -54,11 +58,12 @@ describe('the literal scan of type codes', () => {
           "export const started = start('CLAS');",
         ].join('\n'),
       ),
-    ).toEqual([]);
+      [],
+    );
   });
 
   it('passes a main type and a search name typed by their tables', () => {
-    expect(
+    assertEqual(
       scan(
         [
           'import type {',
@@ -70,11 +75,12 @@ describe('the literal scan of type codes', () => {
           "export const group: AdtSearchTypeOf<'cloud'> = 'ABAP_TEST_COCKPIT';",
         ].join('\n'),
       ),
-    ).toEqual([]);
+      [],
+    );
   });
 
   it('fails a main type and a search name typed string, as a code literal', () => {
-    expect(
+    assertEqual(
       scan(
         [
           "export const main: string = 'ENHO';",
@@ -82,64 +88,70 @@ describe('the literal scan of type codes', () => {
           "export const group: string = 'ABAP_TEST_COCKPIT';",
         ].join('\n'),
       ),
-    ).toEqual([
-      "src/__typeCodeScanFixture__/fixture.ts:1 'ENHO' — contextual type string is not made of codes, main types or search names of the tables",
-      "src/__typeCodeScanFixture__/fixture.ts:2 'STRU' — contextual type string is not made of codes, main types or search names of the tables",
-      "src/__typeCodeScanFixture__/fixture.ts:3 'ABAP_TEST_COCKPIT' — contextual type string is not made of codes, main types or search names of the tables",
-    ]);
+      [
+        "src/__typeCodeScanFixture__/fixture.ts:1 'ENHO' — contextual type string is not made of codes, main types or search names of the tables",
+        "src/__typeCodeScanFixture__/fixture.ts:2 'STRU' — contextual type string is not made of codes, main types or search names of the tables",
+        "src/__typeCodeScanFixture__/fixture.ts:3 'ABAP_TEST_COCKPIT' — contextual type string is not made of codes, main types or search names of the tables",
+      ],
+    );
   });
 
   it('fails a run type literal typed string, as any code literal', () => {
-    expect(
+    assertEqual(
       scan(
         [
           "export const include: string = 'CLAS/OCL';",
           "export const module: string = 'FUNC';",
         ].join('\n'),
       ),
-    ).toEqual([
-      "src/__typeCodeScanFixture__/fixture.ts:1 'CLAS/OCL' — contextual type string is not made of codes, main types or search names of the tables",
-      "src/__typeCodeScanFixture__/fixture.ts:2 'FUNC' — contextual type string is not made of codes, main types or search names of the tables",
-    ]);
+      [
+        "src/__typeCodeScanFixture__/fixture.ts:1 'CLAS/OCL' — contextual type string is not made of codes, main types or search names of the tables",
+        "src/__typeCodeScanFixture__/fixture.ts:2 'FUNC' — contextual type string is not made of codes, main types or search names of the tables",
+      ],
+    );
   });
 
   it('passes a comment naming an ABAP Unit run type no type table lists', () => {
-    expect(
+    assertEqual(
       scan(
         [
           '/** Runs a class include, `CLAS/OCL`, or a CDS view, `DDLS/DF`. */',
           'export const x = 1;',
         ].join('\n'),
       ),
-    ).toEqual([]);
+      [],
+    );
   });
 
   it('fails a comment naming a code neither the tables nor the run registry hold', () => {
-    expect(
+    assertEqual(
       scan(['export const x = 1;', '// Runs a `CLAS/OCT` include.'].join('\n')),
-    ).toEqual([
-      "src/__typeCodeScanFixture__/fixture.ts:2 'CLAS/OCT' — named in a comment, not a code of the tables",
-    ]);
+      [
+        "src/__typeCodeScanFixture__/fixture.ts:2 'CLAS/OCT' — named in a comment, not a code of the tables",
+      ],
+    );
   });
 
   it('passes a comment naming a code of the tables', () => {
-    expect(
+    assertEqual(
       scan(
         ['/** Reads a `CLAS/OC` class. */', 'export const x = 1;'].join('\n'),
       ),
-    ).toEqual([]);
+      [],
+    );
   });
 
   it('fails a comment naming a code no table holds', () => {
-    expect(
+    assertEqual(
       scan(['export const x = 1;', '// Reads a `CLAS/OM` method.'].join('\n')),
-    ).toEqual([
-      "src/__typeCodeScanFixture__/fixture.ts:2 'CLAS/OM' — named in a comment, not a code of the tables",
-    ]);
+      [
+        "src/__typeCodeScanFixture__/fixture.ts:2 'CLAS/OM' — named in a comment, not a code of the tables",
+      ],
+    );
   });
 
   it('passes a code of the tables inside a longer string or a template span', () => {
-    expect(
+    assertEqual(
       scan(
         [
           'export const reference = (name: string) =>',
@@ -147,11 +159,12 @@ describe('the literal scan of type codes', () => {
           "export const message = 'pass a code, e.g. CLAS/OC or PROG/P';",
         ].join('\n'),
       ),
-    ).toEqual([]);
+      [],
+    );
   });
 
   it('fails a code no table holds inside a template span, naming its line', () => {
-    expect(
+    assertEqual(
       scan(
         [
           'export const reference = (name: string) =>',
@@ -159,13 +172,14 @@ describe('the literal scan of type codes', () => {
           '    adtcore:type="FUGR/ZZ"/>`;',
         ].join('\n'),
       ),
-    ).toEqual([
-      "src/__typeCodeScanFixture__/fixture.ts:3 'FUGR/ZZ' — inside a string, not a code of the tables",
-    ]);
+      [
+        "src/__typeCodeScanFixture__/fixture.ts:3 'FUGR/ZZ' — inside a string, not a code of the tables",
+      ],
+    );
   });
 
   it('passes keys, comparisons and type arguments typed by the codes', () => {
-    expect(
+    assertEqual(
       scan(
         [
           'import type {',
@@ -181,11 +195,12 @@ describe('the literal scan of type codes', () => {
           "export type Reference = IObjectReference<'FUGR/FF'>;",
         ].join('\n'),
       ),
-    ).toEqual([]);
+      [],
+    );
   });
 
   it('fails a key, a comparison and a literal type not typed by the codes', () => {
-    expect(
+    assertEqual(
       scan(
         [
           "export const keyed = { 'CLAS/OC': 1 };",
@@ -193,10 +208,11 @@ describe('the literal scan of type codes', () => {
           "export type Code = 'CLAS/OC';",
         ].join('\n'),
       ),
-    ).toEqual([
-      "src/__typeCodeScanFixture__/fixture.ts:1 'CLAS/OC' — a property name whose object is not keyed by the code types",
-      "src/__typeCodeScanFixture__/fixture.ts:2 'CLAS/OC' — compared with string, which is not made of codes, main types or search names of the tables",
-      "src/__typeCodeScanFixture__/fixture.ts:3 'CLAS/OC' — a literal type outside a type argument constrained to the code types",
-    ]);
+      [
+        "src/__typeCodeScanFixture__/fixture.ts:1 'CLAS/OC' — a property name whose object is not keyed by the code types",
+        "src/__typeCodeScanFixture__/fixture.ts:2 'CLAS/OC' — compared with string, which is not made of codes, main types or search names of the tables",
+        "src/__typeCodeScanFixture__/fixture.ts:3 'CLAS/OC' — a literal type outside a type argument constrained to the code types",
+      ],
+    );
   });
 });

@@ -1,3 +1,5 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import type {
   IAbapConnection,
   IAbapRequestOptions,
@@ -5,6 +7,7 @@ import type {
 import { updateFeatureToggle } from '../../../core/featureToggle/update';
 import { uploadFeatureToggleSource } from '../../../core/featureToggle/updateSource';
 import { updateFunctionGroup } from '../../../core/functionGroup/update';
+import { assertEqual } from '../../helpers/assertions';
 
 /**
  * C7 of #304: the lock handle is required where it is sent, so the three
@@ -37,7 +40,7 @@ describe('a write sends the lock handle it is given', () => {
       { function_group_name: 'ZFG', lock_handle: '' },
       '<doc/>',
     );
-    expect(sent[0]?.url).toBe('/sap/bc/adt/functions/groups/zfg?lockHandle=');
+    assert.equal(sent[0]?.url, '/sap/bc/adt/functions/groups/zfg?lockHandle=');
   });
 
   it('updateFeatureToggle, an empty handle included', async () => {
@@ -49,7 +52,7 @@ describe('a write sends the lock handle it is given', () => {
       { feature_toggle_name: 'ZFT', package_name: 'P' },
       '',
     );
-    expect(sent[0]?.params).toEqual({ lockHandle: '' });
+    assertEqual(sent[0]?.params, { lockHandle: '' });
   });
 
   it('uploadFeatureToggleSource, an empty handle included', async () => {
@@ -62,6 +65,6 @@ describe('a write sends the lock handle it is given', () => {
       undefined,
       '',
     );
-    expect(sent[0]?.params).toEqual({ lockHandle: '' });
+    assertEqual(sent[0]?.params, { lockHandle: '' });
   });
 });

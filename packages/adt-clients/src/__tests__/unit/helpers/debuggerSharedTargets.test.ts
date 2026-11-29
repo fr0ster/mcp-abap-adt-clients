@@ -1,5 +1,7 @@
+import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { beforeEach, describe, it } from 'node:test';
 import type {
   IAbapConnection,
   IAdtWireResponse,
@@ -8,11 +10,22 @@ import * as ts from 'typescript';
 import { parse } from 'yaml';
 import { AdtClient } from '../../../clients/AdtClient';
 import {
+  assertCompare,
+  assertContains,
+  assertEqual,
+  assertMatch,
+  assertRejects,
+  assertThrows,
+  rejectionOf,
+} from '../../helpers/assertions';
+import {
   CleanupSteps,
   releaseThenLogOff,
   withCleanup,
 } from '../../helpers/cleanupSteps';
 import { markerLines } from '../../helpers/debuggerTargets';
+import { each } from '../../helpers/eachTitle';
+import { sourceDirOf } from '../../helpers/packagePaths';
 
 const {
   ensureSharedDependency,
@@ -34,7 +47,13 @@ type Entry = {
 
 const template = parse(
   readFileSync(
-    join(__dirname, '..', '..', 'helpers', 'test-config.yaml.template'),
+    join(
+      sourceDirOf(__dirname),
+      '..',
+      '..',
+      'helpers',
+      'test-config.yaml.template',
+    ),
     'utf8',
   ),
 ) as {
@@ -56,7 +75,7 @@ function params(caseName: string): Record<string, string> {
 }
 
 describe('debugger tests use shared targets', () => {
-  it.each([
+  each(it, [
     [
       'adt_abap_debugger',
       'class_name',
@@ -71,12 +90,16 @@ describe('debugger tests use shared targets', () => {
     '%s.%s names a shared class whose source carries its markers',
     (caseName, key, marker, names) => {
       const name = params(caseName)[key];
-      expect(name).toMatch(/^ZAC_SHR_DBG_/);
+      assertMatch(name, /^ZAC_SHR_DBG_/);
       const entry = shared('classes', name as string);
-      expect(entry?.source).toBeTruthy();
+      assert.ok(entry?.source);
       const lines = markerLines(entry?.source ?? '', marker);
-      expect(names.filter((n) => !lines[n])).toEqual([]);
-      expect(entry?.source).toContain(
+      assertEqual(
+        names.filter((n) => !lines[n]),
+        [],
+      );
+      assertContains(
+        entry?.source,
         `CLASS ${(name as string).toLowerCase()} DEFINITION`,
       );
     },
@@ -86,12 +109,14 @@ describe('debugger tests use shared targets', () => {
     const { class_name: cls, ddl_name: ddl } = params('adt_amdp_debugger');
     const amdp = shared('classes', cls as string);
     const tf = shared('views', ddl as string);
-    expect(amdp?.skip_activation).toBe(true);
-    expect(tf?.skip_activation).toBe(true);
-    expect(amdp?.source).toContain(
+    assert.equal(amdp?.skip_activation, true);
+    assert.equal(tf?.skip_activation, true);
+    assertContains(
+      amdp?.source,
       `FOR TABLE FUNCTION ${(ddl as string).toLowerCase()}`,
     );
-    expect(tf?.source).toContain(
+    assertContains(
+      tf?.source,
       `implemented by method ${(cls as string).toLowerCase()}=>tf`,
     );
   });
@@ -99,10 +124,10 @@ describe('debugger tests use shared targets', () => {
   it('no debugger case keeps per-run object params', () => {
     for (const testCase of template.runtime_debugger.test_cases) {
       for (const key of ['package_name', 'transport_request', 'keep_probe'])
-        expect([testCase.name, key in (testCase.params ?? {})]).toEqual([
-          testCase.name,
-          false,
-        ]);
+        assertEqual(
+          [testCase.name, key in (testCase.params ?? {})],
+          [testCase.name, false],
+        );
     }
   });
 });
@@ -175,8 +200,14 @@ describe('ensureSharedDependency honours skip_activation', () => {
       params('adt_amdp_debugger').ddl_name,
       logger,
     );
-    expect(urls.some((u) => u.startsWith('PUT '))).toBe(true);
-    expect(urls.filter((u) => u.includes('/activation'))).toEqual([]);
+    assert.equal(
+      urls.some((u) => u.startsWith('PUT ')),
+      true,
+    );
+    assertEqual(
+      urls.filter((u) => u.includes('/activation')),
+      [],
+    );
   });
 
   it('writes and activates an existing class without skip_activation', async () => {
@@ -187,8 +218,14 @@ describe('ensureSharedDependency honours skip_activation', () => {
       params('adt_abap_debugger').class_name,
       logger,
     );
-    expect(urls.some((u) => u.startsWith('PUT '))).toBe(true);
-    expect(urls.some((u) => u.includes('/activation'))).toBe(true);
+    assert.equal(
+      urls.some((u) => u.startsWith('PUT ')),
+      true,
+    );
+    assert.equal(
+      urls.some((u) => u.includes('/activation')),
+      true,
+    );
   });
 });
 
@@ -213,8 +250,9 @@ describe('CleanupSteps', () => {
     await steps.run('third', () => {
       ran.push('third');
     });
-    expect(ran).toEqual(['first', 'second', 'third']);
-    expect(() => steps.finish()).toThrow(
+    assertEqual(ran, ['first', 'second', 'third']);
+    assertThrows(
+      () => steps.finish(),
       'cleanup failed in 2 steps — first: boom; second: refused',
     );
   });
@@ -229,7 +267,8 @@ describe('CleanupSteps', () => {
       },
     } as unknown as IAbapConnection;
     await steps.logOff('the listener session', connection);
-    expect(() => steps.finish()).toThrow(
+    assertThrows(
+      () => steps.finish(),
       'log off the listener session: logoff refused',
     );
   });
@@ -237,21 +276,24 @@ describe('CleanupSteps', () => {
   it('withCleanup rethrows the test failure as it is when the cleanup succeeded', async () => {
     const failure = new Error('the test failed');
     let cleaned = false;
-    await expect(
-      withCleanup(
-        async () => {
-          throw failure;
-        },
-        async () => {
-          cleaned = true;
-        },
+    assert.equal(
+      await rejectionOf(
+        withCleanup(
+          async () => {
+            throw failure;
+          },
+          async () => {
+            cleaned = true;
+          },
+        ),
       ),
-    ).rejects.toBe(failure);
-    expect(cleaned).toBe(true);
+      failure,
+    );
+    assert.equal(cleaned, true);
   });
 
   it('withCleanup reports both when the test and its cleanup failed', async () => {
-    await expect(
+    await assertRejects(
       withCleanup(
         async () => {
           throw new Error('the test failed');
@@ -262,7 +304,8 @@ describe('CleanupSteps', () => {
           });
         },
       ),
-    ).rejects.toThrow(/the test failed.*logoff refused/);
+      /the test failed.*logoff refused/,
+    );
   });
 });
 
@@ -286,8 +329,8 @@ describe('ensureSharedDependency leaves a target at its source alone', () => {
       name(),
       logger,
     );
-    expect(writes(urls)).toEqual([]);
-    expect(result.changed).toBe(false);
+    assertEqual(writes(urls), []);
+    assert.equal(result.changed, false);
   });
 
   it('writes and activates when the active source differs', async () => {
@@ -300,10 +343,19 @@ describe('ensureSharedDependency leaves a target at its source alone', () => {
       name(),
       logger,
     );
-    expect(urls.some((u) => u.includes('_action=LOCK'))).toBe(true);
-    expect(urls.some((u) => u.startsWith('PUT '))).toBe(true);
-    expect(urls.some((u) => u.includes('/activation'))).toBe(true);
-    expect(result.changed).toBe(true);
+    assert.equal(
+      urls.some((u) => u.includes('_action=LOCK')),
+      true,
+    );
+    assert.equal(
+      urls.some((u) => u.startsWith('PUT ')),
+      true,
+    );
+    assert.equal(
+      urls.some((u) => u.includes('/activation')),
+      true,
+    );
+    assert.equal(result.changed, true);
   });
 });
 
@@ -318,7 +370,14 @@ describe('debugger cleanup steps read their answers', () => {
     'stop',
     'step',
   ]);
-  const dir = join(__dirname, '..', '..', 'integration', 'runtime', 'debugger');
+  const dir = join(
+    sourceDirOf(__dirname),
+    '..',
+    '..',
+    'integration',
+    'runtime',
+    'debugger',
+  );
 
   it('every steps.run whose action answers { ok } passes checkAnswer: true', () => {
     const unchecked: string[] = [];
@@ -369,8 +428,8 @@ describe('debugger cleanup steps read their answers', () => {
       };
       visit(source);
     }
-    expect(seen).toBeGreaterThan(10);
-    expect(unchecked).toEqual([]);
+    assertCompare(seen, '>', 10);
+    assertEqual(unchecked, []);
   });
 });
 
@@ -403,14 +462,15 @@ describe('a cleanup that throws still logs off every session', () => {
           sessions,
         ),
     );
-    await expect(failure).rejects.toThrow(
+    await assertRejects(
+      failure,
       /the test: the test failed; release: release rejected/,
     );
-    expect(loggedOff).toEqual(['a', 'b']);
+    assertEqual(loggedOff, ['a', 'b']);
   });
 
   it('withCleanup catches a cleanup callback that rejects', async () => {
-    await expect(
+    await assertRejects(
       withCleanup(
         async () => {
           throw new Error('the test failed');
@@ -419,14 +479,16 @@ describe('a cleanup that throws still logs off every session', () => {
           throw new Error('callback rejected');
         },
       ),
-    ).rejects.toThrow(/the test failed.*the cleanup: callback rejected/);
-    await expect(
+      /the test failed.*the cleanup: callback rejected/,
+    );
+    await assertRejects(
       withCleanup(
         async () => 1,
         async () => {
           throw new Error('callback rejected');
         },
       ),
-    ).rejects.toThrow('the cleanup: callback rejected');
+      'the cleanup: callback rejected',
+    );
   });
 });

@@ -1,9 +1,12 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import type {
   IAbapConnection,
   IAdtWireResponse,
 } from '@mcp-abap-adt/interfaces-adt-connection';
 import { AdtClient } from '../../../clients/AdtClient';
 import { headersFor } from '../../helpers/adtHeaders';
+import { assertEqual } from '../../helpers/assertions';
 
 const { writeAndActivate, writeSource } = require('../../helpers/test-helper');
 
@@ -79,9 +82,9 @@ describe('test-helper.js writes send the recorded pair', () => {
       logger,
     );
     const put = calls.find((call) => call.method === 'PUT');
-    expect(put).toBeDefined();
-    expect(pairOf(put)).toEqual(headersFor('AdtProgram.update'));
-    expect(put?.headers.Accept).not.toBe('application/x-test-accept');
+    assert.notEqual(put, undefined);
+    assertEqual(pairOf(put), headersFor('AdtProgram.update'));
+    assert.notEqual(put?.headers.Accept, 'application/x-test-accept');
   });
 
   it('writeSource sends the updateMetadata pair for a document-only type', async () => {
@@ -94,8 +97,8 @@ describe('test-helper.js writes send the recorded pair', () => {
       logger,
     );
     const put = calls.find((call) => call.method === 'PUT');
-    expect(put).toBeDefined();
-    expect(pairOf(put)).toEqual(headersFor('AdtDomain.updateMetadata'));
+    assert.notEqual(put, undefined);
+    assertEqual(pairOf(put), headersFor('AdtDomain.updateMetadata'));
   });
 
   it('writeAndActivate sends the activate pair with the activation', async () => {
@@ -110,7 +113,7 @@ describe('test-helper.js writes send the recorded pair', () => {
     const activation = calls.find(
       (call) => call.method === 'POST' && call.url.includes('/activation'),
     );
-    expect(activation).toBeDefined();
-    expect(pairOf(activation)).toEqual(headersFor('AdtProgram.activate'));
+    assert.notEqual(activation, undefined);
+    assertEqual(pairOf(activation), headersFor('AdtProgram.activate'));
   });
 });

@@ -11,6 +11,7 @@
  * not choose it.
  */
 
+import { describe, it } from 'node:test';
 import type {
   IAbapConnection,
   IAdtWireResponse,
@@ -27,6 +28,7 @@ import { classDocuments } from '../../core/class/types';
 import { AdtFunctionInclude } from '../../core/functionInclude/AdtFunctionInclude';
 import { functionIncludeDocuments } from '../../core/functionInclude/types';
 import { AdtContentTypesModern } from '../../core/shared/contentTypes';
+import { assertEqual } from '../helpers/assertions';
 import { expectResult } from '../helpers/contract';
 
 const CALLER = 'application/x-callers-choice';
@@ -116,13 +118,13 @@ describe("a read member sends the caller's Accept", () => {
     it(`${member.name}: the caller's accept goes out as given`, async () => {
       const { connection, accepts } = recording();
       await member.read(connection, CALLER);
-      expect(accepts).toEqual([CALLER]);
+      assertEqual(accepts, [CALLER]);
     });
 
     it(`${member.name}: the library's type when the caller gives none`, async () => {
       const { connection, accepts } = recording();
       await member.read(connection);
-      expect(accepts).toEqual([member.fallback]);
+      assertEqual(accepts, [member.fallback]);
     });
   }
 });

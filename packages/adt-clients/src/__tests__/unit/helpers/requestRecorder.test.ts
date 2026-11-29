@@ -1,5 +1,14 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import { withRequestTrace } from '../../../utils/requestTrace';
+import {
+  assertEqual,
+  assertInstanceOf,
+  assertLength,
+  assertMatchObject,
+  assertNoProperty,
+} from '../../helpers/assertions';
 import { recordRequests } from '../../helpers/requestRecorder';
 
 /** A stand-in connection with private state, so `this` must stay the target. */
@@ -40,8 +49,8 @@ describe('request recorder', () => {
       headers: { Accept: 'application/xml' },
     });
 
-    expect(answer).toEqual({ status: 200, data: 'ok' });
-    expect(recorder.requests).toEqual([
+    assertEqual(answer, { status: 200, data: 'ok' });
+    assertEqual(recorder.requests, [
       {
         method: 'POST',
         url: '/sap/bc/adt/guard?x=1',
@@ -62,8 +71,8 @@ describe('request recorder', () => {
     await plain.connection.makeAdtRequest(request);
     await keeping.connection.makeAdtRequest(request);
 
-    expect(plain.requests[0]).not.toHaveProperty('answer');
-    expect(keeping.requests[0]?.answer).toBe('<lock/>');
+    assertNoProperty(plain.requests[0], 'answer');
+    assert.equal(keeping.requests[0]?.answer, '<lock/>');
   });
 
   it('records the status of a failed request and rethrows the same error', async () => {
@@ -79,10 +88,11 @@ describe('request recorder', () => {
       .makeAdtRequest({ url: '/sap/bc/adt/guard', method: 'GET', timeout: 0 })
       .catch((e: unknown) => e);
 
-    expect(thrown).toBe(error);
-    expect(recorder.requests.map((r) => [r.method, r.url, r.status])).toEqual([
-      ['GET', '/sap/bc/adt/guard', 404],
-    ]);
+    assert.equal(thrown, error);
+    assertEqual(
+      recorder.requests.map((r) => [r.method, r.url, r.status]),
+      [['GET', '/sap/bc/adt/guard', 404]],
+    );
   });
 
   it('in deny mode records a request and throws without forwarding it', async () => {
@@ -101,12 +111,13 @@ describe('request recorder', () => {
       })
       .catch((e: unknown) => e);
 
-    expect(thrown).toBeInstanceOf(Error);
-    expect((thrown as Error).message).toBe(
+    assertInstanceOf(thrown, Error);
+    assert.equal(
+      (thrown as Error).message,
       'request denied by the recorder: DELETE /sap/bc/adt/guard',
     );
-    expect(forwarded).toBe(0);
-    expect(recorder.requests).toEqual([
+    assert.equal(forwarded, 0);
+    assertEqual(recorder.requests, [
       { method: 'DELETE', url: '/sap/bc/adt/guard' },
     ]);
   });
@@ -117,11 +128,9 @@ describe('request recorder', () => {
 
     recorder.connection.setSessionType('stateful');
 
-    expect(recorder.sessionTypes).toEqual(['stateful']);
-    expect(target.types).toEqual(['stateful']);
-    await expect(recorder.connection.getBaseUrl()).resolves.toBe(
-      'https://example',
-    );
+    assertEqual(recorder.sessionTypes, ['stateful']);
+    assertEqual(target.types, ['stateful']);
+    assert.equal(await recorder.connection.getBaseUrl(), 'https://example');
   });
 
   it('records the session types set and forwards them', () => {
@@ -130,18 +139,16 @@ describe('request recorder', () => {
 
     recorder.connection.setSessionType('stateful');
 
-    expect(recorder.sessionTypes).toEqual(['stateful']);
-    expect(target.types).toEqual(['stateful']);
+    assertEqual(recorder.sessionTypes, ['stateful']);
+    assertEqual(target.types, ['stateful']);
   });
 
   it('forwards every other member on the connection itself', async () => {
     const { connection } = stub(async () => ({ status: 200 }));
     const recorder = recordRequests(connection);
 
-    await expect(recorder.connection.getBaseUrl()).resolves.toBe(
-      'https://example',
-    );
-    expect(recorder.requests).toEqual([]);
+    assert.equal(await recorder.connection.getBaseUrl(), 'https://example');
+    assertEqual(recorder.requests, []);
   });
 
   describe('one entry per wire request', () => {
@@ -172,8 +179,9 @@ describe('request recorder', () => {
       await client.makeAdtRequest(request);
       await client.makeAdtRequest(request);
 
-      expect(sent()).toBe(2);
-      expect(recorder.requests.map((r) => [r.method, r.url, r.status])).toEqual(
+      assert.equal(sent(), 2);
+      assertEqual(
+        recorder.requests.map((r) => [r.method, r.url, r.status]),
         [
           ['GET', '/sap/bc/adt/guard', 200],
           ['GET', '/sap/bc/adt/guard', 200],
@@ -187,7 +195,7 @@ describe('request recorder', () => {
 
       withRequestTrace(recorder.connection);
 
-      expect(Object.hasOwn(target, 'makeAdtRequest')).toBe(false);
+      assert.equal(Object.hasOwn(target, 'makeAdtRequest'), false);
     });
 
     it('a deny recorder on the same connection does not deny the forwarding one', async () => {
@@ -202,11 +210,11 @@ describe('request recorder', () => {
         .catch((e: unknown) => e);
       const answer = await forwardingClient.makeAdtRequest(request);
 
-      expect(refused).toBeInstanceOf(Error);
-      expect(answer).toMatchObject({ status: 200 });
-      expect(sent()).toBe(1);
-      expect(forwarding.requests).toHaveLength(1);
-      expect(denying.requests).toHaveLength(1);
+      assertInstanceOf(refused, Error);
+      assertMatchObject(answer, { status: 200 });
+      assert.equal(sent(), 1);
+      assertLength(forwarding.requests, 1);
+      assertLength(denying.requests, 1);
     });
 
     // A connection that re-enters `this.makeAdtRequest` (a retry or session
@@ -228,8 +236,8 @@ describe('request recorder', () => {
 
       await withRequestTrace(recorder.connection).makeAdtRequest(request);
 
-      expect(wire).toBe(1);
-      expect(recorder.requests).toHaveLength(1);
+      assert.equal(wire, 1);
+      assertLength(recorder.requests, 1);
     });
   });
 });

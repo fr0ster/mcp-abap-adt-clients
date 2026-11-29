@@ -6,12 +6,23 @@
  * above it numbers and adds an entry before it sees a rejection.
  */
 
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import type {
   IAbapConnection,
   IAbapRequestOptions,
   IAdtWireResponse,
 } from '@mcp-abap-adt/interfaces-adt-connection';
 import { AdtBatchConnection } from '../../../batch';
+import {
+  assertContains,
+  assertInstanceOf,
+  assertLength,
+  assertMatchObject,
+  assertNotContains,
+  assertThrows,
+} from '../../helpers/assertions';
+import { each } from '../../helpers/eachTitle';
 
 const REFUSED = 'this request cannot be recorded into a batch';
 
@@ -50,7 +61,7 @@ const ordinary: IAbapRequestOptions = {
 };
 
 describe('a batch and the flagged requests', () => {
-  it.each([
+  each(it, [
     ['noLog', { noLog: true }],
     ['noResend', { noResend: true }],
     ['both', { noLog: true, noResend: true }],
@@ -61,24 +72,24 @@ describe('a batch and the flagged requests', () => {
       const recorded = batch.makeAdtRequest(ordinary);
 
       let returned: unknown;
-      expect(() => {
+      assertThrows(() => {
         returned = batch.makeAdtRequest({
           method: 'POST',
           url: '/sap/bc/adt/abapgit/repos/K/push',
           timeout: 0,
           ...flags,
         });
-      }).toThrow(REFUSED);
-      expect(returned).toBeUndefined();
+      }, REFUSED);
+      assert.equal(returned, undefined);
 
       await batch.execute();
       await recorded;
       // One envelope, holding the ordinary request alone.
-      expect(sent).toHaveLength(1);
+      assertLength(sent, 1);
       const body = String(sent[0]?.data);
-      expect(body).toContain('GET /sap/bc/adt/ordinary HTTP/1.1');
-      expect(body).not.toContain('abapgit');
-      expect(body.split('Content-Type: application/http').length - 1).toBe(1);
+      assertContains(body, 'GET /sap/bc/adt/ordinary HTTP/1.1');
+      assertNotContains(body, 'abapgit');
+      assert.equal(body.split('Content-Type: application/http').length - 1, 1);
     },
   );
 
@@ -87,8 +98,8 @@ describe('a batch and the flagged requests', () => {
 
     const pending = batch.makeAdtRequest({ ...ordinary, stateless: true });
 
-    expect(pending).toBeInstanceOf(Promise);
+    assertInstanceOf(pending, Promise);
     await batch.execute();
-    await expect(pending).resolves.toMatchObject({ status: 200 });
+    assertMatchObject(await pending, { status: 200 });
   });
 });

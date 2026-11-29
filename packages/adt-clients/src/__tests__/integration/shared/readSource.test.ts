@@ -17,7 +17,7 @@ import type { ILogger } from '@mcp-abap-adt/interfaces-utils';
 import * as dotenv from 'dotenv';
 import type { AdtClient } from '../../../clients/AdtClient';
 import { isCloudEnvironment } from '../../../utils/systemInfo';
-import { gate, gateAll, gateOn } from '../../helpers/caseGate';
+import { gate, gateAll, gateOn, type Registrar } from '../../helpers/caseGate';
 import { expectResult } from '../../helpers/contract';
 import {
   createTestAdtClient,
@@ -51,7 +51,7 @@ function objectCase(
   testCaseName: string,
   param: string,
   type: string,
-): jest.It {
+): Registrar {
   return gateAll(
     gate(handlerName, testCaseName),
     gateOn(

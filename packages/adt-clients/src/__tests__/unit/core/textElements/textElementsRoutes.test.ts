@@ -5,8 +5,11 @@
  * (2026-11-19): a function group's text elements are `PROG/PX` under
  * `/textelements/functiongroups/{group}`, and the reference's URI decides.
  */
+
+import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { describe, it } from 'node:test';
 import type {
   AdtGroupActivationCode,
   IAdtGroupActivationReference,
@@ -21,9 +24,15 @@ import { utilDocuments } from '../../../../core/shared/utilResultSet';
 import { whereUsedObjectUri } from '../../../../core/shared/whereUsed';
 import { textElementsActivationReferences } from '../../../../core/textElements/activation';
 import type { ResultValuesOf } from '../../../../utils/resultStrategy';
+import { assertContains, assertEqual } from '../../../helpers/assertions';
+import { each } from '../../../helpers/eachTitle';
+import { sourceDirOf } from '../../../helpers/packagePaths';
 import { createLibraryLogger } from '../../../helpers/testLogger';
 
-const ANSWERS = path.resolve(__dirname, '../../../../../corpus/adt/answers');
+const ANSWERS = path.resolve(
+  sourceDirOf(__dirname),
+  '../../../../../corpus/adt/answers',
+);
 
 function recording() {
   const requests: IAbapRequestOptions[] = [];
@@ -46,15 +55,16 @@ function recording() {
 const headers = { accept: 'application/xml', contentType: 'application/xml' };
 
 describe('where-used: PROG/PX names its container', () => {
-  it.each([
+  each(it, [
     ['program', '/sap/bc/adt/textelements/programs/rsparam'],
     ['functionGroup', '/sap/bc/adt/textelements/functiongroups/rsparam'],
   ] as const)('%s → %s', (container, uri) => {
-    expect(whereUsedObjectUri('RSPARAM', 'PROG/PX', container)).toBe(uri);
+    assert.equal(whereUsedObjectUri('RSPARAM', 'PROG/PX', container), uri);
   });
 
   it('other codes keep their own address', () => {
-    expect(whereUsedObjectUri('ZCL_X', 'CLAS/OC')).toBe(
+    assert.equal(
+      whereUsedObjectUri('ZCL_X', 'CLAS/OC'),
       '/sap/bc/adt/oo/classes/zcl_x',
     );
   });
@@ -76,7 +86,8 @@ describe('where-used: PROG/PX names its container', () => {
       },
       { headers },
     );
-    expect(requests[0]?.url).toBe(
+    assert.equal(
+      requests[0]?.url,
       `/sap/bc/adt/repository/informationsystem/usageReferences?uri=${encodeURIComponent('/sap/bc/adt/textelements/functiongroups/seuf')}`,
     );
   });
@@ -84,23 +95,24 @@ describe('where-used: PROG/PX names its container', () => {
 
 describe('activation: the object with its text elements', () => {
   it('a program: PROG/P and PROG/PX', () => {
-    expect(
+    assertEqual(
       textElementsActivationReferences({
         objectKind: 'program',
         objectName: 'ZPROG',
       }),
-    ).toEqual([
-      {
-        name: 'ZPROG',
-        type: 'PROG/P',
-        uri: '/sap/bc/adt/programs/programs/zprog',
-      },
-      {
-        name: 'ZPROG',
-        type: 'PROG/PX',
-        uri: '/sap/bc/adt/textelements/programs/zprog',
-      },
-    ]);
+      [
+        {
+          name: 'ZPROG',
+          type: 'PROG/P',
+          uri: '/sap/bc/adt/programs/programs/zprog',
+        },
+        {
+          name: 'ZPROG',
+          type: 'PROG/PX',
+          uri: '/sap/bc/adt/textelements/programs/zprog',
+        },
+      ],
+    );
   });
 
   it('a class: CLAS/OC and CLAS/OCX, on either newer release', () => {
@@ -109,7 +121,10 @@ describe('activation: the object with its text elements', () => {
         objectKind: 'class',
         objectName: 'ZCL_X',
       });
-    expect(refs.map((r) => r.type)).toEqual(['CLAS/OC', 'CLAS/OCX']);
+    assertEqual(
+      refs.map((r) => r.type),
+      ['CLAS/OC', 'CLAS/OCX'],
+    );
   });
 
   it('a function group: FUGR/F and PROG/PX under functiongroups, sent as recorded', async () => {
@@ -130,10 +145,12 @@ describe('activation: the object with its text elements', () => {
       { headers },
     );
     const sent = String(requests[0]?.data);
-    expect(sent).toContain(
+    assertContains(
+      sent,
       'adtcore:uri="/sap/bc/adt/functions/groups/zmcp_txg4480" adtcore:type="FUGR/F" adtcore:name="ZMCP_TXG4480"',
     );
-    expect(sent).toContain(
+    assertContains(
+      sent,
       'adtcore:uri="/sap/bc/adt/textelements/functiongroups/zmcp_txg4480" adtcore:type="PROG/PX" adtcore:name="ZMCP_TXG4480"',
     );
     // The recorded activation that ran: the same two references.
@@ -146,7 +163,8 @@ describe('activation: the object with its text elements', () => {
         'utf8',
       ),
     ).request.body;
-    expect(recordedBody).toContain(
+    assertContains(
+      recordedBody,
       'adtcore:uri="/sap/bc/adt/textelements/functiongroups/zmcp_txg4480" adtcore:type="PROG/PX" adtcore:name="ZMCP_TXG4480"',
     );
   });
@@ -179,13 +197,13 @@ describe('activation on the cloud: a function group with its text elements', () 
         'utf8',
       ),
     ).request;
-    expect(requests[0]?.url).toBe(recordedRequest.url);
+    assert.equal(requests[0]?.url, recordedRequest.url);
     // The same references in the same order; the library indents its body.
     const flat = String(requests[0]?.data)
       .split('\n')
       .map((line) => line.trim())
       .join('');
-    expect(flat).toBe(recordedRequest.body);
+    assert.equal(flat, recordedRequest.body);
   });
 });
 

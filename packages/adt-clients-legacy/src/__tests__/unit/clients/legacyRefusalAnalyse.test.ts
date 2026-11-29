@@ -4,6 +4,9 @@
  * `E | IAdtError` with no cast. No request is sent, and `analyse` is never
  * called — there is no answer for it to read. One member per refusal helper.
  */
+
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import {
   type ADT_NO_FAILURE,
   AdtObjectErrorCodes,
@@ -11,6 +14,8 @@ import {
 } from '@mcp-abap-adt/interfaces-adt';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import { headersOf } from '../../../../../adt-clients/src/__tests__/helpers/adtHeaders';
+import { assertEqual } from '../../../../../adt-clients/src/__tests__/helpers/assertions';
+import { each } from '../../../../../adt-clients/src/__tests__/helpers/eachTitle';
 import { AdtClientLegacy } from '../../../clients/AdtClientLegacy';
 
 function recording() {
@@ -111,19 +116,20 @@ const refusals: [
 ];
 
 describe('a legacy refusal answers the library error, with no request and no analyse', () => {
-  it.each(refusals)('%s', async (_name, call) => {
+  each(it, refusals)('%s', async (_name, call) => {
     const { connection, sent } = recording();
     const { calls, analyse } = spy();
     const answer = (await call(new AdtClientLegacy(connection), analyse)) as {
       ok: boolean;
       getError: () => IAdtError;
     };
-    expect(answer.ok).toBe(false);
-    expect(answer.getError().code).toBe(
+    assert.equal(answer.ok, false);
+    assert.equal(
+      answer.getError().code,
       AdtObjectErrorCodes.UNSUPPORTED_OPERATION,
     );
-    expect('mine' in answer.getError()).toBe(false);
-    expect(sent).toEqual([]);
-    expect(calls).toEqual([]);
+    assert.equal('mine' in answer.getError(), false);
+    assertEqual(sent, []);
+    assertEqual(calls, []);
   });
 });

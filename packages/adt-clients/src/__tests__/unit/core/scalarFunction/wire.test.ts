@@ -1,3 +1,5 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import type {
   IAbapConnection,
   IAdtWireResponse,
@@ -46,27 +48,30 @@ describe('scalarFunction wire', () => {
       },
       'LH/1',
     );
-    expect(c.method).toBe('PUT');
-    expect(c.url).toBe(
+    assert.equal(c.method, 'PUT');
+    assert.equal(
+      c.url,
       '/sap/bc/adt/ddic/dsfd/sources/zok_test_func/source/main?lockHandle=LH%2F1&corrNr=TRLK9%201',
     );
-    expect(c.headers?.['Content-Type']).toBe('text/plain; charset=utf-8');
+    assert.equal(c.headers?.['Content-Type'], 'text/plain; charset=utf-8');
   });
 
   it('read source GETs source/main with version and Accept text/plain', async () => {
     const { c, conn } = cap();
     await getScalarFunctionSource(conn, 'ZOK_TEST_FUNC', 'active');
-    expect(c.method).toBe('GET');
-    expect(c.url).toBe(
+    assert.equal(c.method, 'GET');
+    assert.equal(
+      c.url,
       '/sap/bc/adt/ddic/dsfd/sources/zok_test_func/source/main?version=active',
     );
-    expect(c.headers?.Accept).toBe('text/plain');
+    assert.equal(c.headers?.Accept, 'text/plain');
   });
 
   it('unlock POSTs _action=UNLOCK with encoded lockHandle', async () => {
     const { c, conn } = cap();
     await unlockScalarFunction(conn, 'ZOK_TEST_FUNC', 'LH/1');
-    expect(c.url).toBe(
+    assert.equal(
+      c.url,
       '/sap/bc/adt/ddic/dsfd/sources/zok_test_func?_action=UNLOCK&lockHandle=LH%2F1',
     );
   });

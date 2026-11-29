@@ -5,11 +5,16 @@
  * and the table type's live suites on both releases. The patch adds the
  * description on the root and leaves every other byte as SAP sent it.
  */
+
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import {
   patchDataElementDocument,
   patchDomainDocument,
   patchTableTypeDocument,
 } from '../../../index';
+import { assertContains, assertNotContains } from '../../helpers/assertions';
+import { each } from '../../helpers/eachTitle';
 import { documentOf, RELEASES } from './documentFixtures';
 
 /** The root's start tag: from `<root` to the first `>` after it. */
@@ -44,16 +49,17 @@ const FRESH = [
   },
 ] as const;
 
-describe.each(RELEASES)('a fresh read-back (%s)', (release) => {
-  describe.each(FRESH)(
+each(describe, RELEASES)('a fresh read-back (%s)', (release) => {
+  each(describe, FRESH)(
     '$readCase',
     ({ readCase, root, patch, description }) => {
       const fresh = documentOf(release, readCase);
 
       it('carries no description on the root, and one on the package reference', () => {
-        expect(rootStartTag(fresh, root)).not.toContain('adtcore:description=');
+        assertNotContains(rootStartTag(fresh, root), 'adtcore:description=');
         const reference = fresh.slice(fresh.indexOf('<adtcore:packageRef'));
-        expect(reference.slice(0, reference.indexOf('>'))).toContain(
+        assertContains(
+          reference.slice(0, reference.indexOf('>')),
           'adtcore:description=',
         );
       });
@@ -62,7 +68,8 @@ describe.each(RELEASES)('a fresh read-back (%s)', (release) => {
         const answer = patch(fresh);
         if (!answer.ok) throw new Error(`refused: ${JSON.stringify(answer)}`);
         const rootEnd = fresh.indexOf('>', fresh.indexOf(`<${root}`));
-        expect(answer.document).toBe(
+        assert.equal(
+          answer.document,
           `${fresh.slice(0, rootEnd)} adtcore:description="${description}"${fresh.slice(rootEnd)}`,
         );
       });

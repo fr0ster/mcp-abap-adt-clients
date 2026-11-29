@@ -3,6 +3,8 @@
  * so the members that address it refuse without a request.
  */
 
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import { packageDocuments } from '@mcp-abap-adt/adt-clients';
 import type { IAdtHeaders } from '@mcp-abap-adt/interfaces-adt';
 import { AdtObjectErrorCodes } from '@mcp-abap-adt/interfaces-adt';
@@ -10,7 +12,15 @@ import type {
   IAbapConnection,
   IAbapRequestOptions,
 } from '@mcp-abap-adt/interfaces-adt-connection';
+import {
+  assertContains,
+  assertEqual,
+  assertLength,
+  assertMatch,
+  assertNotContains,
+} from '../../../../../../adt-clients/src/__tests__/helpers/assertions';
 import { expectFailure } from '../../../../../../adt-clients/src/__tests__/helpers/contract';
+import { each } from '../../../../../../adt-clients/src/__tests__/helpers/eachTitle';
 import { LockRegistry } from '../../../../../../adt-clients/src/core/shared/LockRegistry';
 import { AdtPackageLegacy } from '../../../../core/package/AdtPackageLegacy';
 
@@ -41,7 +51,7 @@ describe('legacy package', () => {
     ],
   ];
 
-  it.each(cases)('%s refuses without a request', async (_member, call) => {
+  each(it, cases)('%s refuses without a request', async (_member, call) => {
     const { connection, calls } = recordingConnection();
 
     const failure = expectFailure(
@@ -51,14 +61,14 @@ describe('legacy package', () => {
       'legacy package',
     );
 
-    expect(failure.code).toBe(AdtObjectErrorCodes.UNSUPPORTED_OPERATION);
-    expect(failure.origin).toBe('refusal');
-    expect(failure.message).toMatch(/legacy/);
-    expect(calls).toHaveLength(0);
+    assert.equal(failure.code, AdtObjectErrorCodes.UNSUPPORTED_OPERATION);
+    assert.equal(failure.origin, 'refusal');
+    assertMatch(failure.message, /legacy/);
+    assertLength(calls, 0);
   });
 
   // The refusals built by legacyRefusal name the measured basis, not a release.
-  it.each(cases.slice(0, 4))(
+  each(it, cases.slice(0, 4))(
     '%s names 7.40 SP04 as the basis',
     async (_member, call) => {
       const { connection } = recordingConnection();
@@ -68,8 +78,8 @@ describe('legacy package', () => {
         )) as Parameters<typeof expectFailure>[0],
         'legacy package',
       );
-      expect(failure.message).toContain('a legacy system (7.40 SP04) has no');
-      expect(failure.message).not.toContain('SAP_BASIS');
+      assertContains(failure.message, 'a legacy system (7.40 SP04) has no');
+      assertNotContains(failure.message, 'SAP_BASIS');
     },
   );
 
@@ -83,8 +93,8 @@ describe('legacy package', () => {
 
     await handler.lock(config);
 
-    expect(registry.pending).toEqual([]);
-    expect(await registry.unlockAll()).toEqual([]);
-    expect(calls).toHaveLength(0);
+    assertEqual(registry.pending, []);
+    assertEqual(await registry.unlockAll(), []);
+    assertLength(calls, 0);
   });
 });

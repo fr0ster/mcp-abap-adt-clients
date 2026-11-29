@@ -20,9 +20,12 @@
 
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
+import { describe, it } from 'node:test';
 import * as ts from 'typescript';
+import { assertCompare, assertEqual } from '../helpers/assertions';
+import { sourceDirOf } from '../helpers/packagePaths';
 
-const SRC = join(__dirname, '../..');
+const SRC = join(sourceDirOf(__dirname), '../..');
 
 function sourceFiles(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
@@ -145,7 +148,10 @@ describe('no deadline of the library', () => {
       const text = readFileSync(f, 'utf8');
       return text.includes('getTimeout(') || text.includes('SAP_TIMEOUT_');
     });
-    expect(offenders.map((f) => relative(SRC, f))).toEqual([]);
+    assertEqual(
+      offenders.map((f) => relative(SRC, f)),
+      [],
+    );
   });
 
   const all = files.map(requestDeadlines);
@@ -153,18 +159,21 @@ describe('no deadline of the library', () => {
 
   it('finds the requests it is checking', () => {
     // The scan is only evidence if it sees the requests: hundreds of them.
-    expect(deadlines.length).toBeGreaterThan(400);
+    assertCompare(deadlines.length, '>', 400);
   });
 
   it('every request literal states its timeout', () => {
-    expect(all.flatMap((r) => r.missing)).toEqual([]);
+    assertEqual(
+      all.flatMap((r) => r.missing),
+      [],
+    );
   });
 
   it('no request carries a literal deadline', () => {
     const offenders = deadlines
       .filter((d) => d.numbers.length > 0 && !d.hold)
       .map((d) => `${d.where} timeout: ${d.text}`);
-    expect(offenders).toEqual([]);
+    assertEqual(offenders, []);
   });
 
   it('the only deadlines with a number are the protocol holds', () => {
@@ -172,7 +181,7 @@ describe('no deadline of the library', () => {
       .filter((d) => d.numbers.length > 0)
       .map((d) => d.text)
       .sort();
-    expect(holds).toEqual([
+    assertEqual(holds, [
       '(holdSeconds + 60) * 1000',
       'AMDP_EVENTS_HOLD_MS + 60_000',
     ]);

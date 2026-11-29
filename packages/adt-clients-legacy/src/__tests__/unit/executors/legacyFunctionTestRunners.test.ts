@@ -5,13 +5,22 @@
  * `functionTestRunners.test.ts`'s.
  */
 
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import { classTestRunnerDocuments } from '@mcp-abap-adt/adt-clients';
 import { AdtObjectErrorCodes } from '@mcp-abap-adt/interfaces-adt';
 import type {
   IAbapConnection,
   IAdtWireResponse,
 } from '@mcp-abap-adt/interfaces-adt-connection';
+import {
+  assertContains,
+  assertEqual,
+  assertInstanceOf,
+  assertLength,
+} from '../../../../../adt-clients/src/__tests__/helpers/assertions';
 import { expectFailure } from '../../../../../adt-clients/src/__tests__/helpers/contract';
+import { each } from '../../../../../adt-clients/src/__tests__/helpers/eachTitle';
 import { createLibraryLogger } from '../../../../../adt-clients/src/__tests__/helpers/testLogger';
 import { AdtExecutorLegacy } from '../../../clients/AdtExecutorLegacy';
 import { ClassTestRunnerLegacy } from '../../../executors/class/ClassTestRunnerLegacy';
@@ -39,7 +48,7 @@ function makeConn() {
   return { conn, calls };
 }
 
-describe.each([
+each(describe, [
   ['FunctionGroupTestRunnerLegacy', FunctionGroupTestRunnerLegacy],
   ['FunctionModuleTestRunnerLegacy', FunctionModuleTestRunnerLegacy],
 ] as const)('%s', (_label, Runner) => {
@@ -59,19 +68,21 @@ describe.each([
     // @ts-expect-error -- 7.40 does not serve this operation; the refusal is for a caller outside the type system
     const result = expectFailure(await runner.getResult(), 'result');
 
-    expect(status).toEqual(
+    assertEqual(
+      status,
       // @ts-expect-error -- 7.40 does not serve this operation; the refusal is for a caller outside the type system
       expectFailure(await classRunner.getStatus(), 'class status'),
     );
-    expect(result).toEqual(
+    assertEqual(
+      result,
       // @ts-expect-error -- 7.40 does not serve this operation; the refusal is for a caller outside the type system
       expectFailure(await classRunner.getResult(), 'class result'),
     );
-    expect(status.origin).toBe('refusal');
-    expect(status.code).toBe(AdtObjectErrorCodes.UNSUPPORTED_OPERATION);
-    expect(status.message).toContain('no run to poll');
-    expect(result.message).toContain('no result to fetch');
-    expect(calls).toHaveLength(0);
+    assert.equal(status.origin, 'refusal');
+    assert.equal(status.code, AdtObjectErrorCodes.UNSUPPORTED_OPERATION);
+    assertContains(status.message, 'no run to poll');
+    assertContains(result.message, 'no result to fetch');
+    assertLength(calls, 0);
   });
 });
 
@@ -79,11 +90,13 @@ describe('the executors hand them out', () => {
   it('legacy', () => {
     const { conn } = makeConn();
 
-    expect(
+    assertInstanceOf(
       new AdtExecutorLegacy(conn).getFunctionGroupTestRunner(),
-    ).toBeInstanceOf(FunctionGroupTestRunnerLegacy);
-    expect(
+      FunctionGroupTestRunnerLegacy,
+    );
+    assertInstanceOf(
       new AdtExecutorLegacy(conn).getFunctionModuleTestRunner(),
-    ).toBeInstanceOf(FunctionModuleTestRunnerLegacy);
+      FunctionModuleTestRunnerLegacy,
+    );
   });
 });

@@ -20,6 +20,7 @@
  * One runtime case per accepted group-only code proves the address it is sent
  * under; the rest is type-level, in a function nothing calls.
  */
+import { describe, it } from 'node:test';
 import type {
   AdtGroupActivationCode,
   AdtGroupDeletionCheckCode,
@@ -41,6 +42,11 @@ import type {
 import { utilDocuments } from '../../../core/shared/utilResultSet';
 import { noopLogger } from '../../../utils/noopLogger';
 import type { ResultValuesOf } from '../../../utils/resultStrategy';
+import {
+  assertContains,
+  assertEqual,
+  assertLength,
+} from '../../helpers/assertions';
 import { RecordingConnection } from '../../helpers/recordingConnection';
 
 type R = typeof utilDocuments;
@@ -186,15 +192,14 @@ async function referenceChecks(
 describe('getUtils() and the typed atoms', () => {
   it('holds the compile checks above', () => {
     // Type-level: what matters is that this file compiles.
-    expect([onpremSets, cloudSets, basis740Sets, modernSets]).toEqual([
-      ALL_EQUAL,
-      ALL_EQUAL,
-      ALL_EQUAL,
-      ALL_EQUAL,
-    ]);
-    expect(
+    assertEqual(
+      [onpremSets, cloudSets, basis740Sets, modernSets],
+      [ALL_EQUAL, ALL_EQUAL, ALL_EQUAL, ALL_EQUAL],
+    );
+    assertEqual(
       [onprem, cloud, basis740, modern, referenceChecks].map((f) => typeof f),
-    ).toEqual(['function', 'function', 'function', 'function', 'function']);
+      ['function', 'function', 'function', 'function', 'function'],
+    );
   });
 
   it('sends VIEW/DV under /sap/bc/adt/ddic/views in a group activation', async () => {
@@ -206,8 +211,9 @@ describe('getUtils() and the typed atoms', () => {
     await utils.activateObjectsGroup([{ type: 'VIEW/DV', name: 'ZV' }], false, {
       headers,
     });
-    expect(connection.sent).toHaveLength(1);
-    expect(String(connection.sent[0]?.data)).toContain(
+    assertLength(connection.sent, 1);
+    assertContains(
+      String(connection.sent[0]?.data),
       'adtcore:uri="/sap/bc/adt/ddic/views/zv" adtcore:type="VIEW/DV" adtcore:name="ZV"',
     );
   });
@@ -222,8 +228,9 @@ describe('getUtils() and the typed atoms', () => {
       { object_name: 'ZV', object_type: 'VIEW/DV' },
       { headers },
     );
-    expect(connection.sent).toHaveLength(1);
-    expect(String(connection.sent[0]?.url)).toContain(
+    assertLength(connection.sent, 1);
+    assertContains(
+      String(connection.sent[0]?.url),
       encodeURIComponent('/sap/bc/adt/ddic/views/zv'),
     );
   });

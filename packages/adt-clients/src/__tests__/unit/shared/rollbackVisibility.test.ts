@@ -14,9 +14,13 @@
  * grows a field per special case is worse than one that doesn't, and a consumer
  * who wants this structured supplies their own `analyse`.
  */
+
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import type { ILogger } from '@mcp-abap-adt/interfaces-utils';
 import { chain } from '../../../core/shared/chain';
 import { failed } from '../../../utils/adtResponse';
+import { assertContains } from '../../helpers/assertions';
 
 const silent: ILogger = {
   debug: () => undefined,
@@ -39,16 +43,16 @@ describe('a chain whose rollback could not finish', () => {
       return await step(failingStep());
     });
 
-    expect(answer.ok).toBe(false);
+    assert.equal(answer.ok, false);
     if (answer.ok) throw new Error('expected a failure');
 
     const failure = answer.getError();
     // Both halves: what went wrong, and that the cleanup for it did not work.
-    expect(failure.message).toContain('the source was rejected');
-    expect(failure.message).toContain('rollback did not complete');
-    expect(failure.message).toContain('the object is locked by another user');
+    assertContains(failure.message, 'the source was rejected');
+    assertContains(failure.message, 'rollback did not complete');
+    assertContains(failure.message, 'the object is locked by another user');
     // The verdict itself is untouched — this is an addition, not a rewrite.
-    expect(failure.origin).toBe('refusal');
+    assert.equal(failure.origin, 'refusal');
   });
 
   it('says nothing extra when the rollback worked', async () => {
@@ -61,8 +65,8 @@ describe('a chain whose rollback could not finish', () => {
     });
 
     if (answer.ok) throw new Error('expected a failure');
-    expect(rolledBack).toBe(true);
-    expect(answer.getError().message).toBe('the source was rejected');
+    assert.equal(rolledBack, true);
+    assert.equal(answer.getError().message, 'the source was rejected');
   });
 
   it('reports every rollback that failed, not just the first', async () => {
@@ -78,8 +82,8 @@ describe('a chain whose rollback could not finish', () => {
 
     if (answer.ok) throw new Error('expected a failure');
     const message = answer.getError().message;
-    expect(message).toContain('first undo failed');
-    expect(message).toContain('second undo failed');
+    assertContains(message, 'first undo failed');
+    assertContains(message, 'second undo failed');
   });
 
   it('does not confuse a scope-end cleanup with a rollback', async () => {
@@ -94,6 +98,6 @@ describe('a chain whose rollback could not finish', () => {
     });
 
     if (answer.ok) throw new Error('expected a failure');
-    expect(answer.getError().message).toBe('the source was rejected');
+    assert.equal(answer.getError().message, 'the source was rejected');
   });
 });

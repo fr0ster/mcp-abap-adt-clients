@@ -1,4 +1,7 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import { AdtUtils } from '../../../core/shared/AdtUtils';
+import { each } from '../../helpers/eachTitle';
 
 /**
  * Three members read an object's node structure, found the child type's node
@@ -11,17 +14,17 @@ import { AdtUtils } from '../../../core/shared/AdtUtils';
 describe('AdtUtils', () => {
   const surface = AdtUtils.prototype as unknown as Record<string, unknown>;
 
-  it.each([
+  each(it, [
     'getIncludesList',
     'listFunctionModules',
     'listFunctionGroupIncludes',
   ])('no longer offers %s', (name) => {
-    expect(surface[name]).toBeUndefined();
+    assert.equal(surface[name], undefined);
   });
 
   it('keeps the single-request step and the members beside it', () => {
-    expect(typeof surface.fetchNodeStructure).toBe('function');
-    expect(typeof surface.getInclude).toBe('function');
-    expect(typeof surface.readObjectSource).toBe('function');
+    assert.equal(typeof surface.fetchNodeStructure, 'function');
+    assert.equal(typeof surface.getInclude, 'function');
+    assert.equal(typeof surface.readObjectSource, 'function');
   });
 });

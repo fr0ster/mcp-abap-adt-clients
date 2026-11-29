@@ -7,6 +7,9 @@
  * holding several it throws with advice ("pass configUri explicitly") they had
  * no supported way to follow. This member is the way.
  */
+
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import type {
   IAdtError,
   ITransportSearchConfiguration,
@@ -20,6 +23,11 @@ import type {
 import { AdtClient } from '../../../../clients/AdtClient';
 import { AdtRequest } from '../../../../core/transport/AdtRequest';
 import { transportDocuments } from '../../../../core/transport/types';
+import {
+  assertContains,
+  assertEqual,
+  assertLength,
+} from '../../../helpers/assertions';
 import { transportParsing } from '../../../helpers/transportParsing';
 
 const CONFIGURATIONS =
@@ -84,8 +92,9 @@ describe('the contract a consumer actually holds', () => {
     if (!answer.ok) throw new Error('expected the configurations');
     const configurations = answer.getResult()
       .value as ITransportSearchConfiguration[];
-    expect(configurations).toHaveLength(1);
-    expect(calls[0].url).toBe(
+    assertLength(configurations, 1);
+    assert.equal(
+      calls[0].url,
       '/sap/bc/adt/cts/transportrequests/searchconfiguration/configurations',
     );
   });
@@ -101,15 +110,17 @@ describe('AdtRequest.searchConfigurations', () => {
       results: transportDocuments,
     }).searchConfigurations();
 
-    expect(calls).toHaveLength(1);
-    expect(calls[0].url).toBe(
+    assertLength(calls, 1);
+    assert.equal(
+      calls[0].url,
       '/sap/bc/adt/cts/transportrequests/searchconfiguration/configurations',
     );
     // Any other Accept answers 406, measured.
-    expect(calls[0].headers?.Accept).toBe(
+    assert.equal(
+      calls[0].headers?.Accept,
       'application/vnd.sap.adt.configurations.v1+xml',
     );
-    expect(answer.ok).toBe(true);
+    assert.equal(answer.ok, true);
   });
 
   it('answers the configurations, addressable as configUri', async () => {
@@ -122,12 +133,13 @@ describe('AdtRequest.searchConfigurations', () => {
     const configurations = answer.getResult()
       .value as ITransportSearchConfiguration[];
 
-    expect(configurations).toHaveLength(1);
-    expect(configurations[0].uri).toBe(
+    assertLength(configurations, 1);
+    assert.equal(
+      configurations[0].uri,
       '/sap/bc/adt/cts/transportrequests/searchconfiguration/configurations/7E5B',
     );
-    expect(configurations[0].etag).toBe('20260807095048');
-    expect(configurations[0].attributes.client).toBe('100');
+    assert.equal(configurations[0].etag, '20260807095048');
+    assert.equal(configurations[0].attributes.client, '100');
   });
 
   it('the uri it answers is one list() takes, and costs one request there', async () => {
@@ -157,9 +169,9 @@ describe('AdtRequest.searchConfigurations', () => {
 
     // Two in total — the same two `list()` alone would have made, with the
     // first one now the caller's.
-    expect(calls).toHaveLength(2);
-    expect(calls[1].url).toContain('configUri=');
-    expect(calls[1].url).toContain('7E5B');
+    assertLength(calls, 2);
+    assertContains(calls[1].url, 'configUri=');
+    assertContains(calls[1].url, '7E5B');
   });
 
   it("reads a refusal through the caller's analyse", async () => {
@@ -185,9 +197,10 @@ describe('AdtRequest.searchConfigurations', () => {
     });
 
     // The strategy saw the real answer, not a synthesised one.
-    expect(seen).toEqual([406]);
+    assertEqual(seen, [406]);
     if (answer.ok) throw new Error('expected a refusal');
-    expect(answer.getError().message).toBe(
+    assert.equal(
+      answer.getError().message,
       'the configurations endpoint refused',
     );
   });
@@ -200,7 +213,7 @@ describe('AdtRequest.searchConfigurations', () => {
     }).searchConfigurations();
 
     if (!answer.ok) throw new Error('expected the document');
-    expect(answer.getResult().value).toBe(CONFIGURATIONS);
+    assert.equal(answer.getResult().value, CONFIGURATIONS);
   });
 
   it('reads the answer the caller injected, where one was injected', async () => {
@@ -215,7 +228,8 @@ describe('AdtRequest.searchConfigurations', () => {
     }).searchConfigurations();
 
     if (!answer.ok) throw new Error('expected the injected reading');
-    expect(answer.getResult().value).toBe(
+    assert.equal(
+      answer.getResult().value,
       `document of ${CONFIGURATIONS.length} bytes`,
     );
   });

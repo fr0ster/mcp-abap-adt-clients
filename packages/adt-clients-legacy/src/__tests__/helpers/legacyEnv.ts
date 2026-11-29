@@ -51,6 +51,7 @@ import { XMLParser } from 'fast-xml-parser';
 import { integrationHeadersOf } from '../../../../adt-clients/src/__tests__/helpers/adtHeaders';
 import { expectResult } from '../../../../adt-clients/src/__tests__/helpers/contract';
 import { presenceOf } from '../../../../adt-clients/src/__tests__/helpers/objectPresence';
+import { sourceDirOf } from '../../../../adt-clients/src/__tests__/helpers/packagePaths';
 import { isUnansweredCredentialRefusal } from '../../../../adt-clients/src/utils/adtResponse';
 import type { AdtClientLegacy } from '../../clients/AdtClientLegacy';
 import type { AdtExecutorLegacy } from '../../clients/AdtExecutorLegacy';
@@ -63,7 +64,7 @@ import {
 
 /** Where the ABAP sources live. */
 export const ABAP_DIR = path.resolve(
-  __dirname,
+  sourceDirOf(__dirname),
   '..',
   'integration',
   'legacy',

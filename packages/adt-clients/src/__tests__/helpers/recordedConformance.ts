@@ -10,6 +10,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { readAbapUnitMetadata } from './abapUnitConformance';
+import { sourceDirOf } from './packagePaths';
 import {
   type IListedName,
   type ISearchTypeAnswers,
@@ -26,7 +27,7 @@ import {
   type UrimapperAnswer,
 } from './typeTableConformance';
 
-export const CORPUS = join(__dirname, '../../../corpus/adt');
+export const CORPUS = join(sourceDirOf(__dirname), '../../../corpus/adt');
 
 /** The releases the corpus records, and the table each one is held to. */
 export const RELEASES = {

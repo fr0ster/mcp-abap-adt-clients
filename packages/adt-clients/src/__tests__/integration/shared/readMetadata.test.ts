@@ -17,7 +17,7 @@ import * as dotenv from 'dotenv';
 import type { AdtClient } from '../../../clients/AdtClient';
 import { orThrow } from '../../../utils/adtResponse';
 import { isCloudEnvironment } from '../../../utils/systemInfo';
-import { gate, gateAll, gateOn } from '../../helpers/caseGate';
+import { gate, gateAll, gateOn, type Registrar } from '../../helpers/caseGate';
 import {
   createTestAdtClient,
   createTestConnection,
@@ -43,7 +43,7 @@ function objectCase(
   testCaseName: string,
   param: string,
   type: string,
-): jest.It {
+): Registrar {
   return gateAll(
     gate(handlerName, testCaseName),
     gateOn(

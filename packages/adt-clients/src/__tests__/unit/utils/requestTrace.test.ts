@@ -18,6 +18,9 @@
  * so a strategy reading that document has no URL left to report. `withRequestTrace`
  * puts it back, and reads nothing while doing it.
  */
+
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import type {
   IAbapConnection,
   IAdtWireResponse,
@@ -29,6 +32,12 @@ import {
   withRequestTrace,
 } from '../../../utils/requestTrace';
 import { rawDocument } from '../../../utils/resultStrategy';
+import {
+  assertEqual,
+  assertMatch,
+  assertMatchObject,
+  rejectionOf,
+} from '../../helpers/assertions';
 
 /** An activation checklist carrying an error-severity message. */
 const REFUSED_ACTIVATION = `<?xml version="1.0" encoding="UTF-8"?>
@@ -64,7 +73,7 @@ describe('the request an answer arrived on', () => {
       method: 'POST',
     } as Parameters<IAbapConnection['makeAdtRequest']>[0]);
 
-    expect(requestOf(answer)).toEqual({
+    assertEqual(requestOf(answer), {
       method: 'POST',
       url: '/sap/bc/adt/activation?method=activate&preauditRequested=true',
     });
@@ -80,8 +89,8 @@ describe('the request an answer arrived on', () => {
 
     // The wrapper reads nothing. An error-severity message in the body is not
     // its business, and the answer is still a 200 carrying that body.
-    expect(answer.status).toBe(200);
-    expect(String(answer.data)).toMatch(/does not have a TMDIR entry/);
+    assert.equal(answer.status, 200);
+    assertMatch(String(answer.data), /does not have a TMDIR entry/);
   });
 
   it('does not leave an empty shell when there is nothing to report', () => {
@@ -95,7 +104,7 @@ describe('the request an answer arrived on', () => {
       data: REFUSED_ACTIVATION,
     } as IAdtWireResponse;
 
-    expect(requestOf(bare)).toBeUndefined();
+    assert.equal(requestOf(bare), undefined);
   });
 
   it('is attached to a status the transport refused', async () => {
@@ -123,14 +132,17 @@ describe('the request an answer arrived on', () => {
 
     const connection = withRequestTrace(refusing);
 
-    await expect(
-      connection.makeAdtRequest({
-        url: '/sap/bc/adt/oo/classes/zcl_x',
-        method: 'DELETE',
-      } as Parameters<IAbapConnection['makeAdtRequest']>[0]),
-    ).rejects.toMatchObject({
-      request: { method: 'DELETE', url: '/sap/bc/adt/oo/classes/zcl_x' },
-    });
+    assertMatchObject(
+      await rejectionOf(
+        connection.makeAdtRequest({
+          url: '/sap/bc/adt/oo/classes/zcl_x',
+          method: 'DELETE',
+        } as Parameters<IAbapConnection['makeAdtRequest']>[0]),
+      ),
+      {
+        request: { method: 'DELETE', url: '/sap/bc/adt/oo/classes/zcl_x' },
+      },
+    );
   });
 
   it('reaches the caller on the failure the contract builds from it', async () => {
@@ -162,14 +174,14 @@ describe('the request an answer arrived on', () => {
       rawDocument,
     );
 
-    expect(answer.ok).toBe(false);
+    assert.equal(answer.ok, false);
     if (answer.ok) throw new Error('expected a failure');
     const failure = answer.getError();
-    expect(failure.request).toEqual({
+    assertEqual(failure.request, {
       method: 'DELETE',
       url: '/sap/bc/adt/oo/classes/zcl_x',
     });
-    expect(failure.response?.status).toBe(403);
+    assert.equal(failure.response?.status, 403);
   });
 
   it('wraps once, however many times it is asked', async () => {
@@ -178,7 +190,7 @@ describe('the request an answer arrived on', () => {
     withRequestTrace(connection);
     withRequestTrace(connection);
 
-    expect(connection.makeAdtRequest).toBe(once);
+    assert.equal(connection.makeAdtRequest, once);
   });
 });
 
@@ -203,19 +215,25 @@ describe('a batch envelope failure', () => {
     });
     markEnvelopeFailure(failure);
 
-    await expect(
-      withRequestTrace(throwing(failure)).makeAdtRequest(part),
-    ).rejects.toBe(failure);
-    expect(failure.request).toBe(envelope);
+    assert.equal(
+      await rejectionOf(
+        withRequestTrace(throwing(failure)).makeAdtRequest(part),
+      ),
+      failure,
+    );
+    assert.equal(failure.request, envelope);
   });
 
   it('is told apart from an ordinary failure, which is still annotated', async () => {
     const failure = new Error('refused') as Error & { request?: unknown };
 
-    await expect(
-      withRequestTrace(throwing(failure)).makeAdtRequest(part),
-    ).rejects.toBe(failure);
-    expect(failure.request).toEqual({
+    assert.equal(
+      await rejectionOf(
+        withRequestTrace(throwing(failure)).makeAdtRequest(part),
+      ),
+      failure,
+    );
+    assertEqual(failure.request, {
       method: 'GET',
       url: '/sap/bc/adt/ddic/domains/z_part',
     });
@@ -269,11 +287,13 @@ describe('what the trace cannot write onto comes through as it came', () => {
 
     const error = await rejection(layered);
 
-    expect(error).toBe(layered);
-    expect(Object.getOwnPropertyDescriptor(error, 'sessionLost')?.value).toBe(
+    assert.equal(error, layered);
+    assert.equal(
+      Object.getOwnPropertyDescriptor(error, 'sessionLost')?.value,
       REPLACED,
     );
-    expect(Object.getOwnPropertyDescriptor(error, 'request')?.value).toEqual(
+    assertEqual(
+      Object.getOwnPropertyDescriptor(error, 'request')?.value,
       asked,
     );
   });
@@ -289,12 +309,12 @@ describe('what the trace cannot write onto comes through as it came', () => {
 
     const error = await rejection(thrown);
 
-    expect(error).toBe(thrown);
+    assert.equal(error, thrown);
     const descriptor = Object.getOwnPropertyDescriptor(thrown, 'request');
-    expect(descriptor?.value).toEqual(asked);
-    expect(descriptor?.writable).toBe(true);
-    expect(descriptor?.enumerable).toBe(false);
-    expect(descriptor?.configurable).toBe(false);
+    assertEqual(descriptor?.value, asked);
+    assert.equal(descriptor?.writable, true);
+    assert.equal(descriptor?.enumerable, false);
+    assert.equal(descriptor?.configurable, false);
   });
 
   it('a frozen error is rethrown as the same value, unannotated', async () => {
@@ -302,8 +322,8 @@ describe('what the trace cannot write onto comes through as it came', () => {
 
     const error = await rejection(frozen);
 
-    expect(error).toBe(frozen);
-    expect('request' in frozen).toBe(false);
+    assert.equal(error, frozen);
+    assert.equal('request' in frozen, false);
   });
 
   it('a Proxy whose defineProperty trap throws is rethrown as the same value', async () => {
@@ -321,13 +341,13 @@ describe('what the trace cannot write onto comes through as it came', () => {
 
     const error = await rejection(proxy);
 
-    expect(error).toBe(proxy);
+    assert.equal(error, proxy);
   });
 
   it('a thrown string is rethrown as the same value', async () => {
     const error = await rejection('the transport threw a string');
 
-    expect(error).toBe('the transport threw a string');
+    assert.equal(error, 'the transport threw a string');
   });
 
   it('a marked success keeps its mark', async () => {
@@ -344,7 +364,7 @@ describe('what the trace cannot write onto comes through as it came', () => {
 
     const answer = await withRequestTrace(connection).makeAdtRequest(part);
 
-    expect(answer.sessionLost).toBe(REPLACED);
-    expect(answer.request).toEqual(asked);
+    assert.equal(answer.sessionLost, REPLACED);
+    assertEqual(answer.request, asked);
   });
 });

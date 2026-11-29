@@ -5,6 +5,20 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+
+/**
+ * This file's source directory, also when it runs from a test build
+ * (`<package>/.test-build/<p>/src/…` answers for `packages/<p>/src/…`): the
+ * template and the overlay are read beside the source. Plain JavaScript, as
+ * this file is loaded by plain node too (packagePaths.sourceDirOf's rule).
+ */
+const SOURCE_DIR = (() => {
+  const parts = __dirname.split(path.sep);
+  const at = parts.lastIndexOf('.test-build');
+  if (at < 0) return __dirname;
+  const repo = parts.slice(0, at - 2).join(path.sep);
+  return path.join(repo, 'packages', ...parts.slice(at + 1));
+})();
 const yaml = require('yaml');
 const dotenv = require('dotenv');
 const { XMLParser } = require('fast-xml-parser');
@@ -178,7 +192,7 @@ function answerSaysAbsent(failure) {
  */
 function loadTestEnv() {
   const envPath =
-    process.env.MCP_ENV_PATH || path.resolve(__dirname, '../../../.env');
+    process.env.MCP_ENV_PATH || path.resolve(SOURCE_DIR, '../../../.env');
   if (fs.existsSync(envPath)) {
     // Suppress dotenv console.log output
     const originalLog = console.log;
@@ -229,14 +243,14 @@ function isTestAvailableForEnv(testCase) {
  * per system; a caller handing in another directory reads that directory's
  * files alone.
  */
-function loadTestConfig(configDirectory = __dirname) {
+function loadTestConfig(configDirectory = SOURCE_DIR) {
   if (cachedConfig) {
     return cachedConfig;
   }
 
   const { config, source } = loadTestConfigFrom(
     configDirectory,
-    configDirectory === __dirname ? overlayPathFromEnv() : undefined,
+    configDirectory === SOURCE_DIR ? overlayPathFromEnv() : undefined,
     configExtensions,
   );
   if (source === 'base-only' && !displayedTemplateWarning) {

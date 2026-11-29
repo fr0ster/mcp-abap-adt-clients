@@ -4,10 +4,14 @@
  * function include is found under its group and not under /programs/includes/,
  * and ATC checks an include as the object that owns it.
  */
+
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import { buildAtcObjectUri } from '../../../runtime/atc/run';
+import { each } from '../../helpers/eachTitle';
 
 describe('buildAtcObjectUri — every kind', () => {
-  it.each([
+  each(it, [
     [
       { objectType: 'class', objectName: 'ZCL_X' },
       '/sap/bc/adt/oo/classes/zcl_x',
@@ -37,17 +41,16 @@ describe('buildAtcObjectUri — every kind', () => {
       '/sap/bc/adt/oo/classes/zcl_x/includes/testclasses',
     ],
   ] as const)('%o → %s', (ref, uri) => {
-    expect(buildAtcObjectUri(ref)).toBe(uri);
+    assert.equal(buildAtcObjectUri(ref), uri);
   });
 
   it('a namespaced function include is encoded once, under its group', () => {
-    expect(
+    assert.equal(
       buildAtcObjectUri({
         objectType: 'function_include',
         objectName: '/NSP/LZFGTOP',
         functionGroup: '/NSP/ZFG',
       }),
-    ).toBe(
       '/sap/bc/adt/functions/groups/%2Fnsp%2Fzfg/includes/%2Fnsp%2Flzfgtop',
     );
   });

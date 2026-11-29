@@ -1,3 +1,5 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import { activationStatusIn } from '../../../../scripts/lib/activationRun';
 
 /**
@@ -10,22 +12,24 @@ import { activationStatusIn } from '../../../../scripts/lib/activationRun';
  */
 describe('activationStatusIn', () => {
   it('reads the status whatever namespace prefix the server used', () => {
-    expect(
+    assert.equal(
       activationStatusIn(
         '<runs:run xmlns:runs="http://www.sap.com/adt/runs" runs:status="finished"/>',
       ),
-    ).toBe('finished');
-    expect(activationStatusIn('<r:run xmlns:r="x" r:status="error"/>')).toBe(
+      'finished',
+    );
+    assert.equal(
+      activationStatusIn('<r:run xmlns:r="x" r:status="error"/>'),
       'error',
     );
-    expect(activationStatusIn('<run status="running"/>')).toBe('running');
+    assert.equal(activationStatusIn('<run status="running"/>'), 'running');
   });
 
   it('answers empty for a document that carries none', () => {
     // Not a verdict about the server: this reading says it found nothing, and
     // what an absent status means is the caller's question — which is why the
     // waits around it keep polling rather than treating it as an ending.
-    expect(activationStatusIn('<run/>')).toBe('');
-    expect(activationStatusIn('')).toBe('');
+    assert.equal(activationStatusIn('<run/>'), '');
+    assert.equal(activationStatusIn(''), '');
   });
 });

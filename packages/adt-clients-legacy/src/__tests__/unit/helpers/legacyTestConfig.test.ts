@@ -1,7 +1,16 @@
+import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
+import { afterEach, beforeEach, describe, it } from 'node:test';
 import * as yaml from 'yaml';
+import {
+  assertContains,
+  assertEqual,
+  assertInstanceOf,
+  stringMatching,
+} from '../../../../../adt-clients/src/__tests__/helpers/assertions';
+import { sourceDirOf } from '../../../../../adt-clients/src/__tests__/helpers/packagePaths';
 import {
   LEGACY_CASES,
   LEGACY_TEST_CONFIG,
@@ -14,14 +23,16 @@ import {
  * runner's rule. The base is the root package's real template; the
  * overlays are written here.
  */
-const overlayLib = require('../../../../../adt-clients/scripts/lib/testConfigOverlay');
+const overlayLib = require(
+  `${sourceDirOf(__dirname)}/../../../../../adt-clients/scripts/lib/testConfigOverlay`,
+);
 const { BASE_FILE, TestConfigError, loadTestConfigFrom } = overlayLib;
-const {
-  check,
-} = require('../../../../../adt-clients/scripts/check-config-drift');
+const { check } = require(
+  `${sourceDirOf(__dirname)}/../../../../../adt-clients/scripts/check-config-drift`,
+);
 
 const ROOT_HELPERS = path.resolve(
-  __dirname,
+  sourceDirOf(__dirname),
   '../../../../../adt-clients/src/__tests__/helpers',
 );
 const EXTENSIONS = [LEGACY_TEST_CONFIG];
@@ -64,7 +75,7 @@ function refusal(action: () => unknown): string {
   try {
     action();
   } catch (error) {
-    expect(error).toBeInstanceOf(TestConfigError);
+    assertInstanceOf(error, TestConfigError);
     return (error as Error).message;
   }
   throw new Error('expected a TestConfigError');
@@ -92,7 +103,7 @@ describe('a legacy system in its overlay', () => {
       const testCase = config.legacy_740.test_cases.find(
         (c: { name: string }) => c.name === name,
       );
-      expect([name, testCase.enabled]).toEqual([name, false]);
+      assertEqual([name, testCase.enabled], [name, false]);
     }
   });
 
@@ -111,24 +122,24 @@ describe('a legacy system in its overlay', () => {
     const { config } = loadTestConfigFrom(directory, undefined, EXTENSIONS);
     const names: string[] = [];
     for (const name of cycles) {
-      expect(LEGACY_CASES).toContain(name);
+      assertContains(LEGACY_CASES, name);
       const testCase = config.legacy_740.test_cases.find(
         (c: { name: string }) => c.name === name,
       );
-      expect([name, testCase?.enabled]).toEqual([name, false]);
+      assertEqual([name, testCase?.enabled], [name, false]);
       const values = Object.values(testCase.params ?? {}) as string[];
-      expect([name, values.length > 0]).toEqual([name, true]);
+      assertEqual([name, values.length > 0], [name, true]);
       for (const value of values) {
         // The prefixes the test environment cleans (legacyEnv.ts).
-        expect([name, value]).toEqual([
-          name,
-          expect.stringMatching(/^(ZLG7|ZCL_LG7_|ZIF_LG7_|Z_LG7_|LZLG7)/),
-        ]);
+        assertEqual(
+          [name, value],
+          [name, stringMatching(/^(ZLG7|ZCL_LG7_|ZIF_LG7_|Z_LG7_|LZLG7)/)],
+        );
         names.push(value);
       }
     }
     // No two cycles share an object.
-    expect(new Set(names).size).toBe(names.length);
+    assert.equal(new Set(names).size, names.length);
   });
 
   it('turns the legacy client, its checks and its package on', () => {
@@ -150,42 +161,46 @@ describe('a legacy system in its overlay', () => {
       }),
     );
     const { config } = loadTestConfigFrom(directory, named, EXTENSIONS);
-    expect(config.environment.is_legacy).toBe(true);
-    expect(config.environment.connection_type).toBe('rfc');
-    expect(config.legacy_env).toEqual({
+    assert.equal(config.environment.is_legacy, true);
+    assert.equal(config.environment.connection_type, 'rfc');
+    assertEqual(config.legacy_env, {
       software_component: 'ZCUST',
       transport_layer: 'ZL7',
       runner: 'abap_unit',
     });
-    expect(
+    assertEqual(
       config.legacy_740.test_cases
         .filter((c: { name: string }) =>
           (LEGACY_CASES as readonly string[]).includes(c.name),
         )
         .map((c: { enabled: boolean }) => c.enabled),
-    ).toEqual(LEGACY_CASES.map(() => true));
+      LEGACY_CASES.map(() => true),
+    );
   });
 
   it('states the env runner: abap_unit in the base, manual from an overlay, nothing else', () => {
-    expect(
+    assert.equal(
       loadTestConfigFrom(directory, undefined, EXTENSIONS).config.legacy_env
         .runner,
-    ).toBe('abap_unit');
+      'abap_unit',
+    );
     const manual = put(
       'test-config.overlay.sys.yaml',
       overlayText({ ...FULL_OVERLAY, 'legacy_env.runner': 'manual' }),
     );
-    expect(
+    assert.equal(
       loadTestConfigFrom(directory, manual, EXTENSIONS).config.legacy_env
         .runner,
-    ).toBe('manual');
+      'manual',
+    );
     const other = put(
       'test-config.overlay.sys.yaml',
       overlayText({ ...FULL_OVERLAY, 'legacy_env.runner': 'sm37' }),
     );
-    expect(
+    assertContains(
       refusal(() => loadTestConfigFrom(directory, other, EXTENSIONS)),
-    ).toContain('"legacy_env.runner" must be one of abap_unit, manual');
+      '"legacy_env.runner" must be one of abap_unit, manual',
+    );
   });
 
   it('refuses is_legacy written as a string', () => {
@@ -193,9 +208,10 @@ describe('a legacy system in its overlay', () => {
       'test-config.overlay.sys.yaml',
       overlayText({ ...FULL_OVERLAY, 'environment.is_legacy': 'true' }),
     );
-    expect(
+    assertContains(
       refusal(() => loadTestConfigFrom(directory, named, EXTENSIONS)),
-    ).toContain('"environment.is_legacy" must be true or false');
+      '"environment.is_legacy" must be true or false',
+    );
   });
 
   it("is checked before a run by this package's check:config, and refused by the root's", () => {
@@ -209,13 +225,13 @@ describe('a legacy system in its overlay', () => {
         'legacy_740.test_cases[legacy_deletes].enabled': true,
       }),
     );
-    expect(check(directory, named, EXTENSIONS)).toEqual({
+    assertEqual(check(directory, named, EXTENSIONS), {
       ok: true,
       message:
         'check:config — test-config.overlay.sys.yaml carries only allowed keys and every required one.',
     });
     const root = check(directory, named);
-    expect(root.ok).toBe(false);
-    expect(root.message).toContain('unknown key "environment.is_legacy"');
+    assert.equal(root.ok, false);
+    assertContains(root.message, 'unknown key "environment.is_legacy"');
   });
 });

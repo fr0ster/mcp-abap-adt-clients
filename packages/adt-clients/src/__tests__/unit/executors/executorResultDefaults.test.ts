@@ -9,6 +9,8 @@
  * a custom `R` needs its results — and each constructor takes `results`.
  */
 
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import { AdtExecutor } from '../../../clients/AdtExecutor';
 import type { AdtModernVariant } from '../../../clients/variant';
 import {
@@ -28,6 +30,7 @@ import type { functionModuleTestRunnerDocuments } from '../../../executors/funct
 import type { programExecutorDocuments } from '../../../executors/program/ProgramExecutor';
 import type { programTestRunnerDocuments } from '../../../executors/program/ProgramTestRunner';
 import type { ResultValuesOf } from '../../../utils/resultStrategy';
+import { assertLength } from '../../helpers/assertions';
 import { RecordingConnection } from '../../helpers/recordingConnection';
 
 /** `true` only when `A` and `B` are the same type. */
@@ -99,7 +102,7 @@ function getterTypes(executor: AdtExecutor): void {
 
 describe('executor getters and runner constructors', () => {
   it('are typed by what they are given (checked by npm run test:check)', () => {
-    expect(typeof getterTypes).toBe('function');
+    assert.equal(typeof getterTypes, 'function');
   });
 
   it('answer the shipped documents when given none', async () => {
@@ -108,7 +111,7 @@ describe('executor getters and runner constructors', () => {
 
     const answer = await runner.getResult('RUN');
 
-    expect(answer.ok).toBe(true);
-    expect(connection.sent).toHaveLength(1);
+    assert.equal(answer.ok, true);
+    assertLength(connection.sent, 1);
   });
 });

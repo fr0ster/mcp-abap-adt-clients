@@ -6,7 +6,12 @@
  * reference, its super package and each sub package — and each carries an
  * `adtcore:description` of that other package.
  */
+
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import { patchPackageDocument } from '../../../../index';
+import { assertContains } from '../../../helpers/assertions';
+import { each } from '../../../helpers/eachTitle';
 import {
   documentOf,
   onlyChanged,
@@ -43,7 +48,7 @@ function attributeOf(tag: string, name: string): string {
 
 const SUB_PACKAGES = ['<pak:subPackages>', '</pak:subPackages>'] as const;
 
-describe.each(RELEASES)('patchPackageDocument (%s)', (release) => {
+each(describe, RELEASES)('patchPackageDocument (%s)', (release) => {
   const read = documentOf(release, 'package-build');
   const root = startTag(read, 'pak:package');
   const description = attributeOf(root, 'adtcore:description');
@@ -52,15 +57,17 @@ describe.each(RELEASES)('patchPackageDocument (%s)', (release) => {
 
   it('writes the description on the root, the references beside it untouched', () => {
     const out = patched(read, { description: 'Renamed' });
-    expect(
+    assert.equal(
       onlyChanged(read, out, [
         [
           `adtcore:description="${description}"`,
           'adtcore:description="Renamed"',
         ],
       ]),
-    ).toBe(true);
-    expect(startTag(out, 'adtcore:packageRef')).toBe(
+      true,
+    );
+    assert.equal(
+      startTag(out, 'adtcore:packageRef'),
       startTag(read, 'adtcore:packageRef'),
     );
   });
@@ -69,11 +76,12 @@ describe.each(RELEASES)('patchPackageDocument (%s)', (release) => {
     const fresh = without(read, ` adtcore:description="${description}"`);
     const out = patched(fresh, { description: 'Fresh' });
     const rootEnd = fresh.indexOf('>', fresh.indexOf('<pak:package'));
-    expect(out).toBe(
+    assert.equal(
+      out,
       `${fresh.slice(0, rootEnd)} adtcore:description="Fresh"${fresh.slice(rootEnd)}`,
     );
-    expect(startTag(out, 'pak:superPackage')).toBe(superPackage);
-    expect(segment(out, ...SUB_PACKAGES)).toBe(segment(read, ...SUB_PACKAGES));
+    assert.equal(startTag(out, 'pak:superPackage'), superPackage);
+    assert.equal(segment(out, ...SUB_PACKAGES), segment(read, ...SUB_PACKAGES));
   });
 
   it('writes the responsible and the master system on the root', () => {
@@ -81,12 +89,13 @@ describe.each(RELEASES)('patchPackageDocument (%s)', (release) => {
       responsible: 'SAPUSER02',
       masterSystem: 'ABC',
     });
-    expect(
+    assert.equal(
       onlyChanged(read, out, [
         ['adtcore:responsible="SAPUSER01"', 'adtcore:responsible="SAPUSER02"'],
         ['adtcore:masterSystem="SYS"', 'adtcore:masterSystem="ABC"'],
       ]),
-    ).toBe(true);
+      true,
+    );
   });
 
   it('writes the package type and change recording on pak:attributes', () => {
@@ -96,20 +105,22 @@ describe.each(RELEASES)('patchPackageDocument (%s)', (release) => {
       packageType: 'structure',
       recordChanges: flipped === 'true',
     });
-    expect(
+    assert.equal(
       onlyChanged(read, out, [
         ['pak:packageType="development"', 'pak:packageType="structure"'],
         [`pak:recordChanges="${recording}"`, `pak:recordChanges="${flipped}"`],
       ]),
-    ).toBe(true);
+      true,
+    );
   });
 
   it('changes the super package by name alone, dropping the old target', () => {
-    expect(
+    assert.equal(
       onlyChanged(read, patched(read, { superPackage: 'ZAC_SHR_PKG' }), [
         [superPackage, '<pak:superPackage adtcore:name="ZAC_SHR_PKG"/>'],
       ]),
-    ).toBe(true);
+      true,
+    );
   });
 
   it('writes the software component and transport layer under pak:transport', () => {
@@ -119,7 +130,7 @@ describe.each(RELEASES)('patchPackageDocument (%s)', (release) => {
       softwareComponent: 'ZCOMP',
       transportLayer: 'ZLAYER',
     });
-    expect(
+    assert.equal(
       onlyChanged(read, out, [
         [
           component,
@@ -136,7 +147,8 @@ describe.each(RELEASES)('patchPackageDocument (%s)', (release) => {
           ),
         ],
       ]),
-    ).toBe(true);
+      true,
+    );
   });
 
   it('finds them by the pak:transport path, never the first element of that name', () => {
@@ -153,9 +165,9 @@ describe.each(RELEASES)('patchPackageDocument (%s)', (release) => {
       softwareComponent: 'ZCOMP',
       transportLayer: 'ZLAYER',
     });
-    expect(out).toContain(decoy);
+    assertContains(out, decoy);
     const transport = segment(out, '<pak:transport>', '</pak:transport>');
-    expect(transport).toContain('<pak:softwareComponent pak:name="ZCOMP"');
-    expect(transport).toContain('<pak:transportLayer pak:name="ZLAYER"');
+    assertContains(transport, '<pak:softwareComponent pak:name="ZCOMP"');
+    assertContains(transport, '<pak:transportLayer pak:name="ZLAYER"');
   });
 });

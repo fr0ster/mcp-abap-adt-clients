@@ -26,7 +26,7 @@ import { utilDocuments } from '../../../core/shared/utilResultSet';
 import { orThrow } from '../../../utils/adtResponse';
 import { isCloudEnvironment } from '../../../utils/systemInfo';
 import { integrationHeadersOf } from '../../helpers/adtHeaders';
-import { gate, gateAll, gateOn } from '../../helpers/caseGate';
+import { gate, gateAll, gateOn, type Registrar } from '../../helpers/caseGate';
 import { expectResult } from '../../helpers/contract';
 import {
   createTestAdtClient,
@@ -58,7 +58,7 @@ function objectCase(
   testCaseName: string,
   param: string,
   type: string,
-): jest.It {
+): Registrar {
   return gateAll(
     gate(handlerName, testCaseName),
     gateOn(

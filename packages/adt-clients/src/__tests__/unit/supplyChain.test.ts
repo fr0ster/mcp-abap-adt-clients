@@ -1,5 +1,14 @@
+import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { describe, it } from 'node:test';
+import {
+  assertCompare,
+  assertContains,
+  assertEqual,
+} from '../helpers/assertions';
+import { each } from '../helpers/eachTitle';
+import { sourceDirOf } from '../helpers/packagePaths';
 
 /**
  * Supply-chain hardening: no dependency runs an install script, and nothing
@@ -20,7 +29,7 @@ import { join, resolve } from 'node:path';
  */
 
 /** The repository's root: this file is in packages/adt-clients/src/__tests__/unit. */
-const ROOT = resolve(__dirname, '../../../../..');
+const ROOT = resolve(sourceDirOf(__dirname), '../../../../..');
 /**
  * Every manifest of the repository: the private root and each workspace
  * package, read from the tree (`packages/*` with a `package.json`, the root's
@@ -43,9 +52,9 @@ const PACKAGES = [
 const WORKSPACES = PACKAGES.filter((dir) => dir !== '.');
 
 it('reads the root and the workspace packages', () => {
-  expect(PACKAGES[0]).toBe('.');
-  expect(WORKSPACES).toContain('packages/adt-clients');
-  expect(WORKSPACES.length).toBeGreaterThanOrEqual(3);
+  assert.equal(PACKAGES[0], '.');
+  assertContains(WORKSPACES, 'packages/adt-clients');
+  assertCompare(WORKSPACES.length, '>=', 3);
 });
 const WORKFLOWS = ['ci.yml', 'release.yml'] as const;
 
@@ -69,33 +78,36 @@ function commands(file: string): string[] {
   return kept;
 }
 
-describe.each(WORKFLOWS)('%s installs and runs nothing unreviewed', (file) => {
+each(describe, WORKFLOWS)('%s installs and runs nothing unreviewed', (file) => {
   const text = commands(file);
 
   it('installs the repository once, with npm ci --ignore-scripts, and only so', () => {
     const installs = text
       .map((line) => line.trim().replace(/^run:\s*/, ''))
       .filter((line) => /^npm (ci|install|i)(\s|$)/.test(line));
-    expect(installs.length).toBeGreaterThan(0);
-    expect(
+    assertCompare(installs.length, '>', 0);
+    assertEqual(
       installs.filter((line) => !line.includes('--ignore-scripts')),
-    ).toEqual([]);
-    expect([...new Set(installs)]).toEqual(['npm ci --ignore-scripts']);
+      [],
+    );
+    assertEqual([...new Set(installs)], ['npm ci --ignore-scripts']);
   });
 
   it('gates on every known advisory of moderate severity or above in the whole tree', () => {
     const audits = text
       .map((line) => line.trim())
       .filter((line) => line.startsWith('run: npm audit'));
-    expect(audits.length).toBeGreaterThan(0);
+    assertCompare(audits.length, '>', 0);
     // Every audit step, whole: development dependencies included (no
     // `--omit=dev`), moderate and above. Changing either turns this red.
-    expect([...new Set(audits)]).toEqual([
-      'run: npm audit --audit-level=moderate',
-    ]);
-    expect(
+    assertEqual(
+      [...new Set(audits)],
+      ['run: npm audit --audit-level=moderate'],
+    );
+    assertEqual(
       text.filter((line) => line.trim().startsWith('continue-on-error')),
-    ).toEqual([]);
+      [],
+    );
   });
 
   it('caps every job', () => {
@@ -104,29 +116,30 @@ describe.each(WORKFLOWS)('%s installs and runs nothing unreviewed', (file) => {
     const caps = body.filter((line) =>
       /^ {4}timeout-minutes: \d+$/.test(line),
     ).length;
-    expect(jobs).toBeGreaterThan(0);
-    expect(caps).toBe(jobs);
+    assertCompare(jobs, '>', 0);
+    assert.equal(caps, jobs);
   });
 
   it('calls no npx', () => {
-    expect(text.filter(callsNpx)).toEqual([]);
+    assertEqual(text.filter(callsNpx), []);
   });
 });
 
 it('CI runs its one job on Node 22 and 24, the lines SAP BTP Cloud Foundry offers', () => {
   const text = commands('ci.yml').map((line) => line.trim());
-  expect(text).toContain("node-version: ['22', '24']");
-  expect(text).toContain('node-version: ${{ matrix.node-version }}');
-  expect(text.filter((line) => /^node-version:\s*'\d+'$/.test(line))).toEqual(
+  assertContains(text, "node-version: ['22', '24']");
+  assertContains(text, 'node-version: ${{ matrix.node-version }}');
+  assertEqual(
+    text.filter((line) => /^node-version:\s*'\d+'$/.test(line)),
     [],
   );
 });
 
-it.each(PACKAGES)('%s declares engines node >=22', (dir) => {
+each(it, PACKAGES)('%s declares engines node >=22', (dir) => {
   const { engines } = JSON.parse(
     readFileSync(join(ROOT, dir, 'package.json'), 'utf8'),
   ) as { engines?: { node?: string } };
-  expect(engines?.node).toBe('>=22');
+  assert.equal(engines?.node, '>=22');
 });
 
 it('no package script, git hook or runner script calls npx', () => {
@@ -146,7 +159,7 @@ it('no package script, git hook or runner script calls npx', () => {
     for (const line of lines(file))
       if (!line.trim().startsWith('#') && callsNpx(line))
         offenders.push(`${file}: ${line.trim()}`);
-  expect(offenders).toEqual([]);
+  assertEqual(offenders, []);
 });
 
 describe('the repository decides every install script', () => {
@@ -172,16 +185,18 @@ describe('the repository decides every install script', () => {
         .map(([path]) => path.split('node_modules/').pop() as string),
     );
     const allowScripts = allowScriptsOf('.');
-    expect(sorted(Object.keys(allowScripts))).toEqual(sorted(withScripts));
-    expect(
+    assertEqual(sorted(Object.keys(allowScripts)), sorted(withScripts));
+    assert.equal(
       Object.values(allowScripts).every((allowed) => allowed === false),
-    ).toBe(true);
+      true,
+    );
   });
 
-  it.each(WORKSPACES)('%s allows no install script', (dir) => {
-    expect(
+  each(it, WORKSPACES)('%s allows no install script', (dir) => {
+    assert.equal(
       Object.values(allowScriptsOf(dir)).every((allowed) => allowed === false),
-    ).toBe(true);
+      true,
+    );
   });
 
   it('.npmrc makes an unreviewed install script fail, and sets no release-age gate', () => {
@@ -189,8 +204,9 @@ describe('the repository decides every install script', () => {
     // fix younger than the gate could not be installed while the audit
     // kept CI red on the advisory it fixes.
     const npmrc = lines('.npmrc').map((line) => line.trim());
-    expect(npmrc).toContain('strict-allow-scripts=true');
-    expect(npmrc.filter((line) => line.startsWith('min-release-age'))).toEqual(
+    assertContains(npmrc, 'strict-allow-scripts=true');
+    assertEqual(
+      npmrc.filter((line) => line.startsWith('min-release-age')),
       [],
     );
   });
@@ -200,7 +216,8 @@ describe('the repository decides every install script', () => {
     const links = Object.entries(lock.packages)
       .filter(([, entry]) => entry.link === true)
       .map(([path, entry]) => `${path} -> ${entry.resolved}`);
-    expect(sorted(links)).toEqual(
+    assertEqual(
+      sorted(links),
       sorted(
         WORKSPACES.map((dir) => {
           const { name } = JSON.parse(
@@ -218,6 +235,6 @@ describe('the repository decides every install script', () => {
           !entry.resolved?.startsWith('https://registry.npmjs.org/'),
       )
       .map(([path]) => path);
-    expect(foreign).toEqual([]);
+    assertEqual(foreign, []);
   });
 });

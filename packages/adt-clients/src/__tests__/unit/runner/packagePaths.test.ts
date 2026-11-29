@@ -18,6 +18,8 @@ import {
   fixturePath,
   PACKAGE_ROOT,
   packageRootOf,
+  REPO_ROOT,
+  sourceDirOf,
 } from '../../helpers/packagePaths';
 
 describe('packagePaths', () => {
@@ -43,6 +45,38 @@ describe('packagePaths', () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+
+  it('maps a compiled directory to its source directory, a source one to itself', () => {
+    const compiled = path.join(
+      PACKAGE_ROOT,
+      '.test-build',
+      'adt-strategies',
+      'src',
+      '__tests__',
+      'unit',
+    );
+    assert.equal(
+      sourceDirOf(compiled),
+      path.join(
+        REPO_ROOT,
+        'packages',
+        'adt-strategies',
+        'src',
+        '__tests__',
+        'unit',
+      ),
+    );
+    const source = path.join(PACKAGE_ROOT, 'src', '__tests__', 'unit');
+    assert.equal(sourceDirOf(source), source);
+    assert.equal(
+      sourceDirOf(__dirname),
+      path.join(PACKAGE_ROOT, 'src', '__tests__', 'unit', 'runner'),
+    );
+    assert.throws(
+      () => sourceDirOf(path.join(PACKAGE_ROOT, '.test-build')),
+      /names no package/,
+    );
   });
 
   it('refuses a fixture that is not a listed root', () => {

@@ -12,13 +12,18 @@
  * builds before it tests).
  */
 
+import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
+import { after, before, describe, it } from 'node:test';
 import * as ts from 'typescript';
+import { assertContains, assertEqual } from '../helpers/assertions';
+import { each } from '../helpers/eachTitle';
+import { sourceDirOf } from '../helpers/packagePaths';
 
-const PACKAGE = path.resolve(__dirname, '../../..');
+const PACKAGE = path.resolve(sourceDirOf(__dirname), '../../..');
 const ROOT = path.resolve(PACKAGE, '../..');
 
 /** Where a dependency of the packed package is installed in the workspace. */
@@ -86,7 +91,7 @@ export async function calls(): Promise<void> {
 describe('the packed ./abapgit entry', () => {
   let consumer: string;
 
-  beforeAll(() => {
+  before(() => {
     if (!fs.existsSync(path.join(PACKAGE, 'dist', 'index.abapgit.d.ts')))
       throw new Error(
         'dist/index.abapgit.d.ts is missing: npm run build first',
@@ -120,9 +125,9 @@ describe('the packed ./abapgit entry', () => {
       fs.symlinkSync(installed(name), path.join(scope, name), 'dir');
     fs.writeFileSync(path.join(consumer, 'old.ts'), OLD_CONSUMER);
     fs.writeFileSync(path.join(consumer, 'new.ts'), NEW_CONSUMER);
-  }, 120_000);
+  });
 
-  afterAll(() => {
+  after(() => {
     if (consumer) fs.rmSync(consumer, { recursive: true, force: true });
   });
 
@@ -131,13 +136,14 @@ describe('the packed ./abapgit entry', () => {
       consumer,
       'node_modules/@mcp-abap-adt/adt-clients/dist/index.abapgit.d.ts',
     );
-    expect(fs.lstatSync(entry).isFile()).toBe(true);
-    expect(fs.realpathSync(entry).startsWith(fs.realpathSync(consumer))).toBe(
+    assert.equal(fs.lstatSync(entry).isFile(), true);
+    assert.equal(
+      fs.realpathSync(entry).startsWith(fs.realpathSync(consumer)),
       true,
     );
   });
 
-  it.each([
+  each(it, [
     ['node16', ts.ModuleKind.Node16, ts.ModuleResolutionKind.Node16],
     ['node10', ts.ModuleKind.CommonJS, ts.ModuleResolutionKind.Node10],
   ] as const)(
@@ -158,12 +164,13 @@ describe('the packed ./abapgit entry', () => {
       const problems = ts
         .getPreEmitDiagnostics(program)
         .map((d) => ts.flattenDiagnosticMessageText(d.messageText, '\n'));
-      expect(problems).toEqual([]);
+      assertEqual(problems, []);
       const resolved = program
         .getSourceFiles()
         .map((file) => file.fileName)
         .find((name) => name.endsWith('index.abapgit.d.ts'));
-      expect(resolved && fs.realpathSync(resolved)).toContain(
+      assertContains(
+        resolved && fs.realpathSync(resolved),
         fs.realpathSync(consumer),
       );
     },

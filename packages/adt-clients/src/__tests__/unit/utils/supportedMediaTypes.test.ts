@@ -5,7 +5,9 @@
  * "Unsupported Media Type. Supported Media Types: …" — sometimes a bare
  * "Unsupported Media Type" — and only that list is read.
  */
+import { describe, it } from 'node:test';
 import { extractSupportedContentType } from '../../../index';
+import { assertEqual, assertNotContains } from '../../helpers/assertions';
 
 /** SAP's exception document around `message`, as a 415 carries it. */
 function sapException(message: string): string {
@@ -38,7 +40,7 @@ describe('supported media types', () => {
           'Unsupported Media Type. Supported Media Types: application/vnd.sap.adt.checkobjects+xml',
         ),
       );
-      expect(extractSupportedContentType(error)).toEqual([
+      assertEqual(extractSupportedContentType(error), [
         'application/vnd.sap.adt.checkobjects+xml',
       ]);
     });
@@ -49,7 +51,7 @@ describe('supported media types', () => {
           'Unsupported Media Type. Supported Media Types: application/vnd.sap.adt.checkobjects+xml, application/vnd.sap.adt.checkrun.v1+xml',
         ),
       );
-      expect(extractSupportedContentType(error)).toEqual([
+      assertEqual(extractSupportedContentType(error), [
         'application/vnd.sap.adt.checkobjects+xml',
         'application/vnd.sap.adt.checkrun.v1+xml',
       ]);
@@ -63,17 +65,18 @@ describe('supported media types', () => {
           ),
         ),
       );
-      expect(result).not.toContain('application/xml');
-      expect(result).not.toContain('www.sap.com/abapxml');
-      expect(result).not.toContain('types/communicationframework');
+      assertNotContains(result, 'application/xml');
+      assertNotContains(result, 'www.sap.com/abapxml');
+      assertNotContains(result, 'types/communicationframework');
     });
 
     it('answers nothing for a bare "Unsupported Media Type"', () => {
-      expect(
+      assertEqual(
         extractSupportedContentType(
           unsupported(sapException('Unsupported Media Type')),
         ),
-      ).toEqual([]);
+        [],
+      );
     });
 
     it('reads no header', () => {
@@ -81,7 +84,7 @@ describe('supported media types', () => {
         'x-sap-adt-supported-content-type':
           'application/vnd.sap.adt.deletion.check.request.v1+xml',
       });
-      expect(extractSupportedContentType(error)).toEqual([]);
+      assertEqual(extractSupportedContentType(error), []);
     });
 
     it('answers nothing for a status other than 415', () => {
@@ -92,7 +95,7 @@ describe('supported media types', () => {
           data: 'Supported Media Types: application/vnd.sap.adt.checkobjects+xml',
         },
       };
-      expect(extractSupportedContentType(error)).toEqual([]);
+      assertEqual(extractSupportedContentType(error), []);
     });
   });
 });

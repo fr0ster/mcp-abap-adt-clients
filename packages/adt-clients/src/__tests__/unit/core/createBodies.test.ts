@@ -18,6 +18,10 @@
  * and the class read back in the logon language).
  */
 
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import { assertEqual } from '../../helpers/assertions';
+import { each } from '../../helpers/eachTitle';
 import {
   attributeValues,
   CREATES,
@@ -36,61 +40,61 @@ function readsBack(body: string, value: string): boolean {
   return attributeValues(body).some((v) => v.toUpperCase() === wanted);
 }
 
-describe.each(CREATES.map((c): [string, CreateCase] => [c.label, c]))(
-  '%s create escapes what it writes',
-  (_label, create) => {
-    if (create.description) {
-      it('the description', async () => {
-        const { body } = await sent(create, { description: HOSTILE });
-        expect(wellFormed(body)).toBe(true);
-        expect(readsBack(body, HOSTILE)).toBe(true);
-      });
-
-      it('a description cut at 60 characters on a character that escapes', async () => {
-        // The 60th character is the `<`: escaped before the cut, the entity
-        // would be cut to `&l`; escaped after, it is whole.
-        const long = `${'a'.repeat(59)}<bcdef`;
-        const { body } = await sent(create, { description: long });
-        expect(wellFormed(body)).toBe(true);
-        expect(readsBack(body, `${'a'.repeat(59)}<`)).toBe(true);
-      });
-    }
-
-    it('the name and the package', async () => {
-      const name = `Z&<"'N`;
-      const packageName = `Z&<"'P`;
-      const { body } = await sent(create, { name, packageName });
-      expect(wellFormed(body)).toBe(true);
-      expect(readsBack(body, name)).toBe(true);
-      if (!create.noPackage) {
-        expect(readsBack(body, packageName)).toBe(true);
-      }
+each(
+  describe,
+  CREATES.map((c): [string, CreateCase] => [c.label, c]),
+)('%s create escapes what it writes', (_label, create) => {
+  if (create.description) {
+    it('the description', async () => {
+      const { body } = await sent(create, { description: HOSTILE });
+      assert.equal(wellFormed(body), true);
+      assert.equal(readsBack(body, HOSTILE), true);
     });
 
-    if (create.reference) {
-      it('what it refers to', async () => {
-        const reference = `Z&<"'R`;
-        const { body } = await sent(create, { reference });
-        expect(wellFormed(body)).toBe(true);
-        expect(readsBack(body, reference)).toBe(true);
-      });
-    }
+    it('a description cut at 60 characters on a character that escapes', async () => {
+      // The 60th character is the `<`: escaped before the cut, the entity
+      // would be cut to `&l`; escaped after, it is whole.
+      const long = `${'a'.repeat(59)}<bcdef`;
+      const { body } = await sent(create, { description: long });
+      assert.equal(wellFormed(body), true);
+      assert.equal(readsBack(body, `${'a'.repeat(59)}<`), true);
+    });
+  }
 
-    if (create.person) {
-      it('the responsible person and the master system', async () => {
-        const responsible = `P&<"'U`;
-        const masterSystem = `S&<"'Y`;
-        const { body } = await sent(create, { responsible, masterSystem });
-        expect(wellFormed(body)).toBe(true);
-        expect(readsBack(body, masterSystem)).toBe(true);
-        if (create.label !== 'class') {
-          // A class create sends no responsible (createCarriesResponsible).
-          expect(readsBack(body, responsible)).toBe(true);
-        }
-      });
+  it('the name and the package', async () => {
+    const name = `Z&<"'N`;
+    const packageName = `Z&<"'P`;
+    const { body } = await sent(create, { name, packageName });
+    assert.equal(wellFormed(body), true);
+    assert.equal(readsBack(body, name), true);
+    if (!create.noPackage) {
+      assert.equal(readsBack(body, packageName), true);
     }
-  },
-);
+  });
+
+  if (create.reference) {
+    it('what it refers to', async () => {
+      const reference = `Z&<"'R`;
+      const { body } = await sent(create, { reference });
+      assert.equal(wellFormed(body), true);
+      assert.equal(readsBack(body, reference), true);
+    });
+  }
+
+  if (create.person) {
+    it('the responsible person and the master system', async () => {
+      const responsible = `P&<"'U`;
+      const masterSystem = `S&<"'Y`;
+      const { body } = await sent(create, { responsible, masterSystem });
+      assert.equal(wellFormed(body), true);
+      assert.equal(readsBack(body, masterSystem), true);
+      if (create.label !== 'class') {
+        // A class create sends no responsible (createCarriesResponsible).
+        assert.equal(readsBack(body, responsible), true);
+      }
+    });
+  }
+});
 
 const LANGUAGE_CREATES = [...CREATES, ...OTHER_LANGUAGE_CREATES].filter(
   (c) => c.language,
@@ -110,22 +114,22 @@ function languageAttributes(body: string): string[] {
   return found;
 }
 
-describe.each(LANGUAGE_CREATES.map((c): [string, CreateCase] => [c.label, c]))(
-  '%s create states its language once',
-  (_label, create) => {
-    it('given a language: in the body and as sap-language, the same value', async () => {
-      const { request, body } = await sent(create, { masterLanguage: 'DE' });
-      expect(headerOf(request, 'sap-language')).toBe('DE');
-      expect(languageAttributes(body)).toEqual([
-        'adtcore:language=DE',
-        'adtcore:masterLanguage=DE',
-      ]);
-    });
+each(
+  describe,
+  LANGUAGE_CREATES.map((c): [string, CreateCase] => [c.label, c]),
+)('%s create states its language once', (_label, create) => {
+  it('given a language: in the body and as sap-language, the same value', async () => {
+    const { request, body } = await sent(create, { masterLanguage: 'DE' });
+    assert.equal(headerOf(request, 'sap-language'), 'DE');
+    assertEqual(languageAttributes(body), [
+      'adtcore:language=DE',
+      'adtcore:masterLanguage=DE',
+    ]);
+  });
 
-    it('given none: no language attribute and no header', async () => {
-      const { request, body } = await sent(create, {});
-      expect(headerOf(request, 'sap-language')).toBeUndefined();
-      expect(languageAttributes(body)).toEqual([]);
-    });
-  },
-);
+  it('given none: no language attribute and no header', async () => {
+    const { request, body } = await sent(create, {});
+    assert.equal(headerOf(request, 'sap-language'), undefined);
+    assertEqual(languageAttributes(body), []);
+  });
+});

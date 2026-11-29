@@ -3,9 +3,13 @@
  * Verifies active vs inactive version query handling across object types.
  */
 
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import { AdtUtils } from '../../../core/shared/AdtUtils';
 import { utilDocuments } from '../../../core/shared/utilResultSet';
 import { noopLogger } from '../../../utils/noopLogger';
+import { assertContains } from '../../helpers/assertions';
+import { each } from '../../helpers/eachTitle';
 import { RecordingConnection } from '../../helpers/recordingConnection';
 import { createTestsLogger } from '../../helpers/testLogger';
 import { logTestStep } from '../../helpers/testProgressLogger';
@@ -35,7 +39,7 @@ describe('AdtUtils.getObjectSourceUri', () => {
   // The addresses the friendly names built before interfaces-adt 21.0.0
   // (`class`, `interface`, `program`, `view`, `structure`, `table`,
   // `functionmodule`), unchanged under the codes that replace them.
-  it.each([
+  each(it, [
     ['CLAS/OC', '/sap/bc/adt/oo/classes/zadt_test_obj/source/main'],
     ['INTF/OI', '/sap/bc/adt/oo/interfaces/zadt_test_obj/source/main'],
     ['PROG/P', '/sap/bc/adt/programs/programs/zadt_test_obj/source/main'],
@@ -47,14 +51,17 @@ describe('AdtUtils.getObjectSourceUri', () => {
       '/sap/bc/adt/functions/groups/zadt_test_fg/fmodules/zadt_test_obj/source/main',
     ],
   ] as const)('%s reads %s', (type, uri) => {
-    expect(utils.getObjectSourceUri(type, objectName, functionGroup)).toBe(uri);
+    assert.equal(
+      utils.getObjectSourceUri(type, objectName, functionGroup),
+      uri,
+    );
   });
 
   it('a table type has no source: TTYP/DA is no AdtSourceTypeCode', () => {
     // @ts-expect-error -- the tables list no `source` for TTYP/DA
     utils.getObjectSourceUri('TTYP/DA', objectName);
-    expect(utils.supportsSourceCode('TTYP/DA')).toBe(false);
-    expect(utils.supportsSourceCode('CLAS/OC')).toBe(true);
+    assert.equal(utils.supportsSourceCode('TTYP/DA'), false);
+    assert.equal(utils.supportsSourceCode('CLAS/OC'), true);
   });
 
   it('adds version=inactive for inactive reads', () => {
@@ -67,7 +74,7 @@ describe('AdtUtils.getObjectSourceUri', () => {
         'inactive',
       );
       testsLogger.info?.(`inactive ${type}: ${uri}`);
-      expect(uri).toContain('version=inactive');
+      assertContains(uri, 'version=inactive');
     }
   });
 
@@ -81,7 +88,7 @@ describe('AdtUtils.getObjectSourceUri', () => {
         'active',
       );
       testsLogger.info?.(`active ${type}: ${uri}`);
-      expect(uri).toContain('version=active');
+      assertContains(uri, 'version=active');
     }
   });
 });

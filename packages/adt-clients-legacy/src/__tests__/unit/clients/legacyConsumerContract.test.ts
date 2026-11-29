@@ -8,6 +8,8 @@
  * The assignment is the test: `npm run test:check` fails when it breaks.
  */
 
+import assert from 'node:assert/strict';
+import { it } from 'node:test';
 import type { IConsumerClient } from '../../../../../adt-clients/src/__tests__/helpers/consumerClientContract';
 import type { AdtClientLegacy } from '../../../clients/AdtClientLegacy';
 
@@ -19,4 +21,4 @@ import type { AdtClientLegacy } from '../../../clients/AdtClientLegacy';
 };
 
 it('the consumer contract accepts AdtClientLegacy (checked by test:check)', () =>
-  expect(true).toBe(true));
+  assert.equal(true, true));

@@ -6,8 +6,10 @@
  * no hardcoded object names.
  */
 
+import { describe, it } from 'node:test';
 import type { ILogger } from '@mcp-abap-adt/interfaces-utils';
 import { LockRegistry } from '../../../core/shared/LockRegistry';
+import { assertEqual } from '../../helpers/assertions';
 import { TestConfigResolver } from '../../helpers/TestConfigResolver';
 import { createTestsLogger } from '../../helpers/testLogger';
 import {
@@ -49,9 +51,9 @@ describe('LockRegistry', () => {
 
     const failures = await registry.unlockAll();
 
-    expect(unlocked.sort()).toEqual([keyA, keyB].sort());
-    expect(failures).toEqual([]);
-    expect(registry.pending).toEqual([]);
+    assertEqual(unlocked.sort(), [keyA, keyB].sort());
+    assertEqual(failures, []);
+    assertEqual(registry.pending, []);
     logTestSuccess(testsLogger, 'LockRegistry - unlockAll clears all');
     logTestEnd(testsLogger, 'LockRegistry - unlockAll clears all');
   });
@@ -72,9 +74,9 @@ describe('LockRegistry', () => {
 
     const failures = await registry.unlockAll();
 
-    expect(unlocked).toEqual([]);
-    expect(failures).toEqual([]);
-    expect(registry.pending).toEqual([]);
+    assertEqual(unlocked, []);
+    assertEqual(failures, []);
+    assertEqual(registry.pending, []);
     logTestSuccess(testsLogger, 'LockRegistry - untrack skips unlock');
     logTestEnd(testsLogger, 'LockRegistry - untrack skips unlock');
   });
@@ -97,10 +99,10 @@ describe('LockRegistry', () => {
 
     const failures = await registry.unlockAll();
 
-    expect(unlocked).toEqual([keyB]);
-    expect(failures).toEqual([{ key: keyA, error: boom }]);
+    assertEqual(unlocked, [keyB]);
+    assertEqual(failures, [{ key: keyA, error: boom }]);
     // The failed lock is retained so a later retry / session-drop can handle it.
-    expect(registry.pending).toEqual([keyA]);
+    assertEqual(registry.pending, [keyA]);
     logTestSuccess(testsLogger, 'LockRegistry - retains failed unlock');
     logTestEnd(testsLogger, 'LockRegistry - retains failed unlock');
   });
@@ -128,7 +130,7 @@ describe('LockRegistry', () => {
     await registry.unlockAll();
 
     // Exactly one stateful at the start, both unlocks, then one stateless.
-    expect(events).toEqual(['stateful', 'unlockA', 'unlockB', 'stateless']);
+    assertEqual(events, ['stateful', 'unlockA', 'unlockB', 'stateless']);
     logTestSuccess(testsLogger, 'LockRegistry - batch session');
     logTestEnd(testsLogger, 'LockRegistry - batch session');
   });
@@ -146,8 +148,8 @@ describe('LockRegistry', () => {
 
     const failures = await registry.unlockAll();
 
-    expect(failures).toEqual([]);
-    expect(events).toEqual([]);
+    assertEqual(failures, []);
+    assertEqual(events, []);
     logTestSuccess(testsLogger, 'LockRegistry - empty batch');
     logTestEnd(testsLogger, 'LockRegistry - empty batch');
   });

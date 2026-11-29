@@ -1,5 +1,15 @@
+import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
+import { describe, it } from 'node:test';
+import {
+  assertCompare,
+  assertEqual,
+  assertMatch,
+  assertNotEqual,
+} from '../helpers/assertions';
+import { each } from '../helpers/eachTitle';
+import { sourceDirOf } from '../helpers/packagePaths';
 
 /**
  * The corpus is committed, so what is in it is published.
@@ -16,7 +26,7 @@ import { join, relative } from 'node:path';
  * `debugger/`, `discovery/`, `headers/`, `informationsystem/`,
  * `typestructure/`); every file under it is read.
  */
-const CORPUS = join(__dirname, '../../../corpus/adt');
+const CORPUS = join(sourceDirOf(__dirname), '../../../corpus/adt');
 
 const walk = (dir: string): string[] =>
   readdirSync(dir, { withFileTypes: true }).flatMap((entry) =>
@@ -38,10 +48,10 @@ const text = (name: string): string =>
 
 describe('the recorded corpus', () => {
   it('is there to check', () => {
-    expect(files.length).toBeGreaterThan(0);
+    assertCompare(files.length, '>', 0);
   });
 
-  it.each([
+  each(it, [
     [
       'a system id other than the placeholder or SAP',
       // Also inside a recorded request body, where the quotes are escaped.
@@ -59,7 +69,7 @@ describe('the recorded corpus', () => {
     ['an IP address', /\b(?:\d{1,3}\.){3}\d{1,3}\b/],
   ])('carries no %s', (_what, pattern) => {
     const offenders = files.filter((name) => pattern.test(text(name)));
-    expect(offenders).toEqual([]);
+    assertEqual(offenders, []);
   });
 
   /**
@@ -143,20 +153,20 @@ describe('the recorded corpus', () => {
     ],
   };
 
-  it.each(Object.keys(detectors))(
+  each(it, Object.keys(detectors))(
     "names no %s but a placeholder or SAP's own",
     (kind) => {
       const detect = detectors[kind] ?? (() => []);
       const offenders = files.flatMap((name) =>
         detect(text(name)).map((found) => `${name}: ${found}`),
       );
-      expect(offenders).toEqual([]);
+      assertEqual(offenders, []);
     },
   );
 
   // The detectors themselves: each refuses what it is there to refuse, so a
   // detector that stops matching fails here even on a clean corpus.
-  it.each([
+  each(it, [
     ['host', '<a href="https://host.realcorp.net:44300/sap/bc/adt"/>'],
     ['host', '<a href="https://abap.example.com@private.realcorp.net/sap"/>'],
     ['server', '<trc:host>realhost</trc:host>'],
@@ -178,10 +188,10 @@ describe('the recorded corpus', () => {
     ['user', '{"userFullName":"SAPUSER01\\" Jane Smith"}'],
   ])('the %s detector refuses %s', (kind, planted) => {
     const detect = detectors[kind] ?? (() => []);
-    expect(detect(planted)).not.toEqual([]);
+    assertNotEqual(detect(planted), []);
   });
 
-  it.each([
+  each(it, [
     ['host', '<a href="https://abap.example.com:44300/sap/bc/adt"/>'],
     ['server', '<trc:host>appserver</trc:host>'],
     [
@@ -196,7 +206,7 @@ describe('the recorded corpus', () => {
     ['user', '{"body": "<x responsible=\\"SAPUSER01\\"/>"}'],
   ])('the %s detector lets a placeholder through: %s', (kind, allowed) => {
     const detect = detectors[kind] ?? (() => []);
-    expect(detect(allowed)).toEqual([]);
+    assertEqual(detect(allowed), []);
   });
 
   it('keeps the placeholders it promises, so a reading still sees the shape', () => {
@@ -204,13 +214,14 @@ describe('the recorded corpus', () => {
     const withSystem = documents.filter((name) =>
       text(name).includes('masterSystem='),
     );
-    expect(withSystem.length).toBeGreaterThan(0);
+    assertCompare(withSystem.length, '>', 0);
     // `SAP` is the master system of an object SAP delivers, not a system id.
     for (const name of withSystem) {
-      expect(text(name)).toMatch(/masterSystem="(?:SYS|SAP)"/);
+      assertMatch(text(name), /masterSystem="(?:SYS|SAP)"/);
     }
-    expect(
+    assert.equal(
       withSystem.some((name) => text(name).includes('masterSystem="SYS"')),
-    ).toBe(true);
+      true,
+    );
   });
 });

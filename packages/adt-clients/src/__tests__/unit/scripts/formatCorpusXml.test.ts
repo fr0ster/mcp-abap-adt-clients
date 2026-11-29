@@ -1,12 +1,21 @@
+import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { describe, it } from 'node:test';
 import { formatCorpusXml } from '../../../../scripts/lib/formatCorpusXml';
+import {
+  assertCompare,
+  assertContains,
+  assertEqual,
+} from '../../helpers/assertions';
+import { each } from '../../helpers/eachTitle';
+import { sourceDirOf } from '../../helpers/packagePaths';
 
 /**
  * The corpus keeps its XML bodies formatted (`npm run corpus:format`), and
  * formatting changes layout only.
  */
-const CORPUS = join(__dirname, '../../../../corpus/adt');
+const CORPUS = join(sourceDirOf(__dirname), '../../../../corpus/adt');
 
 const bodies = (dir: string): string[] =>
   readdirSync(dir, { withFileTypes: true }).flatMap((entry) =>
@@ -19,12 +28,13 @@ const bodies = (dir: string): string[] =>
 
 describe('formatCorpusXml', () => {
   it('puts one element on a line, indented, and keeps a leaf on its line', () => {
-    expect(
+    assert.equal(
       formatCorpusXml('<?xml version="1.0"?><a x="1"><b>t</b><c/></a>'),
-    ).toBe('<?xml version="1.0"?>\n<a x="1">\n  <b>t</b>\n  <c/>\n</a>\n');
+      '<?xml version="1.0"?>\n<a x="1">\n  <b>t</b>\n  <c/>\n</a>\n',
+    );
   });
 
-  it.each([
+  each(it, [
     [
       'a value of spaces',
       '<a><VALUE>       </VALUE></a>',
@@ -51,33 +61,35 @@ describe('formatCorpusXml', () => {
       '<VALUE><![CDATA[abc]]></VALUE>',
     ],
   ])('keeps %s', (_what, input, kept) => {
-    expect(formatCorpusXml(input)).toContain(kept);
+    assertContains(formatCorpusXml(input), kept);
   });
 
   it('reads a > inside a quoted attribute as part of the tag', () => {
-    expect(formatCorpusXml('<a><b t=">"/><c/></a>')).toBe(
+    assert.equal(
+      formatCorpusXml('<a><b t=">"/><c/></a>'),
       '<a>\n  <b t=">"/>\n  <c/>\n</a>\n',
     );
   });
 
   it('reads a processing instruction to its ?>', () => {
-    expect(formatCorpusXml('<?pi x > <b/> ?><a/>')).toBe(
+    assert.equal(
+      formatCorpusXml('<?pi x > <b/> ?><a/>'),
       '<?pi x > <b/> ?>\n<a/>\n',
     );
   });
 
   it('changes nothing in a formatted body', () => {
     const once = formatCorpusXml('<a><b>t</b><c><d/></c></a>');
-    expect(formatCorpusXml(once)).toBe(once);
+    assert.equal(formatCorpusXml(once), once);
   });
 
   it('finds every recorded XML body formatted already', () => {
     const files = bodies(CORPUS);
-    expect(files.length).toBeGreaterThan(0);
+    assertCompare(files.length, '>', 0);
     const unformatted = files.filter((file) => {
       const text = readFileSync(file, 'utf-8');
       return formatCorpusXml(text) !== text;
     });
-    expect(unformatted).toEqual([]);
+    assertEqual(unformatted, []);
   });
 });

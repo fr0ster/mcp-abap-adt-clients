@@ -20,6 +20,7 @@ import { existsSync, realpathSync, statSync } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import type { ILogger } from '@mcp-abap-adt/interfaces-utils';
+import { sourceDirOf } from './packagePaths';
 import {
   connectionSpec,
   credentialFor,
@@ -38,7 +39,7 @@ export const LOADED_SPECIFIERS = [
 
 /** The workspace root: the repository holding `packages/`. */
 export const WORKSPACE_ROOT = realpathSync(
-  resolve(__dirname, '../../../../..'),
+  resolve(sourceDirOf(__dirname), '../../../../..'),
 );
 
 export interface IAbapGitModules {
@@ -171,7 +172,9 @@ export function loadAbapGitModules(
   }
   const resolved: Record<string, string> = {};
   for (const specifier of LOADED_SPECIFIERS) {
-    resolved[specifier] = realpathSync(nodeResolveFrom(specifier, __dirname));
+    resolved[specifier] = realpathSync(
+      nodeResolveFrom(specifier, sourceDirOf(__dirname)),
+    );
   }
   return {
     clients: require(resolved['@mcp-abap-adt/adt-clients'] as string),

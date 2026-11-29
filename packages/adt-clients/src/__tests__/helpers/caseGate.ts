@@ -1,5 +1,6 @@
 import { sapIsConfigured } from './sapConfigured';
 import { TestConfigResolver } from './TestConfigResolver';
+import { it as runnerIt } from './testRunner';
 
 const { loadTestConfig, loadTestEnv, isTestConfigTemplate } =
   require('./test-helper');
@@ -31,13 +32,34 @@ export function configuredCase(
 }
 
 /**
+ * How a test is registered: the runner's `it`, or `it.skip` (`./testRunner`:
+ * Jest's globals in a Jest file, node:test's otherwise). Typed as the call
+ * both runners take: a name, the body and, for Jest's live suites, a timeout
+ * (node:test ignores a third argument that is not its body).
+ */
+export type Registrar = {
+  // Declared as a method, whose parameters TypeScript compares both ways:
+  // Jest's `it` and node:test's take bodies of their own callback types.
+  register(
+    name: string,
+    fn?: (...args: never[]) => unknown,
+    timeout?: number,
+  ): unknown;
+}['register'];
+
+// The runner's own registration functions, held as the Registrar both
+// runners' are: testRunner picks Jest's globals or node:test's at load time,
+// and the two type their bodies differently (transitional, plan Task 10).
+const it = runnerIt as unknown as Registrar & { skip: Registrar };
+
+/**
  * How a test is registered when the configuration itself is defective (broken,
  * a template, a case or section missing): it runs, so the setup can fail with
  * the reason. It is `it` under another name so that `gateAll` can tell it from
  * an applicable case, and no applicability predicate can turn it into a skip.
  */
-export const configurationDefect: jest.It = Object.assign(
-  ((...args: Parameters<jest.It>) => it(...args)) as jest.It,
+export const configurationDefect: Registrar = Object.assign(
+  (...args: Parameters<Registrar>) => (it as unknown as Registrar)(...args),
   it,
 );
 
@@ -48,7 +70,7 @@ type GateDependencies = {
 };
 
 type Preflight =
-  | { register: jest.It }
+  | { register: Registrar }
   | { register?: undefined; config: any; environment: any };
 
 /**
@@ -101,7 +123,7 @@ export function gate(
   testCaseName: string,
   loadConfig: ConfigLoader = loadTestConfig,
   dependencies: GateDependencies = {},
-): jest.It {
+): Registrar {
   const decided = preflight(loadConfig, dependencies);
   if (decided.register) return decided.register;
   const { config, environment } = decided;
@@ -131,7 +153,7 @@ export function gateOn(
   applies: (system: { isCloud: boolean }) => boolean,
   loadConfig: ConfigLoader = loadTestConfig,
   dependencies: GateDependencies = {},
-): jest.It {
+): Registrar {
   const decided = preflight(loadConfig, dependencies);
   if (decided.register) return decided.register;
   const { environment } = decided;
@@ -154,7 +176,7 @@ export function gateStandardObject(
   dependencies: GateDependencies & {
     standardObject?: (objectType: string, isCloud: boolean) => unknown;
   } = {},
-): jest.It {
+): Registrar {
   const standardObject =
     dependencies.standardObject ??
     ((type, isCloud) =>
@@ -171,7 +193,7 @@ export function gateStandardObject(
  * except that a configuration defect in any gate wins over every skip, so a
  * deleted or misspelled case fails instead of removing the coverage.
  */
-export function gateAll(...gates: jest.It[]): jest.It {
+export function gateAll(...gates: Registrar[]): Registrar {
   if (gates.includes(configurationDefect)) return configurationDefect;
   return gates.every((registered) => registered === it) ? it : it.skip;
 }

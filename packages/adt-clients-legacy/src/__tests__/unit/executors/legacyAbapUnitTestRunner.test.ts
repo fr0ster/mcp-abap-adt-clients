@@ -5,11 +5,19 @@
  * modern system.
  */
 
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import {
   AbapUnitTestRunner,
   abapUnitTestRunnerDocuments,
 } from '@mcp-abap-adt/adt-clients';
 import { AdtObjectErrorCodes } from '@mcp-abap-adt/interfaces-adt';
+import {
+  assertContains,
+  assertEqual,
+  assertInstanceOf,
+  assertLength,
+} from '../../../../../adt-clients/src/__tests__/helpers/assertions';
 import { expectFailure } from '../../../../../adt-clients/src/__tests__/helpers/contract';
 import { RecordingConnection } from '../../../../../adt-clients/src/__tests__/helpers/recordingConnection';
 import { AdtExecutorLegacy } from '../../../clients/AdtExecutorLegacy';
@@ -30,10 +38,10 @@ describe('AbapUnitTestRunnerLegacy', () => {
       'object target',
     );
 
-    expect(refusal.origin).toBe('refusal');
-    expect(refusal.code).toBe(AdtObjectErrorCodes.UNSUPPORTED_OPERATION);
-    expect(refusal.message).toContain('no /sap/bc/adt/abapunit/runs');
-    expect(connection.sent).toEqual([]);
+    assert.equal(refusal.origin, 'refusal');
+    assert.equal(refusal.code, AdtObjectErrorCodes.UNSUPPORTED_OPERATION);
+    assertContains(refusal.message, 'no /sap/bc/adt/abapunit/runs');
+    assertEqual(connection.sent, []);
   });
 
   it('refuses a package target without a request', async () => {
@@ -52,9 +60,9 @@ describe('AbapUnitTestRunnerLegacy', () => {
       'package target',
     );
 
-    expect(refusal.code).toBe(AdtObjectErrorCodes.UNSUPPORTED_OPERATION);
-    expect(refusal.message).toContain('no /sap/bc/adt/abapunit/runs');
-    expect(connection.sent).toEqual([]);
+    assert.equal(refusal.code, AdtObjectErrorCodes.UNSUPPORTED_OPERATION);
+    assertContains(refusal.message, 'no /sap/bc/adt/abapunit/runs');
+    assertEqual(connection.sent, []);
   });
 
   it('refuses to poll or fetch without a request', async () => {
@@ -68,9 +76,9 @@ describe('AbapUnitTestRunnerLegacy', () => {
     // @ts-expect-error -- 7.40 does not serve this operation; the refusal is for a caller outside the type system
     const result = expectFailure(await runner.getResult(), 'result');
 
-    expect(status.message).toContain('no run to poll');
-    expect(result.message).toContain('no result to fetch');
-    expect(connection.sent).toEqual([]);
+    assertContains(status.message, 'no run to poll');
+    assertContains(result.message, 'no result to fetch');
+    assertEqual(connection.sent, []);
   });
 
   it('keeps the URI run on /testruns: the modern request, byte for byte', async () => {
@@ -87,18 +95,19 @@ describe('AbapUnitTestRunnerLegacy', () => {
       results: abapUnitTestRunnerDocuments,
     }).runSync(uris, { headers: HEADERS });
 
-    expect(legacy.sent).toHaveLength(1);
-    expect(legacy.sent[0]?.url).toBe('/sap/bc/adt/abapunit/testruns');
-    expect(legacy.sent[0]?.headers).toEqual({
+    assertLength(legacy.sent, 1);
+    assert.equal(legacy.sent[0]?.url, '/sap/bc/adt/abapunit/testruns');
+    assertEqual(legacy.sent[0]?.headers, {
       Accept: 'application/xml',
       'Content-Type': 'application/xml',
     });
-    expect(legacy.sent).toEqual(modern.sent);
+    assertEqual(legacy.sent, modern.sent);
   });
 
   it('is what AdtExecutorLegacy hands out', () => {
-    expect(
+    assertInstanceOf(
       new AdtExecutorLegacy(new RecordingConnection()).getAbapUnitTestRunner(),
-    ).toBeInstanceOf(AbapUnitTestRunnerLegacy);
+      AbapUnitTestRunnerLegacy,
+    );
   });
 });

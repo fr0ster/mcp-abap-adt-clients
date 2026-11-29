@@ -17,6 +17,11 @@ import type {
 import * as ts from 'typescript';
 import type { AdtClient } from '../../clients/AdtClient';
 import type { AdtUtils } from '../../core/shared/AdtUtils';
+import {
+  assertEqual,
+  assertLength,
+  assertNotContains,
+} from '../helpers/assertions';
 import { HANDLERS, type HandlerEntry } from './capabilities/manifest';
 
 /**
@@ -367,22 +372,23 @@ export async function expectCarriesItsPair(
 
   if (owner === '(own property)' || sendsNoRequest.has(key)) {
     // A refusal: it answers before any request is built.
-    expect(calls).toEqual([]);
+    assertEqual(calls, []);
     return;
   }
 
   const mainVerb = CHAIN_MAIN_WRITE[key];
   const main = mainVerb ? calls.filter((c) => c.method === mainVerb) : calls;
-  expect(main).toHaveLength(1);
+  assertLength(main, 1);
   const [request] = main as [Recorded];
-  expect(valuesOf(request.headers, 'accept')).toEqual([pair.accept]);
-  expect(valuesOf(request.headers, 'content-type')).toEqual([pair.contentType]);
+  assertEqual(valuesOf(request.headers, 'accept'), [pair.accept]);
+  assertEqual(valuesOf(request.headers, 'content-type'), [pair.contentType]);
 
   // The chain's own requests keep their own headers: the pair is the
   // write's, and nowhere else.
   for (const other of calls.filter((c) => c !== request)) {
-    expect(valuesOf(other.headers, 'accept')).not.toContain(pair.accept);
-    expect(valuesOf(other.headers, 'content-type')).not.toContain(
+    assertNotContains(valuesOf(other.headers, 'accept'), pair.accept);
+    assertNotContains(
+      valuesOf(other.headers, 'content-type'),
       pair.contentType,
     );
   }

@@ -9,13 +9,8 @@
   "exclude": [
     "src/__tests__/typechecks/**",
     "src/__tests__/admin/legacy-env/adminRun.ts",
-    "src/__tests__/helpers/legacyEnv.ts",
-    "src/__tests__/helpers/legacyCycle.ts",
-    "src/__tests__/helpers/legacyLive.ts",
-    "src/__tests__/helpers/legacyRfc.ts",
     "../adt-clients/src/__tests__/typechecks/**",
     "../adt-clients/src/__tests__/helpers/BaseTester.ts",
-    "../adt-clients/src/__tests__/helpers/caseGate.ts",
     "../adt-clients/src/__tests__/helpers/cleanupSteps.ts",
     "../adt-clients/src/__tests__/helpers/contract.ts",
     "../adt-clients/src/__tests__/helpers/descriptionLimit.ts",

@@ -9,12 +9,16 @@
  * `src/utils/xml.ts`; each case reads the body back the way a conforming
  * parser does and compares the value exactly.
  */
+
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import { buildAuthorizationFieldXml } from '../../../core/authorizationField/xmlBuilder';
 import { buildFeatureToggleXml } from '../../../core/featureToggle/xmlBuilder';
 import { buildFunctionIncludeXml } from '../../../core/functionInclude/xmlBuilder';
 import { buildMessageClassXml } from '../../../core/messageClass/xml';
 import { createTransport } from '../../../core/transport/create';
 import { TEST_HEADERS } from '../../helpers/adtHeaders';
+import { each } from '../../helpers/eachTitle';
 import { RecordingConnection } from '../../helpers/recordingConnection';
 import { attributesNamed, conformingRead, readAt } from './conformingRead';
 import {
@@ -36,15 +40,15 @@ const DESCRIBED = [...CREATES, ...OTHER_LANGUAGE_CREATES].filter(
   (c) => c.description,
 );
 
-describe.each(DESCRIBED.map((c): [string, CreateCase] => [c.label, c]))(
-  '%s create',
-  (_label, create) => {
-    it('writes a description with LF, tab and CR as given', async () => {
-      const { body } = await sent(create, { description: WHITE_SPACE });
-      expect(firstRead(body, DESCRIPTION)).toBe(WHITE_SPACE);
-    });
-  },
-);
+each(
+  describe,
+  DESCRIBED.map((c): [string, CreateCase] => [c.label, c]),
+)('%s create', (_label, create) => {
+  it('writes a description with LF, tab and CR as given', async () => {
+    const { body } = await sent(create, { description: WHITE_SPACE });
+    assert.equal(firstRead(body, DESCRIPTION), WHITE_SPACE);
+  });
+});
 
 describe('the other writers keep LF, tab and CR', () => {
   it('authorization field: the description and an element text', () => {
@@ -55,10 +59,11 @@ describe('the other writers keep LF, tab and CR', () => {
       field_name: WHITE_SPACE,
     });
     const parsed = conformingRead(body);
-    expect(attributesNamed(parsed, DESCRIPTION)[0]).toBe(WHITE_SPACE);
-    expect(
+    assert.equal(attributesNamed(parsed, DESCRIPTION)[0], WHITE_SPACE);
+    assert.equal(
       readAt(parsed, ['auth:auth', 'auth:content', 'auth:fieldName']),
-    ).toBe(WHITE_SPACE);
+      WHITE_SPACE,
+    );
   });
 
   it('feature toggle: the description', () => {
@@ -67,7 +72,7 @@ describe('the other writers keep LF, tab and CR', () => {
       package_name: 'ZPKG',
       description: WHITE_SPACE,
     });
-    expect(firstRead(body, DESCRIPTION)).toBe(WHITE_SPACE);
+    assert.equal(firstRead(body, DESCRIPTION), WHITE_SPACE);
   });
 
   it('function include: the description', () => {
@@ -76,7 +81,7 @@ describe('the other writers keep LF, tab and CR', () => {
       include_name: 'LZFGF01',
       description: WHITE_SPACE,
     });
-    expect(firstRead(body, DESCRIPTION)).toBe(WHITE_SPACE);
+    assert.equal(firstRead(body, DESCRIPTION), WHITE_SPACE);
   });
 
   it('message class: the description and a message text', () => {
@@ -86,8 +91,8 @@ describe('the other writers keep LF, tab and CR', () => {
       messages: [{ msgno: '001', msgtext: WHITE_SPACE }],
     });
     const parsed = conformingRead(body);
-    expect(attributesNamed(parsed, DESCRIPTION)[0]).toBe(WHITE_SPACE);
-    expect(attributesNamed(parsed, '@_mc:msgtext')[0]).toBe(WHITE_SPACE);
+    assert.equal(attributesNamed(parsed, DESCRIPTION)[0], WHITE_SPACE);
+    assert.equal(attributesNamed(parsed, '@_mc:msgtext')[0], WHITE_SPACE);
   });
 
   it('transport request: the description', async () => {
@@ -98,6 +103,6 @@ describe('the other writers keep LF, tab and CR', () => {
     });
     const request = connection.sent.at(-1);
     const body = typeof request?.data === 'string' ? request.data : '';
-    expect(firstRead(body, '@_tm:desc')).toBe(WHITE_SPACE);
+    assert.equal(firstRead(body, '@_tm:desc'), WHITE_SPACE);
   });
 });

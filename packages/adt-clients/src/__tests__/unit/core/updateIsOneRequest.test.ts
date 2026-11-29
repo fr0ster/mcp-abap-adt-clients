@@ -1,3 +1,5 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import type {
   IAbapConnection,
   IAdtWireResponse,
@@ -8,6 +10,7 @@ import { updatePackage } from '../../../core/package/update';
 import { updateTableType } from '../../../core/tabletype/update';
 import { updateTransport } from '../../../core/transport/update';
 import { headersFor } from '../../helpers/adtHeaders';
+import { assertEqual } from '../../helpers/assertions';
 
 /**
  * An update is the write.
@@ -51,8 +54,8 @@ describe('the five DDIC-shaped updates', () => {
       { domain_name: 'ZOK_DOM' } as never,
       DOCUMENT,
     );
-    expect(methods).toEqual(['PUT']);
-    expect(bodies[0]).toBe(DOCUMENT);
+    assertEqual(methods, ['PUT']);
+    assert.equal(bodies[0], DOCUMENT);
   });
 
   it('updatePackage sends the write and nothing else', async () => {
@@ -65,8 +68,8 @@ describe('the five DDIC-shaped updates', () => {
       DOCUMENT,
       'LOCK',
     );
-    expect(methods).toEqual(['PUT']);
-    expect(bodies[0]).toBe(DOCUMENT);
+    assertEqual(methods, ['PUT']);
+    assert.equal(bodies[0], DOCUMENT);
   });
 
   it('updateDataElement sends the write and nothing else', async () => {
@@ -78,8 +81,8 @@ describe('the five DDIC-shaped updates', () => {
       { data_element_name: 'ZOK_DTEL' } as never,
       DOCUMENT,
     );
-    expect(methods).toEqual(['PUT']);
-    expect(bodies[0]).toBe(DOCUMENT);
+    assertEqual(methods, ['PUT']);
+    assert.equal(bodies[0], DOCUMENT);
   });
 
   it('updateTableType sends the write and nothing else', async () => {
@@ -91,8 +94,8 @@ describe('the five DDIC-shaped updates', () => {
       { tabletype_name: 'ZOK_TT' } as never,
       DOCUMENT,
     );
-    expect(methods).toEqual(['PUT']);
-    expect(bodies[0]).toBe(DOCUMENT);
+    assertEqual(methods, ['PUT']);
+    assert.equal(bodies[0], DOCUMENT);
   });
 
   it('updateTransport sends the write and nothing else', async () => {
@@ -104,7 +107,7 @@ describe('the five DDIC-shaped updates', () => {
       'ZOKK900001',
       DOCUMENT,
     );
-    expect(methods).toEqual(['PUT']);
-    expect(bodies[0]).toBe(DOCUMENT);
+    assertEqual(methods, ['PUT']);
+    assert.equal(bodies[0], DOCUMENT);
   });
 });

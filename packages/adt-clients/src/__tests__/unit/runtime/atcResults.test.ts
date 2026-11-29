@@ -4,9 +4,18 @@
  * bodies have the shape measured on premise and on the cloud (2026-11-02) —
  * `atcresult:resultList` of `atcresult:result` — with the values replaced.
  */
+
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import type { IResultStrategy } from '@mcp-abap-adt/interfaces-adt';
 import { AdtRuntimeClient } from '../../../clients/AdtRuntimeClient';
 import { atcDocuments } from '../../../runtime/atc/AdtAtc';
+import {
+  assertEqual,
+  assertLength,
+  assertMatchObject,
+  rejectionOf,
+} from '../../helpers/assertions';
 import { CriticalSectionConnection } from '../../helpers/recordingConnection';
 
 const LIST =
@@ -27,10 +36,10 @@ describe('ATC listResults', () => {
     const sent = await sentBy((r) =>
       r.getAtc().listResults({ createdBy: '*' }),
     );
-    expect(sent).toHaveLength(1);
-    expect(sent[0]?.method).toBe('GET');
-    expect(sent[0]?.url).toBe('/sap/bc/adt/atc/results?createdBy=*');
-    expect(sent[0]?.headers).toEqual({ Accept: 'application/xml' });
+    assertLength(sent, 1);
+    assert.equal(sent[0]?.method, 'GET');
+    assert.equal(sent[0]?.url, '/sap/bc/adt/atc/results?createdBy=*');
+    assertEqual(sent[0]?.headers, { Accept: 'application/xml' });
   });
 
   it('sends centralResult=true for centralOnly, and the ages given', async () => {
@@ -42,7 +51,8 @@ describe('ATC listResults', () => {
         ageMax: 30,
       }),
     );
-    expect(sent[0]?.url).toBe(
+    assert.equal(
+      sent[0]?.url,
       '/sap/bc/adt/atc/results?createdBy=SAPUSER01&centralResult=true&ageMin=0&ageMax=30',
     );
   });
@@ -51,16 +61,19 @@ describe('ATC listResults', () => {
     const sent = await sentBy((r) =>
       r.getAtc().listResults({ createdBy: '*', centralOnly: false }),
     );
-    expect(sent[0]?.url).toBe('/sap/bc/adt/atc/results?createdBy=*');
+    assert.equal(sent[0]?.url, '/sap/bc/adt/atc/results?createdBy=*');
   });
 
   for (const createdBy of ['', '   ']) {
     it(`refuses createdBy ${JSON.stringify(createdBy)} before any request`, async () => {
       const connection = new CriticalSectionConnection(() => LIST);
-      await expect(
-        new AdtRuntimeClient(connection).getAtc().listResults({ createdBy }),
-      ).rejects.toMatchObject({ code: 'ADT_VALIDATION_FAILED' });
-      expect(connection.sent).toHaveLength(0);
+      assertMatchObject(
+        await rejectionOf(
+          new AdtRuntimeClient(connection).getAtc().listResults({ createdBy }),
+        ),
+        { code: 'ADT_VALIDATION_FAILED' },
+      );
+      assertLength(connection.sent, 0);
     });
   }
 
@@ -74,8 +87,8 @@ describe('ATC listResults', () => {
       )
         .getAtc()
         .listResults({ createdBy: '*' });
-      expect(answer.ok).toBe(true);
-      if (answer.ok) expect(answer.getResult().value).toBe(body);
+      assert.equal(answer.ok, true);
+      if (answer.ok) assert.equal(answer.getResult().value, body);
     });
   }
 });
@@ -87,10 +100,10 @@ describe('ATC getResult', () => {
   ]) {
     it(`asks result ${displayId} by its encoded Display ID`, async () => {
       const sent = await sentBy((r) => r.getAtc().getResult(displayId));
-      expect(sent).toHaveLength(1);
-      expect(sent[0]?.method).toBe('GET');
-      expect(sent[0]?.url).toBe(`/sap/bc/adt/atc/results/${encoded}`);
-      expect(sent[0]?.headers).toEqual({ Accept: 'application/xml' });
+      assertLength(sent, 1);
+      assert.equal(sent[0]?.method, 'GET');
+      assert.equal(sent[0]?.url, `/sap/bc/adt/atc/results/${encoded}`);
+      assertEqual(sent[0]?.headers, { Accept: 'application/xml' });
     });
   }
 
@@ -100,8 +113,8 @@ describe('ATC getResult', () => {
     )
       .getAtc()
       .getResult('D1');
-    expect(answer.ok).toBe(true);
-    if (answer.ok) expect(answer.getResult().value).toBe(LIST);
+    assert.equal(answer.ok, true);
+    if (answer.ok) assert.equal(answer.getResult().value, LIST);
   });
 });
 
@@ -119,13 +132,13 @@ describe('ATC results through a result set of the caller', () => {
     const answer = await atc().listResults({ createdBy: '*' });
     if (!answer.ok) throw new Error('expected an answer');
     const value: 'list' = answer.getResult().value;
-    expect(value).toBe('list');
+    assert.equal(value, 'list');
   });
 
   it('reads one result with the result slot', async () => {
     const answer = await atc().getResult('D1');
     if (!answer.ok) throw new Error('expected an answer');
     const value: 'one' = answer.getResult().value;
-    expect(value).toBe('one');
+    assert.equal(value, 'one');
   });
 });

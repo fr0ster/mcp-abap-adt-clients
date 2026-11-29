@@ -5,6 +5,9 @@
  * so a collection a table states wrongly, or a code the expectations below do
  * not cover, fails here.
  */
+
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import {
   ADT_TYPES_BASIS_740,
   ADT_TYPES_CLOUD,
@@ -47,6 +50,8 @@ import {
   TYPE_GROUP,
 } from '../../../endpoints/objects';
 import { buildObjectUri } from '../../../utils/activationUtils';
+import { assertThrows } from '../../helpers/assertions';
+import { each } from '../../helpers/eachTitle';
 
 const NAME = '/NSP/ZOBJ_X';
 const GROUP = 'ZFG_X';
@@ -116,25 +121,27 @@ function everyCode(): [string, string][] {
 }
 
 describe('every code of every table is addressed as its record addresses it', () => {
-  it.each(everyCode())('%s %s', (_variant, code) => {
+  each(it, everyCode())('%s %s', (_variant, code) => {
     // A code the expectations do not cover is a new code of the tables: its
     // address is written into EXPECTED before this passes.
     if (!covered(code)) throw new Error(`no expected address for ${code}`);
     if (code === 'MSAG/NN') {
       // @ts-expect-error -- MSAG/NN has no address of its own
-      expect(() => buildObjectUri(NAME, code)).toThrow(/row in its class/);
+      assertThrows(() => buildObjectUri(NAME, code), /row in its class/);
       return;
     }
-    expect(buildObjectUri(NAME, code, GROUP)).toBe(EXPECTED[code]);
+    assert.equal(buildObjectUri(NAME, code, GROUP), EXPECTED[code]);
   });
 });
 
 describe('a parented code is addressed under its parent', () => {
   it('the segments are the records’ own', () => {
-    expect(FUNCTION_MODULE.uri(GROUP, NAME)).toBe(
+    assert.equal(
+      FUNCTION_MODULE.uri(GROUP, NAME),
       `${FUNCTION_GROUP.uri(GROUP)}/${PARENTED_SEGMENT['FUGR/FF']}/%2Fnsp%2Fzobj_x`,
     );
-    expect(FUNCTION_INCLUDE.uri(GROUP, NAME)).toBe(
+    assert.equal(
+      FUNCTION_INCLUDE.uri(GROUP, NAME),
       `${FUNCTION_GROUP.uri(GROUP)}/${PARENTED_SEGMENT['FUGR/I']}/%2Fnsp%2Fzobj_x`,
     );
   });

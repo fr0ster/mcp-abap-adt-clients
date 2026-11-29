@@ -7,6 +7,7 @@
  * is how they make it — so what is asserted is the absence: one request, the
  * named search, no lookup of its own.
  */
+import { describe, it } from 'node:test';
 import type {
   IAbapConnection,
   IAbapRequestOptions,
@@ -14,6 +15,12 @@ import type {
 } from '@mcp-abap-adt/interfaces-adt-connection';
 import { AdtRequest } from '../../../../core/transport/AdtRequest';
 import { transportDocuments } from '../../../../core/transport/types';
+import {
+  assertContains,
+  assertEqual,
+  assertLength,
+  assertNotContains,
+} from '../../../helpers/assertions';
 import { transportParsing } from '../../../helpers/transportParsing';
 
 const CONFIGURATIONS = (...uris: string[]) =>
@@ -63,9 +70,9 @@ describe('list runs the named search', () => {
       configUri: '/explicit',
     });
 
-    expect(calls).toHaveLength(1);
-    expect(calls[0].url).toContain('configUri=%2Fexplicit');
-    expect(calls[0].url).not.toContain('searchconfiguration/configurations');
+    assertLength(calls, 1);
+    assertContains(calls[0].url, 'configUri=%2Fexplicit');
+    assertNotContains(calls[0].url, 'searchconfiguration/configurations');
   });
 
   it('what there is to choose from is its own member', async () => {
@@ -77,9 +84,9 @@ describe('list runs the named search', () => {
       results: transportParsing,
     }).searchConfigurations();
 
-    expect(calls).toHaveLength(1);
-    expect(calls[0].url).toContain('searchconfiguration/configurations');
-    expect(answer.ok && answer.getResult().value.map((c) => c.uri)).toEqual([
+    assertLength(calls, 1);
+    assertContains(calls[0].url, 'searchconfiguration/configurations');
+    assertEqual(answer.ok && answer.getResult().value.map((c) => c.uri), [
       '/a',
       '/b',
     ]);
@@ -99,6 +106,6 @@ describe('the batch guard', () => {
       configUri: '/explicit',
     });
 
-    expect(calls).toHaveLength(1);
+    assertLength(calls, 1);
   });
 });

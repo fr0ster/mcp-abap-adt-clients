@@ -10,6 +10,8 @@
  * still the caller's mistake and is thrown, as on the modern client.
  */
 
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import {
   AdtObjectErrorCodes,
   type AdtSourceTypeCode,
@@ -17,6 +19,13 @@ import {
 } from '@mcp-abap-adt/interfaces-adt';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import { headersOf } from '../../../../../adt-clients/src/__tests__/helpers/adtHeaders';
+import {
+  assertContains,
+  assertEqual,
+  assertNotContains,
+  assertRejects,
+} from '../../../../../adt-clients/src/__tests__/helpers/assertions';
+import { each } from '../../../../../adt-clients/src/__tests__/helpers/eachTitle';
 import { AdtClientLegacy } from '../../../clients/AdtClientLegacy';
 import type { AdtUtilsLegacy } from '../../../core/shared/AdtUtilsLegacy';
 
@@ -57,13 +66,13 @@ function expectRefusal(
   endpoint: string,
 ) {
   const answer = response as Answer;
-  expect(sent).toEqual([]);
-  expect(answer.ok).toBe(false);
+  assertEqual(sent, []);
+  assert.equal(answer.ok, false);
   const error = answer.getError?.();
-  expect(error?.origin).toBe('refusal');
-  expect(error?.code).toBe(AdtObjectErrorCodes.UNSUPPORTED_OPERATION);
-  expect(error?.message).toContain(operation);
-  expect(error?.message).toContain(endpoint);
+  assert.equal(error?.origin, 'refusal');
+  assert.equal(error?.code, AdtObjectErrorCodes.UNSUPPORTED_OPERATION);
+  assertContains(error?.message, operation);
+  assertContains(error?.message, endpoint);
 }
 
 const RIS = '/sap/bc/adt/repository/informationsystem';
@@ -125,7 +134,7 @@ describe('legacy utilities', () => {
       ],
     ];
 
-    it.each(MEMBERS)('%s', async (member, endpoint, call) => {
+    each(it, MEMBERS)('%s', async (member, endpoint, call) => {
       const { utils, sent } = legacyUtils();
       expectRefusal(await call(utils), sent, member, endpoint);
     });
@@ -147,11 +156,11 @@ describe('legacy utilities', () => {
         { headers: headersOf(utils, 'getVirtualFoldersContents') },
       )) as Answer;
       const message = answer.getError?.().message;
-      expect(message).toContain('fetchNodeStructure');
-      expect(message).toContain('DEVC/K');
+      assertContains(message, 'fetchNodeStructure');
+      assertContains(message, 'DEVC/K');
     });
 
-    it.each([['getWhereUsed'], ['getWhereUsedScope']] as const)(
+    each(it, [['getWhereUsed'], ['getWhereUsedScope']] as const)(
       '%s names the RIS sequence 7.40 serves where-used through',
       async (member) => {
         const { utils } = legacyUtils();
@@ -160,10 +169,11 @@ describe('legacy utilities', () => {
           { headers: headersOf(utils, member) },
         )) as Answer;
         const message = answer.getError?.().message;
-        expect(message).toContain(
+        assertContains(
+          message,
           'fullnamemapping → metadata → whereused?RIS_REQUEST_TYPE=WHERE_USED_LAZY',
         );
-        expect(message).toContain('which this library does not implement');
+        assertContains(message, 'which this library does not implement');
       },
     );
 
@@ -171,8 +181,8 @@ describe('legacy utilities', () => {
       const { utils } = legacyUtils();
       const answer = (await utils.getAllTypes()) as Answer;
       const message = answer.getError?.().message;
-      expect(message).toContain('repository/typestructure');
-      expect(message).toContain('getTypeStructure');
+      assertContains(message, 'repository/typestructure');
+      assertContains(message, 'getTypeStructure');
     });
 
     it('getTypeStructure sends, as on the modern client', async () => {
@@ -180,18 +190,18 @@ describe('legacy utilities', () => {
       const answer = await utils.getTypeStructure({
         headers: headersOf(utils, 'getTypeStructure'),
       });
-      expect(answer.ok).toBe(true);
-      expect(sent).toEqual([
+      assert.equal(answer.ok, true);
+      assertEqual(sent, [
         { method: 'POST', url: '/sap/bc/adt/repository/typestructure' },
       ]);
     });
 
-    it.each([['getActivationRun'], ['getActivationResults']] as const)(
+    each(it, [['getActivationRun'], ['getActivationResults']] as const)(
       '%s says a legacy group activation has no run id',
       async (member) => {
         const { utils } = legacyUtils();
         const answer = (await utils[member]('GUARD')) as Answer;
-        expect(answer.getError?.().message).toContain('no run id');
+        assertContains(answer.getError?.().message, 'no run id');
       },
     );
   });
@@ -215,29 +225,29 @@ describe('legacy utilities', () => {
   const expectEvidence = (answer: unknown, endpoint: string) => {
     const message = (answer as Answer).getError?.().message ?? '';
     if (endpoint === '/sap/bc/adt/ddic/tabletypes') {
-      expect(message).toContain('does not advertise');
-      expect(message).toContain('not measured');
-      expect(message).not.toContain('has no');
+      assertContains(message, 'does not advertise');
+      assertContains(message, 'not measured');
+      assertNotContains(message, 'has no');
     } else {
-      expect(message).toContain('has no');
-      expect(message).not.toContain('not measured');
+      assertContains(message, 'has no');
+      assertNotContains(message, 'not measured');
     }
   };
 
   describe('readObjectMetadata', () => {
-    it.each(METADATA_REFUSED)(
+    each(it, METADATA_REFUSED)(
       'refuses %s without a request',
       async (code, endpoint) => {
         const { utils, sent } = legacyUtils();
         // @ts-expect-error -- no code ADT_TYPES_BASIS_740 lists
         const answer = await utils.readObjectMetadata(code, 'ZGUARD');
         expectRefusal(answer, sent, 'readObjectMetadata', endpoint);
-        expect((answer as Answer).getError?.().message).toContain(code);
+        assertContains((answer as Answer).getError?.().message, code);
         expectEvidence(answer, endpoint);
       },
     );
 
-    it.each([
+    each(it, [
       ['CLAS/OC', '/sap/bc/adt/oo/classes/zguard'],
       ['PROG/P', '/sap/bc/adt/programs/programs/zguard'],
       ['INTF/OI', '/sap/bc/adt/oo/interfaces/zguard'],
@@ -247,13 +257,13 @@ describe('legacy utilities', () => {
     ] as const)('sends for %s', async (type, url) => {
       const { utils, sent } = legacyUtils();
       const answer = await utils.readObjectMetadata(type, 'ZGUARD', 'ZFG');
-      expect(answer.ok).toBe(true);
-      expect(sent).toEqual([{ method: 'GET', url }]);
+      assert.equal(answer.ok, true);
+      assertEqual(sent, [{ method: 'GET', url }]);
     });
 
     // The codes 7.40's table lacks, the ones its probe sent GETs for among
     // them, and text no table holds: refused, and nothing is sent.
-    it.each([
+    each(it, [
       'BDEF/BDO',
       'SRVD/SRV',
       'DDLX/EX',
@@ -265,24 +275,24 @@ describe('legacy utilities', () => {
       // @ts-expect-error -- no code ADT_TYPES_BASIS_740 lists
       const answer = await utils.readObjectMetadata(code, 'ZGUARD');
       expectRefusal(answer, sent, 'readObjectMetadata', 'ADT_TYPES_BASIS_740');
-      expect((answer as Answer).getError?.().message).toContain(code);
+      assertContains((answer as Answer).getError?.().message, code);
     });
   });
 
   describe('readObjectSource', () => {
-    it.each(SOURCE_REFUSED)(
+    each(it, SOURCE_REFUSED)(
       'refuses %s without a request',
       async (code, endpoint) => {
         const { utils, sent } = legacyUtils();
         // @ts-expect-error -- no code ADT_TYPES_BASIS_740 lists
         const answer = await utils.readObjectSource(code, 'ZGUARD');
         expectRefusal(answer, sent, 'readObjectSource', endpoint);
-        expect((answer as Answer).getError?.().message).toContain(code);
+        assertContains((answer as Answer).getError?.().message, code);
         expectEvidence(answer, endpoint);
       },
     );
 
-    it.each([
+    each(it, [
       ['CLAS/OC', '/sap/bc/adt/oo/classes/zguard/source/main'],
       ['PROG/P', '/sap/bc/adt/programs/programs/zguard/source/main'],
       ['INTF/OI', '/sap/bc/adt/oo/interfaces/zguard/source/main'],
@@ -294,11 +304,11 @@ describe('legacy utilities', () => {
     ] as const)('sends for %s', async (type, url) => {
       const { utils, sent } = legacyUtils();
       const answer = await utils.readObjectSource(type, 'ZGUARD', 'ZFG');
-      expect(answer.ok).toBe(true);
-      expect(sent).toEqual([{ method: 'GET', url }]);
+      assert.equal(answer.ok, true);
+      assertEqual(sent, [{ method: 'GET', url }]);
     });
 
-    it.each([
+    each(it, [
       'BDEF/BDO',
       'SRVD/SRV',
       'DDLX/EX',
@@ -316,18 +326,17 @@ describe('legacy utilities', () => {
 
     it('still throws for a 7.40 code with no source, from a caller outside the types', async () => {
       const { utils, sent } = legacyUtils();
-      await expect(
+      await assertRejects(
         // @ts-expect-error -- FUGR/F has no source
         utils.readObjectSource('FUGR/F', 'ZGUARD'),
-      ).rejects.toThrow(
         'Object type FUGR/F does not support source code reading',
       );
-      expect(sent).toEqual([]);
+      assertEqual(sent, []);
     });
   });
 
   describe('the other members taking a code take only 7.40 codes', () => {
-    it.each(['STRU', 'DTAB', 'TABL/DT', 'NOPE'])(
+    each(it, ['STRU', 'DTAB', 'TABL/DT', 'NOPE'])(
       'search filtered by %s, no name 7.40 is measured to select, is refused without a request',
       async (name) => {
         const { utils, sent } = legacyUtils();
@@ -346,11 +355,11 @@ describe('legacy utilities', () => {
       const call = () =>
         // @ts-expect-error -- `STRU` is no name of ADT_SEARCH_TYPES_BASIS_740
         utils.search({ query: 'Z*', objectType: 'STRU' });
-      expect(typeof call).toBe('function');
-      expect(sent).toEqual([]);
+      assert.equal(typeof call, 'function');
+      assertEqual(sent, []);
     });
 
-    it.each(['DEVC', 'TABL', 'FUNC'] as const)(
+    each(it, ['DEVC', 'TABL', 'FUNC'] as const)(
       'search filtered by %s, a 7.40 search name, sends it as objectType',
       async (name) => {
         const { utils, sent } = legacyUtils();
@@ -359,8 +368,8 @@ describe('legacy utilities', () => {
           objectType: name,
           maxResults: 1,
         });
-        expect(answer.ok).toBe(true);
-        expect(sent).toEqual([
+        assert.equal(answer.ok, true);
+        assertEqual(sent, [
           {
             method: 'GET',
             url: `${RIS}/search?operation=quickSearch&query=Z*&maxResults=1&objectType=${name}`,
@@ -376,10 +385,10 @@ describe('legacy utilities', () => {
         false,
         { headers: headersOf(utils, 'activateObjectsGroup') },
       );
-      expect(sent).toEqual([]);
-      expect(answer.ok).toBe(false);
+      assertEqual(sent, []);
+      assert.equal(answer.ok, false);
       if (answer.ok) return;
-      expect(answer.getError().message).toContain('activateObjects(');
+      assertContains(answer.getError().message, 'activateObjects(');
     });
 
     it('a group activation of VIEW/DV, which 7.40 lists for group activation, is sent by activateObjects', async () => {
@@ -389,8 +398,8 @@ describe('legacy utilities', () => {
         false,
         { headers: headersOf(utils, 'activateObjects') },
       );
-      expect(answer.ok).toBe(true);
-      expect(sent).toEqual([
+      assert.equal(answer.ok, true);
+      assertEqual(sent, [
         {
           method: 'POST',
           url: '/sap/bc/adt/activation?method=activate&preauditRequested=false',
@@ -421,10 +430,13 @@ describe('legacy utilities', () => {
       await utils.fetchNodeStructure('DEVC/K', '$TMP', {
         headers: headersOf(utils, 'fetchNodeStructure'),
       });
-      expect(sent.map((r) => r.method)).toEqual(['POST']);
+      assertEqual(
+        sent.map((r) => r.method),
+        ['POST'],
+      );
     });
 
-    it.each(['MSAG/N', 'DEVC/K', 'TABL/DT'])(
+    each(it, ['MSAG/N', 'DEVC/K', 'TABL/DT'])(
       'a group activation of %s, which 7.40 does not activate, does not compile',
       (code) => {
         // Type-level: the references of activateObjects on 7.40 take only
@@ -436,7 +448,7 @@ describe('legacy utilities', () => {
             false,
             { headers: headersOf(utils, 'activateObjects') },
           );
-        expect(typeof call).toBe('function');
+        assert.equal(typeof call, 'function');
       },
     );
   });
@@ -448,20 +460,22 @@ describe('legacy utilities', () => {
         '<usagereferences:objectTypes xmlns:usagereferences="http://www.sap.com/adt/ris/usageReferences">' +
         '<usagereferences:type isSelected="false" name="CLAS/OC"/>' +
         '</usagereferences:objectTypes>';
-      expect(utils.modifyWhereUsedScope(xml, { enableAll: true })).toContain(
+      assertContains(
+        utils.modifyWhereUsedScope(xml, { enableAll: true }),
         'isSelected="true"',
       );
-      expect(sent).toEqual([]);
+      assertEqual(sent, []);
     });
 
     it('supportsSourceCode and getObjectSourceUri describe the address', () => {
       const { utils, sent } = legacyUtils();
-      expect(utils.supportsSourceCode('TABL/DT')).toBe(true);
-      expect(utils.supportsSourceCode('DOMA/DD')).toBe(false);
-      expect(utils.getObjectSourceUri('TABL/DT', 'ZGUARD')).toBe(
+      assert.equal(utils.supportsSourceCode('TABL/DT'), true);
+      assert.equal(utils.supportsSourceCode('DOMA/DD'), false);
+      assert.equal(
+        utils.getObjectSourceUri('TABL/DT', 'ZGUARD'),
         '/sap/bc/adt/ddic/tables/zguard/source/main',
       );
-      expect(sent).toEqual([]);
+      assertEqual(sent, []);
     });
   });
 });

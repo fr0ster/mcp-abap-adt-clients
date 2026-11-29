@@ -1,6 +1,8 @@
 // The source path, not the package: the reading is new in adt-strategies and
 // the package's built entry point does not carry it until it is released.
 
+import assert from 'node:assert/strict';
+import { it } from 'node:test';
 import { utilActivationRunId } from '@mcp-abap-adt/adt-strategies';
 import type {
   IAbapConnection,
@@ -9,6 +11,7 @@ import type {
 import { AdtClient } from '../../../clients/AdtClient';
 import { utilDocuments } from '../../../core/shared/utilResultSet';
 import { headersOf } from '../../helpers/adtHeaders';
+import { assertEqual } from '../../helpers/assertions';
 
 /**
  * Start, then status, then results — through the client a consumer holds.
@@ -65,21 +68,21 @@ it('starts a run, reads its status, then its results', async () => {
     undefined,
     { headers: headersOf(utils, 'activateObjectsGroup') },
   );
-  expect(started.ok).toBe(true);
+  assert.equal(started.ok, true);
   if (!started.ok) throw new Error('expected the run id');
 
   // The id, not the body: the body carries nothing and both members below
   // take an id.
   const runId = started.getResult().value;
-  expect(runId).toBe(RUN_ID);
+  assert.equal(runId, RUN_ID);
 
   const status = await utils.getActivationRun(runId, { withLongPolling: true });
-  expect(status.ok).toBe(true);
+  assert.equal(status.ok, true);
 
   const results = await utils.getActivationResults(runId);
-  expect(results.ok).toBe(true);
+  assert.equal(results.ok, true);
 
-  expect(urls).toEqual([
+  assertEqual(urls, [
     '/sap/bc/adt/activation/runs?method=activate&preauditRequested=false',
     `/sap/bc/adt/activation/runs/${RUN_ID}?withLongPolling=true`,
     `/sap/bc/adt/activation/results/${RUN_ID}`,
@@ -96,9 +99,9 @@ it('answers the POST as it came by default', async () => {
         'activateObjectsGroup',
       ),
     });
-  expect(started.ok).toBe(true);
+  assert.equal(started.ok, true);
   if (!started.ok) throw new Error('expected the answer');
   // The body, which carries nothing — the id is in a header the default does
   // not read.
-  expect(started.getResult().value).toBe('');
+  assert.equal(started.getResult().value, '');
 });

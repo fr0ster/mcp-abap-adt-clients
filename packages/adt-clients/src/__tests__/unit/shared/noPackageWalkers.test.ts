@@ -1,4 +1,7 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import { AdtUtils } from '../../../core/shared/AdtUtils';
+import { each } from '../../helpers/eachTitle';
 
 /**
  * A walk is several requests, and `IResultStrategy` takes one answer. A member
@@ -9,15 +12,15 @@ import { AdtUtils } from '../../../core/shared/AdtUtils';
 describe('AdtUtils', () => {
   const surface = AdtUtils.prototype as unknown as Record<string, unknown>;
 
-  it.each([
+  each(it, [
     'getPackageContents',
     'getPackageContentsList',
     'getPackageHierarchy',
   ])('no longer offers %s', (name) => {
-    expect(surface[name]).toBeUndefined();
+    assert.equal(surface[name], undefined);
   });
 
   it('still offers the single-request step the walk was built from', () => {
-    expect(typeof surface.fetchNodeStructure).toBe('function');
+    assert.equal(typeof surface.fetchNodeStructure, 'function');
   });
 });

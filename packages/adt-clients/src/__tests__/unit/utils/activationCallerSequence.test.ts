@@ -12,7 +12,10 @@
  * The answers are the recorded ones (`corpus/adt/answers/`), replayed by a
  * stub connection that answers by request.
  */
+
+import assert from 'node:assert/strict';
 import { join } from 'node:path';
+import { describe, it } from 'node:test';
 import {
   analyseActivation,
   type IAdtActivationFailure,
@@ -37,12 +40,21 @@ import { buildObjectUri } from '../../../utils/activationUtils';
 import { wireItself } from '../../../utils/resultStrategy';
 import { activationJudged } from '../../helpers/activationJudged';
 import { headersOf } from '../../helpers/adtHeaders';
+import {
+  assertContains,
+  assertEqual,
+  assertLength,
+  assertMatchObject,
+  rejectionOf,
+} from '../../helpers/assertions';
+import { each } from '../../helpers/eachTitle';
+import { sourceDirOf } from '../../helpers/packagePaths';
 import { readExchange } from '../../helpers/recordedConformance';
 import { CriticalSectionConnection } from '../../helpers/recordingConnection';
 import { createLibraryLogger } from '../../helpers/testLogger';
 import { ACTIVATING_APIS, activatingHandler } from '../core/activatingApis';
 
-const ANSWERS = join(__dirname, '../../../../corpus/adt/answers');
+const ANSWERS = join(sourceDirOf(__dirname), '../../../../corpus/adt/answers');
 
 /** One recorded step, as the wire answer it was. */
 function recorded(caseName: string, step: string): IAdtWireResponse<string> {
@@ -207,16 +219,22 @@ describe("after a silent checklist, the caller's read", () => {
       activation: SILENT,
       inactive: LISTED,
     });
-    expect(sent.map((r) => [r.method, r.url])).toEqual([
-      ['POST', '/sap/bc/adt/activation?method=activate&preauditRequested=true'],
-      ['GET', INACTIVE],
-    ]);
-    expect(sent[1]?.headers).toEqual({
+    assertEqual(
+      sent.map((r) => [r.method, r.url]),
+      [
+        [
+          'POST',
+          '/sap/bc/adt/activation?method=activate&preauditRequested=true',
+        ],
+        ['GET', INACTIVE],
+      ],
+    );
+    assertEqual(sent[1]?.headers, {
       Accept:
         'application/vnd.sap.adt.inactivectsobjects.v1+xml, application/xml;q=0.8',
     });
-    expect(judged.listRead).toBe(true);
-    expect(judged.answer).toMatchObject(SILENT);
+    assert.equal(judged.listRead, true);
+    assertMatchObject(judged.answer, SILENT);
   });
 
   it('the uris the caller names are the ones the POST sent', async () => {
@@ -224,7 +242,7 @@ describe("after a silent checklist, the caller's read", () => {
       activation: SILENT,
       inactive: LISTED,
     });
-    expect(urisIn(sent[0]?.data)).toEqual(NAMED);
+    assertEqual(urisIn(sent[0]?.data), NAMED);
   });
 
   it('analyseActivation then answers not activated, the group still listed', async () => {
@@ -232,12 +250,13 @@ describe("after a silent checklist, the caller's read", () => {
       activation: SILENT,
       inactive: LISTED,
     });
-    expect(failureOf(judged.verdict).stillInactive.map((o) => o.uri)).toEqual(
+    assertEqual(
+      failureOf(judged.verdict).stillInactive.map((o) => o.uri),
       NAMED,
     );
   });
 
-  it.each([
+  each(it, [
     [
       'activationExecuted="true"',
       recorded('activation-success-verdict', '01-activation'),
@@ -276,9 +295,12 @@ describe("after a silent checklist, the caller's read", () => {
     ],
   ])('after %s the caller reads nothing', async (_what, activation) => {
     const { sent, judged } = await judgedGroup({ activation });
-    expect(readUnstatedActivation(activation)).toBeUndefined();
-    expect(sent.map((r) => r.method)).toEqual(['POST']);
-    expect(judged.listRead).toBe(false);
+    assert.equal(readUnstatedActivation(activation), undefined);
+    assertEqual(
+      sent.map((r) => r.method),
+      ['POST'],
+    );
+    assert.equal(judged.listRead, false);
   });
 
   it("a read that fails replaces the starting verdict with the read's failure, carrying its response", async () => {
@@ -287,26 +309,33 @@ describe("after a silent checklist, the caller's read", () => {
       inactive: refused(500),
     });
     const failure = failureOf(judged.verdict);
-    expect(failure.message).toContain(
+    assertContains(
+      failure.message,
       "activation's outcome could not be decided",
     );
-    expect(failure.response?.status).toBe(500);
+    assert.equal(failure.response?.status, 500);
     // The activation's answer stays the answer.
-    expect(judged.answer).toMatchObject(SILENT);
+    assertMatchObject(judged.answer, SILENT);
   });
 });
 
 describe("after a checklist with no verdict and warnings alone, the caller's read", () => {
-  it.each([
+  each(it, [
     ['the 7.52 shape', UNSTATED_WARNING],
     ['an I', unstatedWith('I')],
     ['an S', unstatedWith('S')],
   ])('after %s the caller reads the list once', async (_what, activation) => {
     const { sent } = await judgedGroup({ activation, inactive: EMPTY });
-    expect(sent.map((r) => [r.method, r.url])).toEqual([
-      ['POST', '/sap/bc/adt/activation?method=activate&preauditRequested=true'],
-      ['GET', INACTIVE],
-    ]);
+    assertEqual(
+      sent.map((r) => [r.method, r.url]),
+      [
+        [
+          'POST',
+          '/sap/bc/adt/activation?method=activate&preauditRequested=true',
+        ],
+        ['GET', INACTIVE],
+      ],
+    );
   });
 
   it('none listed is activated', async () => {
@@ -314,7 +343,7 @@ describe("after a checklist with no verdict and warnings alone, the caller's rea
       activation: UNSTATED_WARNING,
       inactive: EMPTY,
     });
-    expect(judged.verdict).toBe(ADT_NO_FAILURE);
+    assert.equal(judged.verdict, ADT_NO_FAILURE);
   });
 
   it('the group still listed is not activated', async () => {
@@ -322,7 +351,8 @@ describe("after a checklist with no verdict and warnings alone, the caller's rea
       activation: UNSTATED_WARNING,
       inactive: LISTED,
     });
-    expect(failureOf(judged.verdict).stillInactive.map((o) => o.uri)).toEqual(
+    assertEqual(
+      failureOf(judged.verdict).stillInactive.map((o) => o.uri),
       NAMED,
     );
   });
@@ -333,8 +363,8 @@ describe("after a checklist with no verdict and warnings alone, the caller's rea
       inactive: refused(500),
     });
     const failure = failureOf(judged.verdict);
-    expect(failure.message).toContain('the inactive list could not be read');
-    expect(failure.response?.status).toBe(200);
+    assertContains(failure.message, 'the inactive list could not be read');
+    assert.equal(failure.response?.status, 200);
   });
 
   it('a read with no response hands no list: undecided without it', async () => {
@@ -342,7 +372,8 @@ describe("after a checklist with no verdict and warnings alone, the caller's rea
       activation: UNSTATED_WARNING,
       inactive: new Error('socket hang up'),
     });
-    expect(failureOf(judged.verdict).message).toContain(
+    assertContains(
+      failureOf(judged.verdict).message,
       "without the list of inactive objects the activation's outcome could not be decided",
     );
   });
@@ -364,7 +395,7 @@ function urisIn(body: unknown): string[] {
  * as it came and reads nothing more; the shipped verdict refuses it by its
  * messages, never passing it on the attribute alone.
  */
-describe.each([
+each(describe, [
   [
     's4-2025',
     'Activation was cancelled.; Value in field Data Class (value ZZNOP not permitted); TABL ZMCP_TV443E was not activated',
@@ -377,7 +408,7 @@ describe.each([
       `activation-table-data-class-refused-${release}`,
       '01-activate',
     );
-    it.each(ACTIVATING_APIS)(
+    each(it, ACTIVATING_APIS)(
       "%s: one request, refused in SAP's words",
       async (api) => {
         const { handler, config, calls } = activatingHandler(
@@ -388,10 +419,14 @@ describe.each([
           headers: headersOf(handler, 'activate', config),
           analyse: analyseActivation,
         });
-        expect(calls.map((c) => c.method)).toEqual(['POST']);
-        expect(answer).toMatchObject({ ok: false });
+        assertEqual(
+          calls.map((c) => c.method),
+          ['POST'],
+        );
+        assertMatchObject(answer, { ok: false });
         const verdict = analyseActivation(ADT_NO_FAILURE, cancelled);
-        expect(verdict !== ADT_NO_FAILURE && verdict.message).toBe(
+        assert.equal(
+          verdict !== ADT_NO_FAILURE && verdict.message,
           `Activation failed: ${words}`,
         );
       },
@@ -418,8 +453,8 @@ describe.each([
           ),
           analyse: analyseActivation,
         });
-      expect(requests).toEqual(['POST']);
-      expect(answer.ok).toBe(false);
+      assertEqual(requests, ['POST']);
+      assert.equal(answer.ok, false);
     });
   },
 );
@@ -434,12 +469,13 @@ describe('a credential refusal SAP never saw, on the read, is thrown as it came'
     );
   }
 
-  it.each([
+  each(it, [
     ['a silent checklist', SILENT],
     ['a checklist with no verdict and warnings alone', UNSTATED_WARNING],
   ])('after %s', async (_what, activation) => {
     const refusal = providerRefused();
-    await expect(judgedGroup({ activation, inactive: refusal })).rejects.toBe(
+    assert.equal(
+      await rejectionOf(judgedGroup({ activation, inactive: refusal })),
       refusal,
     );
   });
@@ -458,11 +494,12 @@ describe("the recipe's failure paths, as 48.0.0's exchange had them", () => {
     });
     if (judged.verdict === ADT_NO_FAILURE)
       throw new Error('expected a failure');
-    expect(judged.verdict.message).toContain(
+    assertContains(
+      judged.verdict.message,
       "The activation's outcome could not be decided: SAP answered that no activation ran and gave no message, and reading the inactive objects failed: socket hang up",
     );
-    expect(judged.verdict.response).toBeUndefined();
-    expect(judged.answer).toMatchObject(SILENT);
+    assert.equal(judged.verdict.response, undefined);
+    assertMatchObject(judged.answer, SILENT);
   });
 
   it('hands the strategy the starting verdict, the activation answer and the list', async () => {
@@ -471,11 +508,11 @@ describe("the recipe's failure paths, as 48.0.0's exchange had them", () => {
       { activation: UNSTATED_WARNING, inactive: LISTED },
       analyse,
     );
-    expect(seen).toHaveLength(1);
-    expect(seen[0]?.verdict).toBe(ADT_NO_FAILURE);
-    expect(seen[0]?.answer).toMatchObject(UNSTATED_WARNING);
-    expect(seen[0]?.context?.activation?.named).toEqual(NAMED);
-    expect(seen[0]?.context?.activation?.inactiveObjects).toMatchObject(LISTED);
+    assertLength(seen, 1);
+    assert.equal(seen[0]?.verdict, ADT_NO_FAILURE);
+    assertMatchObject(seen[0]?.answer, UNSTATED_WARNING);
+    assertEqual(seen[0]?.context?.activation?.named, NAMED);
+    assertMatchObject(seen[0]?.context?.activation?.inactiveObjects, LISTED);
   });
 
   it("after a silent checklist and a refused read, hands the strategy the read's failure as the verdict and the activation's answer", async () => {
@@ -484,12 +521,13 @@ describe("the recipe's failure paths, as 48.0.0's exchange had them", () => {
     const verdict = seen[0]?.verdict;
     if (verdict === undefined || verdict === ADT_NO_FAILURE)
       throw new Error('expected the read failure as the verdict');
-    expect(verdict.message).toContain(
+    assertContains(
+      verdict.message,
       "activation's outcome could not be decided",
     );
-    expect(verdict.response?.status).toBe(500);
-    expect(seen[0]?.answer).toMatchObject(SILENT);
-    expect(seen[0]?.context).toBeUndefined();
+    assert.equal(verdict.response?.status, 500);
+    assertMatchObject(seen[0]?.answer, SILENT);
+    assert.equal(seen[0]?.context, undefined);
   });
 
   it('with no strategy, a read that fails after a silent checklist stays a failure', async () => {
@@ -497,7 +535,7 @@ describe("the recipe's failure paths, as 48.0.0's exchange had them", () => {
       { activation: SILENT, inactive: refused(500) },
       null,
     );
-    expect(judged.verdict).not.toBe(ADT_NO_FAILURE);
+    assert.notEqual(judged.verdict, ADT_NO_FAILURE);
   });
 
   it('with no strategy, after an unstated checklist the verdict is what it was before the read existed', async () => {
@@ -505,8 +543,11 @@ describe("the recipe's failure paths, as 48.0.0's exchange had them", () => {
       { activation: UNSTATED_WARNING, inactive: refused(500) },
       null,
     );
-    expect(sent.map((r) => r.method)).toEqual(['POST', 'GET']);
-    expect(judged.verdict).toBe(ADT_NO_FAILURE);
+    assertEqual(
+      sent.map((r) => r.method),
+      ['POST', 'GET'],
+    );
+    assert.equal(judged.verdict, ADT_NO_FAILURE);
   });
 
   describe('the session marks: each answer names the request it is built from', () => {
@@ -560,8 +601,11 @@ describe("the recipe's failure paths, as 48.0.0's exchange had them", () => {
       );
       if (judged.verdict === ADT_NO_FAILURE)
         throw new Error('expected a failure');
-      expect(judged.verdict.sessionError).toBe(ADT_SESSION_ERROR.NOT_CONNECTED);
-      expect('sessionLost' in judged.verdict).toBe(false);
+      assert.equal(
+        judged.verdict.sessionError,
+        ADT_SESSION_ERROR.NOT_CONNECTED,
+      );
+      assert.equal('sessionLost' in judged.verdict, false);
     });
 
     it("cleared, the success carries the activation answer's mark", async () => {
@@ -570,8 +614,8 @@ describe("the recipe's failure paths, as 48.0.0's exchange had them", () => {
         connectionAnswering({ ...SILENT, sessionLost: REPLACED }, spent()),
         clears,
       );
-      expect(judged.verdict).toBe(ADT_NO_FAILURE);
-      expect(judged.answer?.sessionLost).toBe(REPLACED);
+      assert.equal(judged.verdict, ADT_NO_FAILURE);
+      assert.equal(judged.answer?.sessionLost, REPLACED);
     });
 
     it('a marked read after an unmarked activation: no mark on the answer', async () => {
@@ -579,10 +623,11 @@ describe("the recipe's failure paths, as 48.0.0's exchange had them", () => {
         connectionAnswering(SILENT, { ...LISTED, sessionLost: REPLACED }),
         () => ADT_NO_FAILURE,
       );
-      expect(judged.verdict).toBe(ADT_NO_FAILURE);
-      expect(
+      assert.equal(judged.verdict, ADT_NO_FAILURE);
+      assert.equal(
         judged.answer !== undefined && 'sessionLost' in judged.answer,
-      ).toBe(false);
+        false,
+      );
     });
   });
 });

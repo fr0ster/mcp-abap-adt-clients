@@ -16,11 +16,18 @@
  * atom — `readMetadata`, `unlock` and `getVersionSource` are where stubs hid.
  */
 
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import type {
   IAbapConnection,
   IAdtWireResponse,
 } from '@mcp-abap-adt/interfaces-adt-connection';
 import { AdtClient } from '../../../clients/AdtClient';
+import {
+  assertCompare,
+  assertEqual,
+  assertLength,
+} from '../../helpers/assertions';
 import { createLibraryLogger } from '../../helpers/testLogger';
 import {
   ACTIVATION_OK,
@@ -86,7 +93,7 @@ describe('the session type is the connection’s, never a request’s', () => {
       }
     }
 
-    expect(offenders).toStrictEqual([]);
+    assert.deepStrictEqual(offenders, []);
   });
 });
 
@@ -104,7 +111,7 @@ describe('capability guard — behaviour', () => {
               unknown
             >;
 
-            expect(typeof handler[method]).toBe('function');
+            assert.equal(typeof handler[method], 'function');
 
             let refusal: unknown;
             try {
@@ -130,7 +137,10 @@ describe('capability guard — behaviour', () => {
               // A refusal before any request is the check above's concern.
             }
             if (calls.length === 0) return;
-            expect(calls.map((c) => `${c.method} ${c.url}`)).toHaveLength(1);
+            assertLength(
+              calls.map((c) => `${c.method} ${c.url}`),
+              1,
+            );
           });
         }
       }
@@ -179,11 +189,11 @@ describe('capability guard — a member leaves the session alone', () => {
             // refusal must not have moved the session on its way out.
           }
           if (exempt) {
-            expect(sessionTypes.length).toBeGreaterThan(0);
-            expect(sessionTypes[sessionTypes.length - 1]).toBe('stateless');
+            assertCompare(sessionTypes.length, '>', 0);
+            assert.equal(sessionTypes[sessionTypes.length - 1], 'stateless');
             return;
           }
-          expect(sessionTypes).toEqual([]);
+          assertEqual(sessionTypes, []);
         });
       }
     }
@@ -252,7 +262,7 @@ describe('capability guard — a failed lock window restores the session', () =>
         // choice, right or wrong, and this guard is not about that choice. What
         // must not happen is going stateful and stopping there.
         if (!sessionTypes.includes('stateful')) return;
-        expect(sessionTypes[sessionTypes.length - 1]).toBe('stateless');
+        assert.equal(sessionTypes[sessionTypes.length - 1], 'stateless');
       });
     }
   }
@@ -318,9 +328,12 @@ describe('capability guard — LOCK and UNLOCK are the stateful requests', () =>
         await invoke(handler, method, entry.config);
 
         const own = sent.filter((r) => r.url.includes(`_action=${action}`));
-        expect(own.length).toBeGreaterThan(0);
-        expect(own.map((r) => r.mode)).toEqual(own.map(() => 'stateful'));
-        expect(mode()).toBe('stateless');
+        assertCompare(own.length, '>', 0);
+        assertEqual(
+          own.map((r) => r.mode),
+          own.map(() => 'stateful'),
+        );
+        assert.equal(mode(), 'stateless');
       });
     }
   }
@@ -368,7 +381,8 @@ describe('capability guard — options.timeout reaches the wire', () => {
 
           const issued = calls.filter((c) => c.timeout !== undefined);
           if (calls.length === 0) return;
-          expect(issued.map((c) => c.timeout)).toEqual(
+          assertEqual(
+            issued.map((c) => c.timeout),
             calls.map(() => DEADLINE),
           );
         });

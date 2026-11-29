@@ -1,7 +1,9 @@
+import { it } from 'node:test';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import { create } from '../../../core/functionGroup/create';
 import type { ICreateFunctionGroupParams } from '../../../core/functionGroup/types';
 import { headersFor } from '../../helpers/adtHeaders';
+import { assertMatchObject, rejectionOf } from '../../helpers/assertions';
 
 const refusing: Partial<IAbapConnection> = {
   makeAdtRequest: async () => {
@@ -19,11 +21,18 @@ const refusing: Partial<IAbapConnection> = {
 };
 
 it('relays a 400 instead of answering 201', async () => {
-  await expect(
-    create(refusing as IAbapConnection, headersFor('AdtFunctionGroup.create'), {
-      functionGroupName: 'ZOK_FG',
-      description: 'x',
-      packageName: 'ZLOCAL',
-    } as ICreateFunctionGroupParams),
-  ).rejects.toMatchObject({ response: { status: 400 } });
+  assertMatchObject(
+    await rejectionOf(
+      create(
+        refusing as IAbapConnection,
+        headersFor('AdtFunctionGroup.create'),
+        {
+          functionGroupName: 'ZOK_FG',
+          description: 'x',
+          packageName: 'ZLOCAL',
+        } as ICreateFunctionGroupParams,
+      ),
+    ),
+    { response: { status: 400 } },
+  );
 });

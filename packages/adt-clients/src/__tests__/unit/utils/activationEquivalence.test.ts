@@ -14,8 +14,11 @@
  * written by this file on the code before the change
  * (`ACTIVATION_EQUIVALENCE_WRITE=1`).
  */
+
+import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { describe, it } from 'node:test';
 import { ADT_NO_FAILURE } from '@mcp-abap-adt/interfaces-adt';
 import type { IAdtWireResponse } from '@mcp-abap-adt/interfaces-adt-connection';
 import { AdtClient } from '../../../clients/AdtClient';
@@ -24,13 +27,22 @@ import { buildObjectUri } from '../../../utils/activationUtils';
 import { wireItself } from '../../../utils/resultStrategy';
 import { activationJudged } from '../../helpers/activationJudged';
 import { headersOf } from '../../helpers/adtHeaders';
+import { assertEqual } from '../../helpers/assertions';
+import { each } from '../../helpers/eachTitle';
+import { sourceDirOf } from '../../helpers/packagePaths';
 import { readExchange } from '../../helpers/recordedConformance';
 import { CriticalSectionConnection } from '../../helpers/recordingConnection';
 import { createLibraryLogger } from '../../helpers/testLogger';
 
-const ANSWERS = join(__dirname, '../../../../corpus/adt/answers');
-const RECORDED_I360 = join(__dirname, 'fixtures/activation-i360-recorded.json');
-const BEFORE = join(__dirname, 'activationEquivalence.before.json');
+const ANSWERS = join(sourceDirOf(__dirname), '../../../../corpus/adt/answers');
+const RECORDED_I360 = join(
+  sourceDirOf(__dirname),
+  'fixtures/activation-i360-recorded.json',
+);
+const BEFORE = join(
+  sourceDirOf(__dirname),
+  'activationEquivalence.before.json',
+);
 const INACTIVE = '/sap/bc/adt/activation/inactiveobjects';
 const SINGLE_ACTIVATION = '/sap/bc/adt/activation?';
 
@@ -150,7 +162,7 @@ async function judge(
     [groupUri, `${groupUri}/source/main`],
   );
   const listRead = connection.sent.some((r) => r.url === INACTIVE);
-  expect(listRead).toBe(judged.listRead);
+  assert.equal(listRead, judged.listRead);
   if (judged.verdict === ADT_NO_FAILURE) return { ok: true, listRead };
   const failure = judged.verdict;
   if (!('stillInactive' in failure))
@@ -173,8 +185,8 @@ const CASES = RECORDED.flatMap((answer) =>
 
 describe('every recorded activation answer is judged as before #360', () => {
   it('replays the corpus and the bodies recorded for the issue', () => {
-    expect(corpusAnswers().length).toBe(14);
-    expect(i360Answers().length).toBe(6);
+    assert.equal(corpusAnswers().length, 14);
+    assert.equal(i360Answers().length, 6);
   });
 
   if (process.env.ACTIVATION_EQUIVALENCE_WRITE === '1') {
@@ -193,12 +205,10 @@ describe('every recorded activation answer is judged as before #360', () => {
   );
 
   it('covers every case the file was written for, and no other', () => {
-    expect(CASES.map(([name]) => name).sort()).toEqual(
-      Object.keys(before).sort(),
-    );
+    assertEqual(CASES.map(([name]) => name).sort(), Object.keys(before).sort());
   });
 
-  it.each(CASES)('%s', async (name, answer, list) => {
-    expect(await judge(answer, list)).toEqual(before[name]);
+  each(it, CASES)('%s', async (name, answer, list) => {
+    assertEqual(await judge(answer, list), before[name]);
   });
 });

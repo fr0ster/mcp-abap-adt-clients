@@ -12,7 +12,13 @@
  * group's one-reference activation equalled what was written.
  */
 
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import { functionGroupDocuments } from '@mcp-abap-adt/adt-clients';
+import {
+  assertEqual,
+  assertLength,
+} from '../../../../../../adt-clients/src/__tests__/helpers/assertions';
 import { RecordingConnection } from '../../../../../../adt-clients/src/__tests__/helpers/recordingConnection';
 import { createLibraryLogger } from '../../../../../../adt-clients/src/__tests__/helpers/testLogger';
 import { AdtClientLegacy } from '../../../../clients/AdtClientLegacy';
@@ -45,8 +51,12 @@ function recording(): {
 
 describe('AdtFunctionGroupLegacy source (7.40)', () => {
   it('is the base class read and update, not an override', () => {
-    expect(Object.hasOwn(AdtFunctionGroupLegacy.prototype, 'read')).toBe(false);
-    expect(Object.hasOwn(AdtFunctionGroupLegacy.prototype, 'update')).toBe(
+    assert.equal(
+      Object.hasOwn(AdtFunctionGroupLegacy.prototype, 'read'),
+      false,
+    );
+    assert.equal(
+      Object.hasOwn(AdtFunctionGroupLegacy.prototype, 'update'),
       false,
     );
   });
@@ -57,19 +67,20 @@ describe('AdtFunctionGroupLegacy source (7.40)', () => {
       .getFunctionGroup()
       .read({ functionGroupName: 'ZFG_SRC' });
 
-    expect(connection.sent.map((r) => `${r.method} ${r.url}`)).toEqual([
-      `GET ${SOURCE_URI}`,
-    ]);
+    assertEqual(
+      connection.sent.map((r) => `${r.method} ${r.url}`),
+      [`GET ${SOURCE_URI}`],
+    );
   });
 
   it('read GETs the main program as text/plain', async () => {
     const { group, sent } = recording();
     await group.read({ functionGroupName: 'ZFG_SRC' });
 
-    expect(sent).toHaveLength(1);
-    expect(sent[0]?.method).toBe('GET');
-    expect(sent[0]?.url).toBe(SOURCE_URI);
-    expect(sent[0]?.headers).toStrictEqual({ Accept: 'text/plain' });
+    assertLength(sent, 1);
+    assert.equal(sent[0]?.method, 'GET');
+    assert.equal(sent[0]?.url, SOURCE_URI);
+    assert.deepStrictEqual(sent[0]?.headers, { Accept: 'text/plain' });
   });
 
   it('read asks for the version it is given', async () => {
@@ -77,10 +88,10 @@ describe('AdtFunctionGroupLegacy source (7.40)', () => {
     await group.read({ functionGroupName: 'ZFG_SRC' }, 'inactive');
     await group.read({ functionGroupName: 'ZFG_SRC' }, 'active');
 
-    expect(sent.map((r) => r.url)).toEqual([
-      `${SOURCE_URI}?version=inactive`,
-      `${SOURCE_URI}?version=active`,
-    ]);
+    assertEqual(
+      sent.map((r) => r.url),
+      [`${SOURCE_URI}?version=inactive`, `${SOURCE_URI}?version=active`],
+    );
   });
 
   it('update PUTs the text once under the handle, with the measured pair as passed', async () => {
@@ -90,11 +101,11 @@ describe('AdtFunctionGroupLegacy source (7.40)', () => {
       { headers: MEASURED_PAIR, lockHandle: 'LOCK/+=1', source: SOURCE },
     );
 
-    expect(sent).toHaveLength(1);
-    expect(sent[0]?.method).toBe('PUT');
-    expect(sent[0]?.url).toBe(`${SOURCE_URI}?lockHandle=LOCK%2F%2B%3D1`);
-    expect(sent[0]?.data).toBe(SOURCE);
-    expect(sent[0]?.headers).toStrictEqual({
+    assertLength(sent, 1);
+    assert.equal(sent[0]?.method, 'PUT');
+    assert.equal(sent[0]?.url, `${SOURCE_URI}?lockHandle=LOCK%2F%2B%3D1`);
+    assert.equal(sent[0]?.data, SOURCE);
+    assert.deepStrictEqual(sent[0]?.headers, {
       Accept: 'text/plain',
       'Content-Type': 'text/plain; charset=utf-8',
     });
@@ -107,8 +118,9 @@ describe('AdtFunctionGroupLegacy source (7.40)', () => {
       { headers: MEASURED_PAIR, lockHandle: 'H', source: SOURCE },
     );
 
-    expect(sent.map((r) => r.url)).toEqual([
-      `${SOURCE_URI}?lockHandle=H&corrNr=SYSK900001`,
-    ]);
+    assertEqual(
+      sent.map((r) => r.url),
+      [`${SOURCE_URI}?lockHandle=H&corrNr=SYSK900001`],
+    );
   });
 });
