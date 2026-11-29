@@ -39,6 +39,21 @@ describe('readNavigationTarget', () => {
       { line: 154532, column: 5 },
     ],
     [
+      'navigate-local-class-without-source-s4-2025',
+      '/sap/bc/adt/programs/programs/demo_abap_objects_events/source/main',
+      { line: 130, column: 6 },
+    ],
+    [
+      'navigate-local-class-with-source-s4-2025',
+      '/sap/bc/adt/programs/programs/demo_abap_objects_events/source/main',
+      { line: 55, column: 6 },
+    ],
+    [
+      'navigate-local-class-with-source-two-includes-s4-2025',
+      '/sap/bc/adt/functions/groups/seworkingarea/includes/lseworkingareafc1/source/main',
+      { line: 1, column: 6 },
+    ],
+    [
       'navigate-local-method-definition-s4-2025',
       '/sap/bc/adt/programs/programs/zabapgit_standalone/source/main',
       { line: 133603, column: 9 },

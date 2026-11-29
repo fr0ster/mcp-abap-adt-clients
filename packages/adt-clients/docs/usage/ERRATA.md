@@ -260,9 +260,21 @@ a body. With the include's source as the body the handler navigates from the
 cursor as the editor does: a local class's link answers `CLASS … DEFINITION`.
 A local class's event (`PLE`) is refused (`500`, `EU` `117`) either way.
 
-**Rule.** Never navigate an event; find a handler in its include's text. Send a
-local class's include source as `getNavigationTarget(uri, { source })` for its
-definition; navigate everything else without a body.
+Measured again by the code analyzer's live run (on premise, 2026-11-29,
+recorded in `corpus/adt/answers/navigate-local-class-*-s4-2025`): in a program
+whose local class shares one include (`DEMO_ABAP_OBJECTS_EVENTS`, class `LIST`)
+the link answers `CLASS list IMPLEMENTATION` (line 130) without a body and
+`CLASS list DEFINITION` (line 55) with the include's source. In a function
+group whose local classes are defined in an include of their own
+(`SEWORKINGAREA`: `…FCL` holds the definitions, `…FC1` the implementations) it
+is the other way round: without a body the link answers the definition in
+`…FCL`, and with `…FCL`'s source as the body it answers the implementation in
+`…FC1`, all ten classes alike. The body moves the answer from the statement the
+link resolves to the class's other block; it does not name the definition.
+
+**Rule.** Never navigate an event; find a handler in its include's text. Which
+statement a local class's navigation answers depends on where its blocks are:
+read the answer's statement, never assume it is the definition.
 
 ## `HEAD` on a source is refused
 
