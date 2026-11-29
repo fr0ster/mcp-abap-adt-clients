@@ -26,7 +26,9 @@ import {
   messageDocuments,
 } from '../../../../core/messageClass/types';
 import { buildMessageClassXml } from '../../../../core/messageClass/xml';
+import { expectedSnapshot } from '../../../helpers/expectedSnapshot';
 import { writeMessage } from '../../../helpers/messageWrite';
+import { EXPECTED } from './__expected__/messageWriteRecipe';
 
 const CLASS_DOCUMENT = buildMessageClassXml({
   name: 'ZMC',
@@ -143,7 +145,16 @@ describe('a message write sends what the old chain sent', () => {
       it(`${what}, ${scenario}`, async () => {
         const { connection, sent } = recorder(scenario);
         await writeOn(connection, config, removing);
-        expect(sent).toMatchSnapshot();
+        {
+          // The committed value: Jest's received value equals it, and it
+          // serialises to the stored snapshot (spec §6.7).
+          const expected = expectedSnapshot(
+            EXPECTED,
+            expect.getState().currentTestName ?? '',
+          );
+          expect(sent).toEqual(expected);
+          expect(expected).toMatchSnapshot();
+        }
       });
 });
 

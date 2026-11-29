@@ -12,6 +12,8 @@ import type {
   IAbapRequestOptions,
 } from '@mcp-abap-adt/interfaces-adt-connection';
 import { AdtClient } from '../../../clients/AdtClient';
+import { expectedSnapshot } from '../../helpers/expectedSnapshot';
+import { EXPECTED } from './__expected__/abandonedLockRelease';
 
 const LOCKED = readFileSync(
   join(
@@ -120,14 +122,23 @@ describe('an abandoned lock is released as before', () => {
     const pending = adt.pendingLocks;
     const before = sent.length;
     const failures = await adt.unlockAll();
-    expect({
-      locked: locked.ok,
-      pending,
-      released: sent
-        .slice(before)
-        .map(({ method, url, params }) => ({ method, url, params })),
-      failures: failures.length,
-    }).toMatchSnapshot();
+    {
+      // The committed value: Jest's received value equals it, and it
+      // serialises to the stored snapshot (spec §6.7).
+      const expected = expectedSnapshot(
+        EXPECTED,
+        expect.getState().currentTestName ?? '',
+      );
+      expect({
+        locked: locked.ok,
+        pending,
+        released: sent
+          .slice(before)
+          .map(({ method, url, params }) => ({ method, url, params })),
+        failures: failures.length,
+      }).toEqual(expected);
+      expect(expected).toMatchSnapshot();
+    }
   });
 
   it.each(['badi_implementation', 'enhoxhh', 'enhoxh'])(
@@ -140,12 +151,21 @@ describe('an abandoned lock is released as before', () => {
       });
       const before = sent.length;
       await adt.unlockAll();
-      expect({
-        locked: locked.ok,
-        released: sent
-          .slice(before)
-          .map(({ method, url, params }) => ({ method, url, params })),
-      }).toMatchSnapshot();
+      {
+        // The committed value: Jest's received value equals it, and it
+        // serialises to the stored snapshot (spec §6.7).
+        const expected = expectedSnapshot(
+          EXPECTED,
+          expect.getState().currentTestName ?? '',
+        );
+        expect({
+          locked: locked.ok,
+          released: sent
+            .slice(before)
+            .map(({ method, url, params }) => ({ method, url, params })),
+        }).toEqual(expected);
+        expect(expected).toMatchSnapshot();
+      }
     },
   );
 });

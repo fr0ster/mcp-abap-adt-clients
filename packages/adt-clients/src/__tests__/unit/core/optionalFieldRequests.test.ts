@@ -12,6 +12,8 @@ import type {
   IAbapRequestOptions,
 } from '@mcp-abap-adt/interfaces-adt-connection';
 import { AdtClient } from '../../../clients/AdtClient';
+import { expectedSnapshot } from '../../helpers/expectedSnapshot';
+import { EXPECTED } from './__expected__/optionalFieldRequests';
 
 type Answer = { ok: boolean; getError(): { message: string } };
 type Member = (config: unknown, options: unknown) => Promise<Answer>;
@@ -412,7 +414,16 @@ describe('a member sends the same request with an optional field given or absent
           options,
         );
       }
-      expect(table).toMatchSnapshot();
+      {
+        // The committed value: Jest's received value equals it, and it
+        // serialises to the stored snapshot (spec §6.7).
+        const expected = expectedSnapshot(
+          EXPECTED,
+          expect.getState().currentTestName ?? '',
+        );
+        expect(table).toEqual(expected);
+        expect(expected).toMatchSnapshot();
+      }
     });
 
   it('getPackage().create with and without a master system', async () => {
@@ -422,15 +433,24 @@ describe('a member sends the same request with an optional field given or absent
       description: 'd',
       softwareComponent: 'LOCAL',
     };
-    expect({
-      given: await requestsOf(
-        'getPackage',
-        'create',
-        config,
-        {},
-        { masterSystem: 'SYS' },
-      ),
-      absent: await requestsOf('getPackage', 'create', config),
-    }).toMatchSnapshot();
+    {
+      // The committed value: Jest's received value equals it, and it
+      // serialises to the stored snapshot (spec §6.7).
+      const expected = expectedSnapshot(
+        EXPECTED,
+        expect.getState().currentTestName ?? '',
+      );
+      expect({
+        given: await requestsOf(
+          'getPackage',
+          'create',
+          config,
+          {},
+          { masterSystem: 'SYS' },
+        ),
+        absent: await requestsOf('getPackage', 'create', config),
+      }).toEqual(expected);
+      expect(expected).toMatchSnapshot();
+    }
   });
 });

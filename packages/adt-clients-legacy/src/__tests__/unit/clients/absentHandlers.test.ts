@@ -11,8 +11,10 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import * as ts from 'typescript';
+import { expectedSnapshot } from '../../../../../adt-clients/src/__tests__/helpers/expectedSnapshot';
 import { AdtClientLegacy } from '../../../clients/AdtClientLegacy';
 import { ABSENT_GETTERS, PRIVATE_HELPERS } from '../../helpers/absentHandlers';
+import { EXPECTED } from './__expected__/absentHandlers';
 
 function recording() {
   const sent: string[] = [];
@@ -84,10 +86,19 @@ describe('an absent legacy handler refuses every operation, as before', () => {
         refusals[name] = { origin, code, message };
       }
       expect(sent).toEqual([]);
-      expect({
-        objectType: Reflect.get(handler, 'objectType'),
-        refusals,
-      }).toMatchSnapshot();
+      {
+        // The committed value: Jest's received value equals it, and it
+        // serialises to the stored snapshot (spec §6.7).
+        const expected = expectedSnapshot(
+          EXPECTED,
+          expect.getState().currentTestName ?? '',
+        );
+        expect({
+          objectType: Reflect.get(handler, 'objectType'),
+          refusals,
+        }).toEqual(expected);
+        expect(expected).toMatchSnapshot();
+      }
     },
   );
 });

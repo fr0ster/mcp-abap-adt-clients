@@ -12,6 +12,8 @@
  */
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { expectedSnapshot } from '../../helpers/expectedSnapshot';
+import { EXPECTED } from './__expected__/thrownValueReads';
 
 process.env.DEBUG_ADT_LIBS = 'true';
 // Loaded after the flag is set: the modules read it once, at load.
@@ -206,6 +208,15 @@ describe('a thrown value is read as before', () => {
       const table: Record<string, unknown> = {};
       for (const [name, input] of INPUTS)
         table[name] = await outcome(input, (c, l) => run(c, l, input));
-      expect(table).toMatchSnapshot();
+      {
+        // The committed value: Jest's received value equals it, and it
+        // serialises to the stored snapshot (spec §6.7).
+        const expected = expectedSnapshot(
+          EXPECTED,
+          expect.getState().currentTestName ?? '',
+        );
+        expect(table).toEqual(expected);
+        expect(expected).toMatchSnapshot();
+      }
     });
 });

@@ -10,6 +10,8 @@ import {
   Profiler,
   profilerDocuments,
 } from '../../../runtime/traces/ProfilerDomain';
+import { expectedSnapshot } from '../../helpers/expectedSnapshot';
+import { EXPECTED } from './__expected__/profilerViews';
 
 function recorder() {
   const sent: unknown[] = [];
@@ -50,7 +52,16 @@ describe('each profiler view reaches its endpoint with its options', () => {
   it.each(cases)('%s with %j', async (view, options) => {
     const { profiler, sent } = recorder();
     const answer = await profiler.read('TRACEID0123456789', view, options);
-    expect({ ok: answer.ok, sent }).toMatchSnapshot();
+    {
+      // The committed value: Jest's received value equals it, and it
+      // serialises to the stored snapshot (spec §6.7).
+      const expected = expectedSnapshot(
+        EXPECTED,
+        expect.getState().currentTestName ?? '',
+      );
+      expect({ ok: answer.ok, sent }).toEqual(expected);
+      expect(expected).toMatchSnapshot();
+    }
   });
 
   it.each(['unknown', 'toString', '__proto__', 'list'])(
