@@ -26,6 +26,7 @@ export const PROGRAM = '/sap/bc/adt/programs/programs/zprog/source/main';
 export const INCLUDE = '/sap/bc/adt/programs/includes/zprog_i01/source/main';
 export const GROUP = '/sap/bc/adt/functions/groups/zfg';
 export const D01 = `${GROUP}/includes/lzfgd01/source/main`;
+export const D02 = `${GROUP}/includes/lzfgd02/source/main`;
 export const P01 = `${GROUP}/includes/lzfgp01/source/main`;
 export const F01 = `${GROUP}/includes/lzfgf01/source/main`;
 export const I01 = `${GROUP}/includes/lzfgi01/source/main`;
@@ -66,6 +67,7 @@ const SOURCES: Record<string, string> = {
   [PROGRAM]: 'zprog.abap.txt',
   [INCLUDE]: 'zprog_i01.abap.txt',
   [D01]: 'lzfgd01.abap.txt',
+  [D02]: 'lzfgd02.abap.txt',
   [P01]: 'lzfgp01.abap.txt',
   [F01]: 'lzfgf01.abap.txt',
   [I01]: 'lzfgi01.abap.txt',

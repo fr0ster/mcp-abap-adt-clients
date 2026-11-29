@@ -38,7 +38,7 @@ const OK = <T>(value: T): Located<T> => ({ kind: 'ok', value });
 const upper = (text: string) => text.toUpperCase();
 
 /** The class and interface method codes whose declaration is their interface (design §6.1). */
-const METHODS = new Set(['CLAS/OM', 'INTF/IO']);
+const METHODS: ReadonlySet<string> = new Set(['CLAS/OM', 'INTF/IO']);
 
 /** What an entry is read by. */
 type Entry =
@@ -318,7 +318,9 @@ function interfaceOf(
   return OK({
     kind: 'definition',
     part: {
-      address: entry.address,
+      // The include SAP answered: a local class's definition may lie in
+      // another include than its link's (variant A).
+      address: { ...entry.address, include: start.value.include },
       include: start.value.include,
       text,
       ...(etag === undefined ? {} : { etag }),

@@ -19,6 +19,7 @@ import {
   CLASS_DEFINITIONS,
   CLASS_MAIN,
   D01,
+  D02,
   INCLUDE,
   identicalRuns,
   P01,
@@ -467,6 +468,24 @@ describe('review: interfaces refusals through the call', () => {
       ['RUN', 0, 'duplicate_address'],
       ['RUN', 0, 'duplicate_address'],
     ]);
+  });
+});
+
+describe('interfaces: a definition SAP answers in another include', () => {
+  it('the entry’s part and its address name the include SAP answered', async () => {
+    const { answer } = await ask(FUGR, (outline) => kept(outline, 'RUN'), {
+      movedWithBody: { 'FUGR/PL;name=LCL_FG': [P01, 1, 6] },
+      moved: { 'FUGR/PL;name=LCL_FG': [D02, 1, 6] },
+    });
+    assert.equal(answer.kind, 'ok');
+    const [entry] = answer.kind === 'ok' ? answer.value.entries : [];
+    const value =
+      entry?.interface.kind === 'ok' ? entry.interface.value : undefined;
+    assert.equal(value?.kind === 'definition' && value.part.include, D02);
+    assert.equal(
+      value?.kind === 'definition' && value.part.address.include,
+      D02,
+    );
   });
 });
 
