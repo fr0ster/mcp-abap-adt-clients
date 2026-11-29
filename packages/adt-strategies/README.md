@@ -235,8 +235,6 @@ status alone.
 |---|---|---|
 | `readObjectOutline`, `objectOutline` | `getObjectOutline` (`<object uri>/objectstructure`) | `IObjectOutline`: the root element and its children, with visibility, level and the links' positions |
 | `readNavigationTarget`, `navigationTarget` | `getNavigationTarget` (`POST /sap/bc/adt/navigation/target`) | `INavigationTarget`: the include a reference leads to and its `start` (line from 1, column from 0); `undefined` for a refusal or a reference without a readable start |
-| `readProgramLogicalDatabase` | a program's `readMetadata` (`GET /sap/bc/adt/programs/programs/<p>`) | the name in `program:logicalDatabase/program:ref`, `undefined` when the metadata states none |
-| `readIncludeContexts` | an include's `readMetadata` (`GET /sap/bc/adt/programs/includes/<i>`) | `IIncludeContext[]`: every `include:contextRef`'s `uri` and `name`, in document order |
 
 **Readings of members with no slot.** `IUtilResults` of interfaces-adt names no
 slot for these `getUtils()` members, so the member answers the document as it

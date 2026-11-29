@@ -197,11 +197,6 @@ export {
   readObjectOutline,
 } from './results/outline';
 export {
-  type IIncludeContext,
-  readIncludeContexts,
-  readProgramLogicalDatabase,
-} from './results/programContext';
-export {
   cloudTableSettings,
   type ICloudTableSettingsAnswer,
   type ITableSettingsAnswer,

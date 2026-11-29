@@ -1,5 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<include:abapInclude include:contextRefCount="2" abapsource:sourceUri="source/main" adtcore:name="ZINC_B" adtcore:type="PROG/I" xmlns:include="http://www.sap.com/adt/programs/includes" xmlns:abapsource="http://www.sap.com/adt/abapsource" xmlns:adtcore="http://www.sap.com/adt/core">
-  <include:contextRef adtcore:uri="/sap/bc/adt/programs/programs/zprog_a" adtcore:type="PROG/P" adtcore:name="ZPROG_A"/>
-  <include:contextRef adtcore:uri="/sap/bc/adt/programs/programs/zprog_b" adtcore:type="PROG/P" adtcore:name="ZPROG_B"/>
-</include:abapInclude>
