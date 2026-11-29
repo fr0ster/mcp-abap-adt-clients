@@ -22,7 +22,7 @@
 import { refuse } from '../refusals';
 import type { FullAddress, GetHandlers, LocatedBlock } from '../types';
 import { sharesOf } from './boundary';
-import { collapsed, opensGetHandler, statementWords } from './getStatements';
+import { collapsed, eventName, opensGetHandler } from './getStatements';
 import type { WalkedStatement } from './nesting';
 import { nestingRefusal, prepare } from './prepare';
 
@@ -56,7 +56,7 @@ export function handler(
   for (const [index, walked] of walk.statements.entries())
     if (
       atTop(walked) &&
-      statementWords(walked.statement) === name &&
+      eventName(walked.statement) === name &&
       opensHandler(walked, getHandlers)
     )
       found.push(index);

@@ -16,22 +16,44 @@ function opens(text: string, names: readonly string[]) {
 }
 
 describe('opensGetHandler', () => {
-  it('a GET the outline names opens a handler, case and blanks aside', () => {
+  it('GET <node>. as the outline names it, case and blanks aside', () => {
     assert.equal(opens('GET pernr.', ['GET PERNR']), true);
-    assert.equal(opens('get   PERNR.', ['GET PERNR']), true);
+    assert.equal(opens('get   PERNR.', ['get pernr']), true);
+  });
+  it('GET <node> LATE. as GET <node> LATE', () => {
+    assert.equal(opens('get pernr late.', ['GET PERNR LATE']), true);
+    assert.equal(opens('GET pernr LATE.', ['GET PERNR']), false);
+  });
+  it('GET <node> FIELDS …. as GET <node>, without the list', () => {
     assert.equal(
-      opens('GET pernr LATE.', ['GET PERNR', 'GET PERNR LATE']),
+      opens('GET lfa1 FIELDS lifnr name1 kunnr.', ['GET LFA1']),
       true,
     );
+    assert.equal(
+      opens('GET lfa1 FIELDS lifnr.', ['GET LFA1 FIELDS LIFNR']),
+      false,
+    );
   });
-  it('a GET the outline does not name is ordinary', () => {
-    assert.equal(opens('GET TIME.', ['GET PERNR']), false);
-    assert.equal(opens('GET TIME FIELD t.', ['GET PERNR']), false);
-    assert.equal(opens('GET pernr LATE.', ['GET PERNR']), false);
+  it('GET <node> LATE FIELDS …. as GET <node> LATE (inferred)', () => {
+    assert.equal(opens('GET lfa1 LATE FIELDS lifnr.', ['GET LFA1 LATE']), true);
+    assert.equal(opens('GET lfa1 LATE FIELDS lifnr.', ['GET LFA1']), false);
+  });
+  it('a node the outline does not name is ordinary', () => {
     assert.equal(opens('GET pernr.', []), false);
+    assert.equal(opens('GET pernr.', ['GET PERNR LATE']), false);
   });
-  it('a chain is no handler', () => {
+  it('GET TIME and its kind fail on the shape or on the name', () => {
+    assert.equal(opens('GET TIME.', ['GET PERNR']), false);
+    assert.equal(opens('GET TIME FIELD t.', ['GET TIME']), false);
+    assert.equal(opens('GET RUN TIME FIELD r.', ['GET RUN']), false);
+    assert.equal(opens('GET REFERENCE OF x INTO r.', ['GET REFERENCE']), false);
+  });
+  it('another shape fails: no node, a list without names, a literal, a chain', () => {
+    assert.equal(opens('GET.', ['GET']), false);
+    assert.equal(opens('GET lfa1 FIELDS.', ['GET LFA1']), false);
+    assert.equal(opens("GET 'pernr'.", ["GET 'PERNR'"]), false);
     assert.equal(opens('GET: pernr.', ['GET PERNR']), false);
+    assert.equal(opens('GET pernr INTO x.', ['GET PERNR']), false);
   });
 });
 

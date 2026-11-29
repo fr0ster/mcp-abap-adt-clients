@@ -452,24 +452,27 @@ describe('the GET rule', () => {
       '1-12 none',
     );
   });
-  it('GET <node>, LATE and FIELDS handlers as the outline names them', () => {
+  it('GET <node>, LATE, FIELDS and LATE FIELDS handlers by the names SAP gives them', () => {
     const text = lines(
       'GET pernr.',
       'WRITE 1.',
-      'GET pernr LATE.',
+      'get pernr late.',
       'WRITE 2.',
-      'GET sbook FIELDS a b.',
+      'GET lfa1 FIELDS lifnr name1 kunnr.',
       'WRITE 3.',
+      'GET lfb1 LATE FIELDS bukrs.',
+      'WRITE 4.',
     );
-    const named = ['GET PERNR', 'GET PERNR LATE', 'GET SBOOK FIELDS A B'];
+    const named = ['GET PERNR', 'GET PERNR LATE', 'GET LFA1', 'GET LFB1 LATE'];
     assert.equal(located(handler(text, at('GET PERNR'), 1, named)), '1-2 none');
     assert.equal(
       located(handler(text, at('GET PERNR LATE'), 1, named)),
       '3-4 none',
     );
+    assert.equal(located(handler(text, at('GET LFA1'), 1, named)), '5-6 none');
     assert.equal(
-      located(handler(text, at('GET SBOOK FIELDS A B'), 1, named)),
-      '5-6 none',
+      located(handler(text, at('GET LFB1 LATE'), 1, named)),
+      '7-8 none',
     );
   });
   it('a named GET inside a FORM ends no handler before the FORM', () => {
