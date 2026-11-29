@@ -207,7 +207,90 @@ describe('ENUM and MESH (ABAPTYPES_ENUM, ABAPTYPES_MESH)', () => {
   });
 });
 
+describe('ENUM and MESH close only with their own qualifier', () => {
+  const refused = (name: string, line: number) => ({
+    code: 'unbalanced',
+    address: type(name),
+    line,
+    terminator: 'END OF',
+  });
+  it('END OF <name> does not close BEGIN OF MESH <name>', () => {
+    const text = inClass(
+      '    TYPES BEGIN OF MESH m.',
+      '    TYPES n TYPE t_itab.',
+      '    TYPES END OF m.',
+    );
+    assert.deepEqual(located(locate(text, START, type('M'))), refused('M', 5));
+  });
+  it('END OF MESH <name> does not close BEGIN OF ENUM <name>', () => {
+    const text = inClass(
+      '    TYPES BEGIN OF ENUM e.',
+      '    TYPES v1.',
+      '    TYPES END OF MESH e.',
+    );
+    assert.deepEqual(located(locate(text, START, type('E'))), refused('E', 5));
+  });
+  it('END OF ENUM <name> does not close BEGIN OF MESH <name>', () => {
+    const text = inClass(
+      '    TYPES BEGIN OF MESH m.',
+      '    TYPES n TYPE t_itab.',
+      '    TYPES END OF ENUM m.',
+    );
+    assert.deepEqual(located(locate(text, START, type('M'))), refused('M', 5));
+  });
+});
+
+describe('only the five declaration keywords open a block', () => {
+  for (const keyword of ['METHODS', 'EVENTS', 'ALIASES', 'INTERFACES']) {
+    it(`${keyword} BEGIN OF <name> is no block`, () => {
+      const text = inClass(
+        `    ${keyword} BEGIN OF a.`,
+        `    ${keyword} END OF a.`,
+      );
+      assert.deepEqual(located(locate(text, START, declaration('A'))), {
+        code: 'start_mismatch',
+        address: declaration('A'),
+        field: 'name',
+        line: 3,
+      });
+    });
+    it(`${keyword} END OF <name> is no stray END OF`, () => {
+      const text = inClass(`    ${keyword} END OF a.`);
+      assert.deepEqual(located(locate(text, START, declaration('A'))), {
+        code: 'start_mismatch',
+        address: declaration('A'),
+        field: 'name',
+        line: 3,
+      });
+    });
+  }
+});
+
 describe('refused', () => {
+  it('a stray END OF after the block closes, in the same chain', () => {
+    const text = inClass(
+      '    TYPES: BEGIN OF a,', //  3
+      '             f TYPE i,', //  4
+      '           END OF a,', //    5
+      '           END OF b.', //    6
+    );
+    assert.deepEqual(located(locate(text, START, type('A'))), {
+      code: 'unbalanced',
+      address: type('A'),
+      line: 6,
+      terminator: 'END OF',
+    });
+  });
+  it('the END OF of a block opened before it in the same chain is no stray', () => {
+    const text = inClass(
+      '    TYPES: BEGIN OF x,', //  3
+      '             BEGIN OF a,', // 4
+      '               f TYPE i,', // 5
+      '             END OF a,', //  6
+      '           END OF x.', //    7
+    );
+    assert.equal(located(locate(text, START, type('A'))), '3-6 statement');
+  });
   it('a mismatched name is unbalanced at its END OF', () => {
     const text = inClass(
       '    TYPES BEGIN OF a.',
