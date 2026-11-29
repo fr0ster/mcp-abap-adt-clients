@@ -108,7 +108,17 @@ export class CallSession {
    * call's `SapAnswer` when SAP refused the envelope as a whole.
    */
   async envelope(): Promise<Located<true>> {
-    const queued = this.queued.splice(0);
+    // A navigation whose body is an include SAP refused to read is not sent:
+    // its answer is that refusal.
+    const queued: { key: string; request: NavigationRequest }[] = [];
+    for (const entry of this.queued.splice(0)) {
+      const body =
+        entry.request.bodyOf === undefined
+          ? undefined
+          : this.texts.get(entry.request.bodyOf);
+      if (body === undefined || body.kind === 'ok') queued.push(entry);
+      else this.navigations.set(entry.key, body);
+    }
     if (queued.length === 0) return { kind: 'ok', value: true };
     const batch = new AdtBatchConnection(this.options.connection, {
       endpoint: 'communication',
