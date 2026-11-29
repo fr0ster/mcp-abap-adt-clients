@@ -16,7 +16,7 @@ The repository of four packages, each with its README and CHANGELOG in its direc
   element located in its one include, each piece's interface, over adt-clients' members (read
   only; it depends on adt-clients and adt-strategies and is published after them).
 
-The first three are typed by the ADT type tables of `@mcp-abap-adt/interfaces-adt` (`^33.0.0`), one per
+The first three are typed by the ADT type tables of `@mcp-abap-adt/interfaces-adt` (`^34.2.0`), one per
 release variant: on premise, ABAP cloud and SAP_BASIS 7.40.
 
 This root is private and holds only the tools that build, check and publish the packages.
