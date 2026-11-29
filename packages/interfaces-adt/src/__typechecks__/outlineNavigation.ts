@@ -84,6 +84,18 @@ void _options;
 const _unknown: IAdtNavigationTargetOptions = { position: 1 };
 void _unknown;
 
+// The include's source, sent as the request's body.
+const _withSource: IAdtNavigationTargetOptions = {
+  fullname: 'y',
+  source: 'REPORT z.\n',
+};
+void _withSource;
+const _noSource: IAdtNavigationTargetOptions = { source: undefined };
+void _noSource;
+// @ts-expect-error the source is text
+const _sourceNotText: IAdtNavigationTargetOptions = { source: 1 };
+void _sourceNotText;
+
 // @ts-expect-error the atom's one member is required
 const _noNavigation: IAdtNavigationTargetReadable<string> = {};
 void _noNavigation;
