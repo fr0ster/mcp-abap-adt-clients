@@ -208,4 +208,4 @@ export const refuse = {
       include: address.include,
     });
   },
-};
+} as const;

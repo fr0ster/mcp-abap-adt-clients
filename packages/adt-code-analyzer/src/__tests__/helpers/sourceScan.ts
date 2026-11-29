@@ -46,29 +46,6 @@ export function scanSource(text: string, file: string): ScanFinding[] {
     const { line } = source.getLineAndCharacterOfPosition(node.getStart());
     findings.push({ file, line: line + 1, rule, text: node.getText() });
   };
-  // Nothing outlives a call (spec §4.1: no cache): no mutable module-level
-  // binding.
-  for (const statement of source.statements) {
-    if (!ts.isVariableStatement(statement)) continue;
-    if ((statement.declarationList.flags & ts.NodeFlags.Const) === 0) {
-      add(statement, 'module-state');
-      continue;
-    }
-    // A module-level collection holds what it is given: a Map, a WeakMap, a
-    // WeakSet, or a Set not typed ReadonlySet (a constant table).
-    for (const declaration of statement.declarationList.declarations) {
-      const init = declaration.initializer;
-      if (init === undefined || !ts.isNewExpression(init)) continue;
-      const made = init.expression.getText();
-      const readonly =
-        declaration.type?.getText().startsWith('ReadonlySet') === true;
-      if (
-        ['Map', 'WeakMap', 'WeakSet'].includes(made) ||
-        (made === 'Set' && !readonly)
-      )
-        add(statement, 'module-state');
-    }
-  }
   const visit = (node: ts.Node) => {
     if (node.kind === ts.SyntaxKind.RegularExpressionLiteral)
       add(node, 'regex');
@@ -152,4 +129,143 @@ export function abaplintDependencies(
         named.push(`${section}: ${name}`);
   }
   return named;
+}
+
+/**
+ * Nothing outlives a call (spec §4.1: no cache), decided by the type
+ * checker: every module-level binding is a `const` whose type is deeply
+ * readonly. Functions, primitives, `as const` literals and `Readonly*` types
+ * pass; a `let`, a `var`, a mutable array, object property, index
+ * signature, `Map`, `Set`, `WeakMap` or `WeakSet` anywhere inside is refused.
+ */
+export function moduleState(
+  program: ts.Program,
+  files: readonly string[],
+): ScanFinding[] {
+  const checker = program.getTypeChecker();
+  const findings: ScanFinding[] = [];
+  const PRIMITIVE =
+    ts.TypeFlags.StringLike |
+    ts.TypeFlags.NumberLike |
+    ts.TypeFlags.BigIntLike |
+    ts.TypeFlags.BooleanLike |
+    ts.TypeFlags.ESSymbolLike |
+    ts.TypeFlags.EnumLike |
+    ts.TypeFlags.Undefined |
+    ts.TypeFlags.Null |
+    ts.TypeFlags.Void |
+    ts.TypeFlags.Never;
+  const MUTABLE = new Set(['Array', 'Map', 'Set', 'WeakMap', 'WeakSet']);
+  const READONLY = new Set(['ReadonlyArray', 'ReadonlySet', 'ReadonlyMap']);
+  const readonlyProperty = (symbol: ts.Symbol): boolean => {
+    // CheckFlags.Readonly marks the properties of `as const` and mapped `Readonly<…>` types.
+    const flags: number = (
+      ts as unknown as { getCheckFlags(s: ts.Symbol): number }
+    ).getCheckFlags(symbol);
+    if ((flags & 8) !== 0) return true;
+    return (symbol.declarations ?? []).some(
+      (declaration) =>
+        (ts.getCombinedModifierFlags(declaration) &
+          ts.ModifierFlags.Readonly) !==
+        0,
+    );
+  };
+  const deep = (type: ts.Type, seen: Set<ts.Type>): boolean => {
+    if (seen.has(type)) return true;
+    seen.add(type);
+    if ((type.flags & PRIMITIVE) !== 0) return true;
+    if (type.isUnionOrIntersection())
+      return type.types.every((each) => deep(each, seen));
+    if ((type.flags & ts.TypeFlags.Object) === 0) return false;
+    const name = (type.aliasSymbol ?? type.getSymbol())?.getName() ?? '';
+    const args =
+      checker.isTupleType(type) ||
+      checker.isArrayType(type) ||
+      READONLY.has(name) ||
+      MUTABLE.has(name)
+        ? checker.getTypeArguments(type as ts.TypeReference)
+        : [];
+    if (checker.isTupleType(type))
+      return (
+        ((type as ts.TypeReference).target as ts.TupleType).readonly &&
+        args.every((each) => deep(each, seen))
+      );
+    if (checker.isArrayType(type))
+      return name === 'ReadonlyArray' && args.every((each) => deep(each, seen));
+    if (MUTABLE.has(name)) return false;
+    if (READONLY.has(name)) return args.every((each) => deep(each, seen));
+    for (const info of checker.getIndexInfosOfType(type))
+      if (!info.isReadonly || !deep(info.type, seen)) return false;
+    for (const property of checker.getPropertiesOfType(type)) {
+      if (!readonlyProperty(property)) return false;
+      if (!deep(checker.getTypeOfSymbol(property), seen)) return false;
+    }
+    return true;
+  };
+  for (const file of files) {
+    const source = program.getSourceFile(file);
+    if (source === undefined) continue;
+    for (const statement of source.statements) {
+      if (!ts.isVariableStatement(statement)) continue;
+      const constant =
+        (statement.declarationList.flags & ts.NodeFlags.Const) !== 0;
+      const mutable =
+        !constant ||
+        statement.declarationList.declarations.some(
+          (declaration) =>
+            !deep(checker.getTypeAtLocation(declaration.name), new Set()),
+        );
+      if (!mutable) continue;
+      const { line } = source.getLineAndCharacterOfPosition(
+        statement.getStart(),
+      );
+      findings.push({
+        file,
+        line: line + 1,
+        rule: 'module-state',
+        text: statement.getText(),
+      });
+    }
+  }
+  return findings;
+}
+
+/** The package's production program, by its tsconfig. */
+export function productionProgram(tsconfig: string): {
+  program: ts.Program;
+  files: string[];
+} {
+  const read = ts.readConfigFile(tsconfig, ts.sys.readFile);
+  const parsed = ts.parseJsonConfigFileContent(
+    read.config,
+    ts.sys,
+    path.dirname(tsconfig),
+  );
+  return {
+    program: ts.createProgram(parsed.fileNames, parsed.options),
+    files: parsed.fileNames,
+  };
+}
+
+/** A program over planted source texts, written to a fresh temporary directory. */
+export function plantedProgram(texts: readonly string[]): {
+  program: ts.Program;
+  files: string[];
+} {
+  const dir = fs.mkdtempSync(
+    path.join(require('node:os').tmpdir(), 'analyzer-planted-'),
+  );
+  const files = texts.map((text, index) => {
+    const file = path.join(dir, `planted${index}.ts`);
+    fs.writeFileSync(file, `${text}\nexport {};\n`);
+    return file;
+  });
+  const options: ts.CompilerOptions = {
+    target: ts.ScriptTarget.ES2022,
+    lib: ['lib.es2022.d.ts'],
+    strict: true,
+    noEmit: true,
+    types: [],
+  };
+  return { program: ts.createProgram(files, options), files };
 }

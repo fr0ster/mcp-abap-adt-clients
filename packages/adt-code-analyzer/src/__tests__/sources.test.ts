@@ -11,7 +11,10 @@ import * as path from 'node:path';
 import { describe, it } from 'node:test';
 import {
   abaplintDependencies,
+  moduleState,
+  plantedProgram,
   productionFiles,
+  productionProgram,
   scanSource,
 } from './helpers/sourceScan';
 
@@ -30,11 +33,24 @@ const rules: { findForbidden(tsconfigPath: string): IFinding[] } = require(
 );
 
 describe('the package source', () => {
-  it('holds no request, ADT path, regex, timer, abaplint or module state', () => {
+  it('holds no request, ADT path, regex, timer or abaplint', () => {
     const findings = productionFiles(srcRoot).flatMap((file) =>
       scanSource(fs.readFileSync(file, 'utf8'), path.relative(srcRoot, file)),
     );
     assert.deepEqual(findings, []);
+  });
+
+  it('holds no module-level state', () => {
+    const { program, files } = productionProgram(
+      path.join(packageRoot, 'tsconfig.json'),
+    );
+    assert.deepEqual(
+      moduleState(program, files).map(
+        (finding) =>
+          `${path.relative(srcRoot, finding.file)}:${finding.line} ${finding.text.slice(0, 80)}`,
+      ),
+      [],
+    );
   });
 
   it('declares no abaplint in any dependency section', () => {
@@ -86,27 +102,37 @@ describe('the scan finds each planted violation', () => {
       ['timer', 'timer'],
     );
   });
-  it('a mutable module-level binding', () => {
-    assert.deepEqual(rulesOf('let last: string | undefined;'), [
-      'module-state',
-    ]);
-    assert.deepEqual(rulesOf('const kept = 1;'), []);
-    assert.deepEqual(rulesOf('const cache = new Map<string, string>();'), [
-      'module-state',
-    ]);
-    assert.deepEqual(rulesOf('const links = new WeakMap<object, string>();'), [
-      'module-state',
-    ]);
-    assert.deepEqual(rulesOf('const seen = new WeakSet<object>();'), [
-      'module-state',
-    ]);
-    assert.deepEqual(rulesOf("const names = new Set(['A']);"), [
-      'module-state',
-    ]);
-    assert.deepEqual(
-      rulesOf("const TABLE: ReadonlySet<string> = new Set(['A']);"),
-      [],
-    );
+  it('module-level state, by the type checker', () => {
+    const states = (text: string) => {
+      const { program, files } = plantedProgram([text]);
+      return moduleState(program, files).map((finding) => finding.rule);
+    };
+    for (const mutable of [
+      'let last: string | undefined;',
+      'var count = 0;',
+      'const cache = new Map<string, string>();',
+      'const links = new WeakMap<object, string>();',
+      'const seen = new WeakSet<object>();',
+      "const names = new Set(['A']);",
+      'const cache = { entries: new Map<string, string>() };',
+      'const pending: string[] = [];',
+      'const table: Record<string, number> = {};',
+      'const holder = { count: 0 };',
+      'const nested: { readonly list: string[] } = { list: [] };',
+    ])
+      assert.deepEqual(states(mutable), ['module-state'], mutable);
+    for (const constant of [
+      'const kept = 1;',
+      "const name = 'x';",
+      'const run = (a: number) => a + 1;',
+      "const TABLE: ReadonlySet<string> = new Set(['A']);",
+      "const LIST: readonly string[] = ['a'];",
+      "const SECTIONS = { public: 'PUBLIC', private: 'PRIVATE' } as const;",
+      'const ROWS: Readonly<Record<string, readonly number[]>> = { a: [1] };',
+      'const tools = { go(): number { return 1; } } as const;',
+      "const PAIR: readonly [string, number] = ['a', 1];",
+    ])
+      assert.deepEqual(states(constant), [], constant);
   });
   it('an abaplint import or require, and a declared dependency', () => {
     assert.deepEqual(rulesOf("import { Registry } from '@abaplint/core';"), [

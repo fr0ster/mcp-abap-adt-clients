@@ -8,7 +8,7 @@ import { handler } from './handlers';
 import { locate } from './locate';
 import { statement } from './statement';
 
-export const blockEndScanner: BlockEndScanner = {
+export const blockEndScanner: Readonly<BlockEndScanner> = {
   locate,
   statement,
   handler,
