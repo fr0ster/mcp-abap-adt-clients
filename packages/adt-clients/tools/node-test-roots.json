@@ -4,5 +4,7 @@
     "src/__tests__/typechecks/**",
     "src/__tests__/helpers/testTemplate.ts"
   ],
-  "fixtures": []
+  "fixtures": [
+    "src/__tests__/unit/helpers/__fixtures__/runIntegrityLogger.fixture.ts"
+  ]
 }

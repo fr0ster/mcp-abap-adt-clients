@@ -3,45 +3,49 @@
  *
  * Its lines are facts about the run — a check that was not made, say — so a
  * run with logging turned down to `warn` or `error` must still carry them.
+ *
+ * The logger writes to its process's own stdout, which under node:test
+ * carries the file's report to the runner, so this test does not capture
+ * its own: it runs the logger in a child process of its own (a fixture) and
+ * reads the child's stdout.
  */
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { describe, it } from 'node:test';
+import { assertContains, assertNotContains } from '../../helpers/assertions';
+import { each } from '../../helpers/eachTitle';
+import { fixturePath } from '../../helpers/packagePaths';
 
-import { createRunIntegrityLogger } from '../../helpers/testLogger';
+const FIXTURE =
+  'src/__tests__/unit/helpers/__fixtures__/runIntegrityLogger.fixture.ts';
+
+/** What the logger wrote to stdout, with AUTH_LOG_LEVEL set to `level`. */
+function said(
+  authLogLevel: string,
+  kind: 'info' | 'debug',
+  line: string,
+): string {
+  const { AUTH_LOG_LEVEL: _, ...env } = process.env;
+  return execFileSync(process.execPath, [fixturePath(FIXTURE), kind, line], {
+    encoding: 'utf8',
+    env: { ...env, AUTH_LOG_LEVEL: authLogLevel },
+  });
+}
 
 describe('createRunIntegrityLogger', () => {
-  const saved = process.env.AUTH_LOG_LEVEL;
-  let written: string[];
-  let write: jest.SpyInstance;
-
-  beforeEach(() => {
-    written = [];
-    write = jest
-      .spyOn(process.stdout, 'write')
-      .mockImplementation((chunk: string | Uint8Array) => {
-        written.push(String(chunk));
-        return true;
-      });
-  });
-
-  afterEach(() => {
-    write.mockRestore();
-    if (saved === undefined) delete process.env.AUTH_LOG_LEVEL;
-    else process.env.AUTH_LOG_LEVEL = saved;
-  });
-
-  it.each(['error', 'warn', 'info'])(
+  each(it, ['error', 'warn', 'info'])(
     'says an info line with AUTH_LOG_LEVEL=%s',
     (level) => {
-      process.env.AUTH_LOG_LEVEL = level;
-      createRunIntegrityLogger().info?.('validate not sent — check is off');
-
-      expect(written.join('')).toContain('validate not sent — check is off');
+      assertContains(
+        said(level, 'info', 'validate not sent — check is off'),
+        'validate not sent — check is off',
+      );
     },
   );
 
   it('keeps debug lines off', () => {
-    process.env.AUTH_LOG_LEVEL = 'debug';
-    createRunIntegrityLogger().debug?.('trace only');
-
-    expect(written.join('')).not.toContain('trace only');
+    const out = said('debug', 'debug', 'trace only');
+    assertNotContains(out, 'trace only');
+    assert.equal(typeof out, 'string');
   });
 });

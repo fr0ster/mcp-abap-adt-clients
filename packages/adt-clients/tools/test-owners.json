@@ -276,7 +276,7 @@
   "src/__tests__/unit/helpers/progressSink.test.ts": "node",
   "src/__tests__/unit/helpers/requestRecorder.test.ts": "node",
   "src/__tests__/unit/helpers/rootDescription.test.ts": "node",
-  "src/__tests__/unit/helpers/runIntegrityLogger.test.ts": "jest",
+  "src/__tests__/unit/helpers/runIntegrityLogger.test.ts": "node",
   "src/__tests__/unit/helpers/runSettlement.test.ts": "node",
   "src/__tests__/unit/helpers/sharedActivation.test.ts": "jest",
   "src/__tests__/unit/helpers/sharedDocumentsCarryTheType.test.ts": "node",
