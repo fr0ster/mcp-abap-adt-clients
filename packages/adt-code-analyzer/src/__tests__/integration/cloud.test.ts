@@ -49,6 +49,11 @@ const CLASSES: readonly SourceObject[] = [
   { type: 'CLAS/OC', name: 'CL_ABAP_TYPEDESCR' },
   { type: 'CLAS/OC', name: 'ZAC_SHR_RUN01' },
 ];
+/** Delivered programs: readable on the cloud, not creatable (owner, measured 2026-11-29). */
+const PROGRAMS: readonly SourceObject[] = [
+  { type: 'PROG/P', name: 'DEMO_ABAP_OBJECTS_EVENTS' },
+  { type: 'PROG/P', name: 'RSA1H000' },
+];
 const GROUPS: readonly SourceObject[] = [
   { type: 'FUGR/F', name: 'SEWORKINGAREA' },
   { type: 'FUGR/F', name: 'ZAC_SHR_FUGR' },
@@ -285,6 +290,50 @@ describe('the analyzer on ABAP cloud, read only', { skip }, () => {
         assert.ok(first.startsWith(open), `${kind}: ${first}`);
         assert.ok(last.startsWith(close), `${kind}: ${last}`);
       }
+    });
+
+  for (const object of PROGRAMS)
+    it(`${object.name}: a program's outline, every part, the interfaces, no event navigated`, async () => {
+      const outline = await outlineOf(object);
+      const targets = targetsOf(outline);
+      const from = watched.kept.length;
+      const parts = await analyzer.part(object, targets, {
+        version: 'active',
+        outline,
+      });
+      report(`${object.name} parts`, parts, targets);
+      const answer = await analyzer.interfaces(object, outline.elements, {
+        version: 'active',
+        outline,
+      });
+      assert.equal(answer.kind, 'ok');
+      if (answer.kind === 'ok')
+        process.stderr.write(
+          `${object.name} interfaces: ${JSON.stringify(tally(answer.value.entries.map((each) => each.interface)))}\n`,
+        );
+      const navigatedEvents = watched.kept
+        .slice(from)
+        .filter((each) =>
+          [each.url, each.body ?? ''].some(
+            (text) =>
+              text.includes('%252FPE%3B') || text.includes('%252FPLE%3B'),
+          ),
+        );
+      assert.deepEqual(navigatedEvents, []);
+      if (parts.kind !== 'ok') return;
+      for (const part of parts.value)
+        if (part.kind === 'ok') {
+          const kind = part.value.address.type.slice(5);
+          const label: Record<string, string> = {
+            PE: 'event handler',
+            PL: `local class ${part.value.address.side}`,
+            PLM: 'local method',
+            PU: 'form',
+            PM: 'module',
+            PN: 'local interface',
+          };
+          keep(label[kind] ?? kind, object, part.value);
+        }
     });
 
   it('no request was refused 401', () => {

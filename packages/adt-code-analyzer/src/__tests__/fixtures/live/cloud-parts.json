@@ -110,5 +110,329 @@
     "lastLine": 17,
     "first": "MODULE exit INPUT.",
     "last": "ENDMODULE."
+  },
+  {
+    "kind": "local interface",
+    "object": "DEMO_ABAP_OBJECTS_EVENTS",
+    "address": {
+      "include": "/sap/bc/adt/programs/programs/demo_abap_objects_events/source/main",
+      "type": "PROG/PN",
+      "name": "VEHICLE",
+      "scope": [],
+      "side": "definition"
+    },
+    "include": "/sap/bc/adt/programs/programs/demo_abap_objects_events/source/main",
+    "firstLine": 7,
+    "lastLine": 17,
+    "first": "INTERFACE vehicle.",
+    "last": "ENDINTERFACE."
+  },
+  {
+    "kind": "local class definition",
+    "object": "DEMO_ABAP_OBJECTS_EVENTS",
+    "address": {
+      "include": "/sap/bc/adt/programs/programs/demo_abap_objects_events/source/main",
+      "type": "PROG/PL",
+      "name": "LIST",
+      "scope": [],
+      "side": "definition"
+    },
+    "include": "/sap/bc/adt/programs/programs/demo_abap_objects_events/source/main",
+    "firstLine": 55,
+    "lastLine": 74,
+    "first": "CLASS list DEFINITION.",
+    "last": "ENDCLASS."
+  },
+  {
+    "kind": "local class implementation",
+    "object": "DEMO_ABAP_OBJECTS_EVENTS",
+    "address": {
+      "include": "/sap/bc/adt/programs/programs/demo_abap_objects_events/source/main",
+      "type": "PROG/PL",
+      "name": "LIST",
+      "scope": [],
+      "side": "implementation"
+    },
+    "include": "/sap/bc/adt/programs/programs/demo_abap_objects_events/source/main",
+    "firstLine": 130,
+    "lastLine": 167,
+    "first": "CLASS list IMPLEMENTATION.",
+    "last": "ENDCLASS."
+  },
+  {
+    "kind": "local method",
+    "object": "DEMO_ABAP_OBJECTS_EVENTS",
+    "address": {
+      "include": "/sap/bc/adt/programs/programs/demo_abap_objects_events/source/main",
+      "type": "PROG/PLM",
+      "name": "FCODE_HANDLER",
+      "scope": ["LIST"],
+      "side": "implementation"
+    },
+    "include": "/sap/bc/adt/programs/programs/demo_abap_objects_events/source/main",
+    "firstLine": 131,
+    "lastLine": 151,
+    "first": "METHOD fcode_handler.",
+    "last": "ENDMETHOD."
+  },
+  {
+    "kind": "local method",
+    "object": "DEMO_ABAP_OBJECTS_EVENTS",
+    "address": {
+      "include": "/sap/bc/adt/programs/programs/demo_abap_objects_events/source/main",
+      "type": "PROG/PLM",
+      "name": "LIST_CHANGE",
+      "scope": ["LIST"],
+      "side": "implementation"
+    },
+    "include": "/sap/bc/adt/programs/programs/demo_abap_objects_events/source/main",
+    "firstLine": 152,
+    "lastLine": 154,
+    "first": "METHOD list_change.",
+    "last": "ENDMETHOD."
+  },
+  {
+    "kind": "local method",
+    "object": "DEMO_ABAP_OBJECTS_EVENTS",
+    "address": {
+      "include": "/sap/bc/adt/programs/programs/demo_abap_objects_events/source/main",
+      "type": "PROG/PLM",
+      "name": "LIST_OUTPUT",
+      "scope": ["LIST"],
+      "side": "implementation"
+    },
+    "include": "/sap/bc/adt/programs/programs/demo_abap_objects_events/source/main",
+    "firstLine": 155,
+    "lastLine": 166,
+    "first": "METHOD list_output.",
+    "last": "ENDMETHOD."
+  },
+  {
+    "kind": "local class definition",
+    "object": "DEMO_ABAP_OBJECTS_EVENTS",
+    "address": {
+      "include": "/sap/bc/adt/programs/programs/demo_abap_objects_events/source/main",
+      "type": "PROG/PL",
+      "name": "SHIP",
+      "scope": [],
+      "side": "definition"
+    },
+    "include": "/sap/bc/adt/programs/programs/demo_abap_objects_events/source/main",
+    "firstLine": 19,
+    "lastLine": 30,
+    "first": "CLASS ship DEFINITION.",
+    "last": "ENDCLASS."
+  },
+  {
+    "kind": "local class implementation",
+    "object": "DEMO_ABAP_OBJECTS_EVENTS",
+    "address": {
+      "include": "/sap/bc/adt/programs/programs/demo_abap_objects_events/source/main",
+      "type": "PROG/PL",
+      "name": "SHIP",
+      "scope": [],
+      "side": "implementation"
+    },
+    "include": "/sap/bc/adt/programs/programs/demo_abap_objects_events/source/main",
+    "firstLine": 80,
+    "lastLine": 98,
+    "first": "CLASS ship IMPLEMENTATION.",
+    "last": "ENDCLASS."
+  },
+  {
+    "kind": "local method",
+    "object": "DEMO_ABAP_OBJECTS_EVENTS",
+    "address": {
+      "include": "/sap/bc/adt/programs/programs/demo_abap_objects_events/source/main",
+      "type": "PROG/PLM",
+      "name": "CONSTRUCTOR",
+      "scope": ["SHIP"],
+      "side": "implementation"
+    },
+    "include": "/sap/bc/adt/programs/programs/demo_abap_objects_events/source/main",
+    "firstLine": 81,
+    "lastLine": 83,
+    "first": "METHOD constructor.",
+    "last": "ENDMETHOD."
+  },
+  {
+    "kind": "local class definition",
+    "object": "DEMO_ABAP_OBJECTS_EVENTS",
+    "address": {
+      "include": "/sap/bc/adt/programs/programs/demo_abap_objects_events/source/main",
+      "type": "PROG/PL",
+      "name": "STATUS",
+      "scope": [],
+      "side": "definition"
+    },
+    "include": "/sap/bc/adt/programs/programs/demo_abap_objects_events/source/main",
+    "firstLine": 45,
+    "lastLine": 53,
+    "first": "CLASS status DEFINITION.",
+    "last": "ENDCLASS."
+  },
+  {
+    "kind": "local class implementation",
+    "object": "DEMO_ABAP_OBJECTS_EVENTS",
+    "address": {
+      "include": "/sap/bc/adt/programs/programs/demo_abap_objects_events/source/main",
+      "type": "PROG/PL",
+      "name": "STATUS",
+      "scope": [],
+      "side": "implementation"
+    },
+    "include": "/sap/bc/adt/programs/programs/demo_abap_objects_events/source/main",
+    "firstLine": 120,
+    "lastLine": 128,
+    "first": "CLASS status IMPLEMENTATION.",
+    "last": "ENDCLASS."
+  },
+  {
+    "kind": "local method",
+    "object": "DEMO_ABAP_OBJECTS_EVENTS",
+    "address": {
+      "include": "/sap/bc/adt/programs/programs/demo_abap_objects_events/source/main",
+      "type": "PROG/PLM",
+      "name": "CLASS_CONSTRUCTOR",
+      "scope": ["STATUS"],
+      "side": "implementation"
+    },
+    "include": "/sap/bc/adt/programs/programs/demo_abap_objects_events/source/main",
+    "firstLine": 121,
+    "lastLine": 124,
+    "first": "METHOD class_constructor.",
+    "last": "ENDMETHOD."
+  },
+  {
+    "kind": "local method",
+    "object": "DEMO_ABAP_OBJECTS_EVENTS",
+    "address": {
+      "include": "/sap/bc/adt/programs/programs/demo_abap_objects_events/source/main",
+      "type": "PROG/PLM",
+      "name": "USER_ACTION",
+      "scope": ["STATUS"],
+      "side": "implementation"
+    },
+    "include": "/sap/bc/adt/programs/programs/demo_abap_objects_events/source/main",
+    "firstLine": 125,
+    "lastLine": 127,
+    "first": "METHOD user_action.",
+    "last": "ENDMETHOD."
+  },
+  {
+    "kind": "local class definition",
+    "object": "DEMO_ABAP_OBJECTS_EVENTS",
+    "address": {
+      "include": "/sap/bc/adt/programs/programs/demo_abap_objects_events/source/main",
+      "type": "PROG/PL",
+      "name": "TRUCK",
+      "scope": [],
+      "side": "definition"
+    },
+    "include": "/sap/bc/adt/programs/programs/demo_abap_objects_events/source/main",
+    "firstLine": 32,
+    "lastLine": 43,
+    "first": "CLASS truck DEFINITION.",
+    "last": "ENDCLASS."
+  },
+  {
+    "kind": "local class implementation",
+    "object": "DEMO_ABAP_OBJECTS_EVENTS",
+    "address": {
+      "include": "/sap/bc/adt/programs/programs/demo_abap_objects_events/source/main",
+      "type": "PROG/PL",
+      "name": "TRUCK",
+      "scope": [],
+      "side": "implementation"
+    },
+    "include": "/sap/bc/adt/programs/programs/demo_abap_objects_events/source/main",
+    "firstLine": 100,
+    "lastLine": 118,
+    "first": "CLASS truck IMPLEMENTATION.",
+    "last": "ENDCLASS."
+  },
+  {
+    "kind": "local method",
+    "object": "DEMO_ABAP_OBJECTS_EVENTS",
+    "address": {
+      "include": "/sap/bc/adt/programs/programs/demo_abap_objects_events/source/main",
+      "type": "PROG/PLM",
+      "name": "CONSTRUCTOR",
+      "scope": ["TRUCK"],
+      "side": "implementation"
+    },
+    "include": "/sap/bc/adt/programs/programs/demo_abap_objects_events/source/main",
+    "firstLine": 101,
+    "lastLine": 103,
+    "first": "METHOD constructor.",
+    "last": "ENDMETHOD."
+  },
+  {
+    "kind": "event handler",
+    "object": "DEMO_ABAP_OBJECTS_EVENTS",
+    "address": {
+      "include": "/sap/bc/adt/programs/programs/demo_abap_objects_events/source/main",
+      "type": "PROG/PE",
+      "name": "AT USER-COMMAND",
+      "scope": [],
+      "side": "implementation",
+      "occurrence": 1
+    },
+    "include": "/sap/bc/adt/programs/programs/demo_abap_objects_events/source/main",
+    "firstLine": 180,
+    "lastLine": 181,
+    "first": "AT USER-COMMAND.",
+    "last": "status=>user_action( )."
+  },
+  {
+    "kind": "event handler",
+    "object": "DEMO_ABAP_OBJECTS_EVENTS",
+    "address": {
+      "include": "/sap/bc/adt/programs/programs/demo_abap_objects_events/source/main",
+      "type": "PROG/PE",
+      "name": "START-OF-SELECTION",
+      "scope": [],
+      "side": "implementation",
+      "occurrence": 1
+    },
+    "include": "/sap/bc/adt/programs/programs/demo_abap_objects_events/source/main",
+    "firstLine": 174,
+    "lastLine": 178,
+    "first": "START-OF-SELECTION.",
+    "last": "list->list_change FOR ALL INSTANCES."
+  },
+  {
+    "kind": "event handler",
+    "object": "RSA1H000",
+    "address": {
+      "include": "/sap/bc/adt/programs/programs/rsa1h000/source/main",
+      "type": "PROG/PE",
+      "name": "END-OF-SELECTION",
+      "scope": [],
+      "side": "implementation",
+      "occurrence": 1
+    },
+    "include": "/sap/bc/adt/programs/programs/rsa1h000/source/main",
+    "firstLine": 140,
+    "lastLine": 151,
+    "first": "END-OF-SELECTION.",
+    "last": "DATA: L_T_SELECT2 LIKE L_S_SELECT2 OCCURS 0 WITH HEADER LINE."
+  },
+  {
+    "kind": "event handler",
+    "object": "RSA1H000",
+    "address": {
+      "include": "/sap/bc/adt/programs/programs/rsa1h000/source/main",
+      "type": "PROG/PE",
+      "name": "END-OF-SELECTION",
+      "scope": [],
+      "side": "implementation",
+      "occurrence": 2
+    },
+    "include": "/sap/bc/adt/programs/programs/rsa1h000/source/main",
+    "firstLine": 230,
+    "lastLine": 268,
+    "first": "END-OF-SELECTION.",
+    "last": "ENDIF."
   }
 ]

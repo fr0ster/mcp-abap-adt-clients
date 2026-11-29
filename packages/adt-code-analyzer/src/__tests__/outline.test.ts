@@ -215,6 +215,36 @@ describe('a program', () => {
   });
 });
 
+describe('a program on ABAP cloud (recorded: readable, not creatable)', () => {
+  it('its outline reads as on premise: local classes, methods and handlers', () => {
+    const outline = outlineOf(
+      { type: 'PROG/P', name: 'DEMO_ABAP_OBJECTS_EVENTS' },
+      recorded('read-outline-program-abap-cloud'),
+    );
+    assert.deepEqual(find(outline.elements, 'PROG/PL', 'LIST').map(status), [
+      'part definition',
+      'part implementation',
+    ]);
+    assert.deepEqual(
+      find(outline.elements, 'PROG/PE', 'START-OF-SELECTION').map(status),
+      ['part implementation'],
+    );
+    assert.ok(
+      outline.elements.some(
+        (each) => each.type === 'PROG/PLM' && each.provisional !== undefined,
+      ),
+    );
+  });
+  it('an include’s outline answers its main program’s', () => {
+    const outline = outlineOf(
+      { type: 'PROG/I', name: '/AIF/CONTACT_LIST_TOP' },
+      recorded('read-outline-include-abap-cloud'),
+    );
+    assert.equal(outline.tree.root?.name, '/AIF/CONTACT_LIST');
+    assert.ok(outline.elements.length > 0);
+  });
+});
+
 describe('a function group', () => {
   const own = fixture('group-outline.xml');
   const outline = outlineOf(
