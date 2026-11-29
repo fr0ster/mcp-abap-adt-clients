@@ -1,4 +1,11 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import type { IAdtWireResponse } from '@mcp-abap-adt/interfaces-adt-connection';
+import {
+  assertEqual,
+  assertLength,
+  assertThrows,
+} from '../../../adt-clients/src/__tests__/helpers/assertions';
 import {
   abapGitBranchInfo,
   abapGitErrorLog,
@@ -49,7 +56,7 @@ describe('abapGit readings', () => {
           '</abapgitrepo:repository></abapgitrepo:repositories>',
       ),
     );
-    expect(repos).toEqual([
+    assertEqual(repos, [
       {
         package: 'ZPKG',
         url: 'https://example.invalid/r.git',
@@ -79,7 +86,7 @@ describe('abapGit readings', () => {
   });
 
   it('an empty list is an empty list', () => {
-    expect(abapGitRepos(answer('<repositories/>'))).toEqual([]);
+    assertEqual(abapGitRepos(answer('<repositories/>')), []);
   });
 
   it('a document that is none of these reads as the empty shape', () => {
@@ -91,9 +98,9 @@ describe('abapGit readings', () => {
       'not xml at all',
       '',
     ]) {
-      expect(abapGitRepos(answer(data))).toEqual([]);
-      expect(abapGitErrorLog(answer(data))).toEqual([]);
-      expect(abapGitExternalRepo(answer(data))).toEqual({
+      assertEqual(abapGitRepos(answer(data)), []);
+      assertEqual(abapGitErrorLog(answer(data)), []);
+      assertEqual(abapGitExternalRepo(answer(data)), {
         branches: [],
         accessMode: undefined,
       });
@@ -103,55 +110,68 @@ describe('abapGit readings', () => {
   it('a text-only repository element reads as an entry of empty fields', () => {
     // As before the move to `unknown`: a non-element entry has no fields, so
     // every field reads as empty instead of being dropped.
-    expect(
+    assertEqual(
       abapGitRepos(
         answer('<repositories><repository>x</repository></repositories>'),
       ),
-    ).toEqual([
-      {
-        package: '',
-        url: '',
-        branchName: '',
-        status: '',
-        statusText: '',
-        createdBy: undefined,
-        createdAt: undefined,
-        repositoryId: undefined,
-      },
-    ]);
+      [
+        {
+          package: '',
+          url: '',
+          branchName: '',
+          status: '',
+          statusText: '',
+          createdBy: undefined,
+          createdAt: undefined,
+          repositoryId: undefined,
+        },
+      ],
+    );
   });
 
   it('reads an error log entry per object', () => {
-    expect(
+    assertEqual(
       abapGitErrorLog(
         answer(
           '<abapObjects><abapObject><msgType>E</msgType><type>CLAS</type><name>ZCL_X</name><msgText>Syntax error</msgText></abapObject></abapObjects>',
         ),
       ),
-    ).toEqual([
-      {
-        msgType: 'E',
-        objectType: 'CLAS',
-        objectName: 'ZCL_X',
-        messageText: 'Syntax error',
-      },
-    ]);
+      [
+        {
+          msgType: 'E',
+          objectType: 'CLAS',
+          objectName: 'ZCL_X',
+          messageText: 'Syntax error',
+        },
+      ],
+    );
   });
 
   it('reads branches, with X as the head marker', () => {
-    expect(
+    assertEqual(
       abapGitExternalRepo(
         answer(
           '<externalRepoInfo><accessMode>PUBLIC</accessMode><branch><name>refs/heads/main</name><sha1>abc</sha1><isHead>X</isHead></branch><branch><name>refs/heads/dev</name><sha1>def</sha1><isHead/></branch></externalRepoInfo>',
         ),
       ),
-    ).toEqual({
-      accessMode: 'PUBLIC',
-      branches: [
-        { name: 'refs/heads/main', sha1: 'abc', isHead: true, type: undefined },
-        { name: 'refs/heads/dev', sha1: 'def', isHead: false, type: undefined },
-      ],
-    });
+      {
+        accessMode: 'PUBLIC',
+        branches: [
+          {
+            name: 'refs/heads/main',
+            sha1: 'abc',
+            isHead: true,
+            type: undefined,
+          },
+          {
+            name: 'refs/heads/dev',
+            sha1: 'def',
+            isHead: false,
+            type: undefined,
+          },
+        ],
+      },
+    );
   });
 });
 
@@ -160,7 +180,7 @@ const REL = 'http://www.sap.com/adt/abapgit/relations';
 describe('abapGitRepos, every field R1 sends', () => {
   it('reads the cloud entry: folder logic, the e-mail fields, every link with its rel', () => {
     const [repo] = abapGitRepos(doc(cloudRepos('E', 'LOG0001')));
-    expect(repo).toEqual({
+    assertEqual(repo, {
       package: 'ZPKG_CLOUD',
       url: 'https://git.example.invalid/team/repo.git',
       branchName: 'refs/heads/main',
@@ -208,11 +228,11 @@ describe('abapGitRepos, every field R1 sends', () => {
 
   it('onprem R1 has no status: `status` and `statusText` stay `""` (the contract)', () => {
     const [repo] = abapGitRepos(doc(onpremRepos));
-    expect(repo?.status).toBe('');
-    expect(repo?.statusText).toBe('');
-    expect(repo?.folderLogic).toBeUndefined();
+    assert.equal(repo?.status, '');
+    assert.equal(repo?.statusText, '');
+    assert.equal(repo?.folderLogic, undefined);
     // Onprem writes its pull link without a `type`; the rel still names it.
-    expect(repo?.links).toEqual([
+    assertEqual(repo?.links, [
       { href: '/sap/bc/adt/abapgit/repos/000042/pull', rel: `${REL}/pull` },
       {
         href: '/sap/bc/adt/abapgit/repos/000042/stage',
@@ -220,13 +240,13 @@ describe('abapGitRepos, every field R1 sends', () => {
         type: 'stage_link',
       },
     ]);
-    expect(statusOfFirst(abapGitRepos(doc(onpremRepos)))).toBe('');
+    assert.equal(statusOfFirst(abapGitRepos(doc(onpremRepos))), '');
   });
 });
 
 describe('abapGitRepoRunStates', () => {
   it('reads the run state and the log key from `log_link`', () => {
-    expect(abapGitRepoRunStates(doc(cloudRepos('E', 'LOG0001')))).toEqual([
+    assertEqual(abapGitRepoRunStates(doc(cloudRepos('E', 'LOG0001'))), [
       {
         key: '000001',
         runStatus: 'E',
@@ -237,7 +257,7 @@ describe('abapGitRepoRunStates', () => {
   });
 
   it('an absent status is `undefined`, not `""` (onprem R1)', () => {
-    expect(abapGitRepoRunStates(doc(onpremRepos))).toEqual([
+    assertEqual(abapGitRepoRunStates(doc(onpremRepos)), [
       {
         key: '000042',
         runStatus: undefined,
@@ -249,16 +269,16 @@ describe('abapGitRepoRunStates', () => {
 
   it('a blank status is present and blank: the initial state, not absence', () => {
     const [state] = abapGitRepoRunStates(doc(cloudRepos('', null)));
-    expect(state?.runStatus).toBe('');
-    expect(state?.appLogKey).toBeUndefined();
+    assert.equal(state?.runStatus, '');
+    assert.equal(state?.appLogKey, undefined);
   });
 
   it('a `status_link` alone yields no `appLogKey`', () => {
     const [state] = abapGitRepoRunStates(
       doc(cloudRepos('R', 'LOG0002', { statusLink: true, logLink: false })),
     );
-    expect(state?.runStatus).toBe('R');
-    expect(state?.appLogKey).toBeUndefined();
+    assert.equal(state?.runStatus, 'R');
+    assert.equal(state?.appLogKey, undefined);
   });
 
   it('a `log_link` of another shape yields no `appLogKey`', () => {
@@ -273,7 +293,10 @@ describe('abapGitRepoRunStates', () => {
         '/sap/bc/adt/abapgit/repos/000001/log/LOG0001',
         href,
       );
-      expect(abapGitRepoRunStates(doc(document))[0]?.appLogKey).toBeUndefined();
+      assert.equal(
+        abapGitRepoRunStates(doc(document))[0]?.appLogKey,
+        undefined,
+      );
     }
   });
 });
@@ -281,8 +304,8 @@ describe('abapGitRepoRunStates', () => {
 describe('abapGitObjectResults (R2, R4, R8)', () => {
   it('reads every field of every object, the message text included', () => {
     const objects = abapGitObjectResults(doc(objectResults));
-    expect(objects).toHaveLength(2);
-    expect(objects[1]).toEqual({
+    assertLength(objects, 2);
+    assertEqual(objects[1], {
       type: 'INTF',
       name: 'ZIF_DEMO',
       package: 'ZPKG',
@@ -290,15 +313,15 @@ describe('abapGitObjectResults (R2, R4, R8)', () => {
       msgType: 'S',
       msgText: 'Imported',
     });
-    expect(objects[0]?.msgText.startsWith('Syntax error')).toBe(true);
+    assert.equal(objects[0]?.msgText.startsWith('Syntax error'), true);
   });
 });
 
 describe('abapGitModifiedObjects (R6)', () => {
   it('reads both lists with the object reference and the action', () => {
     const read = abapGitModifiedObjects(doc(modifiedObjects));
-    expect(read.overwriteObjects).toHaveLength(2);
-    expect(read.overwriteObjects[1]).toEqual({
+    assertLength(read.overwriteObjects, 2);
+    assertEqual(read.overwriteObjects[1], {
       uri: '/sap/bc/adt/oo/interfaces/zif_demo',
       type: 'INTF/OI',
       name: 'ZIF_DEMO',
@@ -306,7 +329,7 @@ describe('abapGitModifiedObjects (R6)', () => {
       action: 1,
       actionDescription: undefined,
     });
-    expect(read.packageWarningObjects).toEqual([
+    assertEqual(read.packageWarningObjects, [
       {
         uri: '/sap/bc/adt/programs/programs/zdemo',
         type: 'PROG/P',
@@ -322,8 +345,8 @@ describe('abapGitModifiedObjects (R6)', () => {
 describe('abapGitStaging (R9)', () => {
   it('reads objects, files, transports, links and the comment', () => {
     const read = abapGitStaging(doc(staging));
-    expect(read.ignored).toEqual([]);
-    expect(read.staged).toEqual([
+    assertEqual(read.ignored, []);
+    assertEqual(read.staged, [
       {
         wbkey: 'INTFZIF_DEMO',
         version: 'active',
@@ -345,32 +368,36 @@ describe('abapGitStaging (R9)', () => {
       },
     ]);
     const [unstaged] = read.unstaged;
-    expect(unstaged?.transport?.number).toBe('DEVK900001');
-    expect(unstaged?.transport?.links).toHaveLength(1);
-    expect(
+    assert.equal(unstaged?.transport?.number, 'DEVK900001');
+    assertLength(unstaged?.transport?.links, 1);
+    assertEqual(
       unstaged?.files.map((f) => [f.name, f.localState, f.remoteState]),
-    ).toEqual([
-      ['zcl_demo.clas.abap', 'M', ''],
-      ['zcl_demo.clas.xml', 'A', 'D'],
-    ]);
-    expect(unstaged?.files[0]?.links[0]?.type).toBe('file_link');
-    expect(unstaged?.links).toEqual([
+      [
+        ['zcl_demo.clas.abap', 'M', ''],
+        ['zcl_demo.clas.xml', 'A', 'D'],
+      ],
+    );
+    assert.equal(unstaged?.files[0]?.links[0]?.type, 'file_link');
+    assertEqual(unstaged?.links, [
       {
         href: '/sap/bc/adt/oo/classes/zcl_demo',
         rel: 'http://www.sap.com/adt/relations/objects',
         type: 'object_link',
       },
     ]);
-    expect(read.comment?.text.startsWith('Commit ')).toBe(true);
-    expect(read.comment?.author).toEqual({
+    assert.equal(read.comment?.text.startsWith('Commit '), true);
+    assertEqual(read.comment?.author, {
       name: 'Ada Author',
       email: 'ada@example.invalid',
     });
-    expect(read.comment?.committer).toEqual({
+    assertEqual(read.comment?.committer, {
       name: 'Carl Committer',
       email: 'carl@example.invalid',
     });
-    expect(read.links.map((l) => l.type)).toEqual(['push_link']);
+    assertEqual(
+      read.links.map((l) => l.type),
+      ['push_link'],
+    );
   });
 
   it('a staging without a comment has no comment', () => {
@@ -379,39 +406,46 @@ describe('abapGitStaging (R9)', () => {
     const document =
       staging.slice(0, staging.indexOf(open)) +
       staging.slice(staging.indexOf(close) + close.length);
-    expect(abapGitStaging(doc(document)).comment).toBeUndefined();
+    assert.equal(abapGitStaging(doc(document)).comment, undefined);
   });
 });
 
 describe('abapGitBranchInfo (R13, R14)', () => {
   it('reads `sha1` (onprem) into `sha1`', () => {
     const read = abapGitBranchInfo(doc(externalRepo('sha1')));
-    expect(read.accessMode).toBe('PRIVATE');
-    expect(read.branches.map((b) => [b.name, b.sha1, b.isHead])).toEqual([
-      ['refs/heads/main', '0123456789abcdef0123456789abcdef01234567', true],
-      ['refs/heads/dev', 'fedcba9876543210fedcba9876543210fedcba98', false],
-    ]);
+    assert.equal(read.accessMode, 'PRIVATE');
+    assertEqual(
+      read.branches.map((b) => [b.name, b.sha1, b.isHead]),
+      [
+        ['refs/heads/main', '0123456789abcdef0123456789abcdef01234567', true],
+        ['refs/heads/dev', 'fedcba9876543210fedcba9876543210fedcba98', false],
+      ],
+    );
   });
 
   it('reads `sha` (cloud) into `sha1`', () => {
     const read = abapGitBranchInfo(doc(externalRepo('sha')));
-    expect(read.branches.map((b) => b.sha1)).toEqual([
-      '0123456789abcdef0123456789abcdef01234567',
-      'fedcba9876543210fedcba9876543210fedcba98',
-    ]);
+    assertEqual(
+      read.branches.map((b) => b.sha1),
+      [
+        '0123456789abcdef0123456789abcdef01234567',
+        'fedcba9876543210fedcba9876543210fedcba98',
+      ],
+    );
   });
 
   it('reads every field of a branch: type, display name, folder logic, links', () => {
     const [main] = abapGitBranchInfo(
       doc(externalRepo('sha1', { folderLogic: true })),
     ).branches;
-    expect(main?.type).toBe('HD');
-    expect(main?.displayName.startsWith('main ')).toBe(true);
-    expect(main?.folderLogic).toBe('FULL');
-    expect(main?.links).toHaveLength(1);
-    expect(
+    assert.equal(main?.type, 'HD');
+    assert.equal(main?.displayName.startsWith('main '), true);
+    assert.equal(main?.folderLogic, 'FULL');
+    assertLength(main?.links, 1);
+    assert.equal(
       abapGitBranchInfo(doc(externalRepo('sha1'))).branches[0]?.folderLogic,
-    ).toBeUndefined();
+      undefined,
+    );
   });
 });
 
@@ -423,15 +457,15 @@ describe('the 0.27.0 readings read their route’s document only', () => {
       'not xml at all',
       '<html><body>sign in</body></html>',
     ]) {
-      expect(() => abapGitRepoRunStates(doc(data))).toThrow(unreadable);
-      expect(() => abapGitObjectResults(doc(data))).toThrow(unreadable);
-      expect(() => abapGitModifiedObjects(doc(data))).toThrow(unreadable);
-      expect(() => abapGitStaging(doc(data))).toThrow(unreadable);
-      expect(() => abapGitBranchInfo(doc(data))).toThrow(unreadable);
+      assertThrows(() => abapGitRepoRunStates(doc(data)), unreadable);
+      assertThrows(() => abapGitObjectResults(doc(data)), unreadable);
+      assertThrows(() => abapGitModifiedObjects(doc(data)), unreadable);
+      assertThrows(() => abapGitStaging(doc(data)), unreadable);
+      assertThrows(() => abapGitBranchInfo(doc(data)), unreadable);
     }
   });
 
   it('an empty body is no object results (onprem R4, cloud R4 202)', () => {
-    expect(abapGitObjectResults(doc(''))).toEqual([]);
+    assertEqual(abapGitObjectResults(doc('')), []);
   });
 });

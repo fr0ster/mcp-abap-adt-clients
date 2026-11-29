@@ -5,6 +5,8 @@
  * Enable debug logs: DEBUG_TESTS=true npm test -- unit/shared/packageHierarchy.test
  */
 
+import assert from 'node:assert/strict';
+import { afterEach, beforeEach, describe } from 'node:test';
 import type {
   IAdtOperationOptions,
   IAdtResponse,
@@ -17,9 +19,11 @@ import { walkPackage } from '../../../../scripts/lib/packageWalk';
 import type { AdtClient } from '../../../clients/AdtClient';
 import { failed } from '../../../utils/adtResponse';
 import { isCloudEnvironment } from '../../../utils/systemInfo';
+import { assertCompare } from '../../helpers/assertions';
 import type { TestableObject } from '../../helpers/BaseTester';
 import { BaseTester } from '../../helpers/BaseTester';
 import { gate } from '../../helpers/caseGate';
+import { after, before } from '../../helpers/liveHooks';
 import {
   createTestAdtClient,
   createTestConnection,
@@ -127,7 +131,7 @@ describe('Shared - getPackageHierarchy', () => {
   let isCloudSystem = false;
   let tester: BaseTester<IPackageHierarchyParams>;
 
-  beforeAll(async () => {
+  before(async () => {
     try {
       connection = await createTestConnection(connectionLogger);
       const { client: resolvedClient } = await createTestAdtClient(
@@ -173,7 +177,7 @@ describe('Shared - getPackageHierarchy', () => {
     }
   });
 
-  afterAll(() => tester?.afterAll()());
+  after(() => tester?.afterAll()());
 
   beforeEach(() => tester?.beforeEach()());
   afterEach(() => tester?.afterEach()());
@@ -194,16 +198,16 @@ describe('Shared - getPackageHierarchy', () => {
         const result = (await tester.readTest(config, {
           skipReadMetadata: true,
         })) as IWalkedNode;
-        expect(result?.name).toBeDefined();
-        expect(result?.name).toBe(config.package_name.toUpperCase());
-        expect(result?.type).toBeDefined();
+        assert.notEqual(result?.name, undefined);
+        assert.equal(result?.name, config.package_name.toUpperCase());
+        assert.notEqual(result?.type, undefined);
         // The walk stopped raising on an empty level in 19.0.0 — an existing
         // but empty package answers zero bytes, so the raise was wrong about
         // the one cause it named. That makes an empty tree indistinguishable
         // from a broken walk unless the test says otherwise, and it did not:
         // it asserted the root's own name and type and nothing below them.
-        expect(result.isPackage).toBe(true);
-        expect(result.children.length).toBeGreaterThan(0);
+        assert.equal(result.isPackage, true);
+        assertCompare(result.children.length, '>', 0);
         logTestSuccess(testsLogger, testName);
       } catch (error: any) {
         if (error?.response?.status === 406) {
@@ -231,6 +235,5 @@ describe('Shared - getPackageHierarchy', () => {
         logTestEnd(testsLogger, testName);
       }
     },
-    getTimeout('test'),
   );
 });

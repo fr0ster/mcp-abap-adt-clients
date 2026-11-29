@@ -6,6 +6,8 @@
  * can silently come back.
  */
 
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import type { ITransportConfig } from '@mcp-abap-adt/interfaces-adt';
 import type {
   IAbapConnection,
@@ -15,6 +17,11 @@ import type {
 import { AdtRequest } from '../../../../core/transport/AdtRequest';
 import { transportDocuments } from '../../../../core/transport/types';
 import { headersOf } from '../../../helpers/adtHeaders';
+import {
+  assertContains,
+  assertLength,
+  assertNotContains,
+} from '../../../helpers/assertions';
 
 const ITEM_URL = '/sap/bc/adt/cts/transportrequests/DEVK900438';
 
@@ -97,13 +104,13 @@ describe('AdtRequest.update()', () => {
       },
     );
 
-    expect(calls).toHaveLength(1);
-    expect(calls[0].method).toBe('PUT');
-    expect(calls[0].url).toBe(ITEM_URL);
-    expect(String(calls[0].data)).toContain('tm:desc="New description"');
+    assertLength(calls, 1);
+    assert.equal(calls[0].method, 'PUT');
+    assert.equal(calls[0].url, ITEM_URL);
+    assertContains(String(calls[0].data), 'tm:desc="New description"');
     // Everything else the caller kept is still there — because they kept it.
-    expect(String(calls[0].data)).toContain('tm:owner="SAPUSER01"');
-    expect(String(calls[0].data)).toContain('tm:number="DEVK900438"');
+    assertContains(String(calls[0].data), 'tm:owner="SAPUSER01"');
+    assertContains(String(calls[0].data), 'tm:number="DEVK900438"');
   });
 
   /**
@@ -120,7 +127,7 @@ describe('AdtRequest.update()', () => {
   it('refuses a body the config has no field for', () => {
     // @ts-expect-error the payload is `options.source`; a config has no `source`
     const wrong: Partial<ITransportConfig> = { source: '<tm:root/>' };
-    expect(wrong).toBeDefined();
+    assert.notEqual(wrong, undefined);
   });
 
   it('touches neither the collection nor the search-configuration endpoint', async () => {
@@ -143,8 +150,8 @@ describe('AdtRequest.update()', () => {
     );
 
     for (const call of calls) {
-      expect(call.url).not.toBe('/sap/bc/adt/cts/transportrequests');
-      expect(call.url).not.toContain('searchconfiguration');
+      assert.notEqual(call.url, '/sap/bc/adt/cts/transportrequests');
+      assertNotContains(call.url, 'searchconfiguration');
     }
   });
 
@@ -169,8 +176,8 @@ describe('AdtRequest.update()', () => {
       },
     );
 
-    expect(calls).toHaveLength(1);
-    expect(calls[0].method).toBe('PUT');
+    assertLength(calls, 1);
+    assert.equal(calls[0].method, 'PUT');
   });
 });
 
@@ -188,9 +195,9 @@ describe('AdtRequest.delete()', () => {
       },
     );
 
-    expect(calls).toHaveLength(1);
-    expect(calls[0].method).toBe('DELETE');
-    expect(calls[0].url).toBe(ITEM_URL);
+    assertLength(calls, 1);
+    assert.equal(calls[0].method, 'DELETE');
+    assert.equal(calls[0].url, ITEM_URL);
   });
 
   it('touches neither the collection nor the search-configuration endpoint', async () => {
@@ -207,8 +214,8 @@ describe('AdtRequest.delete()', () => {
     );
 
     for (const call of calls) {
-      expect(call.url).not.toBe('/sap/bc/adt/cts/transportrequests');
-      expect(call.url).not.toContain('searchconfiguration');
+      assert.notEqual(call.url, '/sap/bc/adt/cts/transportrequests');
+      assertNotContains(call.url, 'searchconfiguration');
     }
   });
 
@@ -229,7 +236,7 @@ describe('AdtRequest.delete()', () => {
       },
     );
 
-    expect(calls).toHaveLength(1);
-    expect(calls[0].method).toBe('DELETE');
+    assertLength(calls, 1);
+    assert.equal(calls[0].method, 'DELETE');
   });
 });

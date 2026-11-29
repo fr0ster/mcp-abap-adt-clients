@@ -15,8 +15,10 @@
  * Run: npm test -- --testPathPatterns=domain/SessionLockRegistry
  */
 
+import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { describe } from 'node:test';
 import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import type { ILogger } from '@mcp-abap-adt/interfaces-utils';
@@ -25,8 +27,10 @@ import type { AdtClient } from '../../../../clients/AdtClient';
 import type { IDataElementConfig } from '../../../../core/dataElement';
 import type { IDomainConfig } from '../../../../core/domain';
 import { isCloudEnvironment } from '../../../../utils/systemInfo';
+import { assertEqual } from '../../../helpers/assertions';
 import { gate, gateAll } from '../../../helpers/caseGate';
 import { expectResult } from '../../../helpers/contract';
+import { after, before } from '../../../helpers/liveHooks';
 import {
   deleteDataElement,
   deleteDomain,
@@ -34,6 +38,7 @@ import {
   recreateActiveDomain,
   removeLeftoverDataElement,
 } from '../../../helpers/lockTargets';
+import { sourceDirOf } from '../../../helpers/packagePaths';
 import {
   createTestAdtClient,
   createTestConnection,
@@ -55,7 +60,8 @@ import {
 } from '../../../helpers/testProgressLogger';
 
 const envPath =
-  process.env.MCP_ENV_PATH || path.resolve(__dirname, '../../../../.env');
+  process.env.MCP_ENV_PATH ||
+  path.resolve(sourceDirOf(__dirname), '../../../../.env');
 if (fs.existsSync(envPath)) {
   dotenv.config({ path: envPath, quiet: true });
 }
@@ -77,7 +83,7 @@ describe('Session lock registry (using AdtClient)', () => {
   let domainType: { datatype?: string; length?: number; decimals?: number } =
     {};
 
-  beforeAll(async () => {
+  before(async () => {
     try {
       const sapConfig = getConfig();
       connection = await createTestConnection(connectionLogger);
@@ -191,12 +197,12 @@ describe('Session lock registry (using AdtClient)', () => {
         );
 
         // The session-scoped registry aggregates both, regardless of type.
-        expect(client.pendingLocks.length).toBe(2);
+        assert.equal(client.pendingLocks.length, 2);
 
         // One call releases every dangling lock; SAP must accept them all.
         const failures = await client.unlockAll();
-        expect(failures).toEqual([]);
-        expect(client.pendingLocks).toEqual([]);
+        assertEqual(failures, []);
+        assertEqual(client.pendingLocks, []);
 
         logTestSuccess(testsLogger, TEST_NAME);
       } catch (error) {
@@ -208,16 +214,15 @@ describe('Session lock registry (using AdtClient)', () => {
         logTestEnd(testsLogger, TEST_NAME);
       }
     },
-    900000,
   );
 
   // A failed cleanup fails the suite: the leftovers are what this used to be.
-  afterAll(async () => {
+  after(async () => {
     if (!client) return;
     // A lock the test left held blocks the delete rather than enabling it.
     await client.unlockAll();
     // Data element first: it references the domain.
     if (dataElementConfig) await deleteDataElement(client, dataElementConfig);
     if (domainConfig) await deleteDomain(client, domainConfig);
-  }, 300000);
+  });
 });

@@ -22,6 +22,7 @@
 
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { afterEach, beforeEach, describe, it } from 'node:test';
 import { analyseDeletion } from '@mcp-abap-adt/adt-strategies';
 import type { IIncludeConfig } from '@mcp-abap-adt/interfaces-adt';
 import type {
@@ -49,6 +50,8 @@ import { BaseTester } from './BaseTester';
 import { gateOn } from './caseGate';
 import { failureOf } from './contract';
 import { judged } from './judged';
+import { after, before } from './liveHooks';
+import { sourceDirOf } from './packagePaths';
 
 const {
   getEnabledTestCase,
@@ -58,7 +61,8 @@ const {
 } = require('./test-helper');
 
 const envPath =
-  process.env.MCP_ENV_PATH || path.resolve(__dirname, '../../../../.env');
+  process.env.MCP_ENV_PATH ||
+  path.resolve(sourceDirOf(__dirname), '../../../../.env');
 if (fs.existsSync(envPath)) {
   dotenv.config({ path: envPath, quiet: true });
 }
@@ -74,7 +78,7 @@ describe('Module - Operation', () => {
   let connection: IAbapConnection & ISessionLifecycleAware;
   let hasConfig = false;
 
-  beforeAll(async () => {
+  before(async () => {
     try {
       // One helper, one principle: it takes WHERE we connect and HOW we
       // authenticate from the configuration, and hands back a connection that
@@ -88,7 +92,7 @@ describe('Module - Operation', () => {
     }
   });
 
-  afterAll(async () => {
+  after(async () => {
     if (connection) {
       // Not reset(): it is gone, and it never told the server anything. This
       // releases the session instead of leaving it to time out.
@@ -105,7 +109,7 @@ describe('Module - Operation', () => {
     }
 
     // Test implementation
-  }, 30000);
+  });
 });
 
 // ---------------------------------------------------------------------------
@@ -122,7 +126,7 @@ describe('ObjectType (using AdtClient)', () => {
   let systemContext: Awaited<ReturnType<typeof resolveSystemContext>>;
   let tester: BaseTester<IIncludeConfig>;
 
-  beforeAll(async () => {
+  before(async () => {
     try {
       crudConnection = await createTestConnection(connectionLogger);
       // Stated, never inferred from the URL or the credential.
@@ -221,7 +225,7 @@ describe('ObjectType (using AdtClient)', () => {
     }
   });
 
-  afterAll(() => tester?.afterAll()());
+  after(() => tester?.afterAll()());
 
   describe('Full workflow', () => {
     beforeEach(() => tester?.beforeEach()());
@@ -257,7 +261,6 @@ describe('ObjectType (using AdtClient)', () => {
           },
         });
       },
-      900000,
     );
   });
 });

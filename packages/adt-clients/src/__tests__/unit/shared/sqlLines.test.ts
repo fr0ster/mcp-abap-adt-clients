@@ -18,7 +18,16 @@
  * them.
  */
 
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import { SQL_LINE_WIDTH, wrapSqlLines } from '../../../core/shared/sqlLines';
+import {
+  assertCompare,
+  assertContains,
+  assertEqual,
+  assertLength,
+} from '../../helpers/assertions';
+import { each } from '../../helpers/eachTitle';
 
 /** `null`: the statement fits and is returned as it was given. */
 interface WrapCase {
@@ -349,51 +358,51 @@ function firstNonBlank(line: string): string {
 
 describe('wrapSqlLines', () => {
   it('wraps at 255', () => {
-    expect(SQL_LINE_WIDTH).toBe(255);
+    assert.equal(SQL_LINE_WIDTH, 255);
   });
 
   it('sends a token with no break point within 255 as it is, longer than 255', () => {
     const lines = wrapSqlLines(
       `SELECT devclass FROM tdevc WHERE devclass IN ('${X(253)}', 'B')`,
     ).split('\n');
-    expect(lines[1]).toBe(`('${X(253)}',`);
-    expect(lines[1]?.length).toBe(257);
+    assert.equal(lines[1], `('${X(253)}',`);
+    assert.equal(lines[1]?.length, 257);
   });
 
   it('sends a statement of 300 on lines of at most 255, its literals whole', () => {
     const input = `${EQUALS}'${X(190)}' OR devclass = '${'B'.repeat(47)}'`;
-    expect(input).toHaveLength(300);
+    assertLength(input, 300);
     const lines = wrapSqlLines(input).split('\n');
-    expect(lines.length).toBeGreaterThan(1);
-    for (const line of lines) expect(line.length).toBeLessThanOrEqual(255);
-    expect(literalsOf(lines.join('\n'))).toEqual(literalsOf(input));
+    assertCompare(lines.length, '>', 1);
+    for (const line of lines) assertCompare(line.length, '<=', 255);
+    assertEqual(literalsOf(lines.join('\n')), literalsOf(input));
   });
 
-  it.each(CASES)('$name', ({ input, expected }) => {
+  each(it, CASES)('$name', ({ input, expected }) => {
     const output = wrapSqlLines(input);
     if (expected === null) {
-      expect(output).toBe(input);
+      assert.equal(output, input);
     } else {
-      expect(output.split('\n')).toEqual(expected);
+      assertEqual(output.split('\n'), expected);
     }
   });
 
-  it.each(CASES)('$name: only whitespace moves', ({ input }) => {
-    expect(compact(wrapSqlLines(input))).toBe(compact(input));
+  each(it, CASES)('$name: only whitespace moves', ({ input }) => {
+    assert.equal(compact(wrapSqlLines(input)), compact(input));
   });
 
-  it.each(CASES)('$name: every literal stays byte-identical', ({ input }) => {
-    expect(literalsOf(wrapSqlLines(input))).toEqual(literalsOf(input));
+  each(it, CASES)('$name: every literal stays byte-identical', ({ input }) => {
+    assertEqual(literalsOf(wrapSqlLines(input)), literalsOf(input));
   });
 
-  it.each(CASES)('$name: no new comment line', ({ input }) => {
+  each(it, CASES)('$name: no new comment line', ({ input }) => {
     const before = input
       .split('\n')
       .filter((line) => firstNonBlank(line) === '*').length;
     const after = wrapSqlLines(input)
       .split('\n')
       .filter((line) => firstNonBlank(line) === '*').length;
-    expect(after).toBe(before);
+    assert.equal(after, before);
   });
 
   it('keeps the 300-character literals alone on their lines', () => {
@@ -404,7 +413,7 @@ describe('wrapSqlLines', () => {
         const output = wrapSqlLines(
           `SELECT devclass FROM tdevc WHERE devclass IN ('$TMP', ${literal}, 'X')`,
         );
-        expect(output.split('\n')).toContain(`${literal},`);
+        assertContains(output.split('\n'), `${literal},`);
       }
     }
   });

@@ -6,6 +6,8 @@
  * the run id, as every runner asks them.
  */
 
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import type {
   AbapUnitRunObjectType,
   IAbapUnitRunner,
@@ -17,6 +19,12 @@ import {
   abapUnitTestRunnerDocuments,
   classTestRunnerDocuments,
 } from '../../../index.executors';
+import {
+  assertContains,
+  assertEqual,
+  assertInstanceOf,
+} from '../../helpers/assertions';
+import { each } from '../../helpers/eachTitle';
 import { RecordingConnection } from '../../helpers/recordingConnection';
 
 /** A `/runs` document with the default options and the given object set. */
@@ -72,7 +80,7 @@ describe('AbapUnitTestRunner', () => {
 
     await runner.run({ kind: 'object', name: 'zcl_tested', type: 'CLAS/OC' });
 
-    expect(connection.sent).toEqual([
+    assertEqual(connection.sent, [
       {
         ...RUNS,
         data: runDocument(
@@ -100,7 +108,7 @@ describe('AbapUnitTestRunner', () => {
       results: classTestRunnerDocuments,
     }).run('ZCL_TESTED');
 
-    expect(generic.sent).toEqual(perObject.sent);
+    assertEqual(generic.sent, perObject.sent);
   });
 
   it("a CDS view's assigned tests: DDLS/DF with the scope's foreignTests", async () => {
@@ -114,15 +122,17 @@ describe('AbapUnitTestRunner', () => {
       { scope: { ownTests: false, foreignTests: true } },
     );
 
-    expect(String(connection.sent[0]?.data)).toContain(
+    assertContains(
+      String(connection.sent[0]?.data),
       '<aunit:scope ownTests="false" foreignTests="true" addForeignTestsAsPreview="true"/>',
     );
-    expect(String(connection.sent[0]?.data)).toContain(
+    assertContains(
+      String(connection.sent[0]?.data),
       '<osl:object name="ZI_VIEW" type="DDLS/DF"/>',
     );
   });
 
-  it.each([
+  each(it, [
     [true, 'true'],
     [false, 'false'],
   ])(
@@ -139,7 +149,7 @@ describe('AbapUnitTestRunner', () => {
         includeSubpackages,
       });
 
-      expect(connection.sent).toEqual([
+      assertEqual(connection.sent, [
         {
           ...RUNS,
           data: runDocument(
@@ -170,7 +180,7 @@ describe('AbapUnitTestRunner', () => {
       },
     });
 
-    expect(connection.sent).toEqual([
+    assertEqual(connection.sent, [
       {
         url: '/sap/bc/adt/abapunit/testruns',
         method: 'POST',
@@ -194,10 +204,13 @@ describe('AbapUnitTestRunner', () => {
     await runner.getStatus('0CC47A-RUN', false);
     await runner.getResult('0CC47A-RUN');
 
-    expect(connection.sent.map((c) => `${c.method} ${c.url}`)).toEqual([
-      'GET /sap/bc/adt/abapunit/runs/0CC47A-RUN',
-      'GET /sap/bc/adt/abapunit/results/0CC47A-RUN',
-    ]);
+    assertEqual(
+      connection.sent.map((c) => `${c.method} ${c.url}`),
+      [
+        'GET /sap/bc/adt/abapunit/runs/0CC47A-RUN',
+        'GET /sap/bc/adt/abapunit/results/0CC47A-RUN',
+      ],
+    );
   });
 
   it('is what AdtExecutor hands out, as the contract declares it', () => {
@@ -205,7 +218,7 @@ describe('AbapUnitTestRunner', () => {
       new RecordingConnection(),
     ).getAbapUnitTestRunner();
 
-    expect(runner).toBeInstanceOf(AbapUnitTestRunner);
+    assertInstanceOf(runner, AbapUnitTestRunner);
   });
 
   it('takes only the registry run types, and a package only as a package target', () => {
@@ -222,6 +235,6 @@ describe('AbapUnitTestRunner', () => {
     void runner.runSync([], {
       headers: { accept: 'application/xml', contentType: 'application/xml' },
     });
-    expect(true).toBe(true);
+    assert.equal(true, true);
   });
 });

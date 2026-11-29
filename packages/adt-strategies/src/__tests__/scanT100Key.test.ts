@@ -1,3 +1,5 @@
+import { describe, it } from 'node:test';
+import { assertEqual } from '../../../adt-clients/src/__tests__/helpers/assertions';
 import { isT100ValueKey } from '../scan';
 import { differences, inputSets } from './differential';
 
@@ -27,8 +29,9 @@ const sets = inputSets({
 describe('isT100ValueKey answers what /^T100KEY-V\\d+$/ answered', () => {
   for (const [name, inputs] of Object.entries(sets))
     it(`on the ${name} inputs`, () => {
-      expect(
+      assertEqual(
         differences(inputs(), (s) => T100_VALUE_KEY.test(s), isT100ValueKey),
-      ).toEqual([]);
+        [],
+      );
     });
 });

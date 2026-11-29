@@ -16,6 +16,8 @@
  * npm run test:live -- integration/legacy/cycles/InterfaceCycle
  */
 
+import assert from 'node:assert/strict';
+import { it } from 'node:test';
 import { interfaceDocuments } from '@mcp-abap-adt/adt-clients';
 import {
   analyseActivation,
@@ -30,10 +32,18 @@ import type {
 } from '@mcp-abap-adt/interfaces-adt';
 import { integrationHeadersOf } from '../../../../../../adt-clients/src/__tests__/helpers/adtHeaders';
 import {
+  assertCompare,
+  assertContains,
+} from '../../../../../../adt-clients/src/__tests__/helpers/assertions';
+import {
   expectFailure,
   expectResult,
 } from '../../../../../../adt-clients/src/__tests__/helpers/contract';
 import { judged } from '../../../../../../adt-clients/src/__tests__/helpers/judged';
+import {
+  after,
+  before,
+} from '../../../../../../adt-clients/src/__tests__/helpers/liveHooks';
 import {
   cycleObject,
   expectRefusedUnsent,
@@ -59,11 +69,11 @@ describeLegacyRfc('Legacy 7.40 SP04 over RFC — interface cycle', () => {
   withLegacyCase(CASE, (params) => {
     let session: LegacySession | undefined;
 
-    beforeAll(async () => {
+    before(async () => {
       session = await openLegacySession();
-    }, 120000);
+    });
 
-    afterAll(async () => {
+    after(async () => {
       await closeLegacySession(session);
     });
 
@@ -138,7 +148,7 @@ describeLegacyRfc('Legacy 7.40 SP04 over RFC — interface cycle', () => {
         const [put] = expectSent(recorder, mark, [
           [`PUT ${uri}/source/main`, 200],
         ]);
-        expect(queryOf(put, 'lockHandle') === intf.handle()).toBe(true);
+        assert.equal(queryOf(put, 'lockHandle') === intf.handle(), true);
 
         mark = at();
         expectResult(await intf.unlock(), 'unlock');
@@ -167,8 +177,8 @@ describeLegacyRfc('Legacy 7.40 SP04 over RFC — interface cycle', () => {
         const [get] = expectSent(recorder, mark, [
           [`GET ${uri}/source/main`, 200],
         ]);
-        expect(queryOf(get, 'version')).toBe('active');
-        expect(String(read)).toContain('METHODS run.');
+        assert.equal(queryOf(get, 'version'), 'active');
+        assertContains(String(read), 'METHODS run.');
 
         mark = at();
         const metadata = expectResult(
@@ -179,7 +189,7 @@ describeLegacyRfc('Legacy 7.40 SP04 over RFC — interface cycle', () => {
         );
         // B4 i5-readMetadata.
         expectSent(recorder, mark, [[`GET ${uri}`, 200]]);
-        expect(String(metadata).toUpperCase()).toContain(`"${name}"`);
+        assertContains(String(metadata).toUpperCase(), `"${name}"`);
 
         mark = at();
         expectResult(
@@ -203,9 +213,9 @@ describeLegacyRfc('Legacy 7.40 SP04 over RFC — interface cycle', () => {
         );
         // B4 i7-getVersions.
         expectSent(recorder, mark, [[`GET ${uri}/source/main/versions`, 200]]);
-        expect(versions.length).toBeGreaterThan(0);
+        assertCompare(versions.length, '>', 0);
         const contentUri = versions[0]?.contentUri ?? '';
-        expect(contentUri).toContain(`${uri}/source/main/versions/`);
+        assertContains(contentUri, `${uri}/source/main/versions/`);
 
         mark = at();
         const versionSource = expectResult(
@@ -216,7 +226,7 @@ describeLegacyRfc('Legacy 7.40 SP04 over RFC — interface cycle', () => {
         );
         // B4 i7b-getVersionSource.
         expectSent(recorder, mark, [[`GET ${contentUri.split('?')[0]}`, 200]]);
-        expect(String(versionSource).toUpperCase()).toContain('INTERFACE');
+        assertContains(String(versionSource).toUpperCase(), 'INTERFACE');
 
         mark = at();
         // B4 i9-readTransport: 404 for every type — refused, nothing sent.
@@ -247,7 +257,7 @@ describeLegacyRfc('Legacy 7.40 SP04 over RFC — interface cycle', () => {
           [`DELETE ${uri}`, 200],
           [`POST ${uri} UNLOCK`, 200],
         ]);
-        expect(queryOf(deleted, 'lockHandle') === handle).toBe(true);
+        assert.equal(queryOf(deleted, 'lockHandle') === handle, true);
 
         mark = at();
         const gone = expectFailure(
@@ -257,9 +267,9 @@ describeLegacyRfc('Legacy 7.40 SP04 over RFC — interface cycle', () => {
           'read after delete',
         );
         // B4 i10-read404.
-        expect(gone.response?.status).toBe(404);
+        assert.equal(gone.response?.status, 404);
         expectSent(recorder, mark, [[`GET ${uri}`, 404]]);
       });
-    }, 900000);
+    });
   });
 });

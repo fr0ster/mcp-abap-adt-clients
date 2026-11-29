@@ -9,6 +9,7 @@
  * what the entry names and clears it.
  */
 
+import assert from 'node:assert/strict';
 import {
   existsSync,
   mkdtempSync,
@@ -18,6 +19,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { afterEach, beforeEach, describe, it } from 'node:test';
 import {
   AbapGitLedger,
   acquireRunLock,
@@ -32,6 +34,15 @@ import {
   runState,
   waitForRun,
 } from '../../helpers/abapGitLedger';
+import {
+  assertContains,
+  assertEqual,
+  assertInstanceOf,
+  assertLength,
+  assertRejects,
+  assertThrows,
+  rejectionOf,
+} from '../../helpers/assertions';
 
 /** R1 answering `rows` in turn, the last one for good. */
 function scriptedR1(rows: (IRunRow | undefined)[]) {
@@ -59,7 +70,7 @@ describe('the cloud-run correlation', () => {
   it('waits through terminal/L0, R/L0 and terminal/L0 after the submit; ends on terminal/L1', async () => {
     // Before the submit R1 shows a finished earlier run: L0.
     const l0 = 'L0';
-    expect(runState(row('S', l0), l0)).toBe('waiting');
+    assert.equal(runState(row('S', l0), l0), 'waiting');
     const r1 = scriptedR1([
       row('R', l0),
       row('S', l0),
@@ -68,15 +79,15 @@ describe('the cloud-run correlation', () => {
       row('W', 'L1'),
     ]);
     const ended = await waitForRun(r1.read, { what: 'pull', l0 }, live(), 0);
-    expect(ended).toEqual({ runStatus: 'W', appLogKey: 'L1' });
-    expect(r1.reads).toHaveLength(5);
+    assertEqual(ended, { runStatus: 'W', appLogKey: 'L1' });
+    assertLength(r1.reads, 5);
   });
 
   it('takes any log key when there was none before', () => {
-    expect(runState(row('E', 'L1'), null)).toBe('terminal');
-    expect(runState(row('E', undefined), null)).toBe('waiting');
-    expect(runState(row(undefined, 'L1'), null)).toBe('waiting');
-    expect(runState(undefined, null)).toBe('gone');
+    assert.equal(runState(row('E', 'L1'), null), 'terminal');
+    assert.equal(runState(row('E', undefined), null), 'waiting');
+    assert.equal(runState(row(undefined, 'L1'), null), 'waiting');
+    assert.equal(runState(undefined, null), 'gone');
   });
 
   it('a cancelled wait rejects, naming L0 and the last row', async () => {
@@ -89,10 +100,11 @@ describe('the cloud-run correlation', () => {
       5,
     );
     cancelled.abort();
-    await expect(waiting).rejects.toBeInstanceOf(RunWaitCancelled);
-    await expect(
+    assertInstanceOf(await rejectionOf(waiting), RunWaitCancelled);
+    await assertRejects(
       waitForRun(r1.read, { what: 'pull', l0: 'L0' }, cancelled.signal, 5),
-    ).rejects.toThrow(/other than L0/);
+      /other than L0/,
+    );
   });
 });
 
@@ -151,17 +163,17 @@ describe('the recovery ledger', () => {
     const cancelled = new AbortController();
     const cleaning = cleanUpEntry(ledger, 'RUN1', steps, cancelled.signal, 5);
     cancelled.abort();
-    await expect(cleaning).rejects.toBeInstanceOf(RunWaitCancelled);
-    expect(done).toEqual([]);
+    assertInstanceOf(await rejectionOf(cleaning), RunWaitCancelled);
+    assertEqual(done, []);
     // A fresh process reads only the file.
-    expect(new AbapGitLedger(file).find('RUN1')).toEqual(entry);
+    assertEqual(new AbapGitLedger(file).find('RUN1'), entry);
   });
 
   it('a later run waits past terminal/L0, then cleans up what the entry names and clears it', async () => {
     new AbapGitLedger(file).put(entry);
     const restarted = new AbapGitLedger(file);
-    expect(restarted.entriesOf('cloud', entry.systemKey)).toHaveLength(1);
-    expect(restarted.entriesOf('onprem', entry.systemKey)).toEqual([]);
+    assertLength(restarted.entriesOf('cloud', entry.systemKey), 1);
+    assertEqual(restarted.entriesOf('onprem', entry.systemKey), []);
     const { done, steps, r1, remotes } = recordingSteps([
       row('S', 'L0'),
       row('R', 'L1'),
@@ -169,21 +181,21 @@ describe('the recovery ledger', () => {
     ]);
     await cleanUpEntry(restarted, 'RUN1', steps, live(), 0);
     // Nothing was cleaned up while R1 showed terminal/L0 or R/L1.
-    expect(r1.reads.slice(0, 3)).toEqual([
+    assertEqual(r1.reads.slice(0, 3), [
       row('S', 'L0'),
       row('R', 'L1'),
       row('S', 'L1'),
     ]);
     // Each branch is deleted in the remote the entry recorded.
-    expect(remotes).toEqual([entry.url, entry.url]);
-    expect(done).toEqual([
+    assertEqual(remotes, [entry.url, entry.url]);
+    assertEqual(done, [
       'unlink K1',
       'interface ZIF_AGL_RUN1',
       'package ZAGL_RUN1',
       'branch b1',
       'branch b2',
     ]);
-    expect(new AbapGitLedger(file).entries()).toEqual([]);
+    assertEqual(new AbapGitLedger(file).entries(), []);
   });
 
   it('a cleanup cut short resumes where it stopped: what is done is struck from the entry', async () => {
@@ -196,14 +208,15 @@ describe('the recovery ledger', () => {
         throw new Error('refused');
       },
     };
-    await expect(
+    await assertRejects(
       cleanUpEntry(ledger, 'RUN1', failing, live(), 0),
-    ).rejects.toThrow('refused');
+      'refused',
+    );
     const left = new AbapGitLedger(file).find('RUN1');
-    expect(left?.repoKey).toBeUndefined();
-    expect(left?.interfaces).toEqual([]);
-    expect(left?.package).toBe('ZAGL_RUN1');
-    expect(left?.branches).toEqual(['b1', 'b2']);
+    assert.equal(left?.repoKey, undefined);
+    assertEqual(left?.interfaces, []);
+    assert.equal(left?.package, 'ZAGL_RUN1');
+    assertEqual(left?.branches, ['b1', 'b2']);
   });
 
   it('refuses to report an unlink R1 still lists', async () => {
@@ -211,10 +224,11 @@ describe('the recovery ledger', () => {
     ledger.put({ ...entry, pending: undefined });
     const { steps } = recordingSteps([row('S', 'L1')]);
     const ignored: ICleanupSteps = { ...steps, unlink: async () => {} };
-    await expect(
+    await assertRejects(
       cleanUpEntry(ledger, 'RUN1', ignored, live(), 0),
-    ).rejects.toThrow(/still listed after unlink/);
-    expect(new AbapGitLedger(file).find('RUN1')?.repoKey).toBe('K1');
+      /still listed after unlink/,
+    );
+    assert.equal(new AbapGitLedger(file).find('RUN1')?.repoKey, 'K1');
   });
 });
 
@@ -232,10 +246,10 @@ describe('the run lock', () => {
     const release = acquireRunLock(file, content);
     // The file appears by a hard link of a fully written file: there is no
     // moment it exists empty or half written.
-    expect(readRunLock(file)).toEqual(content);
-    expect(readdirSync(dir)).toEqual(['abapgit-live.lock']);
+    assertEqual(readRunLock(file), content);
+    assertEqual(readdirSync(dir), ['abapgit-live.lock']);
     release();
-    expect(existsSync(file)).toBe(false);
+    assert.equal(existsSync(file), false);
   });
 
   it('an existing lock refuses, alive or not, naming its file, pid and start; it stays as it was', () => {
@@ -246,27 +260,28 @@ describe('the run lock', () => {
     } catch (error) {
       refusal = error;
     }
-    expect(refusal).toBeInstanceOf(RunLockHeld);
+    assertInstanceOf(refusal, RunLockHeld);
     const message = (refusal as Error).message;
-    expect(message).toContain(file);
-    expect(message).toContain('pid 4242');
-    expect(message).toContain('started 2026-11-22T10:00:00.000Z');
-    expect(message).toContain('remove');
-    expect(readRunLock(file)).toEqual(content);
-    expect(readdirSync(dir)).toEqual(['abapgit-live.lock']);
+    assertContains(message, file);
+    assertContains(message, 'pid 4242');
+    assertContains(message, 'started 2026-11-22T10:00:00.000Z');
+    assertContains(message, 'remove');
+    assertEqual(readRunLock(file), content);
+    assertEqual(readdirSync(dir), ['abapgit-live.lock']);
     release();
     // A lock no live process holds refuses all the same: no takeover.
     writeFileSync(file, JSON.stringify({ pid: 999999999, startedAt: 'x' }));
-    expect(() => acquireRunLock(file, content)).toThrow(RunLockHeld);
+    assertThrows(() => acquireRunLock(file, content), RunLockHeld);
   });
 
   it('the release runs when the teardown throws, and the teardown error is kept', async () => {
     const release = acquireRunLock(file, content);
-    await expect(
+    await assertRejects(
       releasingRunLock(release, async () => {
         JSON.parse('not a ledger');
       }),
-    ).rejects.toThrow(SyntaxError);
-    expect(existsSync(file)).toBe(false);
+      SyntaxError,
+    );
+    assert.equal(existsSync(file), false);
   });
 });

@@ -7,6 +7,9 @@
  *
  * Type-level: the checks sit in a function nothing calls.
  */
+
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import {
   classDocuments,
   type ResultValuesOf,
@@ -72,7 +75,7 @@ function legacyConstructorTypes(): void {
 
 describe('legacy client getters and handler constructors', () => {
   it('are typed by what they are given (checked by npm run test:check)', () => {
-    expect(typeof legacyGetterTypes).toBe('function');
-    expect(typeof legacyConstructorTypes).toBe('function');
+    assert.equal(typeof legacyGetterTypes, 'function');
+    assert.equal(typeof legacyConstructorTypes, 'function');
   });
 });

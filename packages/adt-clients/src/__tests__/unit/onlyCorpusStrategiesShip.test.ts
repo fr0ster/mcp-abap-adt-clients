@@ -1,4 +1,9 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import * as api from '../../index';
+import { assertEqual, assertNoProperty } from '../helpers/assertions';
+import { each } from '../helpers/eachTitle';
+import { sourceDirOf } from '../helpers/packagePaths';
 
 /**
  * This package ships the strategies a consumer needs to collect a corpus of
@@ -9,11 +14,11 @@ describe('the public surface', () => {
   const surface = api as unknown as Record<string, unknown>;
 
   it('offers the corpus readings', () => {
-    expect(typeof surface.rawDocument).toBe('function');
-    expect(typeof surface.wireItself).toBe('function');
+    assert.equal(typeof surface.rawDocument, 'function');
+    assert.equal(typeof surface.wireItself, 'function');
   });
 
-  it.each([
+  each(it, [
     'validationRefusal',
     'activationRefusal',
     'deletionRefusal',
@@ -48,7 +53,7 @@ describe('the public surface', () => {
     'searchHits',
     'whereUsedReferences',
   ])('no longer exports %s', (name) => {
-    expect(api).not.toHaveProperty(name);
+    assertNoProperty(api, name);
   });
 });
 
@@ -75,9 +80,9 @@ describe("the error strategy is the caller's", () => {
     });
 
   it('no file falls back from analyse to a reading of its own', () => {
-    const offenders = files(join(__dirname, '../..')).filter((f) =>
+    const offenders = files(join(sourceDirOf(__dirname), '../..')).filter((f) =>
       /analyse\s*\?\?/.test(readFileSync(f, 'utf8')),
     );
-    expect(offenders).toEqual([]);
+    assertEqual(offenders, []);
   });
 });

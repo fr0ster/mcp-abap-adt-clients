@@ -17,6 +17,8 @@
  * that touches nothing.
  */
 
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import {
   assertKnownKeys,
   CANDIDATES,
@@ -25,13 +27,27 @@ import {
   requiredKeysFor,
   verdictFor,
 } from '../../../../scripts/lib/atcProbeVerdict';
+import {
+  arrayContaining,
+  assertCalledWith,
+  assertContains,
+  assertEqual,
+  assertMatch,
+  assertMatchObject,
+  assertNotCalled,
+  assertNotMatch,
+  assertThrows,
+  stringContaining,
+} from '../../helpers/assertions';
+import { each } from '../../helpers/eachTitle';
+import { callsOf, mockFn } from '../../helpers/mockFn';
 
 const silentLogger = () => ({
-  log: jest.fn(),
-  info: jest.fn(),
-  warn: jest.fn(),
-  error: jest.fn(),
-  debug: jest.fn(),
+  log: mockFn(),
+  info: mockFn(),
+  warn: mockFn(),
+  error: mockFn(),
+  debug: mockFn(),
 });
 
 const CLOUD_KEYS = CANDIDATES.filter((c) => c.scope === 'cloud').map(
@@ -52,15 +68,15 @@ const ONPREM_KEYS = CANDIDATES.filter((c) => c.scope === 'onprem').map(
  * `include` uncounted. The detector would have reintroduced the exact bug.
  */
 describe('probe-atc — what counts as proof of cloud', () => {
-  it.each([
+  each(it, [
     'https://abc.abap.eu10.hana.ondemand.com',
     'https://x.abap.us21.hana.ondemand.com/sap/bc/adt',
     'https://tenant.abap.cloud.sap',
   ])('%s is proof', (url) => {
-    expect(looksUnambiguouslyCloud(url)).toBe(true);
+    assert.equal(looksUnambiguouslyCloud(url), true);
   });
 
-  it.each([
+  each(it, [
     // A modern on-prem, which is what makes the endpoint fallback unusable.
     ['https://system.corp.example:44300', 'on-prem host'],
     ['http://sap-dev:8000', 'on-prem host with a port'],
@@ -70,11 +86,11 @@ describe('probe-atc — what counts as proof of cloud', () => {
     ['not a url at all', 'unparseable'],
     ['', 'empty'],
   ])('%s is not proof (%s)', (url) => {
-    expect(looksUnambiguouslyCloud(url)).toBe(false);
+    assert.equal(looksUnambiguouslyCloud(url), false);
   });
 
   it('no URL at all is not proof', () => {
-    expect(looksUnambiguouslyCloud(undefined)).toBe(false);
+    assert.equal(looksUnambiguouslyCloud(undefined), false);
   });
 
   // The consequence, stated as its own case: not-proof plus no --require is a
@@ -89,7 +105,7 @@ describe('probe-atc — what counts as proof of cloud', () => {
       silentLogger() as never,
     );
 
-    expect(result.refuse).toBe(true);
+    assert.equal(result.refuse, true);
   });
 });
 
@@ -100,12 +116,10 @@ describe('probe-atc — what the verdict counts', () => {
 
     const result = requiredKeysFor(undefined, false, logger as never);
 
-    expect(result.refuse).toBe(true);
-    expect(result.source).toBe('none given');
+    assert.equal(result.refuse, true);
+    assert.equal(result.source, 'none given');
     // It must also say what to do, not merely fail.
-    expect(logger.error).toHaveBeenCalledWith(
-      expect.stringContaining('--require'),
-    );
+    assertCalledWith(logger.error, stringContaining('--require'));
   });
 
   it('names the on-prem-only types in the advice, since they are the point', () => {
@@ -113,9 +127,11 @@ describe('probe-atc — what the verdict counts', () => {
 
     requiredKeysFor(undefined, false, logger as never);
 
-    const advice = logger.error.mock.calls.map((c) => String(c[0])).join(' ');
+    const advice = callsOf(logger.error)
+      .map((c) => String(c[0]))
+      .join(' ');
     for (const key of ONPREM_KEYS) {
-      expect(advice).toContain(key);
+      assertContains(advice, key);
     }
   });
 
@@ -124,9 +140,9 @@ describe('probe-atc — what the verdict counts', () => {
 
     const result = requiredKeysFor(undefined, true, logger as never);
 
-    expect(result.refuse).toBe(false);
-    expect(result.keys).toEqual(CLOUD_KEYS);
-    expect(logger.error).not.toHaveBeenCalled();
+    assert.equal(result.refuse, false);
+    assertEqual(result.keys, CLOUD_KEYS);
+    assertNotCalled(logger.error);
   });
 
   // An explicit set is the caller's statement, and detection does not override
@@ -139,7 +155,7 @@ describe('probe-atc — what the verdict counts', () => {
         silentLogger() as never,
       );
 
-      expect(result).toMatchObject({
+      assertMatchObject(result, {
         keys: ['class', 'program'],
         source: '--require',
         refuse: false,
@@ -154,37 +170,40 @@ describe('probe-atc — what the verdict counts', () => {
 
     const result = requiredKeysFor(every, false, silentLogger() as never);
 
-    expect(result.refuse).toBe(false);
-    expect(result.keys).toEqual(expect.arrayContaining(ONPREM_KEYS));
+    assert.equal(result.refuse, false);
+    assertEqual(result.keys, arrayContaining(ONPREM_KEYS));
   });
 
   // A typo in --require must not quietly shrink what the run is judged on:
   // requiring `programs` and being told COMPLETE is the original bug wearing a
   // different hat.
   it('an unknown key throws instead of being dropped', () => {
-    expect(() =>
-      requiredKeysFor(['class', 'programs'], false, silentLogger() as never),
-    ).toThrow(/programs/);
+    assertThrows(
+      () =>
+        requiredKeysFor(['class', 'programs'], false, silentLogger() as never),
+      /programs/,
+    );
   });
 
   // `--require=` and `--require=,,,` both reach here as `[]`, which is truthy,
   // so they read as an explicit statement. A run required to confirm nothing
   // confirms it and exits 0 — a clean pass that decided nothing, which is the
   // bug this whole change exists to remove, reachable by a stray keystroke.
-  it.each([[[] as string[]], [[''] as string[]]])(
+  each(it, [[[] as string[]], [[''] as string[]]])(
     'an empty --require (%p after trimming) throws rather than requiring nothing',
     (keys) => {
       const cleaned = keys.map((k) => k.trim()).filter(Boolean);
 
-      expect(() => assertKnownKeys(cleaned)).toThrow(/no candidate/i);
-      expect(() =>
-        requiredKeysFor(cleaned, false, silentLogger() as never),
-      ).toThrow(/no candidate/i);
+      assertThrows(() => assertKnownKeys(cleaned), /no candidate/i);
+      assertThrows(
+        () => requiredKeysFor(cleaned, false, silentLogger() as never),
+        /no candidate/i,
+      );
     },
   );
 
   it('the candidate set still holds the two types an on-prem run is for', () => {
-    expect(ONPREM_KEYS).toEqual(expect.arrayContaining(['program', 'include']));
+    assertEqual(ONPREM_KEYS, arrayContaining(['program', 'include']));
   });
 });
 
@@ -210,10 +229,10 @@ describe('probe-atc — the verdict line', () => {
       refuse: true,
     });
 
-    expect(verdict).not.toMatch(/COMPLETE/);
-    expect(verdict).toMatch(/^REFUSED/);
+    assertNotMatch(verdict, /COMPLETE/);
+    assertMatch(verdict, /^REFUSED/);
     // And it says how to get an answer, not merely that it has none.
-    expect(verdict).toContain('--require');
+    assertContains(verdict, '--require');
   });
 
   it('a refusing run still reports what it did confirm, rather than hiding it', () => {
@@ -223,15 +242,15 @@ describe('probe-atc — the verdict line', () => {
       refuse: true,
     });
 
-    expect(verdict).toContain('2 of 2 required type(s)');
+    assertContains(verdict, '2 of 2 required type(s)');
   });
 
   it('COMPLETE names the counted set, so it cannot be read wider than it is', () => {
     const verdict = verdictFor(base);
 
-    expect(verdict).toMatch(/^COMPLETE/);
-    expect(verdict).toContain('[class, interface]');
-    expect(verdict).toContain('set from --require');
+    assertMatch(verdict, /^COMPLETE/);
+    assertContains(verdict, '[class, interface]');
+    assertContains(verdict, 'set from --require');
   });
 
   it('INCOMPLETE names each unconfirmed candidate and why', () => {
@@ -241,8 +260,8 @@ describe('probe-atc — the verdict line', () => {
       unconfirmed: [{ key: 'interface', why: 'never asked' }],
     });
 
-    expect(verdict).toMatch(/^INCOMPLETE/);
-    expect(verdict).toContain('interface [never asked]');
+    assertMatch(verdict, /^INCOMPLETE/);
+    assertContains(verdict, 'interface [never asked]');
   });
 });
 
@@ -253,15 +272,15 @@ describe('probe-atc — the verdict line', () => {
  */
 describe('probe-atc — the exit code', () => {
   it('a refused run exits non-zero even with everything it counted confirmed', () => {
-    expect(exitCodeFor({ unconfirmed: 0, refuse: true })).toBe(1);
+    assert.equal(exitCodeFor({ unconfirmed: 0, refuse: true }), 1);
   });
 
   it('an unconfirmed candidate exits non-zero', () => {
-    expect(exitCodeFor({ unconfirmed: 1, refuse: false })).toBe(1);
+    assert.equal(exitCodeFor({ unconfirmed: 1, refuse: false }), 1);
   });
 
   it('only a run that confirmed what it required, and said so, exits zero', () => {
-    expect(exitCodeFor({ unconfirmed: 0, refuse: false })).toBe(0);
+    assert.equal(exitCodeFor({ unconfirmed: 0, refuse: false }), 0);
   });
 
   /**

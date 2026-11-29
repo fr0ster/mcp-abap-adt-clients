@@ -1,5 +1,8 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import { answering, recogniseFailure } from '../../../utils/adtResponse';
 import { rawDocument } from '../../../utils/resultStrategy';
+import { each } from '../../helpers/eachTitle';
 
 /**
  * N of #304: a refusal a connection resolved (a non-2xx answer) is classified
@@ -7,12 +10,13 @@ import { rawDocument } from '../../../utils/resultStrategy';
  * failure is the one recogniseFailure made of `{ message, response }`.
  */
 describe('a resolved refusal', () => {
-  it.each([404, 500, 199, 403.5])('with status %s', async (status) => {
+  each(it, [404, 500, 199, 403.5])('with status %s', async (status) => {
     const wire = { status, statusText: 'S', headers: {}, data: '<x/>' };
     const answer = await answering(async () => wire, rawDocument);
-    expect(answer.ok).toBe(false);
+    assert.equal(answer.ok, false);
     if (answer.ok) return;
-    expect(answer.getError()).toStrictEqual(
+    assert.deepStrictEqual(
+      answer.getError(),
       recogniseFailure({
         message: `Request failed with status code ${status}`,
         response: wire,

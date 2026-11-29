@@ -6,6 +6,9 @@
  * documents, and a consumer's own set of strategies comes back as *their* type,
  * typed rather than cast.
  */
+
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import type { IAdtResponse } from '@mcp-abap-adt/interfaces-adt';
 import type {
   IAbapConnection,
@@ -14,19 +17,21 @@ import type {
 import type { ILogger } from '@mcp-abap-adt/interfaces-utils';
 import { AdtClient } from '../../../clients/AdtClient';
 import { classDocuments } from '../../../core/class/types';
+import { assertContains } from '../../helpers/assertions';
+import { mockFn } from '../../helpers/mockFn';
 
 const logger = {
-  log: jest.fn(),
-  info: jest.fn(),
-  error: jest.fn(),
-  warn: jest.fn(),
-  debug: jest.fn(),
+  log: mockFn(),
+  info: mockFn(),
+  error: mockFn(),
+  warn: mockFn(),
+  debug: mockFn(),
 } as unknown as ILogger;
 
 const connection = {
-  setSessionType: jest.fn(),
+  setSessionType: mockFn(),
   isConnected: () => true,
-  makeAdtRequest: jest.fn(async () => ({
+  makeAdtRequest: mockFn(async () => ({
     data: '<abapClass adtcore:name="ZCL_X"/>',
     status: 200,
     statusText: 'OK',
@@ -40,9 +45,9 @@ describe('AdtClient.getClass', () => {
       .getClass()
       .read({ className: 'ZCL_X' });
 
-    expect(answer.ok).toBe(true);
+    assert.equal(answer.ok, true);
     if (!answer.ok) throw new Error('expected a result');
-    expect(answer.getResult().value).toContain('ZCL_X');
+    assertContains(answer.getResult().value, 'ZCL_X');
   });
 
   it('gives a consumer their own shape when they supply one', async () => {
@@ -57,10 +62,10 @@ describe('AdtClient.getClass', () => {
       .getClass(names)
       .read({ className: 'ZCL_X' });
 
-    expect(answer.ok).toBe(true);
+    assert.equal(answer.ok, true);
     if (!answer.ok) throw new Error('expected a result');
     // Their type, not ours — and typed, not cast.
-    expect(answer.getResult().value.name).toBe('ZCL_X');
+    assert.equal(answer.getResult().value.name, 'ZCL_X');
   });
 
   it('reads an include through the same set', async () => {
@@ -70,9 +75,9 @@ describe('AdtClient.getClass', () => {
       .getLocalTypes()
       .read({ className: 'ZCL_X' });
 
-    expect(answer.ok).toBe(true);
+    assert.equal(answer.ok, true);
     if (!answer.ok) throw new Error('expected a result');
-    expect(answer.getResult().value).toContain('ZCL_X');
+    assertContains(answer.getResult().value, 'ZCL_X');
   });
 });
 

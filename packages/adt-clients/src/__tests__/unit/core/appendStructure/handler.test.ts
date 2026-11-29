@@ -1,3 +1,5 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import { analyseUnsupportedStatus } from '@mcp-abap-adt/adt-strategies';
 import { AdtObjectErrorCodes } from '@mcp-abap-adt/interfaces-adt';
 import type {
@@ -7,6 +9,11 @@ import type {
 import { AdtAppendStructure } from '../../../../core/appendStructure/AdtAppendStructure';
 import { appendStructureDocuments } from '../../../../core/appendStructure/types';
 import { headersOf } from '../../../helpers/adtHeaders';
+import {
+  assertContains,
+  assertEqual,
+  assertLength,
+} from '../../../helpers/assertions';
 import { expectFailure, expectResult } from '../../../helpers/contract';
 
 function makeConn(handler: (r: any) => Partial<IAdtWireResponse> | Error) {
@@ -47,9 +54,9 @@ describe('AdtAppendStructure handler', () => {
       },
       { headers: headersOf(as, 'create') },
     );
-    expect(calls).toHaveLength(1);
-    expect(calls[0].method).toBe('POST');
-    expect(calls[0].url).toBe('/sap/bc/adt/ddic/structures');
+    assertLength(calls, 1);
+    assert.equal(calls[0].method, 'POST');
+    assert.equal(calls[0].url, '/sap/bc/adt/ddic/structures');
   });
 
   it('public unlock() resets to stateless even when the unlock is refused', async () => {
@@ -67,10 +74,10 @@ describe('AdtAppendStructure handler', () => {
       'unlock the server refused',
     );
 
-    expect(failure.message).toContain('unlock boom');
+    assertContains(failure.message, 'unlock boom');
     // The session is what this case is about: a refused unlock that left the
     // client stateful poisons every later request on it.
-    expect(sessionTypes[sessionTypes.length - 1]).toBe('stateless');
+    assert.equal(sessionTypes[sessionTypes.length - 1], 'stateless');
   });
 
   it('validate() answers a missing resource as it came, and a strategy names it', async () => {
@@ -82,12 +89,13 @@ describe('AdtAppendStructure handler', () => {
     });
     // A system with no validation resource has not looked at the name. The
     // library reports the status as it came; naming it is a strategy's.
-    expect(
+    assert.notEqual(
       expectFailure(
         await as.validate({ appendStructureName: 'ZOK_S' }),
         'validate where the resource is absent',
       ).code,
-    ).not.toBe(AdtObjectErrorCodes.UNSUPPORTED_OPERATION);
+      AdtObjectErrorCodes.UNSUPPORTED_OPERATION,
+    );
     const named = expectFailure(
       await as.validate(
         { appendStructureName: 'ZOK_S' },
@@ -100,8 +108,8 @@ describe('AdtAppendStructure handler', () => {
       ),
       'validate where the resource is absent, read by the strategy',
     );
-    expect(named.code).toBe(AdtObjectErrorCodes.UNSUPPORTED_OPERATION);
-    expect(named.message).toContain('501');
+    assert.equal(named.code, AdtObjectErrorCodes.UNSUPPORTED_OPERATION);
+    assertContains(named.message, '501');
   });
 
   it('update() is the PUT, and it carries the handle it was given', async () => {
@@ -121,12 +129,12 @@ describe('AdtAppendStructure handler', () => {
 
     // One request, and it is the write. No lock, no check, no readiness poll:
     // those are calls the consumer makes when it wants them.
-    expect(calls).toHaveLength(1);
-    expect(calls[0].method).toBe('PUT');
-    expect(calls[0].url).toContain('/source/main');
-    expect(calls[0].url).toContain('lockHandle=LOCK_HANDLE_42');
+    assertLength(calls, 1);
+    assert.equal(calls[0].method, 'PUT');
+    assertContains(calls[0].url, '/source/main');
+    assertContains(calls[0].url, 'lockHandle=LOCK_HANDLE_42');
 
     // And the session is the consumer's: the member did not touch it.
-    expect(sessionTypes).toEqual([]);
+    assertEqual(sessionTypes, []);
   });
 });

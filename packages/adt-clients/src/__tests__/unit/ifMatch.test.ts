@@ -14,12 +14,20 @@
  * a row.
  */
 
+import assert from 'node:assert/strict';
 import { join } from 'node:path';
+import { describe, it } from 'node:test';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import { AdtClient } from '../../clients/AdtClient';
 import { AdtTextElements } from '../../core/textElements/AdtTextElements';
 import { textElementsDocuments } from '../../core/textElements/types';
 import { updateRequestHeaders } from '../../utils/requestHeaders';
+import {
+  assertCompare,
+  assertContains,
+  assertEqual,
+} from '../helpers/assertions';
+import { sourceDirOf } from '../helpers/packagePaths';
 import { createLibraryLogger } from '../helpers/testLogger';
 import { HANDLERS, type HandlerEntry } from './capabilities/manifest';
 import {
@@ -64,7 +72,7 @@ let scanned: ReturnType<typeof scanImplementations> | undefined;
 
 /** The update members this package's `src` implements, as `<class>.<member>`. */
 function UPDATE_IMPLEMENTATIONS(): string[] {
-  scanned ??= scanImplementations(join(__dirname, '..', '..'));
+  scanned ??= scanImplementations(join(sourceDirOf(__dirname), '..', '..'));
   return scanned.found.filter((impl) =>
     UPDATE_MEMBERS.some((member) => impl.endsWith(`.${member}`)),
   );
@@ -82,14 +90,17 @@ describe('the table covers every update implementation', () => {
   it('every class implementing update or updateMetadata is reached by a row', () => {
     const reached = new Set(ROWS.map(ownerOfUpdateRow));
     const found = UPDATE_IMPLEMENTATIONS();
-    expect(found.length).toBeGreaterThan(0);
-    expect(found.filter((impl) => !reached.has(impl))).toEqual([]);
+    assertCompare(found.length, '>', 0);
+    assertEqual(
+      found.filter((impl) => !reached.has(impl)),
+      [],
+    );
   });
 
   it('every member that writes no document still names a declared method', () => {
     const declared = new Set(UPDATE_IMPLEMENTATIONS());
     for (const name of Object.keys(NOT_A_DOCUMENT_WRITE)) {
-      expect(declared).toContain(name);
+      assertContains(declared, name);
     }
   });
 });
@@ -135,7 +146,8 @@ describe('a guarded write of an XML document or a DDIC source drops the charset'
       .filter((v) => v.endsWith(': stripped'))
       .map((v) => v.slice(0, v.indexOf(':')))
       .sort();
-    expect(stripped).toEqual(
+    assertEqual(
+      stripped,
       [
         'accessControl.updateMetadata',
         'appendStructure.update',
@@ -178,15 +190,16 @@ describe('updateRequestHeaders: the charset of a guarded write', () => {
   };
 
   it('drops it when the writer says so and ifMatch is given', () => {
-    expect(updateRequestHeaders(domain, '"e1"', 'dropped')).toEqual({
+    assertEqual(updateRequestHeaders(domain, '"e1"', 'dropped'), {
       Accept: 'application/vnd.sap.adt.domains.v2+xml',
       'Content-Type': 'application/vnd.sap.adt.domains.v2+xml',
       'If-Match': '"e1"',
     });
-    expect(
+    assert.equal(
       updateRequestHeaders(source, '"e2"', 'dropped')['Content-Type'],
-    ).toBe('text/plain');
-    expect(
+      'text/plain',
+    );
+    assert.equal(
       updateRequestHeaders(
         {
           accept: 'application/xml',
@@ -195,11 +208,12 @@ describe('updateRequestHeaders: the charset of a guarded write', () => {
         '"e3"',
         'dropped',
       )['Content-Type'],
-    ).toBe('application/xml');
+      'application/xml',
+    );
   });
 
   it('keeps it when the writer keeps it', () => {
-    expect(updateRequestHeaders(source, '"e4"', 'kept')).toEqual({
+    assertEqual(updateRequestHeaders(source, '"e4"', 'kept'), {
       Accept: 'text/plain',
       'Content-Type': 'text/plain; charset=utf-8',
       'If-Match': '"e4"',
@@ -208,7 +222,7 @@ describe('updateRequestHeaders: the charset of a guarded write', () => {
 
   it('sends the pair byte for byte without ifMatch, whatever the writer says', () => {
     for (const charset of ['kept', 'dropped'] as const) {
-      expect(updateRequestHeaders(domain, undefined, charset)).toEqual({
+      assertEqual(updateRequestHeaders(domain, undefined, charset), {
         Accept: 'application/vnd.sap.adt.domains.v2+xml',
         'Content-Type': 'application/vnd.sap.adt.domains.v2+xml; charset=utf-8',
       });
@@ -216,7 +230,7 @@ describe('updateRequestHeaders: the charset of a guarded write', () => {
   });
 
   it('leaves a Content-Type without charset as it is', () => {
-    expect(
+    assert.equal(
       updateRequestHeaders(
         {
           accept: 'application/vnd.sap.adt.packages.v2+xml',
@@ -225,6 +239,7 @@ describe('updateRequestHeaders: the charset of a guarded write', () => {
         '"e5"',
         'dropped',
       )['Content-Type'],
-    ).toBe('application/vnd.sap.adt.packages.v2+xml');
+      'application/vnd.sap.adt.packages.v2+xml',
+    );
   });
 });

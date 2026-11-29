@@ -6,6 +6,8 @@
  * runs these checks), and nothing checks it at run time.
  */
 
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import { AdtUtils } from '../../../core/shared/AdtUtils';
 import { utilDocuments } from '../../../core/shared/utilResultSet';
 import {
@@ -100,8 +102,8 @@ function withoutLogger(): void {
 
 describe('a class that requires a logger', () => {
   it('takes it in its options (checked by npm run test:check)', () => {
-    expect(typeof withLogger).toBe('function');
-    expect(typeof withoutLogger).toBe('function');
+    assert.equal(typeof withLogger, 'function');
+    assert.equal(typeof withoutLogger, 'function');
   });
 
   it('keeps the logger it was given', () => {
@@ -109,6 +111,6 @@ describe('a class that requires a logger', () => {
       logger: noopLogger,
       results: profilerDocuments,
     });
-    expect(profiler._logger).toBe(noopLogger);
+    assert.equal(profiler._logger, noopLogger);
   });
 });

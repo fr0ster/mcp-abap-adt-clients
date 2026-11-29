@@ -14,6 +14,8 @@
  * the package index exports them.
  */
 
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import {
   atcRunStatus,
   atcStartedRun,
@@ -28,7 +30,20 @@ import type {
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import { AdtAtc, atcDocuments } from '../../../runtime/atc/AdtAtc';
 import type { ResultValuesOf } from '../../../utils/resultStrategy';
+import {
+  assertCalledTimes,
+  assertContains,
+  assertEqual,
+  assertLength,
+  assertMatchObject,
+  assertNotCalled,
+  assertNotContains,
+  assertRejects,
+  rejectionOf,
+} from '../../helpers/assertions';
 import { expectResult } from '../../helpers/contract';
+import { each } from '../../helpers/eachTitle';
+import { callsOf, mockFn, resolves } from '../../helpers/mockFn';
 
 /** An ATC client that reads its answers — the set a caller passes. */
 const reading = {
@@ -92,10 +107,10 @@ const TARGET: IAtcRunTarget = {
 
 function logger() {
   return {
-    log: jest.fn(),
-    error: jest.fn(),
-    warn: jest.fn(),
-    debug: jest.fn(),
+    log: mockFn(),
+    error: mockFn(),
+    warn: mockFn(),
+    debug: mockFn(),
   };
 }
 
@@ -148,7 +163,7 @@ function connectionFor(
     );
   };
   const connection = {
-    makeAdtRequest: jest.fn(async (req: any) => {
+    makeAdtRequest: mockFn(async (req: any) => {
       calls.push(req);
       return answer(req.url);
     }),
@@ -172,15 +187,15 @@ describe('AdtAtc — resolving the check variant', () => {
       'result',
     );
 
-    expect(result).toEqual({ waited: false, runId: RUN_ID });
-    expect(urlsOf(calls)[0]).toContain('/atc/customizing');
+    assertEqual(result, { waited: false, runId: RUN_ID });
+    assertContains(urlsOf(calls)[0], '/atc/customizing');
     const run = calls.find((c) => c.url.includes('/atc/runs?'));
-    expect(run?.url).toContain('clientWait=false');
-    expect(run?.url).toContain(`worklistId=${WORKLIST_ID}`);
+    assertContains(run?.url, 'clientWait=false');
+    assertContains(run?.url, `worklistId=${WORKLIST_ID}`);
     // No cap of the library's (mcp-abap-adt#391): SAP accepted a run without
     // the attribute (BTP ABAP environment, 2026-11-27).
-    expect(run?.data).toContain('<atc:run xmlns:atc=');
-    expect(run?.data).not.toContain('maximumVerdicts');
+    assertContains(run?.data, '<atc:run xmlns:atc=');
+    assertNotContains(run?.data, 'maximumVerdicts');
   });
 
   it('reads customizing with GET and uses systemCheckVariant', async () => {
@@ -193,8 +208,9 @@ describe('AdtAtc — resolving the check variant', () => {
     );
 
     const customizing = calls.find((c) => c.url.includes('/atc/customizing'));
-    expect(customizing?.method).toBe('GET');
-    expect(calls.find((c) => c.url.includes('/atc/worklists?'))?.url).toContain(
+    assert.equal(customizing?.method, 'GET');
+    assertContains(
+      calls.find((c) => c.url.includes('/atc/worklists?'))?.url,
       'checkVariant=ABAP_CLOUD_DEVELOPMENT_DEFAULT',
     );
   });
@@ -212,10 +228,12 @@ describe('AdtAtc — resolving the check variant', () => {
       },
     );
 
-    expect(urlsOf(calls).some((u) => u.includes('/atc/customizing'))).toBe(
+    assert.equal(
+      urlsOf(calls).some((u) => u.includes('/atc/customizing')),
       false,
     );
-    expect(calls.find((c) => c.url.includes('/atc/worklists?'))?.url).toContain(
+    assertContains(
+      calls.find((c) => c.url.includes('/atc/worklists?'))?.url,
       'checkVariant=ZMY_VARIANT',
     );
   });
@@ -232,7 +250,7 @@ describe('AdtAtc — resolving the check variant', () => {
       results: reading,
     });
 
-    expect(expectResult(await atc.resolveCheckVariant(), 'variant')).toBe('');
+    assert.equal(expectResult(await atc.resolveCheckVariant(), 'variant'), '');
 
     const judged = await atc.resolveCheckVariant({
       analyse: (verdict, answer) =>
@@ -240,12 +258,13 @@ describe('AdtAtc — resolving the check variant', () => {
           ? { origin: 'refusal', message: 'no systemCheckVariant' }
           : verdict,
     });
-    expect(judged.ok).toBe(false);
+    assert.equal(judged.ok, false);
     if (!judged.ok)
-      expect(judged.getError().message).toBe('no systemCheckVariant');
-    expect(
+      assert.equal(judged.getError().message, 'no systemCheckVariant');
+    assertLength(
       calls.filter((c) => c.url.includes('/atc/customizing')),
-    ).toHaveLength(2);
+      2,
+    );
   });
 });
 
@@ -257,31 +276,36 @@ describe('AdtAtc — one request per member, each answer through its slot', () =
       results: atcDocuments,
     });
 
-    expect(expectResult(await atc.resolveCheckVariant(), 'variant')).toBe(
+    assert.equal(
+      expectResult(await atc.resolveCheckVariant(), 'variant'),
       CUSTOMIZING,
     );
-    expect(expectResult(await atc.createWorklist('V'), 'worklist')).toBe(
+    assert.equal(
+      expectResult(await atc.createWorklist('V'), 'worklist'),
       WORKLIST_ID,
     );
-    expect(expectResult(await atc.getRunStatus(RUN_ID), 'status')).toBe(
+    assert.equal(
+      expectResult(await atc.getRunStatus(RUN_ID), 'status'),
       STATUS_FINISHED,
     );
-    expect(expectResult(await atc.getFindings(WORKLIST_ID), 'findings')).toBe(
+    assert.equal(
+      expectResult(await atc.getFindings(WORKLIST_ID), 'findings'),
       '<worklist/>',
     );
     // A run started without waiting answers 201 with an empty body; the run
     // id is in Location, which only `atcStartedRun` reads.
-    expect(
+    assert.equal(
       expectResult(await atc.startRun(WORKLIST_ID, TARGET), 'started'),
-    ).toBe('');
-    expect(connection.makeAdtRequest).toHaveBeenCalledTimes(5);
+      '',
+    );
+    assertCalledTimes(connection.makeAdtRequest, 5);
   });
 
   // `wait` decides the shape of the answer, so it decides which strategy
   // reads it.
   it('a started run is read by startedRun, a waiting run by waitingRun', async () => {
     const started = connectionFor();
-    expect(
+    assertEqual(
       expectResult(
         await new AdtAtc(started.connection, {
           logger: logger() as never,
@@ -289,12 +313,13 @@ describe('AdtAtc — one request per member, each answer through its slot', () =
         }).startRun(WORKLIST_ID, TARGET),
         'started',
       ),
-    ).toEqual({ waited: false, runId: RUN_ID });
+      { waited: false, runId: RUN_ID },
+    );
 
     const waiting = connectionFor({
       run: { status: 200, data: WAITING_RUN, headers: {} },
     });
-    expect(
+    assertEqual(
       expectResult(
         await new AdtAtc(waiting.connection, {
           logger: logger() as never,
@@ -302,7 +327,8 @@ describe('AdtAtc — one request per member, each answer through its slot', () =
         }).startRun(WORKLIST_ID, TARGET, { wait: true }),
         'waiting',
       ),
-    ).toEqual({ waited: true, worklistId: WORKLIST_ID, findingStats: '0,0,1' });
+      { waited: true, worklistId: WORKLIST_ID, findingStats: '0,0,1' },
+    );
   });
 
   it("passes the caller's analyse through on every member", async () => {
@@ -322,13 +348,10 @@ describe('AdtAtc — one request per member, each answer through its slot', () =
       await atc.getRunStatus(RUN_ID, refuse),
       await atc.getFindings(WORKLIST_ID, refuse),
     ];
-    expect(answers.map((a) => a.ok)).toEqual([
-      false,
-      false,
-      false,
-      false,
-      false,
-    ]);
+    assertEqual(
+      answers.map((a) => a.ok),
+      [false, false, false, false, false],
+    );
   });
 });
 
@@ -351,10 +374,10 @@ describe('AdtAtc — the request itself', () => {
     );
 
     const body = String(calls.find((c) => c.url.includes('/atc/runs?'))?.data);
-    expect(body).toContain('maximumVerdicts="500"');
-    expect(body).toContain('<objectSet kind="inclusive">');
-    expect(body).toContain('adtcore:uri="/sap/bc/adt/oo/classes/zcl_x"');
-    expect(body).toContain('adtcore:uri="/sap/bc/adt/ddic/tables/zt_y"');
+    assertContains(body, 'maximumVerdicts="500"');
+    assertContains(body, '<objectSet kind="inclusive">');
+    assertContains(body, 'adtcore:uri="/sap/bc/adt/oo/classes/zcl_x"');
+    assertContains(body, 'adtcore:uri="/sap/bc/adt/ddic/tables/zt_y"');
   });
 
   it('clientWait follows the wait option', async () => {
@@ -370,7 +393,8 @@ describe('AdtAtc — the request itself', () => {
       },
     );
 
-    expect(calls.find((c) => c.url.includes('/atc/runs?'))?.url).toContain(
+    assertContains(
+      calls.find((c) => c.url.includes('/atc/runs?'))?.url,
       'clientWait=true',
     );
   });
@@ -395,21 +419,24 @@ describe('AdtAtc — the request itself', () => {
         string
       >;
 
-    expect(headersOf('/atc/customizing').Accept).toBe(
+    assert.equal(
+      headersOf('/atc/customizing').Accept,
       'application/xml, application/vnd.sap.atc.customizing-v1+xml, application/vnd.sap.atc.customizing-v2+xml',
     );
-    expect(headersOf('/atc/worklists?')).toEqual({
+    assertEqual(headersOf('/atc/worklists?'), {
       'Content-Type': 'text/plain',
       Accept: 'text/plain',
     });
-    expect(headersOf('/atc/runs?')).toEqual({
+    assertEqual(headersOf('/atc/runs?'), {
       'Content-Type': 'application/xml',
       Accept: 'application/xml',
     });
-    expect(headersOf('/atc/runs/').Accept).toBe(
+    assert.equal(
+      headersOf('/atc/runs/').Accept,
       'application/vnd.sap.adt.backgroundrun.v1+xml',
     );
-    expect(headersOf('/atc/worklists/').Accept).toBe(
+    assert.equal(
+      headersOf('/atc/worklists/').Accept,
       'application/atc.worklist.v1+xml, application/vnd.sap.atc.worklist.v1+xml',
     );
   });
@@ -424,35 +451,41 @@ describe('AdtAtc — refusing before the request', () => {
   it('an empty object set rejects before any request', async () => {
     const { connection } = connectionFor();
 
-    await expect(
-      new AdtAtc(connection, {
-        logger: logger() as never,
-        results: atcDocuments,
-      }).startRun('WL1', {
-        objects: [],
-      } as never),
-    ).rejects.toMatchObject({ code: 'ADT_VALIDATION_FAILED' });
+    assertMatchObject(
+      await rejectionOf(
+        new AdtAtc(connection, {
+          logger: logger() as never,
+          results: atcDocuments,
+        }).startRun('WL1', {
+          objects: [],
+        } as never),
+      ),
+      { code: 'ADT_VALIDATION_FAILED' },
+    );
 
-    expect(connection.makeAdtRequest).not.toHaveBeenCalled();
+    assertNotCalled(connection.makeAdtRequest);
   });
 
   // 17. The server answers 0 with a 400; a client that can name the problem
   // should not spend a round trip being told.
-  it.each([0, -1, 1.5, Number.NaN])(
+  each(it, [0, -1, 1.5, Number.NaN])(
     'maximumVerdicts of %p rejects before any request',
     async (value) => {
       const { connection } = connectionFor();
 
-      await expect(
-        new AdtAtc(connection, {
-          logger: logger() as never,
-          results: atcDocuments,
-        }).startRun('WL1', TARGET, {
-          maximumVerdicts: value,
-        }),
-      ).rejects.toMatchObject({ code: 'ADT_VALIDATION_FAILED' });
+      assertMatchObject(
+        await rejectionOf(
+          new AdtAtc(connection, {
+            logger: logger() as never,
+            results: atcDocuments,
+          }).startRun('WL1', TARGET, {
+            maximumVerdicts: value,
+          }),
+        ),
+        { code: 'ADT_VALIDATION_FAILED' },
+      );
 
-      expect(connection.makeAdtRequest).not.toHaveBeenCalled();
+      assertNotCalled(connection.makeAdtRequest);
     },
   );
 });
@@ -463,7 +496,7 @@ describe('AdtAtc — refusing before the request', () => {
 // Lowercase since 2026-10-01: ATC listed the class for a lowercase reference on
 // an on-premise and a cloud system alike.
 describe('AdtAtc — the confirmed URI templates', () => {
-  it.each([
+  each(it, [
     ['class', '/sap/bc/adt/oo/classes/zx'],
     ['interface', '/sap/bc/adt/oo/interfaces/zx'],
     ['function_group', '/sap/bc/adt/functions/groups/zx'],
@@ -481,9 +514,10 @@ describe('AdtAtc — the confirmed URI templates', () => {
       objects: [{ objectType, objectName: 'ZX' }],
     });
 
-    expect(
+    assertContains(
       String(calls.find((c) => c.url.includes('/atc/runs?'))?.data),
-    ).toContain(`adtcore:uri="${uri}"`);
+      `adtcore:uri="${uri}"`,
+    );
   });
 
   /**
@@ -495,7 +529,7 @@ describe('AdtAtc — the confirmed URI templates', () => {
   it('refuses a declared type it has no measured URI for', async () => {
     const { connection } = connectionFor();
 
-    await expect(
+    await assertRejects(
       new AdtAtc(connection, {
         logger: logger() as never,
         results: atcDocuments,
@@ -506,7 +540,6 @@ describe('AdtAtc — the confirmed URI templates', () => {
           { objectType: 'enhancement_spot' as never, objectName: 'ZX' },
         ],
       }),
-    ).rejects.toThrow(
       /No ADT URI is known for ATC object type 'enhancement_spot'/,
     );
   });
@@ -518,32 +551,34 @@ describe('AdtAtc.listCheckVariants', () => {
 
   const listing = () => {
     const connection = {
-      makeAdtRequest: jest
-        .fn()
-        .mockResolvedValue({ status: 200, data: VARIANTS, headers: {} }),
+      makeAdtRequest: resolves(mockFn(), {
+        status: 200,
+        data: VARIANTS,
+        headers: {},
+      }),
     };
     const atc = new AdtAtc(connection as never, {
       logger: logger() as never,
       results: atcDocuments,
     });
-    const sent = () => connection.makeAdtRequest.mock.calls[0][0];
+    const sent = () => callsOf(connection.makeAdtRequest)[0][0];
     return { atc, sent };
   };
 
   it('sends the pattern as name, in one GET, answered as XML', async () => {
     const { atc, sent } = listing();
     const answer = await atc.listCheckVariants('*');
-    expect(sent()).toMatchObject({
+    assertMatchObject(sent(), {
       url: '/sap/bc/adt/atc/variants?name=*',
       method: 'GET',
       headers: { Accept: 'application/xml' },
     });
-    expect(expectResult(answer, 'variants')).toBe(VARIANTS);
+    assert.equal(expectResult(answer, 'variants'), VARIANTS);
   });
 
   it('adds the limit only when one is given', async () => {
     const { atc, sent } = listing();
     await atc.listCheckVariants('Z*', { maxItemCount: 3 });
-    expect(sent().url).toBe('/sap/bc/adt/atc/variants?name=Z*&maxItemCount=3');
+    assert.equal(sent().url, '/sap/bc/adt/atc/variants?name=Z*&maxItemCount=3');
   });
 });

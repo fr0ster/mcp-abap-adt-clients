@@ -3,16 +3,27 @@
  * `BaseTester` never reports "does not apply": a case it cannot set up is a
  * test that fails with the reason.
  */
-let mockConfig: unknown;
+import { describe, it } from 'node:test';
+import {
+  assertEqual,
+  assertRejects,
+  assertRejectsNotThrow,
+} from '../../helpers/assertions';
+import { mockTestHelper } from '../../helpers/moduleMocks/testHelper';
 
-jest.mock('../../helpers/test-helper', () => ({
-  ...jest.requireActual('../../helpers/test-helper'),
-  loadTestConfig: () => mockConfig,
-  ensurePackageConfig: (params: { package_name?: string }) =>
-    params.package_name
-      ? { success: true }
-      : { success: false, reason: 'package_name is not configured' },
-}));
+// The modules the code under test must see replaced, before it loads.
+mockTestHelper(
+  {
+    loadTestConfig: () => mockConfig,
+    ensurePackageConfig: (params: { package_name?: string }) =>
+      params.package_name
+        ? { success: true }
+        : { success: false, reason: 'package_name is not configured' },
+  },
+  { keepReal: true },
+);
+
+let mockConfig: unknown;
 
 import { BaseTester } from '../../helpers/BaseTester';
 
@@ -63,7 +74,7 @@ describe('BaseTester setup of a registered case', () => {
     mockConfig = config(ready());
     const tester = testerFor();
     await tester.beforeEach()();
-    await expect(tester.requireConfig()).resolves.toEqual({
+    assertEqual(await tester.requireConfig(), {
       thingName: 'ZTHING',
     });
   });
@@ -72,10 +83,12 @@ describe('BaseTester setup of a registered case', () => {
     mockConfig = config();
     const tester = testerFor();
     await tester.beforeEach()();
-    await expect(tester.requireConfig()).rejects.toThrow(
+    await assertRejects(
+      tester.requireConfig(),
       `case ${KEY}/${NAME} not in test-config.yaml`,
     );
-    await expect(tester.flowTestAuto()).rejects.toThrow(
+    await assertRejects(
+      tester.flowTestAuto(),
       `case ${KEY}/${NAME} not in test-config.yaml`,
     );
   });
@@ -84,14 +97,15 @@ describe('BaseTester setup of a registered case', () => {
     mockConfig = config({ ...ready(), enabled: false });
     const tester = testerFor();
     await tester.beforeEach()();
-    await expect(tester.requireConfig()).rejects.toThrow('is not enabled');
+    await assertRejects(tester.requireConfig(), 'is not enabled');
   });
 
   it('fails for a case with no package', async () => {
     mockConfig = config({ name: NAME, enabled: true, params: {} });
     const tester = testerFor();
     await tester.beforeEach()();
-    await expect(tester.requireConfig()).rejects.toThrow(
+    await assertRejects(
+      tester.requireConfig(),
       'package_name is not configured',
     );
   });
@@ -100,9 +114,7 @@ describe('BaseTester setup of a registered case', () => {
     mockConfig = config(ready());
     const tester = testerFor(false);
     await tester.beforeEach()();
-    await expect(tester.requireConfig()).rejects.toThrow(
-      'No SAP configuration',
-    );
+    await assertRejects(tester.requireConfig(), 'No SAP configuration');
   });
 
   it('fails when the config cannot be built', async () => {
@@ -111,7 +123,8 @@ describe('BaseTester setup of a registered case', () => {
       throw new Error('no thing_name');
     });
     await tester.beforeEach()();
-    await expect(tester.flowTestAuto()).rejects.toThrow(
+    await assertRejects(
+      tester.flowTestAuto(),
       'Failed to build config: no thing_name',
     );
   });
@@ -122,14 +135,15 @@ describe('BaseTester setup of a registered case', () => {
     mockConfig = config({ ...ready(), available_in: ['cloud'] } as ICase);
     const tester = testerFor();
     await tester.beforeEach()();
-    await expect(tester.requireConfig()).resolves.toEqual({
+    assertEqual(await tester.requireConfig(), {
       thingName: 'ZTHING',
     });
   });
 
   it('asks to be set up before it reads the config', async () => {
     mockConfig = config(ready());
-    await expect(testerFor().requireConfig()).rejects.toThrow(
+    await assertRejects(
+      testerFor().requireConfig(),
       'ensure beforeEach() was called',
     );
   });
@@ -165,7 +179,8 @@ describe('BaseTester removal of a leftover before a failed setup', () => {
       throw new Error('locked by ZOTHER');
     });
     await tester.beforeEach()();
-    await expect(tester.flowTestAuto()).rejects.toThrow(
+    await assertRejects(
+      tester.flowTestAuto(),
       /ZTHING is left from an earlier run.*leftover object could not be removed either: locked by ZOTHER/,
     );
   });
@@ -175,7 +190,7 @@ describe('BaseTester removal of a leftover before a failed setup', () => {
     const tester = testerWithLeftover(async () => undefined);
     await tester.beforeEach()();
     const failure = tester.flowTestAuto();
-    await expect(failure).rejects.toThrow(/ZTHING is left from an earlier run/);
-    await expect(failure).rejects.not.toThrow(/could not be removed/);
+    await assertRejects(failure, /ZTHING is left from an earlier run/);
+    await assertRejectsNotThrow(failure, /could not be removed/);
   });
 });

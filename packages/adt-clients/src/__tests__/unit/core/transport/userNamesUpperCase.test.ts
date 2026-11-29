@@ -4,6 +4,9 @@
  * "User … does not exist in the system (or locked)". The request create and
  * the task create send the name upper-cased.
  */
+
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import type {
   IAbapConnection,
   IAbapRequestOptions,
@@ -12,6 +15,11 @@ import type {
 import { AdtRequest } from '../../../../core/transport/AdtRequest';
 import { transportDocuments } from '../../../../core/transport/types';
 import { headersFor } from '../../../helpers/adtHeaders';
+import {
+  assertContains,
+  assertLength,
+  assertNotContains,
+} from '../../../helpers/assertions';
 
 function recordingConnection() {
   const calls: IAbapRequestOptions[] = [];
@@ -43,8 +51,8 @@ describe('transport user names', () => {
       { description: 'x', owner: 'devuser01' },
       { headers: headersFor('AdtRequest.create') },
     );
-    expect(body(calls[0])).toContain('tm:owner="DEVUSER01"');
-    expect(body(calls[0])).not.toContain('devuser01');
+    assertContains(body(calls[0]), 'tm:owner="DEVUSER01"');
+    assertNotContains(body(calls[0]), 'devuser01');
   });
 
   it("create sends the system context's responsible upper-cased", async () => {
@@ -58,7 +66,7 @@ describe('transport user names', () => {
       { description: 'x' },
       { headers: headersFor('AdtRequest.create') },
     );
-    expect(body(calls[0])).toContain('tm:owner="MIXED_USER"');
+    assertContains(body(calls[0]), 'tm:owner="MIXED_USER"');
   });
 
   it('createTask sends targetUser upper-cased', async () => {
@@ -69,8 +77,8 @@ describe('transport user names', () => {
       headers: headersFor('AdtRequest.createTask'),
       targetUser: 'devuser02',
     });
-    expect(body(calls[0])).toContain('tm:targetuser="DEVUSER02"');
-    expect(body(calls[0])).not.toContain('devuser02');
+    assertContains(body(calls[0]), 'tm:targetuser="DEVUSER02"');
+    assertNotContains(body(calls[0]), 'devuser02');
   });
 
   it('create is one request carrying the request and its task', async () => {
@@ -81,9 +89,9 @@ describe('transport user names', () => {
       { description: 'x', owner: 'DEVUSER01' },
       { headers: headersFor('AdtRequest.create') },
     );
-    expect(calls).toHaveLength(1);
-    expect(calls[0]?.method).toBe('POST');
-    expect(body(calls[0])).toContain('<tm:request ');
-    expect(body(calls[0])).toContain('<tm:task tm:owner="DEVUSER01"/>');
+    assertLength(calls, 1);
+    assert.equal(calls[0]?.method, 'POST');
+    assertContains(body(calls[0]), '<tm:request ');
+    assertContains(body(calls[0]), '<tm:task tm:owner="DEVUSER01"/>');
   });
 });

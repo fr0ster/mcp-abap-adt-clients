@@ -4,11 +4,13 @@
  * asks nothing.
  */
 
+import { describe, it } from 'node:test';
 import { ddlDocuments } from '@mcp-abap-adt/adt-clients';
 import type {
   IAbapConnection,
   IAdtWireResponse,
 } from '@mcp-abap-adt/interfaces-adt-connection';
+import { assertLength } from '../../../../../../adt-clients/src/__tests__/helpers/assertions';
 import { expectFailure } from '../../../../../../adt-clients/src/__tests__/helpers/contract';
 import { createLibraryLogger } from '../../../../../../adt-clients/src/__tests__/helpers/testLogger';
 import { AdtDdlLegacy } from '../../../../core/ddl/AdtDdlLegacy';
@@ -47,6 +49,6 @@ describe('AdtDdl.checkCdsTestDoubles', () => {
       await ddl.checkCdsTestDoubles('ZI_VIEW'),
       'no endpoint on 7.40 SP04',
     );
-    expect(calls).toHaveLength(0);
+    assertLength(calls, 0);
   });
 });

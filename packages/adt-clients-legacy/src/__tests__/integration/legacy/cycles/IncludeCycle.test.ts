@@ -21,6 +21,8 @@
  * npm run test:live -- integration/legacy/cycles/IncludeCycle
  */
 
+import assert from 'node:assert/strict';
+import { it } from 'node:test';
 import {
   analyseActivation,
   analyseDeletion,
@@ -28,11 +30,16 @@ import {
 } from '@mcp-abap-adt/adt-strategies';
 import type { IIncludeConfig } from '@mcp-abap-adt/interfaces-adt';
 import { integrationHeadersOf } from '../../../../../../adt-clients/src/__tests__/helpers/adtHeaders';
+import { assertContains } from '../../../../../../adt-clients/src/__tests__/helpers/assertions';
 import {
   expectFailure,
   expectResult,
 } from '../../../../../../adt-clients/src/__tests__/helpers/contract';
 import { judged } from '../../../../../../adt-clients/src/__tests__/helpers/judged';
+import {
+  after,
+  before,
+} from '../../../../../../adt-clients/src/__tests__/helpers/liveHooks';
 import {
   cycleObject,
   expectRefusedUnsent,
@@ -60,11 +67,11 @@ describeLegacyRfc('Legacy 7.40 SP04 over RFC — include cycle', () => {
   withLegacyCase(CASE, (params) => {
     let session: LegacySession | undefined;
 
-    beforeAll(async () => {
+    before(async () => {
       session = await openLegacySession();
-    }, 120000);
+    });
 
-    afterAll(async () => {
+    after(async () => {
       await closeLegacySession(session);
     });
 
@@ -119,8 +126,8 @@ describeLegacyRfc('Legacy 7.40 SP04 over RFC — include cycle', () => {
         const [created] = expectSent(recorder, mark, [
           ['POST /sap/bc/adt/programs/includes', 200],
         ]);
-        expect(headerOf(created, 'Content-Type')).toBe(INCLUDE_TYPE);
-        expect(headerOf(created, 'Accept')).toBe(INCLUDE_TYPE);
+        assert.equal(headerOf(created, 'Content-Type'), INCLUDE_TYPE);
+        assert.equal(headerOf(created, 'Accept'), INCLUDE_TYPE);
 
         mark = at();
         expectResult(await incl.lock(), 'lock');
@@ -141,7 +148,7 @@ describeLegacyRfc('Legacy 7.40 SP04 over RFC — include cycle', () => {
         const [put] = expectSent(recorder, mark, [
           [`PUT ${uri}/source/main`, 200],
         ]);
-        expect(queryOf(put, 'lockHandle') === incl.handle()).toBe(true);
+        assert.equal(queryOf(put, 'lockHandle') === incl.handle(), true);
 
         mark = at();
         expectResult(await incl.unlock(), 'unlock');
@@ -170,8 +177,8 @@ describeLegacyRfc('Legacy 7.40 SP04 over RFC — include cycle', () => {
         const [get] = expectSent(recorder, mark, [
           [`GET ${uri}/source/main`, 200],
         ]);
-        expect(queryOf(get, 'version')).toBe('active');
-        expect(String(read)).toContain(source);
+        assert.equal(queryOf(get, 'version'), 'active');
+        assertContains(String(read), source);
 
         mark = at();
         const metadata = expectResult(
@@ -182,7 +189,7 @@ describeLegacyRfc('Legacy 7.40 SP04 over RFC — include cycle', () => {
         );
         // B4 n5-readMetadata.
         expectSent(recorder, mark, [[`GET ${uri}`, 200]]);
-        expect(String(metadata).toUpperCase()).toContain(`"${name}"`);
+        assertContains(String(metadata).toUpperCase(), `"${name}"`);
 
         mark = at();
         expectResult(await incl.lock(), 'lock for delete');
@@ -203,7 +210,7 @@ describeLegacyRfc('Legacy 7.40 SP04 over RFC — include cycle', () => {
           [`DELETE ${uri}`, 200],
           [`POST ${uri} UNLOCK`, 200],
         ]);
-        expect(queryOf(deleted, 'lockHandle') === handle).toBe(true);
+        assert.equal(queryOf(deleted, 'lockHandle') === handle, true);
 
         mark = at();
         const gone = expectFailure(
@@ -213,9 +220,9 @@ describeLegacyRfc('Legacy 7.40 SP04 over RFC — include cycle', () => {
           'read after delete',
         );
         // B4 n8-read404.
-        expect(gone.response?.status).toBe(404);
+        assert.equal(gone.response?.status, 404);
         expectSent(recorder, mark, [[`GET ${uri}`, 404]]);
       });
-    }, 900000);
+    });
   });
 });

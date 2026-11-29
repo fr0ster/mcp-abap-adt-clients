@@ -5,6 +5,8 @@
  * root package's `syncTestRunners.test.ts`'s.
  */
 
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import {
   FunctionGroupTestRunner,
   FunctionModuleTestRunner,
@@ -20,9 +22,15 @@ import type {
   IAdtWireResponse,
 } from '@mcp-abap-adt/interfaces-adt-connection';
 import {
+  assertContains,
+  assertEqual,
+  assertLength,
+} from '../../../../../adt-clients/src/__tests__/helpers/assertions';
+import {
   expectFailure,
   expectResult,
 } from '../../../../../adt-clients/src/__tests__/helpers/contract';
+import { each } from '../../../../../adt-clients/src/__tests__/helpers/eachTitle';
 import { createLibraryLogger } from '../../../../../adt-clients/src/__tests__/helpers/testLogger';
 import { abapUnitRunnerDocuments } from '../../../../../adt-clients/src/executors/abapUnitRunner';
 import { FunctionGroupTestRunnerLegacy } from '../../../executors/functionGroup/FunctionGroupTestRunnerLegacy';
@@ -189,19 +197,19 @@ describe('legacy runners send the synchronous request', () => {
   ): Promise<unknown> {
     const { conn, calls } = makeConn();
     await modern(conn, options);
-    expect(calls).toHaveLength(1);
+    assertLength(calls, 1);
     return calls[0].data;
   }
 
-  describe.each(legacy)('$label', ({ call, modern, uri, readBy }) => {
+  each(describe, legacy)('$label', ({ call, modern, uri, readBy }) => {
     it('one POST to /testruns, application/xml both ways, read by its own strategy', async () => {
       const { conn, calls } = makeConn();
 
-      expect(expectResult(await call(conn), 'legacy run')).toBe(readBy);
-      expect(calls).toHaveLength(1);
-      expect(calls[0].method).toBe('POST');
-      expect(calls[0].url).toBe('/sap/bc/adt/abapunit/testruns');
-      expect(calls[0].headers).toEqual({
+      assert.equal(expectResult(await call(conn), 'legacy run'), readBy);
+      assertLength(calls, 1);
+      assert.equal(calls[0].method, 'POST');
+      assert.equal(calls[0].url, '/sap/bc/adt/abapunit/testruns');
+      assertEqual(calls[0].headers, {
         'Content-Type': 'application/xml',
         Accept: 'application/xml',
       });
@@ -212,8 +220,8 @@ describe('legacy runners send the synchronous request', () => {
 
       await call(conn);
 
-      expect(calls[0].data).toBe(await modernBody(modern));
-      expect(calls[0].data).toBe(bodyFor(uri));
+      assert.equal(calls[0].data, await modernBody(modern));
+      assert.equal(calls[0].data, bodyFor(uri));
     });
 
     it("a caller's scope, risk levels and durations reach the body", async () => {
@@ -227,8 +235,9 @@ describe('legacy runners send the synchronous request', () => {
 
       await call(conn, options);
 
-      expect(calls[0].data).toBe(await modernBody(modern, options));
-      expect(String(calls[0].data)).toContain(
+      assert.equal(calls[0].data, await modernBody(modern, options));
+      assertContains(
+        String(calls[0].data),
         '<testDeterminationStrategy sameProgram="false" assignedTests="true" appendAssignedTestsPreview="true"/>',
       );
     });
@@ -243,12 +252,13 @@ describe('legacy runners send the synchronous request', () => {
 
     // @ts-expect-error -- 7.40 does not serve this operation; the refusal is for a caller outside the type system
     const refusal = expectFailure(await runner.run(), 'no module run on 7.40');
-    expect(refusal.origin).toBe('refusal');
-    expect(refusal.code).toBe(AdtObjectErrorCodes.UNSUPPORTED_OPERATION);
-    expect(refusal.message).toContain('/sap/bc/adt/abapunit/runs');
-    expect(refusal.message).toContain(
+    assert.equal(refusal.origin, 'refusal');
+    assert.equal(refusal.code, AdtObjectErrorCodes.UNSUPPORTED_OPERATION);
+    assertContains(refusal.message, '/sap/bc/adt/abapunit/runs');
+    assertContains(
+      refusal.message,
       'runSync({ functionGroupName, functionModuleName })',
     );
-    expect(calls).toHaveLength(0);
+    assertLength(calls, 0);
   });
 });

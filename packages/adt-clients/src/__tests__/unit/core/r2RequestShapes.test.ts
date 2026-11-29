@@ -6,8 +6,11 @@
  * the enhancement members of `ENHO/XHB` and `ENHS/XSB` beyond create and
  * metadata. Pinned as they are today: method, address, query, headers, body.
  */
+import { describe, it } from 'node:test';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import { AdtClient } from '../../../clients/AdtClient';
+import { assertEqual } from '../../helpers/assertions';
+import { each } from '../../helpers/eachTitle';
 import { R2_CALLS } from './r2Calls';
 
 interface Sent {
@@ -321,14 +324,15 @@ function recordingClient(): { client: AdtClient; sent: Sent[] } {
 
 describe('the members ruling R2 enters as served send what they sent', () => {
   it('every call has its pinned shape', () => {
-    expect(R2_CALLS.map(([label]) => label).sort()).toEqual(
+    assertEqual(
+      R2_CALLS.map(([label]) => label).sort(),
       Object.keys(EXPECTED).sort(),
     );
   });
 
-  it.each(R2_CALLS)('%s', async (label, call) => {
+  each(it, R2_CALLS)('%s', async (label, call) => {
     const { client, sent } = recordingClient();
     await call(client);
-    expect(sent).toEqual(EXPECTED[label]);
+    assertEqual(sent, EXPECTED[label]);
   });
 });

@@ -7,6 +7,9 @@
  * transaction id, the way the ADT client builds a passport for its runs.
  */
 
+import assert from 'node:assert/strict';
+import type { Mock } from 'node:test';
+import { describe, it } from 'node:test';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import { ClassExecutor } from '../../../executors/class/ClassExecutor';
 import { ProgramExecutor } from '../../../executors/program/ProgramExecutor';
@@ -15,6 +18,9 @@ import {
   programExecutorDocuments,
 } from '../../../index.executors';
 import { debuggeePassport } from '../../../runtime/debugger/passport';
+import { assertLength, assertNoProperty } from '../../helpers/assertions';
+import { each } from '../../helpers/eachTitle';
+import { callsOf, mockFn } from '../../helpers/mockFn';
 
 const debuggee = {
   terminalId: '0123456789ABCDEF0123456789ABCDEF',
@@ -34,35 +40,38 @@ const SAP_LIBRARY_PASSPORT = [
 
 function connection() {
   return {
-    makeAdtRequest: jest.fn(async () => ({
+    makeAdtRequest: mockFn(async () => ({
       status: 200,
       data: 'run output',
       headers: {},
     })),
-  } as unknown as IAbapConnection & { makeAdtRequest: jest.Mock };
+  } as unknown as IAbapConnection & {
+    makeAdtRequest: Mock<(...args: any[]) => any>;
+  };
 }
 
 describe('debuggeePassport', () => {
   it('is the passport SAP builds for the same ids and fields', () => {
-    expect(
+    assert.equal(
       debuggeePassport(debuggee, {
         rootContextId: '00112233445566778899AABBCCDDEEFF',
         transId: '0F1E2D3C4B5A69788796A5B4C3D2E1F0',
       }),
-    ).toBe(SAP_LIBRARY_PASSPORT);
+      SAP_LIBRARY_PASSPORT,
+    );
   });
 
   it('draws the per-request fields at random, the ids where SAP reads them', () => {
     const a = debuggeePassport(debuggee);
     const b = debuggeePassport(debuggee);
-    expect(a).not.toBe(b);
-    expect(a).toHaveLength(SAP_LIBRARY_PASSPORT.length);
-    expect(a.slice(490, 522)).toBe(debuggee.terminalId);
-    expect(a.slice(536, 568)).toBe(debuggee.ideId);
+    assert.notEqual(a, b);
+    assertLength(a, SAP_LIBRARY_PASSPORT.length);
+    assert.equal(a.slice(490, 522), debuggee.terminalId);
+    assert.equal(a.slice(536, 568), debuggee.ideId);
   });
 });
 
-describe.each([
+each(describe, [
   [
     'ClassExecutor',
     (c: IAbapConnection) =>
@@ -76,8 +85,8 @@ describe.each([
     { programName: 'ZPROG_X' },
   ],
 ] as const)('%s.run', (_name, make, target) => {
-  const headersOf = (c: { makeAdtRequest: jest.Mock }) =>
-    c.makeAdtRequest.mock.calls[0][0].headers as Record<string, string>;
+  const headersOf = (c: { makeAdtRequest: Mock<(...args: any[]) => any> }) =>
+    callsOf(c.makeAdtRequest)[0][0].headers as Record<string, string>;
   // biome-ignore lint/suspicious/noExplicitAny: one call shape for both executors
   const run = (c: IAbapConnection, options?: object) =>
     (make(c) as any).run(target, options);
@@ -86,13 +95,13 @@ describe.each([
     const c = connection();
     await run(c, { debuggee });
     const passport = headersOf(c)['SAP-PASSPORT'];
-    expect(passport.slice(490, 522)).toBe(debuggee.terminalId);
-    expect(passport.slice(536, 568)).toBe(debuggee.ideId);
+    assert.equal(passport.slice(490, 522), debuggee.terminalId);
+    assert.equal(passport.slice(536, 568), debuggee.ideId);
   });
 
   it('sends no passport without them', async () => {
     const c = connection();
     await run(c);
-    expect(headersOf(c)).not.toHaveProperty('SAP-PASSPORT');
+    assertNoProperty(headersOf(c), 'SAP-PASSPORT');
   });
 });

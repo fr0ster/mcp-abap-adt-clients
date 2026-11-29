@@ -7,40 +7,43 @@
  * requests on the other — which is the failure mode this whole design exists
  * to remove.
  */
+
+import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { describe, it } from 'node:test';
+import {
+  assertContains,
+  assertEqual,
+  assertLength,
+  assertNotContains,
+  assertThrows,
+} from '../../../adt-clients/src/__tests__/helpers/assertions';
 import { parseTransportTree } from '../results/transport';
+import { CLIENT_TESTS } from './paths';
 
 const fixture = (name: string): string =>
-  readFileSync(
-    join(
-      __dirname,
-      '../../../adt-clients/src/__tests__/fixtures/transport',
-      name,
-    ),
-    'utf8',
-  );
+  readFileSync(join(CLIENT_TESTS, 'fixtures', 'transport', name), 'utf8');
 
 describe('parseTransportTree reads both captured shapes', () => {
   it('reads the two-level chain (no targets)', () => {
     const tree = parseTransportTree(fixture('transportTree.noTargets.xml'));
 
-    expect(tree.requests).toHaveLength(7);
-    expect(tree.requests[0].containers.map((c) => c.element)).toEqual([
-      'workbench',
-      'modifiable',
-    ]);
+    assertLength(tree.requests, 7);
+    assertEqual(
+      tree.requests[0].containers.map((c) => c.element),
+      ['workbench', 'modifiable'],
+    );
   });
 
   it('reads the three-level chain (targets=true)', () => {
     const tree = parseTransportTree(fixture('transportTree.withTargets.xml'));
 
-    expect(tree.requests).toHaveLength(1);
-    expect(tree.requests[0].containers.map((c) => c.element)).toEqual([
-      'workbench',
-      'target',
-      'modifiable',
-    ]);
+    assertLength(tree.requests, 1);
+    assertEqual(
+      tree.requests[0].containers.map((c) => c.element),
+      ['workbench', 'target', 'modifiable'],
+    );
   });
 
   it('keeps what the containers carry and the request does not', () => {
@@ -50,17 +53,18 @@ describe('parseTransportTree reads both captured shapes', () => {
     );
 
     // The request says tm:target="" — the name exists only on the container.
-    expect(tree.requests[0].attributes['tm:target']).toBe('');
-    expect(target?.attributes['tm:name']).toBe('Local Change Requests');
+    assert.equal(tree.requests[0].attributes['tm:target'], '');
+    assert.equal(target?.attributes['tm:name'], 'Local Change Requests');
   });
 
   it('nests each task under its own request', () => {
     const tree = parseTransportTree(fixture('transportTree.noTargets.xml'));
 
-    expect(tree.requests).toHaveLength(7);
+    assertLength(tree.requests, 7);
     for (const request of tree.requests) {
-      expect(request.tasks).toHaveLength(1);
-      expect(request.tasks[0].attributes['tm:parent']).toBe(
+      assertLength(request.tasks, 1);
+      assert.equal(
+        request.tasks[0].attributes['tm:parent'],
         request.attributes['tm:number'],
       );
     }
@@ -69,11 +73,12 @@ describe('parseTransportTree reads both captured shapes', () => {
   it('keeps the root attributes — the only record of whose list this is', () => {
     const tree = parseTransportTree(fixture('transportTree.noTargets.xml'));
 
-    expect(tree.attributes['adtcore:name']).toBe('SAPUSER01');
-    expect(tree.attributes['adtcore:changedAt']).toBeDefined();
-    expect(
+    assert.equal(tree.attributes['adtcore:name'], 'SAPUSER01');
+    assert.notEqual(tree.attributes['adtcore:changedAt'], undefined);
+    assert.equal(
       Object.keys(tree.attributes).some((k) => k.startsWith('xmlns')),
-    ).toBe(false);
+      false,
+    );
   });
 
   it('keeps every link and long_desc, because they are not ours to drop', () => {
@@ -84,33 +89,36 @@ describe('parseTransportTree reads both captured shapes', () => {
     ]);
 
     // 231 in the fixture; an earlier draft skipped atom:link as noise.
-    expect(links).toHaveLength(231);
-    expect(
+    assertLength(links, 231);
+    assert.equal(
       links.some((l) => String(l.attributes.rel).endsWith('/releasejobs')),
-    ).toBe(true);
+      true,
+    );
 
     // Present and empty on the ABAP Cloud system — captured as '', not dropped, and not
     // flattened into undefined, which would mean "no element at all".
-    expect(tree.requests[0].longDesc).toBe('');
+    assert.equal(tree.requests[0].longDesc, '');
   });
 
   it('hands attributes back verbatim, prefix and all', () => {
     const tree = parseTransportTree(fixture('transportTree.noTargets.xml'));
     const keys = Object.keys(tree.requests[0].attributes);
 
-    expect(keys).toContain('tm:number');
-    expect(keys).not.toContain('number');
-    expect(keys).not.toContain('description');
+    assertContains(keys, 'tm:number');
+    assertNotContains(keys, 'number');
+    assertNotContains(keys, 'description');
   });
 
   // Since 0.28.0: a root carrying nothing but its namespace is no list. A
   // list names the search it ran even when it lists no request (the next case).
   it('refuses a root that carries nothing', () => {
-    expect(() =>
-      parseTransportTree(
-        '<?xml version="1.0"?><tm:root xmlns:tm="http://www.sap.com/cts/adt/tm"/>',
-      ),
-    ).toThrow('parseTransportTree: the answer is no transport list');
+    assertThrows(
+      () =>
+        parseTransportTree(
+          '<?xml version="1.0"?><tm:root xmlns:tm="http://www.sap.com/cts/adt/tm"/>',
+        ),
+      'parseTransportTree: the answer is no transport list',
+    );
   });
 
   it('still says whose list it is when the list is empty', () => {
@@ -119,16 +127,17 @@ describe('parseTransportTree reads both captured shapes', () => {
         'xmlns:adtcore="http://www.sap.com/adt/core" adtcore:name="SAPUSER01"/>',
     );
 
-    expect(tree.requests).toEqual([]);
-    expect(tree.attributes['adtcore:name']).toBe('SAPUSER01');
+    assertEqual(tree.requests, []);
+    assert.equal(tree.attributes['adtcore:name'], 'SAPUSER01');
   });
 
   // Since 0.28.0 in fixed words: the payload is no longer quoted.
   it('throws on a body it does not recognise, in fixed words', () => {
-    expect(() =>
-      parseTransportTree('<html><body>Gateway timeout</body></html>'),
-    ).toThrow('parseTransportTree: the answer is no transport list');
-    expect(() => parseTransportTree('')).toThrow();
-    expect(() => parseTransportTree(undefined)).toThrow();
+    assertThrows(
+      () => parseTransportTree('<html><body>Gateway timeout</body></html>'),
+      'parseTransportTree: the answer is no transport list',
+    );
+    assertThrows(() => parseTransportTree(''));
+    assertThrows(() => parseTransportTree(undefined));
   });
 });

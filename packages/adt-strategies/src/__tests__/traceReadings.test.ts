@@ -16,7 +16,16 @@
  * in our logic regardless of what SAP sends.
  */
 
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import type { IAdtWireResponse } from '@mcp-abap-adt/interfaces-adt-connection';
+import {
+  assertCompare,
+  assertEqual,
+  assertLength,
+  assertMatchObject,
+  assertThrows,
+} from '../../../adt-clients/src/__tests__/helpers/assertions';
 import {
   compareRecordedAt,
   profilerDbAccesses,
@@ -59,7 +68,7 @@ describe('trace document mapping', () => {
       // Transcribed from the raw capture rather than trimmed to what the
       // parser happened to read: the point is that nothing in the document is
       // dropped on the floor.
-      expect(profilerTraceEntries(FEED(REAL_ENTRY))).toEqual([
+      assertEqual(profilerTraceEntries(FEED(REAL_ENTRY)), [
         {
           id: TRACE_ID,
           recordedAt: '2026-08-28T10:00:00Z',
@@ -86,7 +95,7 @@ describe('trace document mapping', () => {
       const entries = profilerTraceEntries(
         FEED(REAL_ENTRY.replace('<trc:client>100<', '<trc:client>010<')),
       );
-      expect(entries[0]?.client).toBe('010');
+      assert.equal(entries[0]?.client, '010');
     });
 
     it('finds the trc: fields under extendedData', () => {
@@ -112,7 +121,7 @@ describe('trace document mapping', () => {
             ),
         ),
       );
-      expect(entries[0]).toMatchObject({
+      assertMatchObject(entries[0], {
         user: 'SOMEONE',
         objectName: 'ZCL_X=====CP',
         state: { value: 'R', text: 'Finished' },
@@ -134,7 +143,8 @@ describe('trace document mapping', () => {
         '<atom:published>',
         '<trc:objectName>ON_THE_ENTRY</trc:objectName><atom:published>',
       );
-      expect(() => profilerTraceEntries(FEED(entry))).toThrow(
+      assertThrows(
+        () => profilerTraceEntries(FEED(entry)),
         'traces: objectName is missing',
       );
     });
@@ -148,13 +158,14 @@ describe('trace document mapping', () => {
           ),
         ),
       );
-      expect(entries[0]?.user).toBe('SOMEONE');
+      assert.equal(entries[0]?.user, 'SOMEONE');
     });
 
     it('reads a feed with no entries as no traces', () => {
-      expect(
+      assertEqual(
         profilerTraceEntries(FEED('<atom:title>Traces</atom:title>')),
-      ).toEqual([]);
+        [],
+      );
     });
   });
 
@@ -165,8 +176,8 @@ describe('trace document mapping', () => {
           '<?xml version="1.0"?><trc:hitlist xmlns:trc="x" xmlns:adtcore="y"><trc:entry trc:index="1" trc:hitCount="3" trc:recursionDepth="0" trc:description="do it"><trc:callingProgram adtcore:name="ZCL_X" adtcore:type="CLAS/OC" adtcore:uri="/sap/bc/adt/oo/classes/zcl_x" trc:byteCodeOffset="12"/></trc:entry></trc:hitlist>',
         ),
       );
-      expect(parsed.entries).toHaveLength(1);
-      expect(parsed.entries[0]).toMatchObject({
+      assertLength(parsed.entries, 1);
+      assertMatchObject(parsed.entries[0], {
         index: 1,
         hitCount: 3,
         recursionDepth: 0,
@@ -189,7 +200,7 @@ describe('trace document mapping', () => {
           '<?xml version="1.0"?><trc:hitlist xmlns:trc="x"><trc:entry trc:index="1"><trc:grossTime time="243" percentage="43.8628"/></trc:entry></trc:hitlist>',
         ),
       );
-      expect(parsed.entries[0]?.grossTime).toEqual({
+      assertEqual(parsed.entries[0]?.grossTime, {
         time: 243,
         percentage: 43.8628,
       });
@@ -201,7 +212,7 @@ describe('trace document mapping', () => {
           '<?xml version="1.0"?><trc:hitlist xmlns:trc="x"><trc:entry trc:index="1"/></trc:hitlist>',
         ),
       );
-      expect(parsed.entries[0]?.grossTime).toBeUndefined();
+      assert.equal(parsed.entries[0]?.grossTime, undefined);
     });
 
     it('maps a statement, keeping the anchor that links it to the hit list', () => {
@@ -210,7 +221,7 @@ describe('trace document mapping', () => {
           '<?xml version="1.0"?><trc:statements xmlns:trc="x"><trc:statement trc:id="7" trc:index="2" trc:callLevel="3" trc:hitlistAnchor="A1" trc:isProcedureLike="true"/></trc:statements>',
         ),
       );
-      expect(parsed.statements[0]).toMatchObject({
+      assertMatchObject(parsed.statements[0], {
         id: '7',
         index: 2,
         callLevel: 3,
@@ -225,7 +236,7 @@ describe('trace document mapping', () => {
           '<?xml version="1.0"?><trc:statements xmlns:trc="x"><trc:statement trc:id="7" trc:index="2"><trc:traceEventNetTime time="14" percentage="2.53"/></trc:statement></trc:statements>',
         ),
       );
-      expect(parsed.statements[0]?.traceEventNetTime).toEqual({
+      assertEqual(parsed.statements[0]?.traceEventNetTime, {
         time: 14,
         percentage: 2.53,
       });
@@ -237,7 +248,7 @@ describe('trace document mapping', () => {
           '<?xml version="1.0"?><trc:dbAccesses xmlns:trc="x"><trc:dbAccess trc:index="1" trc:tableName="T000" trc:totalCount="4" trc:bufferedCount="1"><trc:accessTime trc:total="120" trc:applicationServer="20" trc:database="100" trc:ratioOfTraceTotal="3"/></trc:dbAccess></trc:dbAccesses>',
         ),
       );
-      expect(parsed.accesses[0]).toMatchObject({
+      assertMatchObject(parsed.accesses[0], {
         index: 1,
         tableName: 'T000',
         totalCount: 4,
@@ -252,11 +263,12 @@ describe('trace document mapping', () => {
     });
 
     it('reads an empty view as no rows', () => {
-      expect(
+      assertEqual(
         profilerHitList(
           response('<?xml version="1.0"?><trc:hitlist xmlns:trc="x"/>'),
         ),
-      ).toEqual({ entries: [] });
+        { entries: [] },
+      );
     });
 
     it('reads one row and many rows the same way', () => {
@@ -271,25 +283,26 @@ describe('trace document mapping', () => {
           '<?xml version="1.0"?><trc:hitlist xmlns:trc="x"><trc:entry trc:index="1"/><trc:entry trc:index="2"/></trc:hitlist>',
         ),
       );
-      expect(one.entries).toHaveLength(1);
-      expect(many.entries).toHaveLength(2);
+      assertLength(one.entries, 1);
+      assertLength(many.entries, 2);
     });
   });
 
   describe('the catalogues and the schedule', () => {
     it('reads a catalogue item, whose name is a URI and not a code', () => {
-      expect(
+      assertEqual(
         traceSchedulingTypes(
           response(
             '<?xml version="1.0"?><nameditem:namedItemList xmlns:nameditem="x"><nameditem:namedItem><nameditem:name>/sap/bc/adt/runtime/traces/abaptraces/objecttypes/any</nameditem:name><nameditem:description>Any</nameditem:description></nameditem:namedItem></nameditem:namedItemList>',
           ),
         ),
-      ).toEqual([
-        {
-          name: '/sap/bc/adt/runtime/traces/abaptraces/objecttypes/any',
-          description: 'Any',
-        },
-      ]);
+        [
+          {
+            name: '/sap/bc/adt/runtime/traces/abaptraces/objecttypes/any',
+            description: 'Any',
+          },
+        ],
+      );
     });
 
     it('reads a stored trace request, catalogue choices and all', () => {
@@ -302,7 +315,7 @@ describe('trace document mapping', () => {
             '<trc:executions trc:maximal="1" trc:completed="1"/></trc:extendedData></atom:entry>',
         ),
       );
-      expect(entry).toMatchObject({
+      assertMatchObject(entry, {
         id: '/sap/bc/adt/runtime/traces/abaptraces/requests/26',
         index: 26,
         description: '-',
@@ -326,8 +339,8 @@ describe('trace document mapping', () => {
           '<atom:entry><atom:id>/x/1</atom:id><trc:extendedData trc:isAggregated="false"/></atom:entry>',
         ),
       );
-      expect(asElement[0]?.isAggregated).toBe(false);
-      expect(asAttribute[0]?.isAggregated).toBe(false);
+      assert.equal(asElement[0]?.isAggregated, false);
+      assert.equal(asAttribute[0]?.isAggregated, false);
     });
 
     it('leaves a boolean it does not recognise unread, rather than false', () => {
@@ -340,16 +353,17 @@ describe('trace document mapping', () => {
             `<atom:entry><atom:id>/x/1</atom:id><trc:extendedData><trc:isAggregated>${raw}</trc:isAggregated></trc:extendedData></atom:entry>`,
           ),
         );
-        expect(entry?.isAggregated).toBeUndefined();
+        assert.equal(entry?.isAggregated, undefined);
       }
     });
 
     it('reads an empty schedule as nothing scheduled', () => {
       // The runs that fulfil requests consume them, so empty is the normal
       // answer — not a broken endpoint.
-      expect(
+      assertEqual(
         traceSchedulingRequests(FEED('<atom:title>Requests</atom:title>')),
-      ).toEqual([]);
+        [],
+      );
     });
   });
 
@@ -360,15 +374,15 @@ describe('trace document mapping', () => {
       // its newest entry with `>` would pick the stale one.
       const earlier = { recordedAt: '2026-08-28T10:00:00+02:00' };
       const later = { recordedAt: '2026-08-28T09:00:00Z' };
-      expect(later.recordedAt > earlier.recordedAt).toBe(false);
-      expect(compareRecordedAt(later, earlier)).toBeGreaterThan(0);
+      assert.equal(later.recordedAt > earlier.recordedAt, false);
+      assertCompare(compareRecordedAt(later, earlier), '>', 0);
     });
 
     it('orders across differing fractional-second precision', () => {
       const a = { recordedAt: '2026-08-28T10:00:00.9Z' };
       const b = { recordedAt: '2026-08-28T10:00:00.100Z' };
-      expect(b.recordedAt > a.recordedAt).toBe(false);
-      expect(compareRecordedAt(a, b)).toBeGreaterThan(0);
+      assert.equal(b.recordedAt > a.recordedAt, false);
+      assertCompare(compareRecordedAt(a, b), '>', 0);
     });
 
     it('orders past the millisecond, which Date.parse cannot', () => {
@@ -377,18 +391,22 @@ describe('trace document mapping', () => {
       // 3339 validator took this fix with it once; it is not validation.
       const earlier = { recordedAt: '2026-08-28T10:00:00.1001Z' };
       const later = { recordedAt: '2026-08-28T10:00:00.1009Z' };
-      expect(Date.parse(later.recordedAt)).toBe(Date.parse(earlier.recordedAt));
-      expect(compareRecordedAt(later, earlier)).toBeGreaterThan(0);
-      expect(compareRecordedAt(earlier, later)).toBeLessThan(0);
+      assert.equal(
+        Date.parse(later.recordedAt),
+        Date.parse(earlier.recordedAt),
+      );
+      assertCompare(compareRecordedAt(later, earlier), '>', 0);
+      assertCompare(compareRecordedAt(earlier, later), '<', 0);
     });
 
     it('treats equal instants as equal, however written', () => {
-      expect(
+      assert.equal(
         compareRecordedAt(
           { recordedAt: '2026-08-28T10:00:00.100Z' },
           { recordedAt: '2026-08-28T10:00:00.1000Z' },
         ),
-      ).toBe(0);
+        0,
+      );
     });
 
     it('orders the leap second, which Date.parse calls unreadable', () => {
@@ -396,13 +414,17 @@ describe('trace document mapping', () => {
       // second, so `Date.parse` answers NaN. Left at that, the newest possible
       // instant of the minute would have been filed as the oldest.
       const leap = { recordedAt: '2016-12-31T23:59:60Z' };
-      expect(Number.isNaN(Date.parse(leap.recordedAt))).toBe(true);
-      expect(
+      assert.equal(Number.isNaN(Date.parse(leap.recordedAt)), true);
+      assertCompare(
         compareRecordedAt(leap, { recordedAt: '2016-12-31T23:59:59.999Z' }),
-      ).toBeGreaterThan(0);
-      expect(
+        '>',
+        0,
+      );
+      assertCompare(
         compareRecordedAt(leap, { recordedAt: '2017-01-01T00:00:00.001Z' }),
-      ).toBeLessThan(0);
+        '<',
+        0,
+      );
     });
 
     it('gives an unreadable timestamp a stable place instead of throwing', () => {
@@ -410,9 +432,9 @@ describe('trace document mapping', () => {
       // otherwise leave the result depending on iteration order.
       const bad = { recordedAt: 'unexpected' };
       const good = { recordedAt: '2026-08-28T10:00:00Z' };
-      expect(compareRecordedAt(bad, good)).toBeLessThan(0);
-      expect(compareRecordedAt(good, bad)).toBeGreaterThan(0);
-      expect(compareRecordedAt(bad, bad)).toBe(0);
+      assertCompare(compareRecordedAt(bad, good), '<', 0);
+      assertCompare(compareRecordedAt(good, bad), '>', 0);
+      assert.equal(compareRecordedAt(bad, bad), 0);
     });
   });
 
@@ -422,13 +444,13 @@ describe('trace document mapping', () => {
       // does not recognise yields nothing rather than an exception, and the
       // caller that needs a different reading supplies its own parser through
       // `readWith`.
-      expect(() =>
+      assert.doesNotThrow(() =>
         profilerHitList(
           response('<?xml version="1.0"?><exc:exception xmlns:exc="x"/>'),
         ),
-      ).not.toThrow();
-      expect(() => profilerHitList(response('not xml at all <'))).not.toThrow();
-      expect(() => profilerHitList(response(''))).not.toThrow();
+      );
+      assert.doesNotThrow(() => profilerHitList(response('not xml at all <')));
+      assert.doesNotThrow(() => profilerHitList(response('')));
     });
   });
 });
@@ -443,27 +465,29 @@ describe('traceSchedulingProfilerId', () => {
     }) as IAdtWireResponse;
 
   it('reads the request id out of Location, absolute or relative', () => {
-    expect(
+    assert.equal(
       traceSchedulingProfilerId(
         withHeaders({
           location:
             'https://host/sap/bc/adt/runtime/traces/abaptraces/ABCD1234EFGH5678',
         }),
       ),
-    ).toBe('/sap/bc/adt/runtime/traces/abaptraces/ABCD1234EFGH5678');
-    expect(
+      '/sap/bc/adt/runtime/traces/abaptraces/ABCD1234EFGH5678',
+    );
+    assert.equal(
       traceSchedulingProfilerId(
         withHeaders({
           location: '/sap/bc/adt/runtime/traces/abaptraces/ID123',
         }),
       ),
-    ).toBe('/sap/bc/adt/runtime/traces/abaptraces/ID123');
+      '/sap/bc/adt/runtime/traces/abaptraces/ID123',
+    );
   });
 
   it('reads an answer without Location as no id, rather than throwing', () => {
     // It used to throw "Trace scheduling returned no request id" from inside
     // the member — SAP's answer lacking something, dressed as a library
     // failure. The caller's analyse judges it now.
-    expect(traceSchedulingProfilerId(withHeaders({}))).toBe('');
+    assert.equal(traceSchedulingProfilerId(withHeaders({})), '');
   });
 });

@@ -7,9 +7,17 @@
  * The object name comes from test-config.yaml via TestConfigResolver.
  */
 
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import type { ILogger } from '@mcp-abap-adt/interfaces-utils';
 import { AdtClient } from '../../../clients/AdtClient';
+import {
+  assertCalledTimes,
+  assertContains,
+  assertEqual,
+} from '../../helpers/assertions';
+import { callsOf, mockFn } from '../../helpers/mockFn';
 import { TestConfigResolver } from '../../helpers/TestConfigResolver';
 import { createTestsLogger } from '../../helpers/testLogger';
 import {
@@ -25,7 +33,7 @@ const LOCK_XML =
 
 /** Fake connection: LOCK → handle, UNLOCK → throws, everything else → 200. */
 function failingUnlockConnection(): IAbapConnection {
-  const makeAdtRequest = jest.fn(async (req: any) => {
+  const makeAdtRequest = mockFn(async (req: any) => {
     if (String(req.url).includes('_action=LOCK')) {
       return { status: 200, data: LOCK_XML };
     }
@@ -34,7 +42,7 @@ function failingUnlockConnection(): IAbapConnection {
     }
     return { status: 200, data: '' };
   });
-  const setSessionType = jest.fn();
+  const setSessionType = mockFn();
   return { makeAdtRequest, setSessionType } as unknown as IAbapConnection;
 }
 
@@ -53,7 +61,7 @@ describe('AdtClient lock registry dispose', () => {
       params: { domain_name: domainName },
     });
 
-    const warn = jest.fn();
+    const warn = mockFn();
     const logger: ILogger = {
       debug: () => {},
       info: () => {},
@@ -63,16 +71,16 @@ describe('AdtClient lock registry dispose', () => {
     const client = new AdtClient(failingUnlockConnection(), logger);
 
     await client.getDomain().lock({ domainName });
-    expect(client.pendingLocks).toEqual([lockKey]);
+    assertEqual(client.pendingLocks, [lockKey]);
 
     // Dispose must not throw even though the unlock fails...
-    await expect(client[Symbol.asyncDispose]()).resolves.toBeUndefined();
+    assert.equal(await client[Symbol.asyncDispose](), undefined);
 
     // ...and the unreleased lock stays observable (retained, not lost),
     // with a warning emitted so the failure is not silent.
-    expect(client.pendingLocks).toEqual([lockKey]);
-    expect(warn).toHaveBeenCalledTimes(1);
-    expect(String(warn.mock.calls[0][0])).toContain(lockKey);
+    assertEqual(client.pendingLocks, [lockKey]);
+    assertCalledTimes(warn, 1);
+    assertContains(String(callsOf(warn)[0][0]), lockKey);
 
     logTestSuccess(testsLogger, 'AdtClient dispose - best-effort');
     logTestEnd(testsLogger, 'AdtClient dispose - best-effort');

@@ -1,3 +1,5 @@
+import { describe, it } from 'node:test';
+import { assertEqual } from '../../../adt-clients/src/__tests__/helpers/assertions';
 import { messageClassKey, unescapedAmpersands } from '../scan';
 import { differences, inputSets } from './differential';
 
@@ -52,7 +54,7 @@ const sets = inputSets({
 describe('the long-text link scanners answer what their regexes answered', () => {
   for (const [name, inputs] of Object.entries(sets)) {
     it(`the message class key on the ${name} inputs`, () => {
-      expect(
+      assertEqual(
         differences(
           inputs(),
           (s) => {
@@ -61,12 +63,14 @@ describe('the long-text link scanners answer what their regexes answered', () =>
           },
           messageClassKey,
         ),
-      ).toEqual([]);
+        [],
+      );
     });
     it(`&amp; on the ${name} inputs`, () => {
-      expect(
+      assertEqual(
         differences(inputs(), (s) => s.replace(AMP, '&'), unescapedAmpersands),
-      ).toEqual([]);
+        [],
+      );
     });
   }
 });
@@ -81,6 +85,6 @@ describe('the folding is the regex /i folding', () => {
       if (expected !== (messageClassKey(input) !== undefined))
         differing.push(code.toString(16));
     }
-    expect(differing).toEqual([]);
+    assertEqual(differing, []);
   });
 });

@@ -6,6 +6,8 @@
  * `adtcore:objectReference` whose `uri` ends `#start=line,column`.
  */
 
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import type {
   IAdtNavigationTargetReadable,
   IAdtObjectOutlineReadable,
@@ -13,6 +15,8 @@ import type {
 import { AdtUtils } from '../../../core/shared/AdtUtils';
 import { utilDocuments } from '../../../core/shared/utilResultSet';
 import { noopLogger } from '../../../utils/noopLogger';
+import { assertEqual, assertLength } from '../../helpers/assertions';
+import { each } from '../../helpers/eachTitle';
 import { RecordingConnection } from '../../helpers/recordingConnection';
 
 const FRAGMENT =
@@ -29,18 +33,18 @@ describe('getNavigationTarget', () => {
   it('sends one POST with the reference as the uri value, encoded once, and no body', async () => {
     const connection = new RecordingConnection();
     await utils(connection).getNavigationTarget(FRAGMENT);
-    expect(connection.sent).toHaveLength(1);
+    assertLength(connection.sent, 1);
     const [request] = connection.sent;
-    expect(request?.method).toBe('POST');
+    assert.equal(request?.method, 'POST');
     const url = new URL(request?.url ?? '', 'http://adt.invalid');
-    expect(url.pathname).toBe('/sap/bc/adt/navigation/target');
+    assert.equal(url.pathname, '/sap/bc/adt/navigation/target');
     // Decoded once, the query gives back the reference exactly as it came.
-    expect([...url.searchParams.entries()]).toEqual([['uri', FRAGMENT]]);
-    expect(request?.data).toBeUndefined();
-    expect(request?.timeout).toBe(0);
+    assertEqual([...url.searchParams.entries()], [['uri', FRAGMENT]]);
+    assert.equal(request?.data, undefined);
+    assert.equal(request?.timeout, 0);
   });
 
-  it.each([
+  each(it, [
     [
       { filter: 'f' },
       [
@@ -69,20 +73,21 @@ describe('getNavigationTarget', () => {
       const connection = new RecordingConnection();
       await utils(connection).getNavigationTarget(FRAGMENT, options);
       const url = new URL(connection.sent[0]?.url ?? '', 'http://adt.invalid');
-      expect([...url.searchParams.entries()]).toEqual(query);
+      assertEqual([...url.searchParams.entries()], query);
     },
   );
 
   it('sends application/xml by default, the caller’s Accept when given', async () => {
     const byDefault = new RecordingConnection();
     await utils(byDefault).getNavigationTarget(FRAGMENT);
-    expect(byDefault.sent[0]?.headers?.Accept).toBe('application/xml');
+    assert.equal(byDefault.sent[0]?.headers?.Accept, 'application/xml');
 
     const given = new RecordingConnection();
     await utils(given).getNavigationTarget(FRAGMENT, {
       accept: 'application/vnd.sap.adt.objectreferences+xml',
     });
-    expect(given.sent[0]?.headers?.Accept).toBe(
+    assert.equal(
+      given.sent[0]?.headers?.Accept,
       'application/vnd.sap.adt.objectreferences+xml',
     );
   });
@@ -96,9 +101,9 @@ describe('getNavigationTarget', () => {
         return verdict;
       },
     });
-    expect(seen).toEqual([200]);
-    expect(answer.ok).toBe(true);
-    expect(answer.ok && answer.getResult().value).toBe('');
+    assertEqual(seen, [200]);
+    assert.equal(answer.ok, true);
+    assert.equal(answer.ok && answer.getResult().value, '');
   });
 });
 
@@ -151,7 +156,7 @@ describe('the outline and navigation atoms', () => {
     // atoms alone takes the class as it is.
     const outline: IAdtObjectOutlineReadable<string> = shipped;
     const navigation: IAdtNavigationTargetReadable<string> = shipped;
-    expect(outline).toBe(navigation);
+    assert.equal(outline, navigation);
   });
 
   it('reads the answer through the navigationTarget slot it was given', async () => {
@@ -161,7 +166,7 @@ describe('the outline and navigation atoms', () => {
       results: { ...utilDocuments, navigationTarget: () => 'read' as const },
     });
     const answer = await read.getNavigationTarget(FRAGMENT);
-    expect(answer.ok && answer.getResult().value).toBe('read');
+    assert.equal(answer.ok && answer.getResult().value, 'read');
   });
 
   it('reads the answer through the objectOutline slot it was given', async () => {
@@ -171,6 +176,6 @@ describe('the outline and navigation atoms', () => {
       results: { ...utilDocuments, objectOutline: () => 'outline' as const },
     });
     const answer = await read.getObjectOutline('CLAS/OC', 'ZCL_X');
-    expect(answer.ok && answer.getResult().value).toBe('outline');
+    assert.equal(answer.ok && answer.getResult().value, 'outline');
   });
 });

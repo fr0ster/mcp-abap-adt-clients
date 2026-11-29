@@ -7,7 +7,6 @@ This project uses scoped debug flags for integration tests and library code.
 - `DEBUG_CONNECTORS=true` - connection logs from `@mcp-abap-adt/connection`.
 - `DEBUG_ADT_LIBS=true` - core library logs from `Adt*` objects.
 - `DEBUG_ADT_TESTS=true` - integration test workflow logs.
-- `DEBUG_ADT_E2E_TESTS=true` - E2E test logs.
 - `DEBUG_ADT_HELPER_TESTS=true` - helper/test utility logs.
 
 ## Examples
@@ -16,9 +15,13 @@ This project uses scoped debug flags for integration tests and library code.
 DEBUG_CONNECTORS=true npm test
 DEBUG_ADT_LIBS=true npm test
 DEBUG_ADT_TESTS=true npm test
-DEBUG_ADT_E2E_TESTS=true npm test
 DEBUG_ADT_HELPER_TESTS=true npm test
 ```
+
+The lines go to **stderr**, with `AUTH_LOG_LEVEL` setting the level: a test
+file's stdout carries node:test's report to the runner, so no test logger
+writes there (`helpers/testLogger.ts`). The runner passes a file's stderr
+through, so the lines appear in the run's output and in `test-run.log`.
 
 ## Logger Usage in Tests
 

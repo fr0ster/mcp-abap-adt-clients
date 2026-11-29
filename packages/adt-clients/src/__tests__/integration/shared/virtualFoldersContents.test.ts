@@ -7,6 +7,7 @@
 
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { afterEach, beforeEach, describe } from 'node:test';
 import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import type {
   IAdtResponse,
@@ -20,9 +21,12 @@ import type { AdtClient } from '../../../clients/AdtClient';
 import { failed } from '../../../utils/adtResponse';
 import { isCloudEnvironment } from '../../../utils/systemInfo';
 import { integrationHeadersOf } from '../../helpers/adtHeaders';
+import { assertContains } from '../../helpers/assertions';
 import type { TestableObject } from '../../helpers/BaseTester';
 import { BaseTester } from '../../helpers/BaseTester';
 import { gate } from '../../helpers/caseGate';
+import { after, before } from '../../helpers/liveHooks';
+import { sourceDirOf } from '../../helpers/packagePaths';
 import {
   createTestAdtClient,
   createTestConnection,
@@ -42,7 +46,8 @@ import {
 } from '../../helpers/testProgressLogger';
 
 const envPath =
-  process.env.MCP_ENV_PATH || path.resolve(__dirname, '../../../../.env');
+  process.env.MCP_ENV_PATH ||
+  path.resolve(sourceDirOf(__dirname), '../../../../.env');
 if (fs.existsSync(envPath)) {
   dotenv.config({ path: envPath, quiet: true });
 }
@@ -135,7 +140,7 @@ describe('Shared - getVirtualFoldersContents', () => {
   let isCloudSystem = false;
   let tester: BaseTester<IGetVirtualFoldersContentsParams>;
 
-  beforeAll(async () => {
+  before(async () => {
     try {
       connection = await createTestConnection(connectionLogger);
       const { client: resolvedClient } = await createTestAdtClient(
@@ -218,7 +223,7 @@ describe('Shared - getVirtualFoldersContents', () => {
     }
   });
 
-  afterAll(() => tester?.afterAll()());
+  after(() => tester?.afterAll()());
 
   beforeEach(() => tester?.beforeEach()());
   afterEach(() => tester?.afterEach()());
@@ -241,7 +246,7 @@ describe('Shared - getVirtualFoldersContents', () => {
         const result = (await tester.readTest(config, {
           skipReadMetadata: true,
         })) as string;
-        expect(result).toContain('virtualFoldersResult');
+        assertContains(result, 'virtualFoldersResult');
         logTestSuccess(testsLogger, testName);
       } catch (error) {
         logTestError(testsLogger, testName, error);
@@ -250,6 +255,5 @@ describe('Shared - getVirtualFoldersContents', () => {
         logTestEnd(testsLogger, testName);
       }
     },
-    getTimeout('test'),
   );
 });

@@ -18,9 +18,12 @@
  *   behavior implementation name their class;
  * - `activateTestClasses` names the class's uri with `#testclass=<name>`.
  */
+import { describe, it } from 'node:test';
 import type { AdtAddressableCode } from '../../../endpoints/codes';
 import { buildObjectUri } from '../../../utils/activationUtils';
 import { headersOf } from '../../helpers/adtHeaders';
+import { assertEqual } from '../../helpers/assertions';
+import { each } from '../../helpers/eachTitle';
 import { recordingClient } from '../capabilities/behaviourGuard';
 import {
   ACTIVATING_APIS,
@@ -86,12 +89,12 @@ const EXPECTED: Record<ActivatingApi, () => string[]> = {
 };
 
 describe('the uris an activation names are the ones a caller builds', () => {
-  it.each(ACTIVATING_APIS)('%s', async (api) => {
+  each(it, ACTIVATING_APIS)('%s', async (api) => {
     const { handler, config, calls } = activatingHandler(api);
     await handler.activate(config, {
       headers: headersOf(handler, 'activate', config),
     });
-    expect(urisIn(calls[0]?.data)).toEqual(EXPECTED[api]());
+    assertEqual(urisIn(calls[0]?.data), EXPECTED[api]());
   });
 
   it('activateObjects: one reference per object, each its buildObjectUri', async () => {
@@ -106,7 +109,7 @@ describe('the uris an activation names are the ones a caller builds', () => {
       true,
       { headers: headersOf(utils, 'activateObjects') },
     );
-    expect(urisIn(calls[0]?.data)).toEqual([
+    assertEqual(urisIn(calls[0]?.data), [
       own('ZCL_GUARD', 'CLAS/OC'),
       buildObjectUri('ZGUARD_FM', 'FUGR/FF', 'ZGUARD_FG'),
       own('ZIF_GUARD', 'INTF/OI'),
@@ -123,7 +126,7 @@ describe('the uris an activation names are the ones a caller builds', () => {
         headers: headersOf(utils, 'activateObjects'),
       },
     );
-    expect(urisIn(calls[0]?.data)).toEqual([own('ZGUARD_VIEW', 'VIEW/DV')]);
+    assertEqual(urisIn(calls[0]?.data), [own('ZGUARD_VIEW', 'VIEW/DV')]);
   });
 
   it("activateTestClasses: the class's uri with #testclass=", async () => {
@@ -132,7 +135,7 @@ describe('the uris an activation names are the ones a caller builds', () => {
       className: 'ZCL_GUARD',
       testClassName: 'LTCL_GUARD',
     });
-    expect(urisIn(calls[0]?.data)).toEqual([
+    assertEqual(urisIn(calls[0]?.data), [
       `${own('ZCL_GUARD', 'CLAS/OC')}#testclass=${encodeURIComponent('LTCL_GUARD')}`,
     ]);
   });

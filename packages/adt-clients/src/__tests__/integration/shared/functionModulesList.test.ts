@@ -6,8 +6,10 @@
  * Enable debug logs: DEBUG_TESTS=true npm test -- integration/shared/functionModulesList.test
  */
 
+import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { describe } from 'node:test';
 import type { SapConfig } from '@mcp-abap-adt/connection';
 import type {
   IAbapConnection,
@@ -18,7 +20,10 @@ import * as dotenv from 'dotenv';
 import { functionGroupChildren } from '../../../../scripts/lib/functionGroupChildren';
 import type { AdtClient } from '../../../clients/AdtClient';
 import { orThrow } from '../../../utils/adtResponse';
+import { assertCompare, assertContains } from '../../helpers/assertions';
 import { gateOn } from '../../helpers/caseGate';
+import { after, before } from '../../helpers/liveHooks';
+import { sourceDirOf } from '../../helpers/packagePaths';
 import {
   createTestAdtClient,
   createTestConnection,
@@ -33,7 +38,8 @@ const SHARED_FUNCTION_GROUP = 'ZAC_SHR_FUGR';
 const SHARED_FUNCTION_MODULE = 'Z_AC_SHR_FM01';
 
 const envPath =
-  process.env.MCP_ENV_PATH || path.resolve(__dirname, '../../../../.env');
+  process.env.MCP_ENV_PATH ||
+  path.resolve(sourceDirOf(__dirname), '../../../../.env');
 if (fs.existsSync(envPath)) {
   dotenv.config({ path: envPath, quiet: true });
 }
@@ -44,7 +50,7 @@ describe('Shared - listFunctionModules', () => {
   let connection: IAbapConnection & ISessionLifecycleAware;
   let client: AdtClient;
 
-  beforeAll(async () => {
+  before(async () => {
     try {
       connection = await createTestConnection(testsLogger);
       // The connector refuses work on a connection nobody opened; these files
@@ -61,7 +67,7 @@ describe('Shared - listFunctionModules', () => {
     }
   });
 
-  afterAll(async () => {
+  after(async () => {
     if (connection) {
       await releaseTestConnection(connection);
     }
@@ -83,20 +89,19 @@ describe('Shared - listFunctionModules', () => {
 
       testsLogger.info?.(`🎯 Function modules: ${JSON.stringify(result)}`);
 
-      expect(Array.isArray(result)).toBe(true);
-      expect(result.length).toBeGreaterThan(0);
+      assert.equal(Array.isArray(result), true);
+      assertCompare(result.length, '>', 0);
       // Every entry must be a non-empty string.
       for (const fm of result) {
-        expect(typeof fm).toBe('string');
-        expect(fm.length).toBeGreaterThan(0);
+        assert.equal(typeof fm, 'string');
+        assertCompare(fm.length, '>', 0);
       }
       // The shared polygon module must be present (case-insensitive).
       const upper = result.map((fm) => fm.toUpperCase());
-      expect(upper).toContain(SHARED_FUNCTION_MODULE.toUpperCase());
+      assertContains(upper, SHARED_FUNCTION_MODULE.toUpperCase());
       // No duplicates (deduped by uppercased key).
-      expect(new Set(upper).size).toBe(upper.length);
+      assert.equal(new Set(upper).size, upper.length);
     },
-    30000,
   );
 
   gateOn(() => true)(
@@ -115,8 +120,7 @@ describe('Shared - listFunctionModules', () => {
       );
 
       const upper = result.map((fm) => fm.toUpperCase());
-      expect(upper).toContain(SHARED_FUNCTION_MODULE.toUpperCase());
+      assertContains(upper, SHARED_FUNCTION_MODULE.toUpperCase());
     },
-    30000,
   );
 });

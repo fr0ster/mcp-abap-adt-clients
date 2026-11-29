@@ -1,18 +1,23 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import { buildObjectUri } from '../../../utils/activationUtils';
 import { getObjectUri } from '../../../utils/checkRun';
 
 describe('DSFI/DSFD object-uri mappings', () => {
   it('checkRun.getObjectUri maps DSFI/SFI', () => {
-    expect(getObjectUri('DSFI/SFI', 'ZOK_IMPL')).toBe(
+    assert.equal(
+      getObjectUri('DSFI/SFI', 'ZOK_IMPL'),
       '/sap/bc/adt/ddic/dsfi/zok_impl',
     );
   });
 
   it('buildObjectUri (group activation) maps DSFI/SFI and DSFD/SCF', () => {
-    expect(buildObjectUri('ZOK_IMPL', 'DSFI/SFI')).toBe(
+    assert.equal(
+      buildObjectUri('ZOK_IMPL', 'DSFI/SFI'),
       '/sap/bc/adt/ddic/dsfi/zok_impl',
     );
-    expect(buildObjectUri('ZOK_FUNC', 'DSFD/SCF')).toBe(
+    assert.equal(
+      buildObjectUri('ZOK_FUNC', 'DSFD/SCF'),
       '/sap/bc/adt/ddic/dsfd/sources/zok_func',
     );
   });

@@ -18,6 +18,12 @@ jobs:
     # whole run takes 2 to 5 minutes.
     timeout-minutes: 20
     runs-on: ubuntu-latest
+    # The Node lines SAP BTP Cloud Foundry offers. GitHub names the checks
+    # `lint-and-build (22)` and `lint-and-build (24)`; both are required.
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: ['22', '24']
 
     steps:
       - name: Checkout code
@@ -26,7 +32,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v6
         with:
-          node-version: '24'
+          node-version: ${{ matrix.node-version }}
           cache: 'npm'
 
       # One install at the root: the packages are npm workspaces, and the
@@ -41,13 +47,10 @@ jobs:
       - name: Install dependencies
         run: npm ci --ignore-scripts
 
-      # Any known advisory of moderate severity or above in what the packages
-      # ship (production dependencies) fails the run. Dev dependencies are
-      # audited again once the test runner leaves Jest (fr0ster/mcp-abap-adt-clients#317):
-      # the picomatch advisory GHSA-fc5q-39xc-vjpf has no fixed release and
-      # reaches the tree only through jest and lint-staged (owner, 2026-11-18).
+      # Any known advisory of moderate severity or above in the whole tree,
+      # development dependencies included, fails the run.
       - name: Security audit (moderate+)
-        run: npm audit --omit=dev --audit-level=moderate
+        run: npm audit --audit-level=moderate
 
       # Every package, each with its own build: adt-clients lints its `src`
       # (errors only) and compiles it, the strategies package writes its

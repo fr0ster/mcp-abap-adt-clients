@@ -1,6 +1,14 @@
+import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { describe, it } from 'node:test';
+import {
+  assertContains,
+  assertEqual,
+  assertNotContains,
+} from '../../../adt-clients/src/__tests__/helpers/assertions';
 import { XML_TEXT_OPTIONS } from '../parsed';
+import { SRC } from './paths';
 
 /**
  * No reading's parser coerces a value (0.28.0): every `new XMLParser({` in
@@ -8,7 +16,6 @@ import { XML_TEXT_OPTIONS } from '../parsed';
  * `parseTagValue` and `parseAttributeValue` off. Plain code over our own
  * source.
  */
-const SRC = join(__dirname, '..');
 
 function sources(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
@@ -43,17 +50,17 @@ describe('parser options', () => {
         from = end;
       }
     }
-    expect(offenders).toEqual([]);
+    assertEqual(offenders, []);
   });
 
   it('the shared options themselves switch coercion off', () => {
-    expect(XML_TEXT_OPTIONS.parseTagValue).toBe(false);
-    expect(XML_TEXT_OPTIONS.parseAttributeValue).toBe(false);
+    assert.equal(XML_TEXT_OPTIONS.parseTagValue, false);
+    assert.equal(XML_TEXT_OPTIONS.parseAttributeValue, false);
     const text = readFileSync(join(SRC, 'parsed.ts'), 'utf-8');
     const start = text.indexOf('export const XML_TEXT_OPTIONS');
     const definition = text.slice(start, text.indexOf('};', start));
-    expect(definition).toContain('parseTagValue: false');
-    expect(definition).toContain('parseAttributeValue: false');
-    expect(definition).not.toContain(': true');
+    assertContains(definition, 'parseTagValue: false');
+    assertContains(definition, 'parseAttributeValue: false');
+    assertNotContains(definition, ': true');
   });
 });

@@ -3,8 +3,10 @@
  * Tests program execution with and without profiling using AdtExecutor.
  */
 
+import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { describe } from 'node:test';
 import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import type {
   IAbapConnection,
@@ -18,6 +20,11 @@ import type { IProfilerTraceParameters } from '../../../../runtime/traces';
 import { isCloudEnvironment } from '../../../../utils/systemInfo';
 import { integrationHeadersOf } from '../../../helpers/adtHeaders';
 import {
+  assertCompare,
+  assertContains,
+  assertMatch,
+} from '../../../helpers/assertions';
+import {
   configuredCase,
   gate,
   gateAll,
@@ -25,6 +32,8 @@ import {
   missingCaseMessage,
 } from '../../../helpers/caseGate';
 import { expectResult } from '../../../helpers/contract';
+import { after, before } from '../../../helpers/liveHooks';
+import { sourceDirOf } from '../../../helpers/packagePaths';
 import { resolveRunnableProgramName } from '../../../helpers/runnableProgramHelper';
 import {
   createTestConnection,
@@ -55,7 +64,8 @@ import {
 const { getTimeout } = require('../../../helpers/test-helper');
 
 const envPath =
-  process.env.MCP_ENV_PATH || path.resolve(__dirname, '../../../../../.env');
+  process.env.MCP_ENV_PATH ||
+  path.resolve(sourceDirOf(__dirname), '../../../../../.env');
 if (fs.existsSync(envPath)) {
   dotenv.config({ path: envPath, quiet: true });
 }
@@ -134,7 +144,7 @@ describe('ProgramExecutor (integration)', () => {
   const libraryLogger: ILogger = createLibraryLogger();
   const testsLogger: ILogger = createTestsLogger();
 
-  beforeAll(async () => {
+  before(async () => {
     try {
       connection = await createTestConnection(connectionLogger);
       isCloudSystem = await isCloudEnvironment(connection);
@@ -161,7 +171,7 @@ describe('ProgramExecutor (integration)', () => {
   // No object cleanup: this suite creates none now. The program it runs is a
   // shared, read-only fixture that outlives every run. Traces are the one thing
   // it still produces, and those it removes.
-  afterAll(async () => {
+  after(async () => {
     // Traces this run produced. `delete()` exists since 15.0.0 and this is the
     // first place that needed it: a profiled run wrote a trace and nothing ever
     // removed it, so the feed grew by one per run forever.
@@ -241,9 +251,9 @@ describe('ProgramExecutor (integration)', () => {
           'response',
         );
 
-        expect(response).toBeDefined();
+        assert.notEqual(response, undefined);
         const runOutput = String(response);
-        expect(runOutput).toMatch(/PROGRAM_EXECUTOR_RUN_PROBE\(\s*\)\s*=\s*1/i);
+        assertMatch(runOutput, /PROGRAM_EXECUTOR_RUN_PROBE\(\s*\)\s*=\s*1/i);
         logTestStep(`run output: ${toShortText(response)}`, testsLogger);
 
         logTestSuccess(testsLogger, testName);
@@ -254,7 +264,6 @@ describe('ProgramExecutor (integration)', () => {
         logTestEnd(testsLogger, testName);
       }
     },
-    getTimeout('test'),
   );
 
   // Profiling is switched off in the case itself.
@@ -265,154 +274,148 @@ describe('ProgramExecutor (integration)', () => {
         configuredCase('execute_program', 'adt_program_executor')?.params
           ?.profiling?.enabled !== false,
     ),
-  )(
-    'should execute program with profiling and return trace id',
-    async () => {
-      const testName = 'ProgramExecutor - runWithProfiling';
-      const testCase = configuredCase(
-        'execute_program',
-        'adt_program_executor',
+  )('should execute program with profiling and return trace id', async () => {
+    const testName = 'ProgramExecutor - runWithProfiling';
+    const testCase = configuredCase('execute_program', 'adt_program_executor');
+    if (!testCase) {
+      throw new Error(
+        missingCaseMessage('execute_program', 'adt_program_executor'),
       );
-      if (!testCase) {
-        throw new Error(
-          missingCaseMessage('execute_program', 'adt_program_executor'),
-        );
-      }
+    }
 
-      logTestStart(testsLogger, testName, {
-        name: 'run_with_profiling',
-        params: { program_name: testCase?.params?.program_name },
-      });
+    logTestStart(testsLogger, testName, {
+      name: 'run_with_profiling',
+      params: { program_name: testCase?.params?.program_name },
+    });
 
-      const profilerParameters = buildProfilerParameters(
-        testCase?.params?.profiling?.parameters,
+    const profilerParameters = buildProfilerParameters(
+      testCase?.params?.profiling?.parameters,
+    );
+
+    try {
+      const programName = sharedRunnableProgram(testCase);
+
+      // What the feed holds BEFORE the run, so the trace this run writes can
+      // be told apart from the ones already there.
+      const tracesBefore = await traceIdsNow(profiler, { user: traceUser });
+
+      // Two calls since 19.0.0: schedule the measurement, then run under it.
+      // `runWithProfiling` did both, and the order was fixed in the library.
+      logTestStep(
+        'create trace parameters, then run with profiler',
+        testsLogger,
       );
-
-      try {
-        const programName = sharedRunnableProgram(testCase);
-
-        // What the feed holds BEFORE the run, so the trace this run writes can
-        // be told apart from the ones already there.
-        const tracesBefore = await traceIdsNow(profiler, { user: traceUser });
-
-        // Two calls since 19.0.0: schedule the measurement, then run under it.
-        // `runWithProfiling` did both, and the order was fixed in the library.
-        logTestStep(
-          'create trace parameters, then run with profiler',
-          testsLogger,
-        );
-        const programExecutor = programRunner;
-        const profilerId = expectResult(
-          await programExecutor.scheduleTrace({
-            analyse: analyseException,
-            ...profilerParameters,
-            headers: integrationHeadersOf(programExecutor, 'scheduleTrace'),
-          }),
-          'scheduled trace',
-        );
-        const result = {
-          run: expectResult(
-            await programExecutor.runWithProfiler(
-              { programName },
-              { analyse: analyseException, profilerId },
-            ),
-            'result',
+      const programExecutor = programRunner;
+      const profilerId = expectResult(
+        await programExecutor.scheduleTrace({
+          analyse: analyseException,
+          ...profilerParameters,
+          headers: integrationHeadersOf(programExecutor, 'scheduleTrace'),
+        }),
+        'scheduled trace',
+      );
+      const result = {
+        run: expectResult(
+          await programExecutor.runWithProfiler(
+            { programName },
+            { analyse: analyseException, profilerId },
           ),
-          profilerId,
-        };
+          'result',
+        ),
+        profilerId,
+      };
 
-        const runOutput = String(result.run);
-        expect(runOutput).toMatch(/PROGRAM_EXECUTOR_RUN_PROBE\(\s*\)\s*=\s*1/i);
-        expect(result.profilerId).toContain(
-          '/sap/bc/adt/runtime/traces/abaptraces/parameters/',
-        );
+      const runOutput = String(result.run);
+      assertMatch(runOutput, /PROGRAM_EXECUTOR_RUN_PROBE\(\s*\)\s*=\s*1/i);
+      assertContains(
+        result.profilerId,
+        '/sap/bc/adt/runtime/traces/abaptraces/parameters/',
+      );
 
-        logTestStep(
-          `run output: ${toShortText(result.run)}; profilerId=${result.profilerId}`,
-          testsLogger,
-        );
+      logTestStep(
+        `run output: ${toShortText(result.run)}; profilerId=${result.profilerId}`,
+        testsLogger,
+      );
 
-        // The finished trace lives in the TRACES collection, not in the trace
-        // REQUESTS one. A request is what schedules the measurement and it is
-        // consumed by the run: measured on premise (BASIS 816) straight after a profiled run,
-        // `/runtime/traces/abaptraces/requests` answered 200 with an empty feed
-        // of 345 bytes while `/runtime/traces/abaptraces` held 95KB of entries
-        // owned by this very user — the profiling had worked all along and the
-        // test was reading the wrong feed.
-        // Poll for a trace that was NOT there before this run, rather than
-        // trusting "the newest one". SAP writes traces asynchronously, so the
-        // trace may not exist the instant the run returns — and a test that
-        // takes whatever the feed offers passes on someone else's trace. This
-        // one did: four consecutive runs resolved the SAME id while each was
-        // creating a new trace of its own. Measured on premise (BASIS 816), the difference
-        // shows up on the first or second attempt.
-        logTestStep('poll for the trace this run produced', testsLogger);
-        const traceId = await waitForNewTrace(profiler, tracesBefore, {
-          user: traceUser,
-          attempts: 5,
-          delayMs: 2000,
-          logger: testsLogger,
-        });
-        expect(traceId).toBeDefined();
-        if (!traceId) {
-          throw new Error('no new trace appeared after a profiled run');
-        }
-        tracesCreated.push(traceId);
-
-        logTestStep(`traceId=${traceId}`, testsLogger);
-
-        logTestStep('read all three views', testsLogger);
-        const hitlist = expectResult(
-          await profiler.read(traceId, 'hitlist', {
-            analyse: analyseException,
-            withSystemEvents: false,
-          }),
-          'read hitlist',
-        );
-        const statements = expectResult(
-          await profiler.read(traceId, 'statements', {
-            analyse: analyseException,
-            withSystemEvents: false,
-          }),
-          'read statements',
-        );
-        const dbAccesses = expectResult(
-          await profiler.read(traceId, 'dbAccesses', {
-            analyse: analyseException,
-            withSystemEvents: false,
-          }),
-          'read dbAccesses',
-        );
-
-        // Parsed rows, not a status code: a 200 with a body nothing could read
-        // used to satisfy this.
-        // Rows and their fields, not `Array.isArray`: an empty array was
-        // what the parser used to invent from a body it could not read.
-        expect(hitlist.entries.length).toBeGreaterThan(0);
-        expect(typeof hitlist.entries[0]?.index).toBe('number');
-        expect(statements.statements.length).toBeGreaterThan(0);
-        expect(Array.isArray(dbAccesses.accesses)).toBe(true);
-
-        logTestStep(
-          `trace ${traceId}: hitlist=${hitlist.entries.length} rows, statements=${statements.statements.length}, dbAccesses=${dbAccesses.accesses.length}`,
-          testsLogger,
-        );
-
-        logTestSuccess(testsLogger, testName);
-      } catch (error: any) {
-        if (error?.response?.status === 400) {
-          const detailedError = new Error(
-            'Profiling trace read failed with HTTP 400. Trace endpoints are unavailable for this user/system or request parameters are invalid.',
-          );
-          logTestError(testsLogger, testName, detailedError);
-          throw detailedError;
-        }
-        logTestError(testsLogger, testName, error);
-        throw error;
-      } finally {
-        logTestEnd(testsLogger, testName);
+      // The finished trace lives in the TRACES collection, not in the trace
+      // REQUESTS one. A request is what schedules the measurement and it is
+      // consumed by the run: measured on premise (BASIS 816) straight after a profiled run,
+      // `/runtime/traces/abaptraces/requests` answered 200 with an empty feed
+      // of 345 bytes while `/runtime/traces/abaptraces` held 95KB of entries
+      // owned by this very user — the profiling had worked all along and the
+      // test was reading the wrong feed.
+      // Poll for a trace that was NOT there before this run, rather than
+      // trusting "the newest one". SAP writes traces asynchronously, so the
+      // trace may not exist the instant the run returns — and a test that
+      // takes whatever the feed offers passes on someone else's trace. This
+      // one did: four consecutive runs resolved the SAME id while each was
+      // creating a new trace of its own. Measured on premise (BASIS 816), the difference
+      // shows up on the first or second attempt.
+      logTestStep('poll for the trace this run produced', testsLogger);
+      const traceId = await waitForNewTrace(profiler, tracesBefore, {
+        user: traceUser,
+        attempts: 5,
+        delayMs: 2000,
+        logger: testsLogger,
+      });
+      assert.notEqual(traceId, undefined);
+      if (!traceId) {
+        throw new Error('no new trace appeared after a profiled run');
       }
-    },
-    getTimeout('test'),
-  );
+      tracesCreated.push(traceId);
+
+      logTestStep(`traceId=${traceId}`, testsLogger);
+
+      logTestStep('read all three views', testsLogger);
+      const hitlist = expectResult(
+        await profiler.read(traceId, 'hitlist', {
+          analyse: analyseException,
+          withSystemEvents: false,
+        }),
+        'read hitlist',
+      );
+      const statements = expectResult(
+        await profiler.read(traceId, 'statements', {
+          analyse: analyseException,
+          withSystemEvents: false,
+        }),
+        'read statements',
+      );
+      const dbAccesses = expectResult(
+        await profiler.read(traceId, 'dbAccesses', {
+          analyse: analyseException,
+          withSystemEvents: false,
+        }),
+        'read dbAccesses',
+      );
+
+      // Parsed rows, not a status code: a 200 with a body nothing could read
+      // used to satisfy this.
+      // Rows and their fields, not `Array.isArray`: an empty array was
+      // what the parser used to invent from a body it could not read.
+      assertCompare(hitlist.entries.length, '>', 0);
+      assert.equal(typeof hitlist.entries[0]?.index, 'number');
+      assertCompare(statements.statements.length, '>', 0);
+      assert.equal(Array.isArray(dbAccesses.accesses), true);
+
+      logTestStep(
+        `trace ${traceId}: hitlist=${hitlist.entries.length} rows, statements=${statements.statements.length}, dbAccesses=${dbAccesses.accesses.length}`,
+        testsLogger,
+      );
+
+      logTestSuccess(testsLogger, testName);
+    } catch (error: any) {
+      if (error?.response?.status === 400) {
+        const detailedError = new Error(
+          'Profiling trace read failed with HTTP 400. Trace endpoints are unavailable for this user/system or request parameters are invalid.',
+        );
+        logTestError(testsLogger, testName, detailedError);
+        throw detailedError;
+      }
+      logTestError(testsLogger, testName, error);
+      throw error;
+    } finally {
+      logTestEnd(testsLogger, testName);
+    }
+  });
 });

@@ -13,6 +13,9 @@
  * Run:  npm run shared:check
  */
 
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+
 const {
   loadTestConfig,
   getSharedDependenciesConfig,
@@ -132,7 +135,7 @@ describe('Config: shared_dependencies consistency', () => {
   const sharedConfig = getSharedDependenciesConfig();
 
   it('should have shared_dependencies section', () => {
-    expect(sharedConfig).toBeTruthy();
+    assert.ok(sharedConfig);
   });
 
   it('dep_* params should resolve to shared_dependencies entries', () => {
@@ -154,7 +157,7 @@ describe('Config: shared_dependencies consistency', () => {
     }
 
     if (errors.length > 0) {
-      fail(`Unresolved dep_* references:\n  ${errors.join('\n  ')}`);
+      assert.fail(`Unresolved dep_* references:\n  ${errors.join('\n  ')}`);
     }
   });
 
@@ -184,7 +187,7 @@ describe('Config: shared_dependencies consistency', () => {
     }
 
     if (errors.length > 0) {
-      fail(
+      assert.fail(
         `Mismatched shared dependency references:\n  ${errors.join('\n  ')}`,
       );
     }
@@ -256,7 +259,7 @@ describe('Config: shared_dependencies consistency', () => {
     }
 
     if (errors.length > 0) {
-      fail(`Unresolved DDL references:\n  ${errors.join('\n  ')}`);
+      assert.fail(`Unresolved DDL references:\n  ${errors.join('\n  ')}`);
     }
   });
 

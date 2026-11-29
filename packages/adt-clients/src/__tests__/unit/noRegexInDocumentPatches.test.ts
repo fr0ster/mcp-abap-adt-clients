@@ -8,11 +8,20 @@
  * Read with the TypeScript parser, as `noHardcodedObjectAddresses` reads
  * addresses: a regex literal or a `RegExp` call is refused.
  */
+
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { describe, it } from 'node:test';
 import * as ts from 'typescript';
+import {
+  assertContains,
+  assertEqual,
+  assertLength,
+} from '../helpers/assertions';
+import { each } from '../helpers/eachTitle';
+import { sourceDirOf } from '../helpers/packagePaths';
 
-const ROOT = path.resolve(__dirname, '../../..');
+const ROOT = path.resolve(sourceDirOf(__dirname), '../../..');
 
 /** Where each regex sits in `text`, as `line: what`. */
 function regexesIn(fileName: string, text: string): string[] {
@@ -59,20 +68,16 @@ function patchSources(): string[] {
 
 describe('regexesIn', () => {
   it('refuses a regex literal', () => {
-    expect(regexesIn('x.ts', "const y = 'a'.replace(/a/g, 'b');")).toHaveLength(
-      1,
-    );
+    assertLength(regexesIn('x.ts', "const y = 'a'.replace(/a/g, 'b');"), 1);
   });
 
   it('refuses `new RegExp` and a bare `RegExp` call', () => {
-    expect(regexesIn('x.ts', "const r = new RegExp('a');")).toHaveLength(1);
-    expect(regexesIn('x.ts', "const r = RegExp('a');")).toHaveLength(1);
+    assertLength(regexesIn('x.ts', "const r = new RegExp('a');"), 1);
+    assertLength(regexesIn('x.ts', "const r = RegExp('a');"), 1);
   });
 
   it('lets plain string code through', () => {
-    expect(regexesIn('x.ts', "const y = 'a/b'.split('/').join('|');")).toEqual(
-      [],
-    );
+    assertEqual(regexesIn('x.ts', "const y = 'a/b'.split('/').join('|');"), []);
   });
 });
 
@@ -80,11 +85,11 @@ describe('the document patches', () => {
   const files = patchSources();
 
   it('include the scanner', () => {
-    expect(files).toContain('src/utils/documentEdit.ts');
+    assertContains(files, 'src/utils/documentEdit.ts');
   });
 
-  it.each(files)('%s holds no regular expression', (file) => {
+  each(it, files)('%s holds no regular expression', (file) => {
     const text = fs.readFileSync(path.join(ROOT, file), 'utf8');
-    expect(regexesIn(file, text)).toEqual([]);
+    assertEqual(regexesIn(file, text), []);
   });
 });

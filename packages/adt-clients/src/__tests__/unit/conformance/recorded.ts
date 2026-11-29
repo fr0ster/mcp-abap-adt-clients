@@ -20,6 +20,7 @@
 
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { sourceDirOf } from '../../helpers/packagePaths';
 import type { RecordedRelease } from '../../helpers/recordedConformance';
 import type { SearchTypeRule } from '../../helpers/searchTypesConformance';
 import type { ConformanceRule } from '../../helpers/typeTableConformance';
@@ -234,7 +235,7 @@ function codes(value: unknown, what: string): string[] {
 
 /** `coverage.json`, read with the checks a file needs. */
 export function recordedCoverage(release: RecordedRelease): IRecordedCoverage {
-  const file = join(__dirname, 'coverage.json');
+  const file = join(sourceDirOf(__dirname), 'coverage.json');
   const parsed: unknown = JSON.parse(readFileSync(file, 'utf-8'));
   const entry: unknown =
     parsed && typeof parsed === 'object'

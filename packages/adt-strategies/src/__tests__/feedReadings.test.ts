@@ -1,4 +1,10 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import type { IAdtWireResponse } from '@mcp-abap-adt/interfaces-adt-connection';
+import {
+  assertEqual,
+  assertThrows,
+} from '../../../adt-clients/src/__tests__/helpers/assertions';
 import {
   feedDescriptors,
   feedEntries,
@@ -38,7 +44,7 @@ const EMPTY = '<feed xmlns="http://www.w3.org/2005/Atom"></feed>';
 
 describe('feedEntries', () => {
   it('reads an Atom entry into its fields', () => {
-    expect(feedEntries(answer(ENTRY))).toEqual([
+    assertEqual(feedEntries(answer(ENTRY)), [
       {
         id: 'entry1',
         title: 'Test Entry',
@@ -52,13 +58,13 @@ describe('feedEntries', () => {
   });
 
   it('reads a feed with no entries as none — an answer, not a failure', () => {
-    expect(feedEntries(answer(EMPTY))).toEqual([]);
+    assertEqual(feedEntries(answer(EMPTY)), []);
   });
 });
 
 describe('the other feed readings', () => {
   it('feedDescriptors takes id, title, url and category', () => {
-    expect(feedDescriptors(answer(ENTRY))).toEqual([
+    assertEqual(feedDescriptors(answer(ENTRY)), [
       {
         id: 'entry1',
         title: 'Test Entry',
@@ -69,7 +75,7 @@ describe('the other feed readings', () => {
   });
 
   it('feedVariants takes id, title and url', () => {
-    expect(feedVariants(answer(ENTRY))).toEqual([
+    assertEqual(feedVariants(answer(ENTRY)), [
       {
         id: 'entry1',
         title: 'Test Entry',
@@ -79,7 +85,8 @@ describe('the other feed readings', () => {
   });
 
   it('feedGatewayErrorDetail refuses an empty document, which names no error', () => {
-    expect(() => feedGatewayErrorDetail(answer(''))).toThrow(
+    assertThrows(
+      () => feedGatewayErrorDetail(answer('')),
       'feedGatewayErrorDetail: the answer names no gateway error',
     );
   });
@@ -92,8 +99,8 @@ describe('the other feed readings', () => {
       feedSystemMessages,
       feedGatewayErrors,
     ]) {
-      expect(reading(answer(''))).toEqual([]);
-      expect(() => reading(answer('not xml <'))).not.toThrow();
+      assertEqual(reading(answer('')), []);
+      assert.doesNotThrow(() => reading(answer('not xml <')));
     }
   });
 });

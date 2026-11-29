@@ -7,19 +7,29 @@
  * does not do — and it went in unnoticed because nothing exercised it.
  */
 
+import assert from 'node:assert/strict';
+import type { Mock } from 'node:test';
+import { describe, it } from 'node:test';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import type { ILogger } from '@mcp-abap-adt/interfaces-utils';
 import { AdtInclude } from '../../../core/include';
 import { includeDocuments } from '../../../core/include/types';
 import { headersOf } from '../../helpers/adtHeaders';
+import {
+  assertCompare,
+  assertContains,
+  assertLength,
+  assertNotContains,
+} from '../../helpers/assertions';
 import { expectFailure, expectResult } from '../../helpers/contract';
+import { implement, mockFn } from '../../helpers/mockFn';
 
 const LOCK_XML = `<?xml version="1.0" encoding="utf-8"?><asx:abap xmlns:asx="http://www.sap.com/abapxml"><asx:values><DATA><LOCK_HANDLE>LH1</LOCK_HANDLE></DATA></asx:values></asx:abap>`;
 
 function createConnection() {
   const calls: Array<{ url: string; method: string; data?: unknown }> = [];
   const connection = {
-    makeAdtRequest: jest.fn(async (request: any) => {
+    makeAdtRequest: mockFn(async (request: any) => {
       calls.push({
         url: request.url,
         method: request.method,
@@ -30,16 +40,16 @@ function createConnection() {
       }
       return { status: 200, data: '', headers: {} };
     }),
-    setSessionType: jest.fn(),
+    setSessionType: mockFn(),
   } as unknown as IAbapConnection;
   return { connection, calls };
 }
 
 const logger = {
-  log: jest.fn(),
-  error: jest.fn(),
-  warn: jest.fn(),
-  debug: jest.fn(),
+  log: mockFn(),
+  error: mockFn(),
+  warn: mockFn(),
+  debug: mockFn(),
 } as unknown as ILogger;
 
 const BASE = {
@@ -71,12 +81,12 @@ describe('AdtInclude', () => {
       const body = String(
         calls.find((c) => c.url === '/sap/bc/adt/programs/includes')?.data,
       );
-      expect(body).toContain('R&amp;D');
-      expect(body).toContain('&quot;quoted&quot;');
-      expect(body).toContain('&lt;tagged&gt;');
+      assertContains(body, 'R&amp;D');
+      assertContains(body, '&quot;quoted&quot;');
+      assertContains(body, '&lt;tagged&gt;');
       // The raw forms must not survive into an attribute value.
-      expect(body).not.toContain('R&D');
-      expect(body).not.toContain('"quoted"');
+      assertNotContains(body, 'R&D');
+      assertNotContains(body, '"quoted"');
     });
 
     it('is an include document, not a program one', async () => {
@@ -92,11 +102,11 @@ describe('AdtInclude', () => {
       });
 
       const body = String(calls[0]?.data);
-      expect(body).toContain('include:abapInclude');
-      expect(body).toContain('adtcore:type="PROG/I"');
+      assertContains(body, 'include:abapInclude');
+      assertContains(body, 'adtcore:type="PROG/I"');
       // The attributes an include does not have.
-      expect(body).not.toContain('program:abapProgram');
-      expect(body).not.toContain('programType');
+      assertNotContains(body, 'program:abapProgram');
+      assertNotContains(body, 'programType');
     });
   });
 
@@ -119,7 +129,10 @@ describe('AdtInclude', () => {
         },
       );
 
-      expect(calls.some((c) => c.url.includes('/activation'))).toBe(false);
+      assert.equal(
+        calls.some((c) => c.url.includes('/activation')),
+        false,
+      );
     });
 
     it('accepts a source given only in options, with none in the config', async () => {
@@ -140,7 +153,7 @@ describe('AdtInclude', () => {
       );
 
       const put = calls.find((c) => c.method === 'PUT');
-      expect(put?.data).toBe('" only in options');
+      assert.equal(put?.data, '" only in options');
     });
 
     it('does not activate on update unless activateOnUpdate says so', async () => {
@@ -160,7 +173,10 @@ describe('AdtInclude', () => {
         },
       );
 
-      expect(calls.some((c) => c.url.includes('/activation'))).toBe(false);
+      assert.equal(
+        calls.some((c) => c.url.includes('/activation')),
+        false,
+      );
     });
 
     it('uses a caller-held lock and neither locks nor unlocks around it', async () => {
@@ -183,12 +199,19 @@ describe('AdtInclude', () => {
         'update with a caller-held lock',
       );
 
-      expect(calls.some((c) => c.url.includes('_action=LOCK'))).toBe(false);
+      assert.equal(
+        calls.some((c) => c.url.includes('_action=LOCK')),
+        false,
+      );
       // Releasing a lock the caller owns is how its next request starts failing.
-      expect(calls.some((c) => c.url.includes('_action=UNLOCK'))).toBe(false);
+      assert.equal(
+        calls.some((c) => c.url.includes('_action=UNLOCK')),
+        false,
+      );
       // The handle the caller passed is the one the write carries — which is
       // the whole claim, and the requests are where it is visible.
-      expect(calls.find((c) => c.method === 'PUT')?.url).toContain(
+      assertContains(
+        calls.find((c) => c.method === 'PUT')?.url,
         'lockHandle=CALLER_HANDLE',
       );
     });
@@ -213,8 +236,8 @@ describe('AdtInclude', () => {
       );
 
       const put = calls.find((c) => c.method === 'PUT');
-      expect(put).toBeDefined();
-      expect(put?.data).toBe('');
+      assert.notEqual(put, undefined);
+      assert.equal(put?.data, '');
     });
   });
 
@@ -230,7 +253,8 @@ describe('AdtInclude', () => {
   describe('errors say which operation failed', () => {
     it('an activation that is refused answers the refusal, and only it', async () => {
       const { connection, calls } = createConnection();
-      (connection.makeAdtRequest as jest.Mock).mockImplementation(
+      implement(
+        connection.makeAdtRequest as Mock<(...args: any[]) => any>,
         async (request: any) => {
           calls.push({ url: request.url, method: request.method });
           if (String(request.url).includes('/activation')) {
@@ -262,8 +286,8 @@ describe('AdtInclude', () => {
       // at lock cleanup for a failure that happened in activation. Now there is
       // no cleanup to confuse it with: activation is one request and its answer
       // is the member's.
-      expect(failure.message).toContain('activation refused');
-      expect(calls).toHaveLength(1);
+      assertContains(failure.message, 'activation refused');
+      assertLength(calls, 1);
     });
   });
 
@@ -284,13 +308,14 @@ describe('AdtInclude', () => {
         { headers: headersOf(include, 'delete') },
       );
 
-      expect(calls.length).toBeGreaterThan(0);
+      assertCompare(calls.length, '>', 0);
       for (const call of calls) {
-        expect(call.url).not.toContain('/programs/programs');
+        assertNotContains(call.url, '/programs/programs');
       }
-      expect(
+      assert.equal(
         calls.some((c) => c.url.startsWith('/sap/bc/adt/programs/includes')),
-      ).toBe(true);
+        true,
+      );
     });
 
     it('validates at the include endpoint with the three measured params', async () => {
@@ -303,10 +328,10 @@ describe('AdtInclude', () => {
       const validation = calls.find((c) =>
         c.url.includes('/includes/validation'),
       );
-      expect(validation).toBeDefined();
-      expect(validation?.url).toContain('objname=ZMY_INC');
-      expect(validation?.url).toContain('objtype=PROG%2FI');
-      expect(validation?.url).toContain('packagename=%24TMP');
+      assert.notEqual(validation, undefined);
+      assertContains(validation?.url, 'objname=ZMY_INC');
+      assertContains(validation?.url, 'objtype=PROG%2FI');
+      assertContains(validation?.url, 'packagename=%24TMP');
     });
   });
 });

@@ -1,8 +1,11 @@
+import assert from 'node:assert/strict';
+import { describe } from 'node:test';
 import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import type {
   IAdtMetadataReadable,
   IAdtReadable,
 } from '@mcp-abap-adt/interfaces-adt';
+import { after, before } from '../../helpers/liveHooks';
 /**
  * Integration test for AdtClient read operations
  * Tests read/readMetadata for all object types
@@ -29,6 +32,7 @@ import {
   gateStandardObject,
 } from '../../helpers/caseGate';
 import { expectResult } from '../../helpers/contract';
+import { sourceDirOf } from '../../helpers/packagePaths';
 import {
   createTestAdtClient,
   createTestConnection,
@@ -53,7 +57,8 @@ const {
 } = require('../../helpers/test-helper');
 
 const envPath =
-  process.env.MCP_ENV_PATH || path.resolve(__dirname, '../../../.env');
+  process.env.MCP_ENV_PATH ||
+  path.resolve(sourceDirOf(__dirname), '../../../.env');
 if (fs.existsSync(envPath)) {
   dotenv.config({ path: envPath, quiet: true });
 }
@@ -69,7 +74,7 @@ describe('AdtClient read operations', () => {
   let client: AdtClient | null = null;
   let isCloud = false;
 
-  beforeAll(async () => {
+  before(async () => {
     try {
       const config = getConfig();
       if (!config) {
@@ -96,7 +101,7 @@ describe('AdtClient read operations', () => {
     }
   });
 
-  afterAll(async () => {
+  after(async () => {
     if (connection) {
       // Connection cleanup is handled by @mcp-abap-adt/connection
       testsLogger.info?.('✅ AdtClient read test environment cleanup complete');
@@ -201,7 +206,7 @@ describe('AdtClient read operations', () => {
           await readVersion('active'),
           'readActiveState',
         );
-        expect(readActiveState).toBeDefined();
+        assert.notEqual(readActiveState, undefined);
         logTestStep(
           `active length: ${getDataLength(readActiveState)}`,
           testsLogger,
@@ -212,7 +217,7 @@ describe('AdtClient read operations', () => {
           await readVersion('inactive'),
           'readInactiveState',
         );
-        expect(readInactiveState).toBeDefined();
+        assert.notEqual(readInactiveState, undefined);
         logTestStep(
           `inactive length: ${getDataLength(readInactiveState)}`,
           testsLogger,
@@ -223,7 +228,7 @@ describe('AdtClient read operations', () => {
           await readMetadata('active'),
           'metadataActiveState',
         );
-        expect(metadataActiveState).toBeDefined();
+        assert.notEqual(metadataActiveState, undefined);
         logTestStep(
           `metadata active length: ${getDataLength(metadataActiveState)}`,
           testsLogger,
@@ -234,7 +239,7 @@ describe('AdtClient read operations', () => {
           await readMetadata('inactive'),
           'metadataInactiveState',
         );
-        expect(metadataInactiveState).toBeDefined();
+        assert.notEqual(metadataInactiveState, undefined);
         logTestStep(
           `metadata inactive length: ${getDataLength(metadataInactiveState)}`,
           testsLogger,
@@ -264,7 +269,6 @@ describe('AdtClient read operations', () => {
         'read_program',
         'readonly_read_program',
       ),
-      getTimeout('test'),
     );
   });
 
@@ -282,7 +286,6 @@ describe('AdtClient read operations', () => {
         'read_class',
         'readonly_read_class',
       ),
-      getTimeout('test'),
     );
   });
 
@@ -300,7 +303,6 @@ describe('AdtClient read operations', () => {
         'read_interface',
         'readonly_read_interface',
       ),
-      getTimeout('test'),
     );
   });
 
@@ -318,7 +320,6 @@ describe('AdtClient read operations', () => {
         'read_domain',
         'readonly_read_domain',
       ),
-      getTimeout('test'),
     );
   });
 
@@ -336,7 +337,6 @@ describe('AdtClient read operations', () => {
         'read_data_element',
         'readonly_read_data_element',
       ),
-      getTimeout('test'),
     );
   });
 
@@ -354,7 +354,6 @@ describe('AdtClient read operations', () => {
         'read_structure',
         'readonly_read_structure',
       ),
-      getTimeout('test'),
     );
   });
 
@@ -366,194 +365,186 @@ describe('AdtClient read operations', () => {
         ({ isCloud }) =>
           !!resolveStandardObject(isCloud ? 'view' : 'table', isCloud, null),
       ),
-    )(
-      'should read existing table',
-      async () => {
-        // Use TestConfigResolver to check if test is available for current environment
-        const resolver = new TestConfigResolver({
-          isCloud,
-          logger: testsLogger,
-          handlerName: 'read_table',
-          testCaseName: 'readonly_read_table',
+    )('should read existing table', async () => {
+      // Use TestConfigResolver to check if test is available for current environment
+      const resolver = new TestConfigResolver({
+        isCloud,
+        logger: testsLogger,
+        handlerName: 'read_table',
+        testCaseName: 'readonly_read_table',
+      });
+
+      // Cloud systems: 99% of tables are not readable via ADT, endpoint cannot read tables
+      // On-premise: most tables are readable via ADT
+      if (isCloud) {
+        // On cloud, use CDS view instead of table (tables endpoint cannot read tables)
+        const standardView = resolver.getStandardObject('view');
+
+        if (!standardView) {
+          throw new Error(
+            'Standard CDS view not configured for cloud environment. ' +
+              'Note: On cloud systems, 99% of tables are not readable via ADT, use CDS views instead.',
+          );
+        }
+
+        const ddlName = standardView.name;
+        logTestStart(testsLogger, 'AdtClient - readTable', {
+          name: 'readonly_read_table',
+          params: {
+            ddlName,
+            note: 'On cloud: using CDS view instead of table (99% of tables are not readable via ADT)',
+          },
         });
 
-        // Cloud systems: 99% of tables are not readable via ADT, endpoint cannot read tables
-        // On-premise: most tables are readable via ADT
-        if (isCloud) {
-          // On cloud, use CDS view instead of table (tables endpoint cannot read tables)
-          const standardView = resolver.getStandardObject('view');
+        try {
+          const viewClient = requireClient().getDdl();
+          logTestStep('read active (cloud view)', testsLogger);
+          const readActiveState = expectResult(
+            await viewClient.read({ ddlName }, 'active', {
+              analyse: analyseException,
+            }),
+            'readActiveState',
+          );
+          assert.notEqual(readActiveState, undefined);
+          logTestStep(
+            `active length: ${getDataLength(readActiveState)}`,
+            testsLogger,
+          );
 
-          if (!standardView) {
-            throw new Error(
-              'Standard CDS view not configured for cloud environment. ' +
-                'Note: On cloud systems, 99% of tables are not readable via ADT, use CDS views instead.',
-            );
-          }
+          logTestStep('read inactive (cloud view)', testsLogger);
+          const readInactiveState = expectResult(
+            await viewClient.read({ ddlName }, 'inactive', {
+              analyse: analyseException,
+            }),
+            'readInactiveState',
+          );
+          assert.notEqual(readInactiveState, undefined);
+          logTestStep(
+            `inactive length: ${getDataLength(readInactiveState)}`,
+            testsLogger,
+          );
 
-          const ddlName = standardView.name;
-          logTestStart(testsLogger, 'AdtClient - readTable', {
-            name: 'readonly_read_table',
-            params: {
-              ddlName,
-              note: 'On cloud: using CDS view instead of table (99% of tables are not readable via ADT)',
-            },
-          });
+          logTestStep('read metadata (active, cloud view)', testsLogger);
+          const metadataActiveState = expectResult(
+            await viewClient.readMetadata(
+              { ddlName },
+              { analyse: analyseException, version: 'active' },
+            ),
+            'metadataActiveState',
+          );
+          assert.notEqual(metadataActiveState, undefined);
+          logTestStep(
+            `metadata active length: ${getDataLength(metadataActiveState)}`,
+            testsLogger,
+          );
 
-          try {
-            const viewClient = requireClient().getDdl();
-            logTestStep('read active (cloud view)', testsLogger);
-            const readActiveState = expectResult(
-              await viewClient.read({ ddlName }, 'active', {
-                analyse: analyseException,
-              }),
-              'readActiveState',
-            );
-            expect(readActiveState).toBeDefined();
-            logTestStep(
-              `active length: ${getDataLength(readActiveState)}`,
-              testsLogger,
-            );
+          logTestStep('read metadata (inactive, cloud view)', testsLogger);
+          const metadataInactiveState = expectResult(
+            await viewClient.readMetadata(
+              { ddlName },
+              { analyse: analyseException, version: 'inactive' },
+            ),
+            'metadataInactiveState',
+          );
+          assert.notEqual(metadataInactiveState, undefined);
+          assert.notEqual(metadataInactiveState, undefined);
+          logTestStep(
+            `metadata inactive length: ${getDataLength(metadataInactiveState)}`,
+            testsLogger,
+          );
 
-            logTestStep('read inactive (cloud view)', testsLogger);
-            const readInactiveState = expectResult(
-              await viewClient.read({ ddlName }, 'inactive', {
-                analyse: analyseException,
-              }),
-              'readInactiveState',
-            );
-            expect(readInactiveState).toBeDefined();
-            logTestStep(
-              `inactive length: ${getDataLength(readInactiveState)}`,
-              testsLogger,
-            );
-
-            logTestStep('read metadata (active, cloud view)', testsLogger);
-            const metadataActiveState = expectResult(
-              await viewClient.readMetadata(
-                { ddlName },
-                { analyse: analyseException, version: 'active' },
-              ),
-              'metadataActiveState',
-            );
-            expect(metadataActiveState).toBeDefined();
-            logTestStep(
-              `metadata active length: ${getDataLength(metadataActiveState)}`,
-              testsLogger,
-            );
-
-            logTestStep('read metadata (inactive, cloud view)', testsLogger);
-            const metadataInactiveState = expectResult(
-              await viewClient.readMetadata(
-                { ddlName },
-                { analyse: analyseException, version: 'inactive' },
-              ),
-              'metadataInactiveState',
-            );
-            expect(metadataInactiveState).toBeDefined();
-            expect(metadataInactiveState).toBeDefined();
-            logTestStep(
-              `metadata inactive length: ${getDataLength(
-                metadataInactiveState,
-              )}`,
-              testsLogger,
-            );
-
-            logTestSuccess(
-              testsLogger,
-              'AdtClient - readTable (CDS view on cloud)',
-            );
-          } catch (error) {
-            logTestError(testsLogger, 'AdtClient - readTable', error);
-            throw error;
-          } finally {
-            logTestEnd(testsLogger, 'AdtClient - readTable');
-          }
-        } else {
-          // On-premise: use standard table
-          const standardTable = resolver.getStandardObject('table');
-
-          if (!standardTable) {
-            throw new Error(
-              'Standard table not configured for on-premise environment',
-            );
-          }
-
-          const tableName = standardTable.name;
-          logTestStart(testsLogger, 'AdtClient - readTable', {
-            name: 'readonly_read_table',
-            params: { tableName },
-          });
-
-          try {
-            const tableClient = requireClient().getTable();
-            logTestStep('read active', testsLogger);
-            const readActiveState = expectResult(
-              await tableClient.read({ tableName }, 'active', {
-                analyse: analyseException,
-              }),
-              'readActiveState',
-            );
-            expect(readActiveState).toBeDefined();
-            logTestStep(
-              `active length: ${getDataLength(readActiveState)}`,
-              testsLogger,
-            );
-
-            logTestStep('read inactive', testsLogger);
-            const readInactiveState = expectResult(
-              await tableClient.read({ tableName }, 'inactive', {
-                analyse: analyseException,
-              }),
-              'readInactiveState',
-            );
-            expect(readInactiveState).toBeDefined();
-            logTestStep(
-              `inactive length: ${getDataLength(readInactiveState)}`,
-              testsLogger,
-            );
-
-            logTestStep('read metadata (active)', testsLogger);
-            const metadataActiveState = expectResult(
-              await tableClient.readMetadata(
-                { tableName },
-                { analyse: analyseException, version: 'active' },
-              ),
-              'metadataActiveState',
-            );
-            expect(metadataActiveState).toBeDefined();
-            logTestStep(
-              `metadata active length: ${getDataLength(metadataActiveState)}`,
-              testsLogger,
-            );
-
-            logTestStep('read metadata (inactive)', testsLogger);
-            const metadataInactiveState = expectResult(
-              await tableClient.readMetadata(
-                { tableName },
-                { analyse: analyseException, version: 'inactive' },
-              ),
-              'metadataInactiveState',
-            );
-            expect(metadataInactiveState).toBeDefined();
-            expect(metadataInactiveState).toBeDefined();
-            logTestStep(
-              `metadata inactive length: ${getDataLength(
-                metadataInactiveState,
-              )}`,
-              testsLogger,
-            );
-
-            logTestSuccess(testsLogger, 'AdtClient - readTable');
-          } catch (error) {
-            logTestError(testsLogger, 'AdtClient - readTable', error);
-            throw error;
-          } finally {
-            logTestEnd(testsLogger, 'AdtClient - readTable');
-          }
+          logTestSuccess(
+            testsLogger,
+            'AdtClient - readTable (CDS view on cloud)',
+          );
+        } catch (error) {
+          logTestError(testsLogger, 'AdtClient - readTable', error);
+          throw error;
+        } finally {
+          logTestEnd(testsLogger, 'AdtClient - readTable');
         }
-      },
-      getTimeout('test'),
-    );
+      } else {
+        // On-premise: use standard table
+        const standardTable = resolver.getStandardObject('table');
+
+        if (!standardTable) {
+          throw new Error(
+            'Standard table not configured for on-premise environment',
+          );
+        }
+
+        const tableName = standardTable.name;
+        logTestStart(testsLogger, 'AdtClient - readTable', {
+          name: 'readonly_read_table',
+          params: { tableName },
+        });
+
+        try {
+          const tableClient = requireClient().getTable();
+          logTestStep('read active', testsLogger);
+          const readActiveState = expectResult(
+            await tableClient.read({ tableName }, 'active', {
+              analyse: analyseException,
+            }),
+            'readActiveState',
+          );
+          assert.notEqual(readActiveState, undefined);
+          logTestStep(
+            `active length: ${getDataLength(readActiveState)}`,
+            testsLogger,
+          );
+
+          logTestStep('read inactive', testsLogger);
+          const readInactiveState = expectResult(
+            await tableClient.read({ tableName }, 'inactive', {
+              analyse: analyseException,
+            }),
+            'readInactiveState',
+          );
+          assert.notEqual(readInactiveState, undefined);
+          logTestStep(
+            `inactive length: ${getDataLength(readInactiveState)}`,
+            testsLogger,
+          );
+
+          logTestStep('read metadata (active)', testsLogger);
+          const metadataActiveState = expectResult(
+            await tableClient.readMetadata(
+              { tableName },
+              { analyse: analyseException, version: 'active' },
+            ),
+            'metadataActiveState',
+          );
+          assert.notEqual(metadataActiveState, undefined);
+          logTestStep(
+            `metadata active length: ${getDataLength(metadataActiveState)}`,
+            testsLogger,
+          );
+
+          logTestStep('read metadata (inactive)', testsLogger);
+          const metadataInactiveState = expectResult(
+            await tableClient.readMetadata(
+              { tableName },
+              { analyse: analyseException, version: 'inactive' },
+            ),
+            'metadataInactiveState',
+          );
+          assert.notEqual(metadataInactiveState, undefined);
+          assert.notEqual(metadataInactiveState, undefined);
+          logTestStep(
+            `metadata inactive length: ${getDataLength(metadataInactiveState)}`,
+            testsLogger,
+          );
+
+          logTestSuccess(testsLogger, 'AdtClient - readTable');
+        } catch (error) {
+          logTestError(testsLogger, 'AdtClient - readTable', error);
+          throw error;
+        } finally {
+          logTestEnd(testsLogger, 'AdtClient - readTable');
+        }
+      }
+    });
   });
 
   describe('readView', () => {
@@ -570,7 +561,6 @@ describe('AdtClient read operations', () => {
         'read_view',
         'readonly_read_view',
       ),
-      getTimeout('test'),
     );
   });
 
@@ -588,7 +578,6 @@ describe('AdtClient read operations', () => {
         'read_function_group',
         'readonly_read_function_group',
       ),
-      getTimeout('test'),
     );
   });
 
@@ -609,7 +598,6 @@ describe('AdtClient read operations', () => {
         'read_function_module',
         'readonly_read_function_module',
       ),
-      getTimeout('test'),
     );
   });
 
@@ -627,7 +615,6 @@ describe('AdtClient read operations', () => {
         'read_package',
         'readonly_read_package',
       ),
-      getTimeout('test'),
     );
   });
 
@@ -645,7 +632,6 @@ describe('AdtClient read operations', () => {
         'read_service_definition',
         'readonly_read_service_definition',
       ),
-      getTimeout('test'),
     );
   });
 
@@ -653,87 +639,83 @@ describe('AdtClient read operations', () => {
     gateOn(
       ({ isCloud }) =>
         !!new TestConfigResolver({ isCloud }).getTransportRequest(),
-    )(
-      'should read existing transport request',
-      async () => {
-        // Use TestConfigResolver for consistent parameter resolution
-        const resolver = new TestConfigResolver({
-          isCloud,
-          logger: testsLogger,
-        });
-        // Try to get transport request from test case or global defaults
-        const transportRequest = resolver.getTransportRequest();
+    )('should read existing transport request', async () => {
+      // Use TestConfigResolver for consistent parameter resolution
+      const resolver = new TestConfigResolver({
+        isCloud,
+        logger: testsLogger,
+      });
+      // Try to get transport request from test case or global defaults
+      const transportRequest = resolver.getTransportRequest();
 
-        if (!transportRequest) {
-          throw new Error(
-            'Transport request not configured in test-config.yaml (required for transport read test)',
-          );
-        }
+      if (!transportRequest) {
+        throw new Error(
+          'Transport request not configured in test-config.yaml (required for transport read test)',
+        );
+      }
 
-        logTestStart(testsLogger, 'AdtClient - readTransport', {
-          name: 'readonly_read_transport',
-          params: { transport_request: transportRequest },
-        });
+      logTestStart(testsLogger, 'AdtClient - readTransport', {
+        name: 'readonly_read_transport',
+        params: { transport_request: transportRequest },
+      });
 
-        try {
-          const requestClient = requireClient().getRequest();
-          logTestStep('read active', testsLogger);
-          const readActiveState = expectResult(
-            await requestClient.readMetadata(
-              {
-                transportNumber: transportRequest,
-              },
-              { analyse: analyseException },
-            ),
-            'readActiveState',
-          );
-          expect(readActiveState).toBeDefined();
-          logTestStep(
-            `active length: ${getDataLength(readActiveState)}`,
-            testsLogger,
-          );
+      try {
+        const requestClient = requireClient().getRequest();
+        logTestStep('read active', testsLogger);
+        const readActiveState = expectResult(
+          await requestClient.readMetadata(
+            {
+              transportNumber: transportRequest,
+            },
+            { analyse: analyseException },
+          ),
+          'readActiveState',
+        );
+        assert.notEqual(readActiveState, undefined);
+        logTestStep(
+          `active length: ${getDataLength(readActiveState)}`,
+          testsLogger,
+        );
 
-          logTestStep('read inactive', testsLogger);
-          const readInactiveState = expectResult(
-            await requestClient.readMetadata(
-              {
-                transportNumber: transportRequest,
-              },
-              { analyse: analyseException },
-            ),
-            'readInactiveState',
-          );
-          expect(readInactiveState).toBeDefined();
-          logTestStep(
-            `inactive length: ${getDataLength(readInactiveState)}`,
-            testsLogger,
-          );
+        logTestStep('read inactive', testsLogger);
+        const readInactiveState = expectResult(
+          await requestClient.readMetadata(
+            {
+              transportNumber: transportRequest,
+            },
+            { analyse: analyseException },
+          ),
+          'readInactiveState',
+        );
+        assert.notEqual(readInactiveState, undefined);
+        logTestStep(
+          `inactive length: ${getDataLength(readInactiveState)}`,
+          testsLogger,
+        );
 
-          logTestStep('read metadata', testsLogger);
-          const metadataState = expectResult(
-            await requestClient.readMetadata(
-              {
-                transportNumber: transportRequest,
-              },
-              { analyse: analyseException },
-            ),
-            'metadataState',
-          );
-          expect(metadataState).toBeDefined();
-          logTestStep(
-            `metadata length: ${getDataLength(metadataState)}`,
-            testsLogger,
-          );
+        logTestStep('read metadata', testsLogger);
+        const metadataState = expectResult(
+          await requestClient.readMetadata(
+            {
+              transportNumber: transportRequest,
+            },
+            { analyse: analyseException },
+          ),
+          'metadataState',
+        );
+        assert.notEqual(metadataState, undefined);
+        logTestStep(
+          `metadata length: ${getDataLength(metadataState)}`,
+          testsLogger,
+        );
 
-          logTestSuccess(testsLogger, 'AdtClient - readTransport');
-        } catch (error) {
-          logTestError(testsLogger, 'AdtClient - readTransport', error);
-          throw error;
-        } finally {
-          logTestEnd(testsLogger, 'AdtClient - readTransport');
-        }
-      },
-      getTimeout('test'),
-    );
+        logTestSuccess(testsLogger, 'AdtClient - readTransport');
+      } catch (error) {
+        logTestError(testsLogger, 'AdtClient - readTransport', error);
+        throw error;
+      } finally {
+        logTestEnd(testsLogger, 'AdtClient - readTransport');
+      }
+    });
   });
 });

@@ -1,3 +1,5 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import type {
   IAbapConnection,
   IAdtWireResponse,
@@ -41,27 +43,30 @@ describe('appendStructure wire', () => {
       },
       'LH/1',
     );
-    expect(c.method).toBe('PUT');
-    expect(c.url).toBe(
+    assert.equal(c.method, 'PUT');
+    assert.equal(
+      c.url,
       '/sap/bc/adt/ddic/structures/zok_s_append/source/main?lockHandle=LH%2F1&corrNr=TRLK9%201',
     );
-    expect(c.headers?.['Content-Type']).toBe('text/plain; charset=utf-8');
-    expect(c.headers?.Accept).toBe('text/plain'); // from trace, NOT structure/update.ts's xml accept
+    assert.equal(c.headers?.['Content-Type'], 'text/plain; charset=utf-8');
+    assert.equal(c.headers?.Accept, 'text/plain'); // from trace, NOT structure/update.ts's xml accept
   });
 
   it('read source GETs source/main with version and Accept text/plain', async () => {
     const { c, conn } = cap();
     await getAppendStructureSource(conn, 'ZOK_S_APPEND', 'active');
-    expect(c.url).toBe(
+    assert.equal(
+      c.url,
       '/sap/bc/adt/ddic/structures/zok_s_append/source/main?version=active',
     );
-    expect(c.headers?.Accept).toBe('text/plain');
+    assert.equal(c.headers?.Accept, 'text/plain');
   });
 
   it('unlock POSTs _action=UNLOCK with encoded lockHandle', async () => {
     const { c, conn } = cap();
     await unlockAppendStructure(conn, 'ZOK_S_APPEND', 'LH/1');
-    expect(c.url).toBe(
+    assert.equal(
+      c.url,
       '/sap/bc/adt/ddic/structures/zok_s_append?_action=UNLOCK&lockHandle=LH%2F1',
     );
   });

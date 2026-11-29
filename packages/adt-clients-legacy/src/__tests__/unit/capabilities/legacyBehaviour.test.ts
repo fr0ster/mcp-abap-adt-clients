@@ -4,10 +4,13 @@
  * the request the guard checks, or a refusal the inventory decided.
  */
 
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import {
   AdtObjectErrorCodes,
   type IAdtError,
 } from '@mcp-abap-adt/interfaces-adt';
+import { assertEqual } from '../../../../../adt-clients/src/__tests__/helpers/assertions';
 import {
   ACTIVATION_OK,
   assertIssuesItsRequest,
@@ -82,7 +85,7 @@ describe('capability guard — legacy behaviour', () => {
         ),
       )
       .filter((key) => key in LEGACY_REQUESTS);
-    expect(reached.sort()).toEqual(Object.keys(LEGACY_REQUESTS).sort());
+    assertEqual(reached.sort(), Object.keys(LEGACY_REQUESTS).sort());
   });
 
   for (const [name, entry] of Object.entries(
@@ -104,20 +107,21 @@ describe('capability guard — legacy behaviour', () => {
               unknown
             >;
 
-            expect(typeof handler[method]).toBe('function');
+            assert.equal(typeof handler[method], 'function');
 
             if (refused) {
               const answer = (await invoke(handler, method, entry.config)) as {
                 ok: boolean;
                 getError: () => IAdtError;
               };
-              expect(answer.ok).toBe(false);
-              expect(answer.getError().origin).toBe('refusal');
-              expect(answer.getError().code).toBe(
+              assert.equal(answer.ok, false);
+              assert.equal(answer.getError().origin, 'refusal');
+              assert.equal(
+                answer.getError().code,
                 AdtObjectErrorCodes.UNSUPPORTED_OPERATION,
               );
-              expect(calls).toEqual([]);
-              expect(sessionTypes).toEqual([]);
+              assertEqual(calls, []);
+              assertEqual(sessionTypes, []);
               return;
             }
 

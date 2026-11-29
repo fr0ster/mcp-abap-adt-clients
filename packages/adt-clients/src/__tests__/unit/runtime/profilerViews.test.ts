@@ -5,16 +5,22 @@
  * from JavaScript — throws the same error before any request. Snapshot
  * written by the code before the change.
  */
+import { describe, it } from 'node:test';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import {
   Profiler,
   profilerDocuments,
 } from '../../../runtime/traces/ProfilerDomain';
+import { assertEqual, assertRejects } from '../../helpers/assertions';
+import { each, eachTitle } from '../../helpers/eachTitle';
+import { expectedSnapshot } from '../../helpers/expectedSnapshot';
+import { mockFn } from '../../helpers/mockFn';
+import { EXPECTED } from './__expected__/profilerViews';
 
 function recorder() {
   const sent: unknown[] = [];
   const connection = {
-    makeAdtRequest: jest.fn(async (request: unknown) => {
+    makeAdtRequest: mockFn(async (request: unknown) => {
       sent.push(request);
       return { status: 200, statusText: 'OK', headers: {}, data: '<x/>' };
     }),
@@ -47,21 +53,28 @@ describe('each profiler view reaches its endpoint with its options', () => {
     ['dbAccesses', undefined],
     ['dbAccesses', { withSystemEvents: true }],
   ] as const;
-  it.each(cases)('%s with %j', async (view, options) => {
+  each(it, cases)('%s with %j', async (view, options) => {
     const { profiler, sent } = recorder();
     const answer = await profiler.read('TRACEID0123456789', view, options);
-    expect({ ok: answer.ok, sent }).toMatchSnapshot();
+    assertEqual(
+      { ok: answer.ok, sent },
+      expectedSnapshot(
+        EXPECTED,
+        `each profiler view reaches its endpoint with its options ${eachTitle('%s with %j', [view, options])}`,
+      ),
+    );
   });
 
-  it.each(['unknown', 'toString', '__proto__', 'list'])(
+  each(it, ['unknown', 'toString', '__proto__', 'list'])(
     'throws for the view %j before any request',
     async (view) => {
       const { profiler, sent } = recorder();
       // What a JavaScript caller can pass: the compiler refuses it here.
-      await expect(profiler.read('T', view as never)).rejects.toThrow(
+      await assertRejects(
+        profiler.read('T', view as never),
         `Unknown trace view: ${view}`,
       );
-      expect(sent).toEqual([]);
+      assertEqual(sent, []);
     },
   );
 });

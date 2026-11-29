@@ -9,9 +9,12 @@
  */
 
 import { join } from 'node:path';
+import { describe, it } from 'node:test';
+import { assertEqual } from '../helpers/assertions';
+import { sourceDirOf } from '../helpers/packagePaths';
 import { productionFiles, typeCodeFindings } from './typeCodeScan';
 
-const ROOT = join(__dirname, '../../..');
+const ROOT = join(sourceDirOf(__dirname), '../../..');
 const TSCONFIG = join(ROOT, 'tsconfig.json');
 
 /** `<file>:<literal or word>` → why it is not a type code. */
@@ -42,15 +45,19 @@ describe('type codes in production source come from the tables', () => {
   );
 
   it('types every code literal and names only table codes in comments', () => {
-    expect(
+    assertEqual(
       findings
         .filter((finding) => !ALLOWED.has(finding.key))
         .map((finding) => finding.line),
-    ).toEqual([]);
+      [],
+    );
   });
 
   it('keeps no allow-list entry that matches no finding', () => {
     const keys = new Set(findings.map((finding) => finding.key));
-    expect([...ALLOWED.keys()].filter((key) => !keys.has(key))).toEqual([]);
+    assertEqual(
+      [...ALLOWED.keys()].filter((key) => !keys.has(key)),
+      [],
+    );
   });
 });

@@ -10,6 +10,9 @@
  * request, always, carrying exactly what it was given. The configurations
  * reader moved to adt-strategies.
  */
+
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import type {
   IAbapConnection,
   IAbapRequestOptions,
@@ -21,6 +24,7 @@ import {
   type ListTransportsParams,
   transportDocuments,
 } from '../../../../core/transport/types';
+import { assertLength, assertNotContains } from '../../../helpers/assertions';
 
 const recordingConnection = (body: string) => {
   const calls: IAbapRequestOptions[] = [];
@@ -51,12 +55,14 @@ describe('listTransports issues one request and never resolves', () => {
         '/sap/bc/adt/cts/transportrequests/searchconfiguration/configurations/7E5B',
     });
 
-    expect(calls).toHaveLength(1);
-    expect(calls[0].url).toBe(
+    assertLength(calls, 1);
+    assert.equal(
+      calls[0].url,
       '/sap/bc/adt/cts/transportrequests?configUri=' +
         '%2Fsap%2Fbc%2Fadt%2Fcts%2Ftransportrequests%2Fsearchconfiguration%2Fconfigurations%2F7E5B',
     );
-    expect(calls[0].headers?.Accept).toBe(
+    assert.equal(
+      calls[0].headers?.Accept,
       'application/vnd.sap.adt.transportorganizertree.v1+xml',
     );
   });
@@ -66,8 +72,8 @@ describe('listTransports issues one request and never resolves', () => {
 
     await listTransports(connection, { configUri: '/x' });
 
-    expect(calls).toHaveLength(1);
-    expect(calls[0].url).not.toContain('searchconfiguration');
+    assertLength(calls, 1);
+    assertNotContains(calls[0].url, 'searchconfiguration');
   });
 
   it('sends the configUri it is given, an empty one too: no runtime refusal', async () => {
@@ -75,8 +81,8 @@ describe('listTransports issues one request and never resolves', () => {
 
     await listTransports(connection, { configUri: '' });
 
-    expect(calls).toHaveLength(1);
-    expect(calls[0].url).toBe('/sap/bc/adt/cts/transportrequests?configUri=');
+    assertLength(calls, 1);
+    assert.equal(calls[0].url, '/sap/bc/adt/cts/transportrequests?configUri=');
   });
 });
 
@@ -91,10 +97,11 @@ describe('listTransports by user, with no saved configuration', () => {
       requestStatus: ['D'],
     });
 
-    expect(calls).toHaveLength(1);
-    expect(calls[0].url).toBe(`${BASE}?user=DEVELOPER&requestStatus=D`);
-    expect(calls[0].method).toBe('GET');
-    expect(calls[0].headers?.Accept).toBe(
+    assertLength(calls, 1);
+    assert.equal(calls[0].url, `${BASE}?user=DEVELOPER&requestStatus=D`);
+    assert.equal(calls[0].method, 'GET');
+    assert.equal(
+      calls[0].headers?.Accept,
       'application/vnd.sap.adt.transportorganizertree.v1+xml',
     );
   });
@@ -111,8 +118,9 @@ describe('listTransports by user, with no saved configuration', () => {
       releasedToDate: '2026 11#18',
     });
 
-    expect(calls).toHaveLength(1);
-    expect(calls[0].url).toBe(
+    assertLength(calls, 1);
+    assert.equal(
+      calls[0].url,
       `${BASE}?user=%2FNS%2FDEV%26X%3D1&requestStatus=RD&requestType=WK` +
         '&targets=true&releasedFromDate=20261101&releasedToDate=2026%2011%2318',
     );
@@ -127,7 +135,8 @@ describe('listTransports by user, with no saved configuration', () => {
       requestType: ['T'],
     });
 
-    expect(calls[0].url).toBe(
+    assert.equal(
+      calls[0].url,
       `${BASE}?user=DEVELOPER&requestStatus=DR&requestType=T`,
     );
   });
@@ -142,8 +151,9 @@ describe('listTransports by user, with no saved configuration', () => {
       targets: true,
     });
 
-    expect(calls).toHaveLength(1);
-    expect(calls[0].url).toBe(
+    assertLength(calls, 1);
+    assert.equal(
+      calls[0].url,
       `${BASE}?user=DEVELOPER&requestStatus=D&requestType=KW&targets=true`,
     );
   });
@@ -194,13 +204,13 @@ describe('listTransports by user, with no saved configuration', () => {
       // @ts-expect-error -- releasedToDate beside configUri
       releasedToDate,
     ];
-    expect(besideSearch).toHaveLength(6);
+    assertLength(besideSearch, 6);
     const accepted: ListTransportsParams[] = [
       { configUri: '/c' },
       { user: 'U', requestStatus: ['D'] },
       { user: 'U', requestStatus: ['D'], requestType: ['K'], targets: true },
     ];
-    expect(refused).toHaveLength(7);
-    expect(accepted).toHaveLength(3);
+    assertLength(refused, 7);
+    assertLength(accepted, 3);
   });
 });

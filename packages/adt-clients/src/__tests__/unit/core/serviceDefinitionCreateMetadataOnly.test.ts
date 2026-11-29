@@ -5,11 +5,14 @@
  * source_code create-param — source is written by update(), as in Eclipse ADT.
  */
 
+import { describe, it } from 'node:test';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import type { ILogger } from '@mcp-abap-adt/interfaces-utils';
 import { AdtServiceDefinition } from '../../../core/serviceDefinition/AdtServiceDefinition';
 import { serviceDefinitionDocuments } from '../../../core/serviceDefinition/types';
 import { headersOf } from '../../helpers/adtHeaders';
+import { assertCompare, assertNotContains } from '../../helpers/assertions';
+import { mockFn } from '../../helpers/mockFn';
 import { createTestsLogger } from '../../helpers/testLogger';
 
 const logger: ILogger = createTestsLogger();
@@ -17,14 +20,14 @@ const UNIQUE_SOURCE = 'define service ZUNIQUE_SRC_MARKER { expose ZFOO; }';
 
 function fakeConn(): { conn: IAbapConnection; calls: any[] } {
   const calls: any[] = [];
-  const makeAdtRequest = jest.fn(async (req: any) => {
+  const makeAdtRequest = mockFn(async (req: any) => {
     calls.push(req);
     return { status: 201, data: '' };
   });
   return {
     conn: {
       makeAdtRequest,
-      setSessionType: jest.fn(),
+      setSessionType: mockFn(),
     } as unknown as IAbapConnection,
     calls,
   };
@@ -56,13 +59,13 @@ describe('AdtServiceDefinition.create is metadata-only', () => {
     void (() => handler.create(config, { source: UNIQUE_SOURCE }));
 
     const posts = calls.filter((c) => c.method === 'POST');
-    expect(posts.length).toBeGreaterThan(0);
+    assertCompare(posts.length, '>', 0);
     for (const req of posts) {
       const body =
         typeof req.data === 'string'
           ? req.data
           : JSON.stringify(req.data ?? '');
-      expect(body).not.toContain('ZUNIQUE_SRC_MARKER');
+      assertNotContains(body, 'ZUNIQUE_SRC_MARKER');
     }
   });
 });

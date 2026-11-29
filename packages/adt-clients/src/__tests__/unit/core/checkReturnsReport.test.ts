@@ -1,3 +1,5 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import type {
   IAbapConnection,
   IAdtWireResponse,
@@ -7,6 +9,7 @@ import { checkClass } from '../../../core/class/check';
 import { checkDdl } from '../../../core/ddl/check';
 import { checkFunctionModule } from '../../../core/functionModule/check';
 import { headersFor } from '../../helpers/adtHeaders';
+import { assertContains, assertLength } from '../../helpers/assertions';
 
 const report = (inner: string): string =>
   `<?xml version="1.0" encoding="UTF-8"?>
@@ -55,8 +58,8 @@ describe('a check run that finds an error', () => {
       'ZOK_CL',
       'inactive',
     );
-    expect(answer.status).toBe(200);
-    expect(answer.data).toContain('Field FOO unknown');
+    assert.equal(answer.status, 200);
+    assertContains(answer.data, 'Field FOO unknown');
   });
 
   it('comes back from checkAccessControl as the response', async () => {
@@ -67,7 +70,7 @@ describe('a check run that finds an error', () => {
       'ZOK_DCL',
       'inactive',
     );
-    expect(answer.data).toContain('Field FOO unknown');
+    assertContains(answer.data, 'Field FOO unknown');
   });
 });
 
@@ -81,7 +84,7 @@ describe('a check run the server did not process', () => {
       'ZOK_FM',
       'inactive',
     );
-    expect(answer.data).toContain('does not exist');
+    assertContains(answer.data, 'does not exist');
   });
 
   it('is not retried by checkDdl', async () => {
@@ -92,7 +95,7 @@ describe('a check run the server did not process', () => {
       'ZOK_DDL',
       'inactive',
     );
-    expect(answer.data).toContain('does not exist');
-    expect(calls).toHaveLength(1);
+    assertContains(answer.data, 'does not exist');
+    assertLength(calls, 1);
   });
 });

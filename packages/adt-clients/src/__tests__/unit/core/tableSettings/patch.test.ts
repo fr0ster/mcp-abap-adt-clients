@@ -9,8 +9,11 @@
  * cloud — as a caller reads them. Each rule of the overlay has a case of its
  * own, with an assertion only that rule makes true.
  */
+
+import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { describe, it } from 'node:test';
 import {
   cloudTableSettings,
   tableSettings,
@@ -25,8 +28,17 @@ import { AdtClientCloud } from '../../../../clients/AdtClientVariants';
 import { tableSettingsDocument } from '../../../../core/tableSettings/document';
 import { patchTableSettings } from '../../../../core/tableSettings/patch';
 import { headersOf } from '../../../helpers/adtHeaders';
+import {
+  assertContains,
+  assertEqual,
+  assertLength,
+} from '../../../helpers/assertions';
+import { sourceDirOf } from '../../../helpers/packagePaths';
 
-const ANSWERS = path.resolve(__dirname, '../../../../../corpus/adt/answers');
+const ANSWERS = path.resolve(
+  sourceDirOf(__dirname),
+  '../../../../../corpus/adt/answers',
+);
 
 /** A recorded exchange: the sidecar's status and headers, and its body. */
 function recorded(caseStep: string): IAdtWireResponse {
@@ -74,7 +86,7 @@ describe('patchTableSettings', () => {
       { dataClassCategory: 'APPL2' },
       'onprem',
     );
-    expect(patched).toEqual({
+    assertEqual(patched, {
       ok: true,
       description: ONPREM.description,
       settings: { ...ONPREM.settings, dataClassCategory: 'APPL2' },
@@ -91,17 +103,18 @@ describe('patchTableSettings', () => {
       { sizeCategory: '2' },
       'onprem',
     );
-    expect(patched.ok && 'isWritableByAMDP' in patched.settings).toBe(false);
+    assert.equal(patched.ok && 'isWritableByAMDP' in patched.settings, false);
   });
 
   it('on premise answers no isWritableByAMDP', () => {
     const patched = patchTableSettings(ONPREM, { sizeCategory: '2' }, 'onprem');
-    expect(patched.ok && 'isWritableByAMDP' in patched.settings).toBe(false);
+    assert.equal(patched.ok && 'isWritableByAMDP' in patched.settings, false);
   });
 
   it('keeps the cloud flag as read when the change does not name it', () => {
     const patched = patchTableSettings(CLOUD, { sizeCategory: '2' }, 'cloud');
-    expect(patched.ok && patched.settings.isWritableByAMDP).toBe(
+    assert.equal(
+      patched.ok && patched.settings.isWritableByAMDP,
       CLOUD.settings.isWritableByAMDP,
     );
   });
@@ -113,7 +126,7 @@ describe('patchTableSettings', () => {
       { isWritableByAMDP: flipped },
       'cloud',
     );
-    expect(patched.ok && patched.settings.isWritableByAMDP).toBe(flipped);
+    assert.equal(patched.ok && patched.settings.isWritableByAMDP, flipped);
   });
 
   it('changes the translation by its value alone, the other attributes as read', () => {
@@ -122,7 +135,7 @@ describe('patchTableSettings', () => {
       { translation: { value: 'B' } },
       'onprem',
     );
-    expect(patched.ok && patched.settings.translation).toEqual({
+    assertEqual(patched.ok && patched.settings.translation, {
       ...ONPREM.settings.translation,
       value: 'B',
     });
@@ -136,7 +149,7 @@ describe('patchTableSettings', () => {
       },
       'onprem',
     );
-    expect(patched.ok && patched.settings.buffering).toEqual({
+    assertEqual(patched.ok && patched.settings.buffering, {
       allowed: ONPREM.settings.buffering.allowed,
       type: 'G',
       areaKeyFields: 2,
@@ -162,7 +175,7 @@ describe('patchTableSettings', () => {
       { buffering: { type: 'P' } },
       'onprem',
     );
-    expect(patched.ok && patched.settings.buffering).toEqual({
+    assertEqual(patched.ok && patched.settings.buffering, {
       allowed: ONPREM.settings.buffering.allowed,
       type: 'P',
       areaKeyFields: 3,
@@ -172,7 +185,7 @@ describe('patchTableSettings', () => {
   it('refuses an areaKeyFields change whose resulting type is not G', () => {
     // The read's type is empty (not buffered): a count without a type
     // compiles, and the merged type is what is refused.
-    expect(ONPREM.settings.buffering.type).toBe('');
+    assert.equal(ONPREM.settings.buffering.type, '');
     const patched = patchTableSettings(
       ONPREM,
       {
@@ -180,7 +193,7 @@ describe('patchTableSettings', () => {
       },
       'onprem',
     );
-    expect(patched).toEqual({
+    assertEqual(patched, {
       ok: false,
       reason: 'area-key-fields-need-type-g',
       message:
@@ -196,7 +209,7 @@ describe('patchTableSettings', () => {
       },
       'onprem',
     );
-    expect(patched.ok).toBe(true);
+    assert.equal(patched.ok, true);
   });
 
   it('leaves its arguments as they were', () => {
@@ -208,7 +221,7 @@ describe('patchTableSettings', () => {
       },
       'onprem',
     );
-    expect(ONPREM).toEqual(before);
+    assertEqual(ONPREM, before);
   });
 });
 
@@ -231,9 +244,10 @@ describe("the settings change as the caller's three calls", () => {
         accept: headersOf(settings, 'updateMetadata').accept,
       },
     );
-    expect(requests.map((r) => [r.method, r.url])).toEqual([
-      ['GET', '/sap/bc/adt/ddic/db/settings/sflight?version=inactive'],
-    ]);
+    assertEqual(
+      requests.map((r) => [r.method, r.url]),
+      [['GET', '/sap/bc/adt/ddic/db/settings/sflight?version=inactive']],
+    );
     if (!read.ok) throw new Error('the read failed');
     const current = read.getResult().value;
 
@@ -242,7 +256,7 @@ describe("the settings change as the caller's three calls", () => {
       { dataClassCategory: 'APPL2' },
       'onprem',
     );
-    expect(requests).toHaveLength(1);
+    assertLength(requests, 1);
     if (!patched.ok) throw new Error(patched.message);
 
     const etag = current.etag;
@@ -260,20 +274,26 @@ describe("the settings change as the caller's three calls", () => {
         ifMatch: etag,
       },
     );
-    expect(written.ok).toBe(true);
-    expect(requests).toHaveLength(2);
+    assert.equal(written.ok, true);
+    assertLength(requests, 2);
     const put = requests[1];
-    expect([put?.method, put?.url]).toEqual([
-      'PUT',
-      '/sap/bc/adt/ddic/db/settings/sflight?lockHandle=LH%2F1&corrNr=DEVK900001',
-    ]);
-    expect(put?.headers?.['If-Match']).toBe(
+    assertEqual(
+      [put?.method, put?.url],
+      [
+        'PUT',
+        '/sap/bc/adt/ddic/db/settings/sflight?lockHandle=LH%2F1&corrNr=DEVK900001',
+      ],
+    );
+    assert.equal(
+      put?.headers?.['If-Match'],
       '20190325110154001application/vnd.sap.adt.table.settings.v2+xmlF9+mnRD+h0kHbJVOCx4zRS71l5E=',
     );
-    expect(put?.headers?.['Content-Type']).toBe(
+    assert.equal(
+      put?.headers?.['Content-Type'],
       'application/vnd.sap.adt.table.settings.v2+xml',
     );
-    expect(put?.data).toBe(
+    assert.equal(
+      put?.data,
       tableSettingsDocument({
         tableName: 'SFLIGHT',
         description: current.description,
@@ -295,7 +315,8 @@ describe("the settings change as the caller's three calls", () => {
       },
       { headers: headersOf(settings, 'updateMetadata'), lockHandle: 'LH' },
     );
-    expect(String(requests[0]?.data)).toContain(
+    assertContains(
+      String(requests[0]?.data),
       `<ts:isWritableByAMDP>${CLOUD.settings.isWritableByAMDP}</ts:isWritableByAMDP>`,
     );
   });

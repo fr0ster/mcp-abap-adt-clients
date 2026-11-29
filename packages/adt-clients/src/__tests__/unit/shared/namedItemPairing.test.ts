@@ -1,6 +1,9 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import { utilNamedItems } from '@mcp-abap-adt/adt-strategies';
 import type { IAdtWireResponse } from '@mcp-abap-adt/interfaces-adt-connection';
 import type { INamedItem } from '../../../core/shared/utilResults';
+import { assertEqual } from '../../helpers/assertions';
 
 /**
  * adt-clients' `INamedItem` pairs with adt-strategies' `utilNamedItems`
@@ -19,7 +22,7 @@ const answer: IAdtWireResponse = {
 describe('INamedItem pairs with utilNamedItems', () => {
   it('takes what the reading answers, a description absent', () => {
     const items: INamedItem[] = utilNamedItems(answer);
-    expect(items).toEqual([{ name: 'NODESC' }]);
-    expect(items[0] !== undefined && 'description' in items[0]).toBe(false);
+    assertEqual(items, [{ name: 'NODESC' }]);
+    assert.equal(items[0] !== undefined && 'description' in items[0], false);
   });
 });

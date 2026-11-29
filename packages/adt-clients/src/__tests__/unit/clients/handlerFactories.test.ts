@@ -7,6 +7,8 @@
  * `clientResultDefaults.test.ts`.
  */
 
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import type { IDebuggerIdentity } from '@mcp-abap-adt/interfaces-adt';
 import { AdtAbapGitClient } from '../../../clients/AdtAbapGitClient';
 import { abapGitDocuments } from '../../../clients/abapGit/types';
@@ -24,6 +26,12 @@ import {
 } from '../../../runtime/memory/MemorySnapshots';
 import { noopLogger } from '../../../utils/noopLogger';
 import type { ResultValuesOf } from '../../../utils/resultStrategy';
+import {
+  assertContains,
+  assertEqual,
+  assertLength,
+  assertNotContains,
+} from '../../helpers/assertions';
 import { RecordingConnection } from '../../helpers/recordingConnection';
 
 /** `true` only when `A` and `B` are the same type. */
@@ -131,7 +139,7 @@ describe('the static create of a class no client hands out', () => {
   };
 
   it('is typed by what it is given (checked by npm run test:check)', () => {
-    expect(typeof factoryTypes).toBe('function');
+    assert.equal(typeof factoryTypes, 'function');
   });
 
   it('answers with the shipped documents when given none', async () => {
@@ -140,9 +148,9 @@ describe('the static create of a class no client hands out', () => {
     const repos = await AdtAbapGitClient.create(connection).listRepos();
     const snapshots = await MemorySnapshots.create(connection).list();
 
-    expect(repos.ok).toBe(true);
-    expect(snapshots.ok).toBe(true);
-    expect(connection.sent).toHaveLength(2);
+    assert.equal(repos.ok, true);
+    assert.equal(snapshots.ok, true);
+    assertLength(connection.sent, 2);
   });
 
   it('sends what the constructor sends, its settings included', async () => {
@@ -161,9 +169,9 @@ describe('the static create of a class no client hands out', () => {
       results: abapDebuggerDocuments,
     }).listen(identity);
 
-    expect(created.sent).toEqual(constructed.sent);
-    expect(created.sent[0]?.url).not.toContain('checkConflict');
-    expect(created.sent[1]?.url).toContain('checkConflict=true');
+    assertEqual(created.sent, constructed.sent);
+    assertNotContains(created.sent[0]?.url, 'checkConflict');
+    assertContains(created.sent[1]?.url, 'checkConflict=true');
   });
 
   it('answers with the documents it is given', async () => {
@@ -174,7 +182,7 @@ describe('the static create of a class no client hands out', () => {
 
     const answer = await amdp.start('SAPUSER01');
 
-    expect(answer.ok).toBe(true);
-    expect(connection.sent).toHaveLength(1);
+    assert.equal(answer.ok, true);
+    assertLength(connection.sent, 1);
   });
 });

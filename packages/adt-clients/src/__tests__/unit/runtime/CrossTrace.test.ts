@@ -1,22 +1,25 @@
+import { describe, it } from 'node:test';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import {
   CrossTrace,
   crossTraceDocuments,
 } from '../../../runtime/traces/CrossTraceDomain';
+import { assertCalledWith, objectContaining } from '../../helpers/assertions';
+import { mockFn, resolves } from '../../helpers/mockFn';
 
 describe('CrossTrace', () => {
   function createConnectionMock() {
     return {
-      makeAdtRequest: jest.fn().mockResolvedValue({ status: 200, data: '' }),
+      makeAdtRequest: resolves(mockFn(), { status: 200, data: '' }),
     } as unknown as IAbapConnection;
   }
 
   function createLogger() {
     return {
-      log: jest.fn(),
-      error: jest.fn(),
-      warn: jest.fn(),
-      debug: jest.fn(),
+      log: mockFn(),
+      error: mockFn(),
+      warn: mockFn(),
+      debug: mockFn(),
     } as any;
   }
 
@@ -29,8 +32,9 @@ describe('CrossTrace', () => {
 
     await crossTrace.list();
 
-    expect(connection.makeAdtRequest).toHaveBeenCalledWith(
-      expect.objectContaining({
+    assertCalledWith(
+      connection.makeAdtRequest,
+      objectContaining({
         url: '/sap/bc/adt/crosstrace/traces',
         method: 'GET',
       }),
@@ -46,8 +50,9 @@ describe('CrossTrace', () => {
 
     await crossTrace.getById('TRACE001');
 
-    expect(connection.makeAdtRequest).toHaveBeenCalledWith(
-      expect.objectContaining({
+    assertCalledWith(
+      connection.makeAdtRequest,
+      objectContaining({
         url: '/sap/bc/adt/crosstrace/traces/TRACE001',
         method: 'GET',
       }),
@@ -63,8 +68,9 @@ describe('CrossTrace', () => {
 
     await crossTrace.getRecords('TRACE001');
 
-    expect(connection.makeAdtRequest).toHaveBeenCalledWith(
-      expect.objectContaining({
+    assertCalledWith(
+      connection.makeAdtRequest,
+      objectContaining({
         url: '/sap/bc/adt/crosstrace/traces/TRACE001/records',
         method: 'GET',
       }),
@@ -80,8 +86,9 @@ describe('CrossTrace', () => {
 
     await crossTrace.getRecordContent('TRACE001', 3);
 
-    expect(connection.makeAdtRequest).toHaveBeenCalledWith(
-      expect.objectContaining({
+    assertCalledWith(
+      connection.makeAdtRequest,
+      objectContaining({
         url: '/sap/bc/adt/crosstrace/traces/TRACE001/records/3/content',
         method: 'GET',
       }),
@@ -97,8 +104,9 @@ describe('CrossTrace', () => {
 
     await crossTrace.getActivations();
 
-    expect(connection.makeAdtRequest).toHaveBeenCalledWith(
-      expect.objectContaining({
+    assertCalledWith(
+      connection.makeAdtRequest,
+      objectContaining({
         url: '/sap/bc/adt/crosstrace/activations',
         method: 'GET',
       }),

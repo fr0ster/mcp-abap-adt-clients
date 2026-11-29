@@ -6,6 +6,9 @@
  * strategy's; a transport failure goes back unchanged for the caller's
  * `analyse`. See `tableVersions.test.ts` for the reference.
  */
+
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import type {
   IAbapConnection,
   IAdtWireResponse,
@@ -23,6 +26,8 @@ import { getBehaviorDefinitionVersions } from '../../../core/behaviorDefinition/
 import { getBehaviorImplementationVersions } from '../../../core/behaviorImplementation/versions';
 import { lockDataElement } from '../../../core/dataElement/lock';
 import { lockDomain } from '../../../core/domain/lock';
+import { assertContains, rejectionOf } from '../../helpers/assertions';
+import { each } from '../../helpers/eachTitle';
 
 function conn(handler: (o: any) => Promise<IAdtWireResponse>): IAbapConnection {
   return { makeAdtRequest: handler } as unknown as IAbapConnection;
@@ -63,7 +68,7 @@ const LOCKS: Array<
   ['domain', (c) => lockDomain(c, 'ZDOMA'), '/ddic/domains/zdoma?_action=LOCK'],
 ];
 
-describe.each(LOCKS)('%s lock', (_name, lock, urlPart) => {
+each(describe, LOCKS)('%s lock', (_name, lock, urlPart) => {
   it('POSTs the LOCK and answers it as it came, handle or not', async () => {
     let seen: any;
     const reply = {
@@ -77,21 +82,24 @@ describe.each(LOCKS)('%s lock', (_name, lock, urlPart) => {
         return reply;
       }),
     );
-    expect(seen.method).toBe('POST');
-    expect(seen.url).toContain(urlPart);
-    expect(answer).toBe(reply);
+    assert.equal(seen.method, 'POST');
+    assertContains(seen.url, urlPart);
+    assert.equal(answer, reply);
   });
 
   it('lets a refusal through as the transport raised it', async () => {
     const err: any = new Error('locked');
     err.response = { status: 403 };
-    await expect(
-      lock(
-        conn(async () => {
-          throw err;
-        }),
+    assert.equal(
+      await rejectionOf(
+        lock(
+          conn(async () => {
+            throw err;
+          }),
+        ),
       ),
-    ).rejects.toBe(err);
+      err,
+    );
   });
 });
 
@@ -122,7 +130,7 @@ const VERSIONS: Array<
   ],
 ];
 
-describe.each(VERSIONS)('%s versions', (_name, versions, url) => {
+each(describe, VERSIONS)('%s versions', (_name, versions, url) => {
   it('GETs the feed with the atom Accept and answers it as it came', async () => {
     let seen: any;
     const answer = await versions(
@@ -131,22 +139,25 @@ describe.each(VERSIONS)('%s versions', (_name, versions, url) => {
         return { data: FEED, status: 200, headers: {} } as IAdtWireResponse;
       }),
     );
-    expect(seen.url).toBe(url);
-    expect(seen.headers.Accept).toContain('application/atom+xml;type=feed');
+    assert.equal(seen.url, url);
+    assertContains(seen.headers.Accept, 'application/atom+xml;type=feed');
     // `objectVersions` in adt-strategies reads it.
-    expect(answer.data).toBe(FEED);
+    assert.equal(answer.data, FEED);
   });
 
   it('lets a 404 through as the transport raised it, not as a library error', async () => {
     const err: any = new Error('not found');
     err.response = { status: 404 };
-    await expect(
-      versions(
-        conn(async () => {
-          throw err;
-        }),
+    assert.equal(
+      await rejectionOf(
+        versions(
+          conn(async () => {
+            throw err;
+          }),
+        ),
       ),
-    ).rejects.toBe(err);
+      err,
+    );
   });
 });
 
@@ -164,8 +175,8 @@ describe('version source', () => {
       }),
       '/sap/bc/adt/x/00000/content',
     );
-    expect(seen.url).toBe('/sap/bc/adt/x/00000/content');
-    expect(seen.headers.Accept).toBe('text/plain');
-    expect(answer.data).toBe('@EndUserText');
+    assert.equal(seen.url, '/sap/bc/adt/x/00000/content');
+    assert.equal(seen.headers.Accept, 'text/plain');
+    assert.equal(answer.data, '@EndUserText');
   });
 });

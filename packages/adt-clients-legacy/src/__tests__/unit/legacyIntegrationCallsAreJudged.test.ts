@@ -11,13 +11,19 @@
 
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { describe, it } from 'node:test';
+import {
+  assertContains,
+  assertEqual,
+} from '../../../../adt-clients/src/__tests__/helpers/assertions';
+import { sourceDirOf } from '../../../../adt-clients/src/__tests__/helpers/packagePaths';
 import {
   filesUnder,
   jsFindings,
   typedFindings,
 } from '../../../../adt-clients/src/__tests__/unit/judgedScan';
 
-const ROOT = join(__dirname, '../../..');
+const ROOT = join(sourceDirOf(__dirname), '../../..');
 const TSCONFIG = join(ROOT, 'tsconfig.test.json');
 const SCOPES = ['src/__tests__/integration', 'src/__tests__/helpers'];
 
@@ -48,18 +54,22 @@ describe('legacy suites and helpers judge every adt-clients call', () => {
     const files = SCOPES.flatMap((scope) =>
       filesUnder(join(ROOT, scope), /\.ts$/),
     );
-    expect(files).toContain(join(ROOT, 'src/__tests__/helpers/legacyLive.ts'));
-    expect(files).toContain(
+    assertContains(files, join(ROOT, 'src/__tests__/helpers/legacyLive.ts'));
+    assertContains(
+      files,
       join(ROOT, 'src/__tests__/integration/legacy/LegacyDelete.test.ts'),
     );
   });
 
   it('passes an analyse strategy, the exception document read first', () => {
-    expect(unallowed).toEqual([]);
+    assertEqual(unallowed, []);
   });
 
   it('keeps no allow-list entry that matches no call', () => {
     const keys = new Set(findings.map((finding) => finding.split(' — ')[0]));
-    expect([...ALLOWED.keys()].filter((key) => !keys.has(key))).toEqual([]);
+    assertEqual(
+      [...ALLOWED.keys()].filter((key) => !keys.has(key)),
+      [],
+    );
   });
 });

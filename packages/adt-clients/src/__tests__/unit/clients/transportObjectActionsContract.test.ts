@@ -15,6 +15,8 @@
  * 2.0.0 settled that, and this file is what keeps them agreeing.
  */
 
+import assert from 'node:assert/strict';
+import { it } from 'node:test';
 import type { AdtClient } from '../../../clients/AdtClient';
 import { headersOf } from '../../helpers/adtHeaders';
 import { transportParsing } from '../../helpers/transportParsing';
@@ -85,4 +87,4 @@ import { transportParsing } from '../../helpers/transportParsing';
 };
 
 it('the transport object-action contract compiles as asserted', () =>
-  expect(true).toBe(true));
+  assert.equal(true, true));

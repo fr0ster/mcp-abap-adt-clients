@@ -18,9 +18,20 @@
  * npm run test:detached -- integration/legacy/LegacyUnitTests
  */
 
+import assert from 'node:assert/strict';
+import { it } from 'node:test';
 import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import type { IAdtResponse } from '@mcp-abap-adt/interfaces-adt';
+import {
+  assertCompare,
+  assertContains,
+  assertEqual,
+} from '../../../../../adt-clients/src/__tests__/helpers/assertions';
 import { expectResult } from '../../../../../adt-clients/src/__tests__/helpers/contract';
+import {
+  after,
+  before,
+} from '../../../../../adt-clients/src/__tests__/helpers/liveHooks';
 import {
   type CaseParams,
   closeLegacySession,
@@ -145,11 +156,11 @@ describeLegacyRfc('Legacy 7.40 SP04 over RFC — ABAP Unit runners', () => {
     let session: LegacySession | undefined;
     const current = () => session as LegacySession;
 
-    beforeAll(async () => {
+    before(async () => {
       session = await openLegacySession();
-    }, 120000);
+    });
 
-    afterAll(async () => {
+    after(async () => {
       await closeLegacySession(session);
     });
 
@@ -161,11 +172,11 @@ describeLegacyRfc('Legacy 7.40 SP04 over RFC — ABAP Unit runners', () => {
         const document = String(expectResult(await call(current()), title));
 
         const sent = sentSince(recorder, mark);
-        expect(sent.map(lineOf)).toEqual([TESTRUNS]);
-        expect(String(sent[0]?.data ?? '')).toContain('<options>');
-        expect(sent[0]?.status).toBe(200);
-        expect(methodsOf(document).length).toBeGreaterThan(0);
-      }, 300000);
+        assertEqual(sent.map(lineOf), [TESTRUNS]);
+        assertContains(String(sent[0]?.data ?? ''), '<options>');
+        assert.equal(sent[0]?.status, 200);
+        assertCompare(methodsOf(document).length, '>', 0);
+      });
     }
   });
 });

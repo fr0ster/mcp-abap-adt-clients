@@ -2,7 +2,12 @@
  * `patchMessageClassDocument`: the description on the root, every message
  * and every other byte as SAP sent it — on both releases' measured documents.
  */
+
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import { patchMessageClassDocument } from '../../../../index';
+import { assertCompare, assertEqual } from '../../../helpers/assertions';
+import { each } from '../../../helpers/eachTitle';
 import {
   documentOf,
   onlyChanged,
@@ -29,7 +34,7 @@ function messages(text: string): string[] {
   return out;
 }
 
-describe.each(RELEASES)('patchMessageClassDocument (%s)', (release) => {
+each(describe, RELEASES)('patchMessageClassDocument (%s)', (release) => {
   const read = documentOf(release, 'message-class');
   const root = read.slice(
     0,
@@ -39,21 +44,22 @@ describe.each(RELEASES)('patchMessageClassDocument (%s)', (release) => {
     (root.split(' adtcore:description="')[1] ?? '').split('"')[0] ?? '';
 
   it('carries one adtcore:description, the root’s, and messages to keep', () => {
-    expect(read.split('adtcore:description=').length - 1).toBe(1);
-    expect(messages(read).length).toBeGreaterThan(0);
+    assert.equal(read.split('adtcore:description=').length - 1, 1);
+    assertCompare(messages(read).length, '>', 0);
   });
 
   it('writes the description on the root, every message byte-equal', () => {
     const out = patched(read, 'Renamed');
-    expect(
+    assert.equal(
       onlyChanged(read, out, [
         [
           `adtcore:description="${description}"`,
           'adtcore:description="Renamed"',
         ],
       ]),
-    ).toBe(true);
-    expect(messages(out)).toEqual(messages(read));
+      true,
+    );
+    assertEqual(messages(out), messages(read));
   });
 
   it('adds it to a fresh root, a package reference that carries one untouched', () => {
@@ -65,9 +71,10 @@ describe.each(RELEASES)('patchMessageClassDocument (%s)', (release) => {
     );
     const out = patched(fresh, 'Fresh');
     const rootEnd = fresh.indexOf('>', fresh.indexOf('<mc:messageClass'));
-    expect(out).toBe(
+    assert.equal(
+      out,
       `${fresh.slice(0, rootEnd)} adtcore:description="Fresh"${fresh.slice(rootEnd)}`,
     );
-    expect(messages(out)).toEqual(messages(fresh));
+    assertEqual(messages(out), messages(fresh));
   });
 });

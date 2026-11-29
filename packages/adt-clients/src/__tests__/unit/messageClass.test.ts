@@ -1,3 +1,5 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import type {
   IAbapConnection,
   IAdtWireResponse,
@@ -7,6 +9,12 @@ import { AdtMessageClass } from '../../core/messageClass/AdtMessageClass';
 import { messageClassDocuments } from '../../core/messageClass/types';
 import { noopLogger } from '../../utils/noopLogger';
 import { headersOf } from '../helpers/adtHeaders';
+import {
+  assertContains,
+  assertEqual,
+  assertLength,
+  assertNotContains,
+} from '../helpers/assertions';
 import { expectFailure, expectResult } from '../helpers/contract';
 
 const CLASS_XML = `<?xml version="1.0"?><mc:messageClass xmlns:mc="http://www.sap.com/adt/MessageClass" xmlns:adtcore="http://www.sap.com/adt/core" adtcore:name="ZT" adtcore:type="MSAG/N" adtcore:description="D"><adtcore:packageRef adtcore:name="ZP"/></mc:messageClass>`;
@@ -76,9 +84,9 @@ describe('AdtMessageClass', () => {
       { name: 'ZT', description: 'D', packageName: 'ZP' },
       { headers: headersOf(mc, 'create') },
     );
-    expect(seen.url).toContain('/sap/bc/adt/messageclass');
-    expect(seen.method).toBe('POST');
-    expect(String(seen.data)).toContain('adtcore:type="MSAG/N"');
+    assertContains(seen.url, '/sap/bc/adt/messageclass');
+    assert.equal(seen.method, 'POST');
+    assertContains(String(seen.data), 'adtcore:type="MSAG/N"');
   });
 
   it('create adds ?corrNr= when transportRequest is set; omits it otherwise', async () => {
@@ -100,13 +108,13 @@ describe('AdtMessageClass', () => {
       },
       { headers: headersOf(make(), 'create') },
     );
-    expect(seen.url).toBe('/sap/bc/adt/messageclass?corrNr=DEVK900001');
+    assert.equal(seen.url, '/sap/bc/adt/messageclass?corrNr=DEVK900001');
 
     await make().create(
       { name: 'ZT', description: 'D', packageName: 'ZP' },
       { headers: headersOf(make(), 'create') },
     );
-    expect(seen.url).not.toContain('corrNr');
+    assertNotContains(seen.url, 'corrNr');
   });
 
   it('delete emits <del:transportNumber> with the transportRequest', async () => {
@@ -138,7 +146,8 @@ describe('AdtMessageClass', () => {
       },
     );
     const del = calls.find((x) => x.url === '/sap/bc/adt/deletion/delete');
-    expect(String(del?.data)).toContain(
+    assertContains(
+      String(del?.data),
       '<del:transportNumber>DEVK900001</del:transportNumber>',
     );
   });
@@ -165,8 +174,8 @@ describe('AdtMessageClass', () => {
       },
     );
     const put = calls.find((x) => x.method === 'PUT');
-    expect(put?.url).toContain('lockHandle=LOCK_HANDLE_42');
-    expect(put?.url).toContain('&corrNr=DEVK900001');
+    assertContains(put?.url, 'lockHandle=LOCK_HANDLE_42');
+    assertContains(put?.url, '&corrNr=DEVK900001');
   });
 
   it('validate POSTs to /messageclass/validation with objname + description', async () => {
@@ -179,10 +188,10 @@ describe('AdtMessageClass', () => {
       { logger: noopLogger, results: messageClassDocuments },
     );
     await mc.validate({ name: 'ZT', description: 'Desc' });
-    expect(seen.method).toBe('POST');
-    expect(seen.url).toContain('/sap/bc/adt/messageclass/validation');
-    expect(seen.url).toContain('objname=ZT');
-    expect(seen.url).toContain('description=Desc');
+    assert.equal(seen.method, 'POST');
+    assertContains(seen.url, '/sap/bc/adt/messageclass/validation');
+    assertContains(seen.url, 'objname=ZT');
+    assertContains(seen.url, 'description=Desc');
   });
 
   it('create POST body carries no language when none is given', async () => {
@@ -200,9 +209,9 @@ describe('AdtMessageClass', () => {
     );
     // Neither attribute and no header: SAP takes the logon language
     // (fr0ster/mcp-abap-adt#348).
-    expect(String(seen.data)).not.toContain('adtcore:language=');
-    expect(String(seen.data)).not.toContain('adtcore:masterLanguage=');
-    expect(seen.headers['sap-language']).toBeUndefined();
+    assertNotContains(String(seen.data), 'adtcore:language=');
+    assertNotContains(String(seen.data), 'adtcore:masterLanguage=');
+    assert.equal(seen.headers['sap-language'], undefined);
   });
 
   it('create POST body uses the masterLanguage from config when provided', async () => {
@@ -223,8 +232,8 @@ describe('AdtMessageClass', () => {
       },
       { headers: headersOf(mc, 'create') },
     );
-    expect(String(seen.data)).toContain('adtcore:language="DE"');
-    expect(String(seen.data)).toContain('adtcore:masterLanguage="DE"');
+    assertContains(String(seen.data), 'adtcore:language="DE"');
+    assertContains(String(seen.data), 'adtcore:masterLanguage="DE"');
   });
 
   it('create falls back to systemContext.masterLanguage when config omits it', async () => {
@@ -244,8 +253,8 @@ describe('AdtMessageClass', () => {
       { name: 'ZT', description: 'D', packageName: 'ZP' },
       { headers: headersOf(mc, 'create') },
     );
-    expect(String(seen.data)).toContain('adtcore:language="DE"');
-    expect(String(seen.data)).toContain('adtcore:masterLanguage="DE"');
+    assertContains(String(seen.data), 'adtcore:language="DE"');
+    assertContains(String(seen.data), 'adtcore:masterLanguage="DE"');
   });
 
   it('read GETs /messageclass/{name} and parses', async () => {
@@ -262,7 +271,7 @@ describe('AdtMessageClass', () => {
       await mc.readMetadata({ name: 'ZT' }),
       'read',
     );
-    expect(parseMessageClass(String(document)).name).toBe('ZT');
+    assert.equal(parseMessageClass(String(document)).name, 'ZT');
   });
 
   it('carries no method for what a message class cannot do', () => {
@@ -280,7 +289,7 @@ describe('AdtMessageClass', () => {
       'getVersionSource',
       'readTransport',
     ]) {
-      expect(name in mc).toBe(false);
+      assert.equal(name in mc, false);
     }
   });
 
@@ -310,17 +319,20 @@ describe('AdtMessageClass', () => {
       },
     );
 
-    expect(calls).toHaveLength(1);
-    expect(calls[0].method).toBe('PUT');
-    expect(calls[0].url).toContain('/sap/bc/adt/messageclass/zt');
-    expect(calls[0].url).toContain('lockHandle=LOCK_HANDLE_42');
+    assertLength(calls, 1);
+    assert.equal(calls[0].method, 'PUT');
+    assertContains(calls[0].url, '/sap/bc/adt/messageclass/zt');
+    assertContains(calls[0].url, 'lockHandle=LOCK_HANDLE_42');
     // Sent as given, byte for byte: nothing here rebuilds it.
-    expect(calls[0].data).toBe(document);
+    assert.equal(calls[0].data, document);
 
     // No lock, no unlock, and the session untouched: the window is the
     // consumer's to open, and it is the consumer that holds the handle above.
-    expect(calls.some((x) => String(x.url).includes('_action='))).toBe(false);
-    expect(sessionTypes).toEqual([]);
+    assert.equal(
+      calls.some((x) => String(x.url).includes('_action=')),
+      false,
+    );
+    assertEqual(sessionTypes, []);
   });
 
   it('checkDeletion asks the deletion service, and delete deletes', async () => {
@@ -345,22 +357,27 @@ describe('AdtMessageClass', () => {
       { name: 'ZT' },
       { headers: headersOf(mc, 'checkDeletion') },
     );
-    expect(calls).toHaveLength(1);
-    expect(calls[0].method).toBe('POST');
-    expect(calls[0].url).toBe('/sap/bc/adt/deletion/check');
-    expect(String(calls[0].data)).toContain(
+    assertLength(calls, 1);
+    assert.equal(calls[0].method, 'POST');
+    assert.equal(calls[0].url, '/sap/bc/adt/deletion/check');
+    assertContains(
+      String(calls[0].data),
       'adtcore:uri="/sap/bc/adt/messageclass/zt"',
     );
 
     await mc.delete({ name: 'ZT' }, { headers: headersOf(mc, 'delete') });
-    expect(calls).toHaveLength(2);
+    assertLength(calls, 2);
     // The deletion service, not a direct DELETE on the object.
-    expect(calls[1].method).toBe('POST');
-    expect(calls[1].url).toBe('/sap/bc/adt/deletion/delete');
-    expect(String(calls[1].data)).toContain('del:deletionRequest');
+    assert.equal(calls[1].method, 'POST');
+    assert.equal(calls[1].url, '/sap/bc/adt/deletion/delete');
+    assertContains(String(calls[1].data), 'del:deletionRequest');
 
-    expect(calls.some((c2) => c2.method === 'DELETE')).toBe(false);
-    expect(calls.some((c2) => String(c2.url).includes('_action=LOCK'))).toBe(
+    assert.equal(
+      calls.some((c2) => c2.method === 'DELETE'),
+      false,
+    );
+    assert.equal(
+      calls.some((c2) => String(c2.url).includes('_action=LOCK')),
       false,
     );
   });
@@ -380,7 +397,7 @@ describe('AdtMessageClass', () => {
       logger: noopLogger,
       results: messageClassDocuments,
     });
-    expect(
+    assertContains(
       expectFailure(
         await mc.updateMetadata(
           { name: 'ZT' },
@@ -392,12 +409,13 @@ describe('AdtMessageClass', () => {
         ),
         'update whose PUT the server refused',
       ).message,
-    ).toContain('PUT failed');
+      'PUT failed',
+    );
 
     // Nothing after it: no unlock this member never made, and no session to
     // put back. The handle is the caller's, and so is releasing it.
-    expect(calls).toHaveLength(1);
-    expect(sessionTypes).toEqual([]);
+    assertLength(calls, 1);
+    assertEqual(sessionTypes, []);
   });
 
   it('lock answers the handle SAP gave, and a handle-less 200 as an empty one', async () => {
@@ -409,11 +427,11 @@ describe('AdtMessageClass', () => {
       ),
       { logger: noopLogger, results: messageClassDocuments },
     );
-    expect(expectResult(await mc.lock({ name: 'ZT' }), 'lock')).toBe('LH');
+    assert.equal(expectResult(await mc.lock({ name: 'ZT' }), 'lock'), 'LH');
 
     // Until 23.0.0 this threw "Failed to extract lock handle". Whether a 200
     // without a handle is a refusal is the caller's analyse to say.
     body = '<asx:abap xmlns:asx="http://www.sap.com/abapxml"/>';
-    expect(expectResult(await mc.lock({ name: 'ZT' }), 'lock')).toBe('');
+    assert.equal(expectResult(await mc.lock({ name: 'ZT' }), 'lock'), '');
   });
 });

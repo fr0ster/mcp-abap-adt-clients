@@ -10,6 +10,8 @@
  * on-premise and a cloud system (2026-10-01).
  */
 
+import type { Mock } from 'node:test';
+import { describe, it } from 'node:test';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import { activateMetadataExtension } from '../../../../core/metadataExtension/activate';
 import { deleteMetadataExtension } from '../../../../core/metadataExtension/delete';
@@ -22,17 +24,21 @@ import {
 import { unlockMetadataExtension } from '../../../../core/metadataExtension/unlock';
 import { updateMetadataExtension } from '../../../../core/metadataExtension/update';
 import { headersFor } from '../../../helpers/adtHeaders';
+import { assertContains, assertNotContains } from '../../../helpers/assertions';
+import { callsOf, mockFn, resolves } from '../../../helpers/mockFn';
 
 const LOCK_RESPONSE = `<?xml version="1.0" encoding="UTF-8"?><asx:abap xmlns:asx="http://www.sap.com/abapxml" version="1.0"><asx:values><DATA><LOCK_HANDLE>LH123</LOCK_HANDLE><CORRNR/></DATA></asx:values></asx:abap>`;
 
 function createConnectionMock(data = '') {
   return {
-    makeAdtRequest: jest.fn().mockResolvedValue({ status: 200, data }),
+    makeAdtRequest: resolves(mockFn(), { status: 200, data }),
   } as unknown as IAbapConnection;
 }
 
 function firstUrl(connection: IAbapConnection): string {
-  return (connection.makeAdtRequest as jest.Mock).mock.calls[0][0].url;
+  return callsOf(
+    connection.makeAdtRequest as Mock<(...args: any[]) => any>,
+  )[0][0].url;
 }
 
 const NS_NAME = '/NSP/C_TEST';
@@ -44,16 +50,16 @@ describe('metadata extension namespace URL encoding', () => {
     const connection = createConnectionMock(LOCK_RESPONSE);
     await lockMetadataExtension(connection, NS_NAME);
     const url = firstUrl(connection);
-    expect(url).toContain(ENCODED);
-    expect(url).not.toContain(RAW_SLASHES);
+    assertContains(url, ENCODED);
+    assertNotContains(url, RAW_SLASHES);
   });
 
   it('unlockMetadataExtension() encodes the namespaced name in the path', async () => {
     const connection = createConnectionMock();
     await unlockMetadataExtension(connection, NS_NAME, 'LH123');
     const url = firstUrl(connection);
-    expect(url).toContain(ENCODED);
-    expect(url).not.toContain(RAW_SLASHES);
+    assertContains(url, ENCODED);
+    assertNotContains(url, RAW_SLASHES);
   });
 
   it('updateMetadataExtension() encodes the namespaced name in the path', async () => {
@@ -67,8 +73,8 @@ describe('metadata extension namespace URL encoding', () => {
       'LH123',
     );
     const url = firstUrl(connection);
-    expect(url).toContain(`${ENCODED}/source/main`);
-    expect(url).not.toContain(RAW_SLASHES);
+    assertContains(url, `${ENCODED}/source/main`);
+    assertNotContains(url, RAW_SLASHES);
   });
 
   it('deleteMetadataExtension() encodes the namespaced name in the path', async () => {
@@ -80,8 +86,8 @@ describe('metadata extension namespace URL encoding', () => {
       undefined,
     );
     const url = firstUrl(connection);
-    expect(url).toContain(ENCODED);
-    expect(url).not.toContain(RAW_SLASHES);
+    assertContains(url, ENCODED);
+    assertNotContains(url, RAW_SLASHES);
   });
 
   // The four call sites below were changed by the same fix and had no case of
@@ -93,24 +99,24 @@ describe('metadata extension namespace URL encoding', () => {
     const connection = createConnectionMock();
     await readMetadataExtension(connection, NS_NAME);
     const url = firstUrl(connection);
-    expect(url).toContain(ENCODED);
-    expect(url).not.toContain(RAW_SLASHES);
+    assertContains(url, ENCODED);
+    assertNotContains(url, RAW_SLASHES);
   });
 
   it('readMetadataExtensionSource() encodes it too, on the source sub-resource', async () => {
     const connection = createConnectionMock();
     await readMetadataExtensionSource(connection, NS_NAME);
     const url = firstUrl(connection);
-    expect(url).toContain(ENCODED);
-    expect(url).not.toContain(RAW_SLASHES);
+    assertContains(url, ENCODED);
+    assertNotContains(url, RAW_SLASHES);
   });
 
   it('getMetadataExtensionTransport() encodes it on the transport sub-resource', async () => {
     const connection = createConnectionMock();
     await getMetadataExtensionTransport(connection, NS_NAME);
     const url = firstUrl(connection);
-    expect(url).toContain(`${ENCODED}/transport`);
-    expect(url).not.toContain(RAW_SLASHES);
+    assertContains(url, `${ENCODED}/transport`);
+    assertNotContains(url, RAW_SLASHES);
   });
 
   it('activateMetadataExtension() encodes it in the object reference, not the URL', async () => {
@@ -125,16 +131,17 @@ describe('metadata extension namespace URL encoding', () => {
       true,
     );
     const body = String(
-      (connection.makeAdtRequest as jest.Mock).mock.calls[0][0].data,
+      callsOf(connection.makeAdtRequest as Mock<(...args: any[]) => any>)[0][0]
+        .data,
     );
-    expect(body).toContain(`adtcore:uri="/sap/bc/adt/${ENCODED}"`);
-    expect(body).not.toContain(RAW_SLASHES);
+    assertContains(body, `adtcore:uri="/sap/bc/adt/${ENCODED}"`);
+    assertNotContains(body, RAW_SLASHES);
   });
 
   it('does not alter plain (non-namespaced) names', async () => {
     const connection = createConnectionMock(LOCK_RESPONSE);
     await lockMetadataExtension(connection, 'ZC_MY_DDLX');
     const url = firstUrl(connection);
-    expect(url).toContain('ddic/ddlx/sources/zc_my_ddlx');
+    assertContains(url, 'ddic/ddlx/sources/zc_my_ddlx');
   });
 });

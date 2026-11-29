@@ -1,8 +1,11 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import type {
   IAbapConnection,
   IAbapRequestOptions,
 } from '@mcp-abap-adt/interfaces-adt-connection';
 import { withCallTimeout } from '../../../utils/callTimeout';
+import { assertEqual } from '../../helpers/assertions';
 
 /**
  * Y of #304: the deadline Proxy reads its target's members as `unknown` and
@@ -46,8 +49,8 @@ describe('withCallTimeout forwards as before', () => {
       method: 'GET',
       timeout: 0,
     });
-    expect(answer.data).toBe('S');
-    expect(target.seen.at(-1)).toEqual({
+    assert.equal(answer.data, 'S');
+    assertEqual(target.seen.at(-1), {
       url: '/u',
       method: 'GET',
       timeout: 1500,
@@ -56,25 +59,25 @@ describe('withCallTimeout forwards as before', () => {
 
   it('binds every other method to the target', async () => {
     const { getBaseUrl, getSessionId } = wrapped;
-    expect(await getBaseUrl()).toBe('https://S.test');
-    expect(getSessionId()).toBe('S');
+    assert.equal(await getBaseUrl(), 'https://S.test');
+    assert.equal(getSessionId(), 'S');
   });
 
   it('binds a method the contract does not name', () => {
     const extra = members.extra;
-    expect(typeof extra === 'function' && extra()).toBe('S');
+    assert.equal(typeof extra === 'function' && extra(), 'S');
   });
 
   it('reads a non-function member as it is', () => {
-    expect(members.label).toBe('plain value');
+    assert.equal(members.label, 'plain value');
   });
 
   it('reads an absent member as undefined', () => {
-    expect(members.nothing).toBeUndefined();
+    assert.equal(members.nothing, undefined);
   });
 
   it('answers the connection itself without a deadline', () => {
     const plain: IAbapConnection = new Connection();
-    expect(withCallTimeout(plain, undefined)).toBe(plain);
+    assert.equal(withCallTimeout(plain, undefined), plain);
   });
 });

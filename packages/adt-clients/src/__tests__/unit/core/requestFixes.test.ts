@@ -3,8 +3,10 @@
  * pinned by what goes on the wire.
  */
 
+import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { describe, it } from 'node:test';
 import type { IAbapRequestOptions } from '@mcp-abap-adt/interfaces-adt-connection';
 import { AdtAuthorizationField } from '../../../core/authorizationField/AdtAuthorizationField';
 import { authorizationFieldDocuments } from '../../../core/authorizationField/types';
@@ -30,6 +32,14 @@ import { createTransport } from '../../../core/transport/create';
 import { getTraceStatements } from '../../../runtime/traces/profiler';
 import { TEST_HEADERS } from '../../helpers/adtHeaders';
 import {
+  assertContains,
+  assertLength,
+  assertNotContains,
+  assertRejects,
+} from '../../helpers/assertions';
+import { each } from '../../helpers/eachTitle';
+import { sourceDirOf } from '../../helpers/packagePaths';
+import {
   CriticalSectionConnection,
   RecordingConnection,
 } from '../../helpers/recordingConnection';
@@ -37,7 +47,7 @@ import { attributeValues } from './createBodyCases';
 
 /** The one request a call sent. */
 function only(connection: RecordingConnection): IAbapRequestOptions {
-  expect(connection.sent).toHaveLength(1);
+  assertLength(connection.sent, 1);
   const request = connection.sent[0];
   if (request === undefined) throw new Error('nothing sent');
   return request;
@@ -58,7 +68,7 @@ describe('CreateTransport: the request type per kind', () => {
   // DD07T of domain TRFUNCTION, read on premise: K = Workbench Request,
   // W = Customizing Request, T = Transport of Copies. A type T request with
   // target LOCAL was refused (SCTS_ADT_MSG 009); a type W one answered 201.
-  it.each([
+  each(it, [
     ['customizing', 'W'],
     ['workbench', 'K'],
     [undefined, 'K'],
@@ -69,7 +79,7 @@ describe('CreateTransport: the request type per kind', () => {
       description: 'd',
       owner: 'DEVELOPER',
     });
-    expect(attribute(bodyOf(only(connection)), 'tm:type')).toBe(code);
+    assert.equal(attribute(bodyOf(only(connection)), 'tm:type'), code);
   });
 
   it('escapes the description it writes', async () => {
@@ -78,9 +88,7 @@ describe('CreateTransport: the request type per kind', () => {
       description: `R&D <"x"> 'y'`,
       owner: 'DEVELOPER',
     });
-    expect(attributeValues(bodyOf(only(connection)))).toContain(
-      `R&D <"x"> 'y'`,
-    );
+    assertContains(attributeValues(bodyOf(only(connection))), `R&D <"x"> 'y'`);
   });
 });
 
@@ -91,12 +99,12 @@ describe('Profiler statements: the drill-down threshold as given', () => {
       autoDrillDownThreshold: 0.1,
     });
     const url = new URL(only(connection).url, 'http://host');
-    expect(url.searchParams.get('autoDrillDownThreshold')).toBe('0.1');
+    assert.equal(url.searchParams.get('autoDrillDownThreshold'), '0.1');
   });
 });
 
 describe('ABAP Unit: the run id is one path segment', () => {
-  it.each([
+  each(it, [
     ['a/b', 'a%2Fb'],
     ['a?b', 'a%3Fb'],
     ['a#b', 'a%23b'],
@@ -105,38 +113,38 @@ describe('ABAP Unit: the run id is one path segment', () => {
   ])('%s', async (runId, encoded) => {
     const status = new RecordingConnection();
     await getUnitTestRunStatus(status, runId, false);
-    expect(only(status).url).toBe(`/sap/bc/adt/abapunit/runs/${encoded}`);
+    assert.equal(only(status).url, `/sap/bc/adt/abapunit/runs/${encoded}`);
 
     const result = new RecordingConnection();
     await getUnitTestRunResult(result, runId);
-    expect(only(result).url).toBe(`/sap/bc/adt/abapunit/results/${encoded}`);
+    assert.equal(only(result).url, `/sap/bc/adt/abapunit/results/${encoded}`);
   });
 });
 
 describe('ABAP Unit: a run id that is a path step is refused', () => {
-  it.each(['.', '..'])('%s: no status request', async (runId) => {
+  each(it, ['.', '..'])('%s: no status request', async (runId) => {
     const connection = new RecordingConnection();
-    await expect(
+    await assertRejects(
       getUnitTestRunStatus(connection, runId, false),
-    ).rejects.toThrow(
       `An ABAP Unit run id of "${runId}" is a path step, not a run: nothing was sent.`,
     );
-    expect(connection.sent).toHaveLength(0);
+    assertLength(connection.sent, 0);
   });
 
-  it.each(['.', '..'])('%s: no result request', async (runId) => {
+  each(it, ['.', '..'])('%s: no result request', async (runId) => {
     const connection = new RecordingConnection();
-    await expect(getUnitTestRunResult(connection, runId)).rejects.toThrow(
+    await assertRejects(
+      getUnitTestRunResult(connection, runId),
       `An ABAP Unit run id of "${runId}" is a path step, not a run: nothing was sent.`,
     );
-    expect(connection.sent).toHaveLength(0);
+    assertLength(connection.sent, 0);
   });
 });
 
 describe('Validation sends no parameter it was not given', () => {
   const noUndefined = (request: IAbapRequestOptions): void => {
     const query = new URL(request.url, 'http://host').searchParams;
-    for (const [, value] of query) expect(value).not.toBe('undefined');
+    for (const [, value] of query) assert.notEqual(value, 'undefined');
   };
 
   it('domain', async () => {
@@ -146,9 +154,10 @@ describe('Validation sends no parameter it was not given', () => {
     });
     const request = only(connection);
     noUndefined(request);
-    expect(
+    assert.equal(
       new URL(request.url, 'http://host').searchParams.has('description'),
-    ).toBe(false);
+      false,
+    );
   });
 
   it('data element', async () => {
@@ -158,9 +167,10 @@ describe('Validation sends no parameter it was not given', () => {
     }).validate({ dataElementName: 'ZDTEL' });
     const request = only(connection);
     noUndefined(request);
-    expect(
+    assert.equal(
       new URL(request.url, 'http://host').searchParams.has('description'),
-    ).toBe(false);
+      false,
+    );
   });
 
   it('authorization field', async () => {
@@ -170,9 +180,10 @@ describe('Validation sends no parameter it was not given', () => {
     }).validate({ authorizationFieldName: 'ZAUTH' });
     const request = only(connection);
     noUndefined(request);
-    expect(
+    assert.equal(
       new URL(request.url, 'http://host').searchParams.has('description'),
-    ).toBe(false);
+      false,
+    );
   });
 
   it('behaviour definition', async () => {
@@ -193,8 +204,8 @@ describe('Validation sends no parameter it was not given', () => {
       description: '',
     });
     const query = new URL(only(connection).url, 'http://host').searchParams;
-    expect(query.has('description')).toBe(true);
-    expect(query.get('description')).toBe('');
+    assert.equal(query.has('description'), true);
+    assert.equal(query.get('description'), '');
   });
 
   it('function module: the description SAP requires goes out', async () => {
@@ -209,9 +220,10 @@ describe('Validation sends no parameter it was not given', () => {
       description: 'd',
     });
     const request = only(connection);
-    expect(
+    assert.equal(
       new URL(request.url, 'http://host').searchParams.get('description'),
-    ).toBe('d');
+      'd',
+    );
   });
 });
 
@@ -226,7 +238,8 @@ describe('Table check sends the given source', () => {
       { headers: TEST_HEADERS },
     );
     const body = bodyOf(only(connection));
-    expect(body).toContain(
+    assertContains(
+      body,
       `<chkrun:content>${Buffer.from(source, 'utf-8').toString('base64')}</chkrun:content>`,
     );
   });
@@ -241,7 +254,7 @@ describe('Program create writes no program type', () => {
       { programName: 'ZPROG', packageName: 'ZPKG', description: 'd' },
       { headers: TEST_HEADERS },
     );
-    expect(bodyOf(only(connection))).not.toContain('programType');
+    assertNotContains(bodyOf(only(connection)), 'programType');
   });
 });
 
@@ -252,18 +265,19 @@ describe('Behaviour pool: the implementations include', () => {
       results: classDocuments,
     }).readImplementations({ className: 'ZBP_X' }, 'inactive');
     const request = only(connection);
-    expect(request.method).toBe('GET');
-    expect(request.url).toBe(
+    assert.equal(request.method, 'GET');
+    assert.equal(
+      request.url,
       '/sap/bc/adt/oo/classes/zbp_x/includes/implementations?version=inactive',
     );
-    expect(request.headers?.Accept).toBe('text/plain');
+    assert.equal(request.headers?.Accept, 'text/plain');
   });
 
   it('answers the include as it came: a captured CCIMP with its handler class', async () => {
     // A standard pool's implementations include, read on premise.
     const ccimp = readFileSync(
       join(
-        __dirname,
+        sourceDirOf(__dirname),
         '../../../../corpus/adt/answers/read-behavior-pool-implementations--01-read-source.body.txt',
       ),
       'utf-8',
@@ -272,9 +286,9 @@ describe('Behaviour pool: the implementations include', () => {
     const answer = await new AdtBehaviorImplementation(connection, {
       results: classDocuments,
     }).readImplementations({ className: 'BP_A_COSTCENTER' });
-    expect(answer.ok).toBe(true);
+    assert.equal(answer.ok, true);
     const text = answer.ok ? answer.getResult().value : '';
-    expect(text).toBe(ccimp);
-    expect(text).toContain('CLASS lhc_costcenter DEFINITION');
+    assert.equal(text, ccimp);
+    assertContains(text, 'CLASS lhc_costcenter DEFINITION');
   });
 });

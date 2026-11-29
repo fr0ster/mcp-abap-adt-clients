@@ -8,19 +8,30 @@
  * of the library's, the caller's is the only one there is.
  */
 
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import type { IAdtHeaders } from '@mcp-abap-adt/interfaces-adt';
 import type {
   IAbapConnection,
   IAbapRequestOptions,
 } from '@mcp-abap-adt/interfaces-adt-connection';
 import { headersOf } from '../../../../../adt-clients/src/__tests__/helpers/adtHeaders';
+import {
+  assertEqual,
+  assertLength,
+  assertMatchObject,
+  assertNotCalled,
+  assertNotContains,
+} from '../../../../../adt-clients/src/__tests__/helpers/assertions';
+import { each } from '../../../../../adt-clients/src/__tests__/helpers/eachTitle';
+import { mockFn } from '../../../../../adt-clients/src/__tests__/helpers/mockFn';
 import { AdtClientLegacy } from '../../../clients/AdtClientLegacy';
 
 function recordingConnection() {
   const sent: IAbapRequestOptions[] = [];
   const connection = {
-    setSessionType: jest.fn(),
-    makeAdtRequest: jest.fn(async (request: IAbapRequestOptions) => {
+    setSessionType: mockFn(),
+    makeAdtRequest: mockFn(async (request: IAbapRequestOptions) => {
       sent.push(request);
       return { status: 200, statusText: 'OK', data: '', headers: {} };
     }),
@@ -63,7 +74,7 @@ const cases: Array<[string, (c: AdtClientLegacy) => Deletable, unknown]> = [
 ];
 
 describe("legacy delete carries the caller's timeout", () => {
-  it.each(cases)('%s', async (_name, handler, config) => {
+  each(it, cases)('%s', async (_name, handler, config) => {
     const { connection, sent } = recordingConnection();
     const client = new AdtClientLegacy(connection);
 
@@ -74,11 +85,14 @@ describe("legacy delete carries the caller's timeout", () => {
     });
 
     const deletes = sent.filter((r) => r.method === 'DELETE');
-    expect(deletes).toHaveLength(1);
-    expect(sent.map((r) => r.timeout)).toEqual(sent.map(() => 1234));
+    assertLength(deletes, 1);
+    assertEqual(
+      sent.map((r) => r.timeout),
+      sent.map(() => 1234),
+    );
   });
 
-  it.each(cases)(
+  each(it, cases)(
     '%s sends no deadline without one',
     async (_name, handler, config) => {
       const { connection, sent } = recordingConnection();
@@ -89,7 +103,10 @@ describe("legacy delete carries the caller's timeout", () => {
         headers: headersOf(deletable, 'delete'),
       });
 
-      expect(sent.map((r) => r.timeout)).toEqual(sent.map(() => 0));
+      assertEqual(
+        sent.map((r) => r.timeout),
+        sent.map(() => 0),
+      );
     },
   );
 });
@@ -113,21 +130,21 @@ describe('legacy delete sends the measured request', () => {
     return { connection, sent };
   }
 
-  it.each(cases)(
+  each(it, cases)(
     '%s: one DELETE with the lock handle',
     async (_name, handler, config) => {
       const { connection, sent } = await run(handler, config, { lockHandle });
-      expect(sent).toHaveLength(1);
-      expect(sent[0]?.method).toBe('DELETE');
-      expect(sent[0]?.headers).toMatchObject({ Accept: 'application/xml' });
+      assertLength(sent, 1);
+      assert.equal(sent[0]?.method, 'DELETE');
+      assertMatchObject(sent[0]?.headers, { Accept: 'application/xml' });
       const url = sent[0]?.url as string;
-      expect(url.endsWith(`?lockHandle=${encoded}`)).toBe(true);
-      expect(url).not.toContain('_action=');
-      expect(connection.setSessionType).not.toHaveBeenCalled();
+      assert.equal(url.endsWith(`?lockHandle=${encoded}`), true);
+      assertNotContains(url, '_action=');
+      assertNotCalled(connection.setSessionType);
     },
   );
 
-  it.each(cases)(
+  each(it, cases)(
     '%s: the transport request travels as corrNr',
     async (_name, handler, config) => {
       const { sent } = await run(
@@ -135,23 +152,24 @@ describe('legacy delete sends the measured request', () => {
         { ...(config as object), transportRequest: 'TRK000001' },
         { lockHandle },
       );
-      expect(sent).toHaveLength(1);
-      expect(sent[0]?.method).toBe('DELETE');
-      expect(
+      assertLength(sent, 1);
+      assert.equal(sent[0]?.method, 'DELETE');
+      assert.equal(
         sent[0]?.url?.endsWith(`?lockHandle=${encoded}&corrNr=TRK000001`),
-      ).toBe(true);
+        true,
+      );
     },
   );
 
-  it.each(cases)(
+  each(it, cases)(
     '%s: without a handle one DELETE and no lockHandle parameter',
     async (_name, handler, config) => {
       const { connection, sent } = await run(handler, config, {});
-      expect(sent).toHaveLength(1);
-      expect(sent[0]?.method).toBe('DELETE');
-      expect(sent[0]?.url).not.toContain('lockHandle');
-      expect(sent[0]?.url).not.toContain('_action=');
-      expect(connection.setSessionType).not.toHaveBeenCalled();
+      assertLength(sent, 1);
+      assert.equal(sent[0]?.method, 'DELETE');
+      assertNotContains(sent[0]?.url, 'lockHandle');
+      assertNotContains(sent[0]?.url, '_action=');
+      assertNotCalled(connection.setSessionType);
     },
   );
 });

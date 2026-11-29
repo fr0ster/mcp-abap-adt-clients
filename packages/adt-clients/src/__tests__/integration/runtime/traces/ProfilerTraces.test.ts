@@ -19,8 +19,10 @@
  * Run: npm test -- src/__tests__/integration/runtime/traces/ProfilerTraces.test.ts
  */
 
+import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { describe } from 'node:test';
 import {
   analyseException,
   compareRecordedAt,
@@ -35,13 +37,21 @@ import { AdtExecutor } from '../../../../clients/AdtExecutor';
 import { AdtRuntimeClient } from '../../../../clients/AdtRuntimeClient';
 import { integrationHeadersOf } from '../../../helpers/adtHeaders';
 import {
+  assertCompare,
+  assertContains,
+  assertNoProperty,
+} from '../../../helpers/assertions';
+import {
   configuredCase,
   gate,
   gateAll,
   gateOn,
   missingCaseMessage,
+  type Registrar,
 } from '../../../helpers/caseGate';
 import { expectResult } from '../../../helpers/contract';
+import { after, before } from '../../../helpers/liveHooks';
+import { sourceDirOf } from '../../../helpers/packagePaths';
 import { resolveRunnableClassName } from '../../../helpers/runnableClassHelper';
 import {
   createTestConnection,
@@ -75,7 +85,8 @@ const {
 } = require('../../../helpers/test-helper');
 
 const envPath =
-  process.env.MCP_ENV_PATH || path.resolve(__dirname, '../../../../../.env');
+  process.env.MCP_ENV_PATH ||
+  path.resolve(sourceDirOf(__dirname), '../../../../../.env');
 if (fs.existsSync(envPath)) {
   dotenv.config({ path: envPath, quiet: true });
 }
@@ -98,7 +109,7 @@ function extractTraceId(payload: unknown): string | undefined {
 }
 
 /** The case is on and does not switch this test off with `flag`. */
-function notSwitchedOff(flag: string): jest.It {
+function notSwitchedOff(flag: string): Registrar {
   return gateAll(
     gate('profiler_traces', 'adt_profiler_traces'),
     gateOn(
@@ -132,7 +143,7 @@ describe('Profiler Traces (using AdtRuntimeClient)', () => {
    */
   let traceIdFromThisRun: string | undefined;
 
-  beforeAll(async () => {
+  before(async () => {
     try {
       connection = await createTestConnection(connectionLogger);
       executor = new AdtExecutor(connection, libraryLogger);
@@ -146,7 +157,7 @@ describe('Profiler Traces (using AdtRuntimeClient)', () => {
     }
   });
 
-  afterAll(async () => {
+  after(async () => {
     // The delete test clears this on success, so this only fires when the test
     // failed before removing the trace it made — otherwise a red run leaves the
     // very thing this suite exists to clean up.
@@ -189,14 +200,14 @@ describe('Profiler Traces (using AdtRuntimeClient)', () => {
           await profiler.list({ analyse: analyseException }),
           'traces',
         );
-        expect(Array.isArray(traces)).toBe(true);
+        assert.equal(Array.isArray(traces), true);
         // Every entry the contract promises: an id and when it was recorded.
         // A parsed listing that silently yields shapeless objects is the defect
         // typing it was meant to remove, so this asserts the fields exist.
         for (const trace of traces) {
-          expect(typeof trace.id).toBe('string');
-          expect(trace.id.length).toBeGreaterThan(0);
-          expect(typeof trace.recordedAt).toBe('string');
+          assert.equal(typeof trace.id, 'string');
+          assertCompare(trace.id.length, '>', 0);
+          assert.equal(typeof trace.recordedAt, 'string');
         }
 
         // Scheduling lives on the executors now, not the profiler.
@@ -209,28 +220,30 @@ describe('Profiler Traces (using AdtRuntimeClient)', () => {
         );
         // Empty means nothing is scheduled — the runs consume them — NOT that
         // the endpoint is dead. So this asserts a list, not a length.
-        expect(Array.isArray(requests)).toBe(true);
+        assert.equal(Array.isArray(requests), true);
 
         logTestStep('list profiler object types', testsLogger);
         const objectTypes = expectResult(
           await classExecutor.listObjectTypes({ analyse: analyseException }),
           'objectTypes',
         );
-        expect(objectTypes.length).toBeGreaterThan(0);
+        assertCompare(objectTypes.length, '>', 0);
         // Measured: the name is a URI, not a short code, and it is the same
         // string a stored request echoes back as its objectTypeId.
-        expect(objectTypes[0]?.name).toContain(
+        assertContains(
+          objectTypes[0]?.name,
           '/sap/bc/adt/runtime/traces/abaptraces/objecttypes/',
         );
-        expect(typeof objectTypes[0]?.description).toBe('string');
+        assert.equal(typeof objectTypes[0]?.description, 'string');
 
         logTestStep('list profiler process types', testsLogger);
         const processTypes = expectResult(
           await classExecutor.listProcessTypes({ analyse: analyseException }),
           'processTypes',
         );
-        expect(processTypes.length).toBeGreaterThan(0);
-        expect(processTypes[0]?.name).toContain(
+        assertCompare(processTypes.length, '>', 0);
+        assertContains(
+          processTypes[0]?.name,
           '/sap/bc/adt/runtime/traces/abaptraces/processtypes/',
         );
 
@@ -252,70 +265,66 @@ describe('Profiler Traces (using AdtRuntimeClient)', () => {
         logTestEnd(testsLogger, testName);
       }
     },
-    getTimeout('test'),
   );
 
-  notSwitchedOff('skip_create')(
-    'should create trace parameters',
-    async () => {
-      const testName = 'Profiler Traces - create parameters';
-      const testCase = configuredCase('profiler_traces', 'adt_profiler_traces');
+  notSwitchedOff('skip_create')('should create trace parameters', async () => {
+    const testName = 'Profiler Traces - create parameters';
+    const testCase = configuredCase('profiler_traces', 'adt_profiler_traces');
 
-      logTestStart(testsLogger, testName, {
-        name: 'adt_profiler_traces',
-        params: testCase?.params || {},
-      });
+    logTestStart(testsLogger, testName, {
+      name: 'adt_profiler_traces',
+      params: testCase?.params || {},
+    });
 
-      if (!testCase) {
-        throw new Error(
-          missingCaseMessage('profiler_traces', 'adt_profiler_traces'),
-        );
-      }
+    if (!testCase) {
+      throw new Error(
+        missingCaseMessage('profiler_traces', 'adt_profiler_traces'),
+      );
+    }
 
-      try {
-        // Note: GET /parameters returns 405 — only POST is supported
-        logTestStep(
-          'create profiler trace parameters with defaults (POST)',
-          testsLogger,
-        );
-        // Scheduling moved to the executors, and it answers with the request
-        // id rather than a response: reading the created resource back gives
-        // `200` with an EMPTY body, measured, so the id is only ever in the
-        // Location header.
-        const requestId = expectResult(
-          await classRunner.scheduleTrace({
-            analyse: analyseException,
-            headers: integrationHeadersOf(classRunner, 'scheduleTrace'),
-            description: 'adt-clients integration test',
-          }),
-          'schedule a trace',
-        );
+    try {
+      // Note: GET /parameters returns 405 — only POST is supported
+      logTestStep(
+        'create profiler trace parameters with defaults (POST)',
+        testsLogger,
+      );
+      // Scheduling moved to the executors, and it answers with the request
+      // id rather than a response: reading the created resource back gives
+      // `200` with an EMPTY body, measured, so the id is only ever in the
+      // Location header.
+      const requestId = expectResult(
+        await classRunner.scheduleTrace({
+          analyse: analyseException,
+          headers: integrationHeadersOf(classRunner, 'scheduleTrace'),
+          description: 'adt-clients integration test',
+        }),
+        'schedule a trace',
+      );
 
-        logTestStep(`trace request id: ${requestId}`, testsLogger);
-        expect(requestId).toContain(
-          '/sap/bc/adt/runtime/traces/abaptraces/parameters/',
-        );
+      logTestStep(`trace request id: ${requestId}`, testsLogger);
+      assertContains(
+        requestId,
+        '/sap/bc/adt/runtime/traces/abaptraces/parameters/',
+      );
 
-        logTestSuccess(testsLogger, testName);
-      } catch (error) {
-        if ((error as any)?.response?.status === 406) {
-          if (isHttpStatusAllowed(406, testCase)) {
-            logTestSkip(
-              testsLogger,
-              testName,
-              'HTTP 406 Not Acceptable is allowed for this test case',
-            );
-            return;
-          }
+      logTestSuccess(testsLogger, testName);
+    } catch (error) {
+      if ((error as any)?.response?.status === 406) {
+        if (isHttpStatusAllowed(406, testCase)) {
+          logTestSkip(
+            testsLogger,
+            testName,
+            'HTTP 406 Not Acceptable is allowed for this test case',
+          );
+          return;
         }
-        logTestError(testsLogger, testName, error);
-        throw error;
-      } finally {
-        logTestEnd(testsLogger, testName);
       }
-    },
-    getTimeout('test'),
-  );
+      logTestError(testsLogger, testName, error);
+      throw error;
+    } finally {
+      logTestEnd(testsLogger, testName);
+    }
+  });
 
   notSwitchedOff('skip_run_with_profiling')(
     'should run shared class with profiling',
@@ -357,7 +366,8 @@ describe('Profiler Traces (using AdtRuntimeClient)', () => {
           }),
           'scheduled trace',
         );
-        expect(profilerId).toContain(
+        assertContains(
+          profilerId,
           '/sap/bc/adt/runtime/traces/abaptraces/parameters/',
         );
 
@@ -375,14 +385,14 @@ describe('Profiler Traces (using AdtRuntimeClient)', () => {
         // The run's own answer, read by the shipped strategy. There is no
         // status to check here any more — a run that failed would have come
         // back as the failure half and `expectResult` would have said so.
-        expect(result.run).toBeDefined();
+        assert.notEqual(result.run, undefined);
         logTestStep(
           `run output: ${String(result.run).replace(/\s+/g, ' ').trim().slice(0, 140)}`,
           testsLogger,
         );
 
         // A run promises no trace — SAP writes it afterwards.
-        expect(result).not.toHaveProperty('traceId');
+        assertNoProperty(result, 'traceId');
 
         logTestStep(
           `profilerId=${result.profilerId}; waiting for the trace`,
@@ -395,7 +405,7 @@ describe('Profiler Traces (using AdtRuntimeClient)', () => {
         resolvedTraceId = await waitForNewTrace(profiler, tracesBeforeRun, {
           logger: testsLogger,
         });
-        expect(resolvedTraceId).toBeDefined();
+        assert.notEqual(resolvedTraceId, undefined);
         traceIdFromThisRun = resolvedTraceId;
 
         logTestSuccess(testsLogger, testName);
@@ -416,7 +426,6 @@ describe('Profiler Traces (using AdtRuntimeClient)', () => {
         logTestEnd(testsLogger, testName);
       }
     },
-    getTimeout('test'),
   );
 
   gate('profiler_traces', 'adt_profiler_traces')(
@@ -455,7 +464,7 @@ describe('Profiler Traces (using AdtRuntimeClient)', () => {
             await profiler.list({ analyse: analyseException }),
             'traces',
           );
-          expect(Array.isArray(traces)).toBe(true);
+          assert.equal(Array.isArray(traces), true);
 
           // Newest by timestamp. Position in the feed is NOT age — measured,
           // the first entries were minutes old and the last eight days older.
@@ -481,7 +490,7 @@ describe('Profiler Traces (using AdtRuntimeClient)', () => {
           );
         }
 
-        expect(resolvedTraceId).toBeDefined();
+        assert.notEqual(resolvedTraceId, undefined);
         logTestSuccess(testsLogger, testName);
       } catch (error) {
         if ((error as any)?.response?.status === 406) {
@@ -500,7 +509,6 @@ describe('Profiler Traces (using AdtRuntimeClient)', () => {
         logTestEnd(testsLogger, testName);
       }
     },
-    getTimeout('test'),
   );
 
   gate('profiler_traces', 'adt_profiler_traces')(
@@ -540,8 +548,8 @@ describe('Profiler Traces (using AdtRuntimeClient)', () => {
           }),
           'hitlist',
         );
-        expect(hitlist.entries.length).toBeGreaterThan(0);
-        expect(typeof hitlist.entries[0]?.index).toBe('number');
+        assertCompare(hitlist.entries.length, '>', 0);
+        assert.equal(typeof hitlist.entries[0]?.index, 'number');
 
         logTestStep(
           `read trace hitlist with system events for ${traceId}`,
@@ -554,7 +562,7 @@ describe('Profiler Traces (using AdtRuntimeClient)', () => {
           }),
           'hitlistWithEvents',
         );
-        expect(Array.isArray(hitlistWithEvents.entries)).toBe(true);
+        assert.equal(Array.isArray(hitlistWithEvents.entries), true);
 
         logTestStep(`read trace statements for ${traceId}`, testsLogger);
         const statements = expectResult(
@@ -564,8 +572,8 @@ describe('Profiler Traces (using AdtRuntimeClient)', () => {
           }),
           'statements',
         );
-        expect(statements.statements.length).toBeGreaterThan(0);
-        expect(typeof statements.statements[0]?.id).toBe('string');
+        assertCompare(statements.statements.length, '>', 0);
+        assert.equal(typeof statements.statements[0]?.id, 'string');
 
         logTestStep(`read trace db accesses for ${traceId}`, testsLogger);
         const dbAccesses = expectResult(
@@ -575,7 +583,7 @@ describe('Profiler Traces (using AdtRuntimeClient)', () => {
           }),
           'dbAccesses',
         );
-        expect(Array.isArray(dbAccesses.accesses)).toBe(true);
+        assert.equal(Array.isArray(dbAccesses.accesses), true);
 
         logTestStep(
           `trace details: hitlist=${hitlist.entries.length} rows (${hitlistWithEvents.entries.length} with system events), statements=${statements.statements.length}, dbAccesses=${dbAccesses.accesses.length}`,
@@ -600,7 +608,6 @@ describe('Profiler Traces (using AdtRuntimeClient)', () => {
         logTestEnd(testsLogger, testName);
       }
     },
-    getTimeout('test'),
   );
 
   gate('profiler_traces', 'adt_profiler_traces')(
@@ -643,7 +650,7 @@ describe('Profiler Traces (using AdtRuntimeClient)', () => {
         );
         // A list, possibly empty: nothing scheduled for that URI is a normal
         // answer, not a failure.
-        expect(Array.isArray(requests)).toBe(true);
+        assert.equal(Array.isArray(requests), true);
 
         logTestSuccess(testsLogger, testName);
       } catch (error) {
@@ -663,7 +670,6 @@ describe('Profiler Traces (using AdtRuntimeClient)', () => {
         logTestEnd(testsLogger, testName);
       }
     },
-    getTimeout('test'),
   );
 
   gate('profiler_traces', 'adt_profiler_traces')(
@@ -722,7 +728,7 @@ describe('Profiler Traces (using AdtRuntimeClient)', () => {
             await new Promise((resolve) => setTimeout(resolve, 2000));
           }
         }
-        expect(stillListed).toBe(false);
+        assert.equal(stillListed, false);
 
         // Nothing left for a later run to trip over.
         traceIdFromThisRun = undefined;
@@ -738,6 +744,5 @@ describe('Profiler Traces (using AdtRuntimeClient)', () => {
         logTestEnd(testsLogger, testName);
       }
     },
-    getTimeout('test'),
   );
 });

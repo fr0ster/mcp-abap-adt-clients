@@ -23,6 +23,7 @@
 
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { describe } from 'node:test';
 import {
   analyseActivation,
   analyseDeletion,
@@ -42,6 +43,7 @@ import { tableSettingsDocuments } from '../../../../core/tableSettings/types';
 import { isCloudEnvironment } from '../../../../utils/systemInfo';
 import { freshSuffix } from '../../../helpers/abapUnitProbes';
 import { integrationHeadersOf } from '../../../helpers/adtHeaders';
+import { assertEqual } from '../../../helpers/assertions';
 import {
   configuredCase,
   gate,
@@ -54,6 +56,8 @@ import {
 } from '../../../helpers/contract';
 import { removeAndReadBack } from '../../../helpers/ifMatchProbes';
 import { judged } from '../../../helpers/judged';
+import { after, before } from '../../../helpers/liveHooks';
+import { sourceDirOf } from '../../../helpers/packagePaths';
 import {
   createTestAdtClient,
   createTestConnection,
@@ -81,7 +85,8 @@ const {
 } = require('../../../helpers/test-helper');
 
 const envPath =
-  process.env.MCP_ENV_PATH || path.resolve(__dirname, '../../../../.env');
+  process.env.MCP_ENV_PATH ||
+  path.resolve(sourceDirOf(__dirname), '../../../../.env');
 if (fs.existsSync(envPath)) {
   dotenv.config({ path: envPath, quiet: true });
 }
@@ -114,7 +119,7 @@ describe("A table's technical settings (AdtTableSettings)", () => {
   let client: AdtClient;
   let isCloudSystem = false;
 
-  beforeAll(async () => {
+  before(async () => {
     try {
       connection = await createTestConnection(connectionLogger);
       isCloudSystem = await isCloudEnvironment(connection);
@@ -135,7 +140,7 @@ describe("A table's technical settings (AdtTableSettings)", () => {
     }
   });
 
-  afterAll(async () => {
+  after(async () => {
     if (connection) {
       await releaseTestConnection(connection);
     }
@@ -295,7 +300,7 @@ describe("A table's technical settings (AdtTableSettings)", () => {
           ),
           `read the written settings of ${tableName}`,
         );
-        expect(afterWrite.settings).toEqual(before);
+        assertEqual(afterWrite.settings, before);
         const flag =
           before.isWritableByAMDP === undefined
             ? undefined
@@ -410,7 +415,7 @@ describe("A table's technical settings (AdtTableSettings)", () => {
         );
         // Every setting is what was written and patched, the unchanged ones
         // and the cloud's isWritableByAMDP included.
-        expect(active.settings).toEqual(written);
+        assertEqual(active.settings, written);
         logTestSuccess(testsLogger, TITLE);
       } catch (error) {
         failed = { error };
@@ -444,6 +449,5 @@ describe("A table's technical settings (AdtTableSettings)", () => {
       logTestEnd(testsLogger, TITLE);
       raiseAfterCleanup(failed, refusals);
     },
-    getTimeout('test'),
   );
 });

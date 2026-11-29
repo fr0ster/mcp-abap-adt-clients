@@ -1,3 +1,17 @@
+import assert from 'node:assert/strict';
+import { afterEach, beforeEach, describe, it } from 'node:test';
+import {
+  assertCalled,
+  assertCalledTimes,
+  assertContains,
+  assertLength,
+  assertNotCalled,
+  assertRejects,
+  assertRejectsNotThrow,
+  assertThrows,
+} from '../../helpers/assertions';
+import { useFakeTimers, useRealTimers } from '../../helpers/fakeTime';
+import { mockFn } from '../../helpers/mockFn';
 /**
  * The lock-release check, without a system.
  *
@@ -28,9 +42,13 @@ import {
   lockReleaseCheckEnabled,
   verifyLockReleased,
 } from '../../helpers/lockReleased';
+import { sourceDirOf } from '../../helpers/packagePaths';
 import { sessionToJoin } from '../../helpers/sessionConfig';
 
-const CORPUS = path.resolve(__dirname, '../../../../corpus/adt/answers');
+const CORPUS = path.resolve(
+  sourceDirOf(__dirname),
+  '../../../../corpus/adt/answers',
+);
 const HELD_BODY = fs.readFileSync(
   path.join(CORPUS, 'refusal-lock-held-by-other--01-lock.body.xml'),
   'utf8',
@@ -58,8 +76,8 @@ function fakeConnection(
   let missingSeen = 0;
   const calls: Array<{ method?: string; url: string }> = [];
   const conn = {
-    setSessionType: jest.fn(),
-    makeAdtRequest: jest.fn(async (req: { method?: string; url: string }) => {
+    setSessionType: mockFn(),
+    makeAdtRequest: mockFn(async (req: { method?: string; url: string }) => {
       calls.push({ method: req.method, url: String(req.url) });
       if (String(req.url).includes('_action=LOCK')) {
         if (lock === 'throws') throw new TypeError('socket hang up');
@@ -113,8 +131,8 @@ function fakeConnection(
 
 /** A session opener whose close is observable. */
 function fakeSession() {
-  const close = jest.fn(async () => {});
-  const open = jest.fn(
+  const close = mockFn(async () => {});
+  const open = mockFn(
     async (): Promise<IVerifierSession> => ({
       client: {} as AdtClient,
       close,
@@ -137,17 +155,22 @@ describe('verifyLockReleased', () => {
       'class ZCL_LOCKREL_UNIT',
     );
 
-    await expect(check).rejects.toThrow(
+    await assertRejects(
+      check,
       /class ZCL_LOCKREL_UNIT: the previous UNLOCK did not release the lock/,
     );
-    await expect(check).rejects.toThrow(/HTTP 403/);
-    await expect(check).rejects.toThrow(
+    await assertRejects(check, /HTTP 403/);
+    await assertRejects(
+      check,
       /User SAPUSER01 is currently editing ZMCP_BLD_ANSCH01/,
     );
-    await expect(check).rejects.toThrow(/\[EU\/510\]/);
+    await assertRejects(check, /\[EU\/510\]/);
     // Refused: there is no handle, so nothing was unlocked.
-    expect(calls.some((c) => c.url.includes('_action=UNLOCK'))).toBe(false);
-    expect(close).toHaveBeenCalledTimes(1);
+    assert.equal(
+      calls.some((c) => c.url.includes('_action=UNLOCK')),
+      false,
+    );
+    assertCalledTimes(close, 1);
   });
 
   it('releases a granted lock and closes the session', async () => {
@@ -162,64 +185,67 @@ describe('verifyLockReleased', () => {
     );
 
     const unlock = calls.find((c) => c.url.includes('_action=UNLOCK'));
-    expect(unlock?.url).toContain('lockHandle=HANDLE123');
-    expect(close).toHaveBeenCalledTimes(1);
+    assertContains(unlock?.url, 'lockHandle=HANDLE123');
+    assertCalledTimes(close, 1);
   });
 
   it('fails when the verifying session cannot release what it took', async () => {
     const { conn } = fakeConnection('granted', 500);
     const { open, close } = fakeSession();
 
-    await expect(
+    await assertRejects(
       verifyLockReleased(
         open,
         () => new AdtClass(conn, { results: classDocuments }),
         config,
         'class X',
       ),
-    ).rejects.toThrow(/took the lock but could not release it \(HTTP 500\)/);
-    expect(close).toHaveBeenCalledTimes(1);
+      /took the lock but could not release it \(HTTP 500\)/,
+    );
+    assertCalledTimes(close, 1);
   });
 
   it('closes the session when the lock itself throws', async () => {
     const { open, close } = fakeSession();
     const exploding = {
-      lock: jest.fn(async () => {
+      lock: mockFn(async () => {
         throw new Error('defect in the handler');
       }),
-      unlock: jest.fn(),
+      unlock: mockFn(),
     };
 
-    await expect(
+    await assertRejects(
       verifyLockReleased(open, () => exploding as any, config, 'class X'),
-    ).rejects.toThrow('defect in the handler');
-    expect(exploding.unlock).not.toHaveBeenCalled();
-    expect(close).toHaveBeenCalledTimes(1);
+      'defect in the handler',
+    );
+    assertNotCalled(exploding.unlock);
+    assertCalledTimes(close, 1);
   });
 
   it('closes the session when the connection fails under the lock', async () => {
     const { conn } = fakeConnection('throws');
     const { open, close } = fakeSession();
 
-    await expect(
+    await assertRejects(
       verifyLockReleased(
         open,
         () => new AdtClass(conn, { results: classDocuments }),
         config,
         'class X',
       ),
-    ).rejects.toThrow(/socket hang up/);
-    expect(close).toHaveBeenCalledTimes(1);
+      /socket hang up/,
+    );
+    assertCalledTimes(close, 1);
   });
 
   it('reports the finding, not a failing close', async () => {
     const { conn } = fakeConnection('held');
-    const close = jest.fn(async () => {
+    const close = mockFn(async () => {
       throw new Error('logoff failed');
     });
-    const warn = jest.fn();
+    const warn = mockFn();
 
-    await expect(
+    await assertRejects(
       verifyLockReleased(
         async () => ({ client: {} as AdtClient, close }),
         () => new AdtClass(conn, { results: classDocuments }),
@@ -227,33 +253,38 @@ describe('verifyLockReleased', () => {
         'class X',
         { warn } as any,
       ),
-    ).rejects.toThrow(/did not release the lock/);
-    expect(close).toHaveBeenCalledTimes(1);
-    expect(warn).toHaveBeenCalled();
+      /did not release the lock/,
+    );
+    assertCalledTimes(close, 1);
+    assertCalled(warn);
   });
 });
 
 describe('lockReleaseCheckEnabled', () => {
   it('answers what the configuration states', () => {
-    expect(lockReleaseCheckEnabled({ verify_lock_released: true })).toBe(true);
-    expect(lockReleaseCheckEnabled({ verify_lock_released: false })).toBe(
+    assert.equal(lockReleaseCheckEnabled({ verify_lock_released: true }), true);
+    assert.equal(
+      lockReleaseCheckEnabled({ verify_lock_released: false }),
       false,
     );
   });
 
   it('refuses a configuration that does not state it, naming the key', () => {
-    expect(() => lockReleaseCheckEnabled({})).toThrow(
+    assertThrows(
+      () => lockReleaseCheckEnabled({}),
       /environment\.verify_lock_released is not set/,
     );
-    expect(() =>
-      lockReleaseCheckEnabled({ verify_lock_released: 'false' }),
-    ).toThrow(/environment\.verify_lock_released is not set/);
+    assertThrows(
+      () => lockReleaseCheckEnabled({ verify_lock_released: 'false' }),
+      /environment\.verify_lock_released is not set/,
+    );
   });
 
   it('reads no environment variable', () => {
     process.env.VERIFY_LOCK_RELEASED = 'false';
     try {
-      expect(lockReleaseCheckEnabled({ verify_lock_released: true })).toBe(
+      assert.equal(
+        lockReleaseCheckEnabled({ verify_lock_released: true }),
         true,
       );
     } finally {
@@ -280,25 +311,32 @@ describe('factoryOf', () => {
       }
     }
     const client = new FakeClient();
-    expect(
+    assert.equal(
       factoryOf(client, new AdtDomain(conn, { results: domainDocuments })),
-    ).toBe('getDomain');
-    expect(
+      'getDomain',
+    );
+    assert.equal(
       factoryOf(client, new AdtClass(conn, { results: classDocuments })),
-    ).toBe('getClass');
-    expect(factoryOf(client, { constructor: Map })).toBeUndefined();
+      'getClass',
+    );
+    assert.equal(factoryOf(client, { constructor: Map }), undefined);
   });
 
   it('on the real client, a class include resolves to its own factory — whose lock is the class’s', () => {
     const { conn } = fakeConnection('granted');
     const client = new AdtClient(conn);
-    expect(factoryOf(client, client.getLocalTestClass())).toBe(
+    assert.equal(
+      factoryOf(client, client.getLocalTestClass()),
       'getLocalTestClass',
     );
-    expect(factoryOf(client, client.getClass())).toBe('getClass');
-    expect(factoryOf(client, client.getMessageClass())).toBe('getMessageClass');
-    expect(factoryOf(client, client.getInclude())).toBe('getInclude');
-    expect(['getServiceBinding', 'getService']).toContain(
+    assert.equal(factoryOf(client, client.getClass()), 'getClass');
+    assert.equal(
+      factoryOf(client, client.getMessageClass()),
+      'getMessageClass',
+    );
+    assert.equal(factoryOf(client, client.getInclude()), 'getInclude');
+    assertContains(
+      ['getServiceBinding', 'getService'],
       factoryOf(client, client.getServiceBinding()),
     );
   });
@@ -314,29 +352,29 @@ describe('sessionToJoin', () => {
 
   it('an own session adopts nothing — the run’s material is not even read', () => {
     delete process.env.PER_FILE_SESSION;
-    const read = jest.fn(() => material);
-    expect(sessionToJoin({ ownSession: true }, read)).toBeNull();
-    expect(read).not.toHaveBeenCalled();
+    const read = mockFn(() => material);
+    assert.equal(sessionToJoin({ ownSession: true }, read), null);
+    assertNotCalled(read);
   });
 
   it('by default joins the session the run published', () => {
     delete process.env.PER_FILE_SESSION;
-    const read = jest.fn(() => material);
-    expect(sessionToJoin({}, read)).toBe(material);
-    expect(sessionToJoin(undefined, read)).toBe(material);
+    const read = mockFn(() => material);
+    assert.equal(sessionToJoin({}, read), material);
+    assert.equal(sessionToJoin(undefined, read), material);
   });
 
   it('PER_FILE_SESSION=1 still opens its own', () => {
     process.env.PER_FILE_SESSION = '1';
-    const read = jest.fn(() => material);
-    expect(sessionToJoin({}, read)).toBeNull();
-    expect(read).not.toHaveBeenCalled();
+    const read = mockFn(() => material);
+    assert.equal(sessionToJoin({}, read), null);
+    assertNotCalled(read);
   });
 });
 
 describe('verifyLockReleased — answers that are not a held lock', () => {
-  beforeEach(() => jest.useFakeTimers());
-  afterEach(() => jest.useRealTimers());
+  beforeEach(() => useFakeTimers());
+  afterEach(() => useRealTimers());
 
   // Measured on an ABAP Cloud system: a class created seconds before answered a
   // second session's LOCK with 404 "does not exist", and the same test passed
@@ -352,13 +390,14 @@ describe('verifyLockReleased — answers that are not a held lock', () => {
       config,
       'class ZCL_LOCKREL_UNIT',
     );
-    await expect(check).rejects.toThrow(
+    await assertRejects(
+      check,
       /inconclusive.*not visible.*HTTP 404.*does not exist/,
     );
-    await expect(check).rejects.not.toThrow(/did not release the lock/);
+    await assertRejectsNotThrow(check, /did not release the lock/);
     const locks = calls.filter((c) => c.url.includes('_action=LOCK'));
-    expect(locks).toHaveLength(1);
-    expect(close).toHaveBeenCalledTimes(1);
+    assertLength(locks, 1);
+    assertCalledTimes(close, 1);
   });
 
   it('does not call a refusal for another reason a held lock', async () => {
@@ -371,9 +410,9 @@ describe('verifyLockReleased — answers that are not a held lock', () => {
       config,
       'x',
     );
-    await expect(check).rejects.toThrow(/could not be made/);
-    await expect(check).rejects.not.toThrow(/did not release the lock/);
-    await expect(check).rejects.toThrow(/S_DEVELOP/);
-    expect(close).toHaveBeenCalledTimes(1);
+    await assertRejects(check, /could not be made/);
+    await assertRejectsNotThrow(check, /did not release the lock/);
+    await assertRejects(check, /S_DEVELOP/);
+    assertCalledTimes(close, 1);
   });
 });

@@ -1,3 +1,5 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import type {
   IWebSocketCloseInfo,
   IWebSocketConnectOptions,
@@ -6,6 +8,23 @@ import type {
   IWebSocketTransport,
 } from '@mcp-abap-adt/interfaces-network';
 import { AdtClientsWS } from '../../../clients/AdtClientsWS';
+import {
+  assertCalledTimes,
+  assertCalledWith,
+  assertEqual,
+  assertNotCalled,
+  assertRejects,
+  objectContaining,
+  rejectionOf,
+} from '../../helpers/assertions';
+import { each } from '../../helpers/eachTitle';
+import {
+  advanceTimersByTimeAsync,
+  getTimerCount,
+  useFakeTimers,
+  useRealTimers,
+} from '../../helpers/fakeTime';
+import { mockFn, once } from '../../helpers/mockFn';
 
 class MockWebSocketTransport implements IWebSocketTransport {
   private connected = false;
@@ -15,7 +34,7 @@ class MockWebSocketTransport implements IWebSocketTransport {
   /** A transport whose disconnect() raises no close event of its own. */
   silentDisconnect = false;
 
-  readonly connect = jest.fn(
+  readonly connect = mockFn(
     async (_url: string, _options?: IWebSocketConnectOptions) => {
       this.connected = true;
       if (this.openHandler) {
@@ -24,14 +43,14 @@ class MockWebSocketTransport implements IWebSocketTransport {
     },
   );
 
-  readonly disconnect = jest.fn(async (code?: number, reason?: string) => {
+  readonly disconnect = mockFn(async (code?: number, reason?: string) => {
     this.connected = false;
     if (this.closeHandler && !this.silentDisconnect) {
       await this.closeHandler({ code: code ?? 1000, reason, wasClean: true });
     }
   });
 
-  readonly send = jest.fn(
+  readonly send = mockFn(
     async <T = unknown>(_message: IWebSocketMessageEnvelope<T>) => {},
   );
 
@@ -74,17 +93,18 @@ describe('AdtClientsWS', () => {
     const transport = new MockWebSocketTransport();
     const client = new AdtClientsWS(transport);
 
-    expect(client.isConnected()).toBe(false);
+    assert.equal(client.isConnected(), false);
     await client.connect('wss://example.test/realtime');
-    expect(transport.connect).toHaveBeenCalledWith(
+    assertCalledWith(
+      transport.connect,
       'wss://example.test/realtime',
       undefined,
     );
-    expect(client.isConnected()).toBe(true);
+    assert.equal(client.isConnected(), true);
 
     await client.disconnect(1000, 'done');
-    expect(transport.disconnect).toHaveBeenCalledWith(1000, 'done');
-    expect(client.isConnected()).toBe(false);
+    assertCalledWith(transport.disconnect, 1000, 'done');
+    assert.equal(client.isConnected(), false);
   });
 
   it('sends request envelope and resolves matching response', async () => {
@@ -97,8 +117,9 @@ describe('AdtClientsWS', () => {
       { correlationId: 'req-1' },
     );
 
-    expect(transport.send).toHaveBeenCalledWith(
-      expect.objectContaining({
+    assertCalledWith(
+      transport.send,
+      objectContaining({
         kind: 'request',
         operation: 'debugger.listen',
         correlationId: 'req-1',
@@ -112,7 +133,7 @@ describe('AdtClientsWS', () => {
       payload: { ok: true },
     });
 
-    await expect(pending).resolves.toEqual({ ok: true });
+    assertEqual(await pending, { ok: true });
   });
 
   it('rejects request when correlated error envelope arrives', async () => {
@@ -133,13 +154,14 @@ describe('AdtClientsWS', () => {
       payload: 'attach failed',
     });
 
-    await expect(pending).rejects.toThrow(
+    await assertRejects(
+      pending,
       'AdtClientsWS request failed for correlationId "req-err": attach failed',
     );
   });
 
   it('sets no deadline of its own: a request waits for its answer', async () => {
-    jest.useFakeTimers();
+    useFakeTimers();
     try {
       const transport = new MockWebSocketTransport();
       const client = new AdtClientsWS(transport);
@@ -154,18 +176,18 @@ describe('AdtClientsWS', () => {
         });
       // An hour of silence ends nothing: only the answer, or a deadline the
       // caller chose, does.
-      await jest.advanceTimersByTimeAsync(60 * 60 * 1000);
-      expect(settled).toBe(false);
-      expect(jest.getTimerCount()).toBe(0);
+      await advanceTimersByTimeAsync(60 * 60 * 1000);
+      assert.equal(settled, false);
+      assert.equal(getTimerCount(), 0);
 
       await transport.emitMessage({
         kind: 'response',
         correlationId: 'req-slow',
         payload: { ok: true },
       });
-      await expect(pending).resolves.toEqual({ ok: true });
+      assertEqual(await pending, { ok: true });
     } finally {
-      jest.useRealTimers();
+      useRealTimers();
     }
   });
 
@@ -176,21 +198,22 @@ describe('AdtClientsWS', () => {
     const pending = client.request('debugger.getStack', undefined, {
       correlationId: 'req-closed',
     });
-    const rejected = expect(pending).rejects.toThrow(
+    const rejected = assertRejects(
+      pending,
       'AdtClientsWS connection closed before the answer',
     );
     await transport.emitClose();
     await rejected;
 
     // The map is empty: a late answer for it reaches the event handlers.
-    const handler = jest.fn();
+    const handler = mockFn();
     client.onEvent(handler);
     await transport.emitMessage({
       kind: 'response',
       correlationId: 'req-closed',
       payload: {},
     });
-    expect(handler).toHaveBeenCalledTimes(1);
+    assertCalledTimes(handler, 1);
   });
 
   it('rejects a waiting request on disconnect()', async () => {
@@ -201,7 +224,8 @@ describe('AdtClientsWS', () => {
     const pending = client.request('debugger.getStack', undefined, {
       correlationId: 'req-disconnect',
     });
-    const rejected = expect(pending).rejects.toThrow(
+    const rejected = assertRejects(
+      pending,
       'AdtClientsWS connection closed before the answer',
     );
     await client.disconnect(1000, 'done');
@@ -219,14 +243,13 @@ describe('AdtClientsWS', () => {
       (value) => ({ settled: 'resolved', value }),
       (error: Error) => ({ settled: 'rejected', value: error.message }),
     );
-    await expect(
+    await assertRejects(
       client.request('debugger.getStack', undefined, {
         correlationId: 'req-dup',
       }),
-    ).rejects.toThrow(
       'AdtClientsWS request refused: its correlationId is already in flight',
     );
-    expect(transport.send).toHaveBeenCalledTimes(1);
+    assertCalledTimes(transport.send, 1);
 
     // The first stays as it was: its answer still reaches it.
     await transport.emitMessage({
@@ -234,7 +257,7 @@ describe('AdtClientsWS', () => {
       correlationId: 'req-dup',
       payload: { ok: true },
     });
-    await expect(firstOutcome).resolves.toEqual({
+    assertEqual(await firstOutcome, {
       settled: 'resolved',
       value: { ok: true },
     });
@@ -269,11 +292,12 @@ describe('AdtClientsWS', () => {
 
       await end(transport, client);
 
-      await expect(Promise.all(accepted)).resolves.toEqual([
+      assertEqual(await Promise.all(accepted), [
         'AdtClientsWS connection closed before the answer',
         'AdtClientsWS connection closed before the answer',
       ]);
-      await expect(duplicate).resolves.toBe(
+      assert.equal(
+        await duplicate,
         'AdtClientsWS request refused: its correlationId is already in flight',
       );
     });
@@ -292,7 +316,8 @@ describe('AdtClientsWS', () => {
       const transport = new MockWebSocketTransport();
       const client = new AdtClientsWS(transport);
       let failSendOfA: (error: Error) => void = () => {};
-      transport.send.mockImplementationOnce(
+      once(
+        transport.send,
         () =>
           new Promise<void>((_resolve, reject) => {
             failSendOfA = reject;
@@ -300,7 +325,7 @@ describe('AdtClientsWS', () => {
       );
 
       const a = client.request('a', undefined, { correlationId: 'req-reuse' });
-      const aRejected = expect(a).rejects.toThrow(CLOSED);
+      const aRejected = assertRejects(a, CLOSED);
       await transport.emitClose();
       await aRejected;
 
@@ -312,12 +337,12 @@ describe('AdtClientsWS', () => {
         .finally(() => {
           bSettled = true;
         });
-      expect(transport.send).toHaveBeenCalledTimes(2);
+      assertCalledTimes(transport.send, 2);
 
       failSendOfA(new Error('send of A failed'));
       await new Promise((resolve) => setImmediate(resolve));
-      expect(bSettled).toBe(false);
-      expect(pendingSize(client)).toBe(1);
+      assert.equal(bSettled, false);
+      assert.equal(pendingSize(client), 1);
       return { transport, client, b };
     }
 
@@ -328,25 +353,25 @@ describe('AdtClientsWS', () => {
         correlationId: 'req-reuse',
         payload: { ok: true },
       });
-      await expect(b).resolves.toEqual({ ok: true });
-      expect(pendingSize(client)).toBe(0);
+      assertEqual(await b, { ok: true });
+      assert.equal(pendingSize(client), 0);
     });
 
     it('B is rejected when the transport closes later', async () => {
       const { transport, client, b } = await reuseAfterClosure();
-      const rejected = expect(b).rejects.toThrow(CLOSED);
+      const rejected = assertRejects(b, CLOSED);
       await transport.emitClose();
       await rejected;
-      expect(pendingSize(client)).toBe(0);
+      assert.equal(pendingSize(client), 0);
     });
 
     it('B is rejected on a later disconnect()', async () => {
       const { transport, client, b } = await reuseAfterClosure();
       transport.silentDisconnect = true;
-      const rejected = expect(b).rejects.toThrow(CLOSED);
+      const rejected = assertRejects(b, CLOSED);
       await client.disconnect();
       await rejected;
-      expect(pendingSize(client)).toBe(0);
+      assert.equal(pendingSize(client), 0);
     });
   });
 
@@ -356,7 +381,7 @@ describe('AdtClientsWS', () => {
     const cyclic: Record<string, unknown> = {};
     cyclic.self = cyclic;
 
-    it.each([
+    each(it, [
       [
         'a throwing toJSON',
         {
@@ -388,14 +413,15 @@ describe('AdtClientsWS', () => {
           })
           .catch(() => {});
 
-        await expect(outcome).resolves.toBe(
+        assert.equal(
+          await outcome,
           'AdtClientsWS request failed for correlationId "req-unserialisable": the error payload could not be serialised',
         );
-        expect(pendingSize(client)).toBe(0);
+        assert.equal(pendingSize(client), 0);
       },
     );
 
-    it.each([
+    each(it, [
       ['Object.create(null)', () => Object.create(null)],
       [
         'a throwing toString',
@@ -414,7 +440,7 @@ describe('AdtClientsWS', () => {
         const record = (reason: unknown) => unhandled.push(reason);
         process.on('unhandledRejection', record);
         try {
-          transport.send.mockImplementationOnce(() => Promise.reject(value()));
+          once(transport.send, () => Promise.reject(value()));
 
           const outcome = client
             .request('debugger.getStack', undefined, {
@@ -425,12 +451,13 @@ describe('AdtClientsWS', () => {
               (error: Error) => error.message,
             );
 
-          await expect(outcome).resolves.toBe(
+          assert.equal(
+            await outcome,
             'AdtClientsWS request failed: the send failure could not be described',
           );
           await new Promise((resolve) => setImmediate(resolve));
-          expect(unhandled).toEqual([]);
-          expect(pendingSize(client)).toBe(0);
+          assertEqual(unhandled, []);
+          assert.equal(pendingSize(client), 0);
         } finally {
           process.off('unhandledRejection', record);
         }
@@ -441,18 +468,17 @@ describe('AdtClientsWS', () => {
       const transport = new MockWebSocketTransport();
       const client = new AdtClientsWS(transport);
 
-      await expect(
+      await assertRejects(
         client.request('debugger.getStack', undefined, { correlationId: '' }),
-      ).rejects.toThrow(
         'AdtClientsWS request refused: its correlationId is empty',
       );
-      expect(transport.send).not.toHaveBeenCalled();
-      expect(pendingSize(client)).toBe(0);
+      assertNotCalled(transport.send);
+      assert.equal(pendingSize(client), 0);
     });
   });
 
   it("rejects a request on the caller's per-request timeout", async () => {
-    jest.useFakeTimers();
+    useFakeTimers();
     try {
       const transport = new MockWebSocketTransport();
       const client = new AdtClientsWS(transport);
@@ -460,18 +486,19 @@ describe('AdtClientsWS', () => {
       const pending = client.request('debugger.getStack', undefined, {
         timeoutMs: 20,
       });
-      const assertion = expect(pending).rejects.toThrow(
+      const assertion = assertRejects(
+        pending,
         'AdtClientsWS request timeout for operation "debugger.getStack" after 20ms',
       );
-      await jest.advanceTimersByTimeAsync(25);
+      await advanceTimersByTimeAsync(25);
       await assertion;
     } finally {
-      jest.useRealTimers();
+      useRealTimers();
     }
   });
 
   it("rejects request on the caller's client-wide timeout", async () => {
-    jest.useFakeTimers();
+    useFakeTimers();
     try {
       const transport = new MockWebSocketTransport();
       const client = new AdtClientsWS(transport, undefined, {
@@ -479,20 +506,21 @@ describe('AdtClientsWS', () => {
       });
 
       const pending = client.request('debugger.getStack');
-      const assertion = expect(pending).rejects.toThrow(
+      const assertion = assertRejects(
+        pending,
         'AdtClientsWS request timeout for operation "debugger.getStack" after 20ms',
       );
-      await jest.advanceTimersByTimeAsync(25);
+      await advanceTimersByTimeAsync(25);
       await assertion;
     } finally {
-      jest.useRealTimers();
+      useRealTimers();
     }
   });
 
   it('forwards non-correlated messages to event handlers', async () => {
     const transport = new MockWebSocketTransport();
     const client = new AdtClientsWS(transport);
-    const handler = jest.fn();
+    const handler = mockFn();
     client.onEvent(handler);
 
     const eventMessage: IWebSocketMessageEnvelope = {
@@ -502,7 +530,7 @@ describe('AdtClientsWS', () => {
     };
     await transport.emitMessage(eventMessage);
 
-    expect(handler).toHaveBeenCalledWith(eventMessage);
+    assertCalledWith(handler, eventMessage);
   });
 });
 
@@ -515,7 +543,7 @@ describe('AdtClientsWS request with a reader', () => {
   it('settles with what the reader made of the payload', async () => {
     const transport = new MockWebSocketTransport();
     const client = new AdtClientsWS(transport);
-    const read = jest.fn((payload: unknown) =>
+    const read = mockFn((payload: unknown) =>
       typeof payload === 'object' && payload !== null && 'ok' in payload
         ? payload.ok === true
         : false,
@@ -530,8 +558,8 @@ describe('AdtClientsWS request with a reader', () => {
       correlationId: 'r-1',
       payload: { ok: true },
     });
-    await expect(pending).resolves.toBe(true);
-    expect(read).toHaveBeenCalledWith({ ok: true });
+    assert.equal(await pending, true);
+    assertCalledWith(read, { ok: true });
   });
 
   it('a reader that throws rejects only its own request, and frees its id', async () => {
@@ -545,7 +573,8 @@ describe('AdtClientsWS request with a reader', () => {
       },
     });
     const other = client.request('op', undefined, { correlationId: 'r-2' });
-    const rejected = expect(failing).rejects.toBe(failure);
+    const rejected = (async () =>
+      assert.equal(await rejectionOf(failing), failure))();
     await transport.emitMessage({
       kind: 'response',
       correlationId: 'r-1',
@@ -557,7 +586,7 @@ describe('AdtClientsWS request with a reader', () => {
       correlationId: 'r-2',
       payload: 2,
     });
-    await expect(other).resolves.toBe(2);
+    assert.equal(await other, 2);
     // The failed request's entry is gone, as on any other settlement: its
     // id is accepted again.
     const again = client.request('op', undefined, { correlationId: 'r-1' });
@@ -566,24 +595,24 @@ describe('AdtClientsWS request with a reader', () => {
       correlationId: 'r-1',
       payload: 3,
     });
-    await expect(again).resolves.toBe(3);
+    assert.equal(await again, 3);
   });
 
   it('does not run the reader on an error envelope', async () => {
     const transport = new MockWebSocketTransport();
     const client = new AdtClientsWS(transport);
-    const read = jest.fn(() => 'read');
+    const read = mockFn(() => 'read');
     const pending = client.request('op', undefined, {
       correlationId: 'r-1',
       read,
     });
-    const rejected = expect(pending).rejects.toThrow('request failed');
+    const rejected = assertRejects(pending, 'request failed');
     await transport.emitMessage({
       kind: 'error',
       correlationId: 'r-1',
       payload: 'no',
     });
     await rejected;
-    expect(read).not.toHaveBeenCalled();
+    assertNotCalled(read);
   });
 });

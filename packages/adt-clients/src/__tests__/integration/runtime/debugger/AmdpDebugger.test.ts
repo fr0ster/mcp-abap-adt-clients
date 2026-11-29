@@ -21,9 +21,11 @@
  * Run: npm test -- src/__tests__/integration/runtime/debugger/AmdpDebugger.test.ts
  */
 
+import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { describe } from 'node:test';
 import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import type {
   IAdtResponse,
@@ -44,6 +46,11 @@ import {
 } from '../../../../runtime/debugger/AmdpDebugger';
 import { integrationHeadersOf } from '../../../helpers/adtHeaders';
 import {
+  assertContains,
+  assertEqual,
+  assertMatch,
+} from '../../../helpers/assertions';
+import {
   configuredCase,
   gate,
   missingCaseMessage,
@@ -55,6 +62,8 @@ import {
   markerLines,
   sharedSource,
 } from '../../../helpers/debuggerTargets';
+import { after, before } from '../../../helpers/liveHooks';
+import { sourceDirOf } from '../../../helpers/packagePaths';
 import { settleRun } from '../../../helpers/runSettlement';
 import {
   createTestConnection,
@@ -68,7 +77,8 @@ import {
 import { logTestStep } from '../../../helpers/testProgressLogger';
 
 const envPath =
-  process.env.MCP_ENV_PATH || path.resolve(__dirname, '../../../../../.env');
+  process.env.MCP_ENV_PATH ||
+  path.resolve(sourceDirOf(__dirname), '../../../../../.env');
 if (fs.existsSync(envPath)) {
   dotenv.config({ path: envPath, quiet: true });
 }
@@ -202,7 +212,7 @@ describe('AMDP debugger (AmdpDebugger)', () => {
       const answer = await onSession.getEvents(mainId, {
         analyse: analyseException,
       });
-      expect(answer.ok).toBe(true);
+      assert.equal(answer.ok, true);
       const batch = eventsOf(String(answer.ok ? answer.getResult().value : ''));
       seen.push(...batch);
       const hit = batch.find((e) => kinds.includes(e.kind));
@@ -239,7 +249,7 @@ describe('AMDP debugger (AmdpDebugger)', () => {
     );
   }
 
-  beforeAll(async () => {
+  before(async () => {
     if (!testCase) {
       throw new Error(
         missingCaseMessage('runtime_debugger', 'adt_amdp_debugger'),
@@ -298,9 +308,9 @@ describe('AMDP debugger (AmdpDebugger)', () => {
 
     // The debug session's connection: stateful, for the whole test.
     session.setSessionType('stateful');
-  }, STEP_TIMEOUT);
+  });
 
-  afterAll(async () => {
+  after(async () => {
     // Debugger state only: the class and the table function are shared and
     // stay. All three sessions this file opened are logged off, and every
     // failure is reported.
@@ -338,7 +348,7 @@ describe('AMDP debugger (AmdpDebugger)', () => {
     await steps.logOff('the commands session', commands);
     await steps.logOff('the debug session', session);
     steps.finish();
-  }, STEP_TIMEOUT);
+  });
 
   debuggerCase(
     'starts a debug session for the user and names it in Location',
@@ -350,14 +360,13 @@ describe('AMDP debugger (AmdpDebugger)', () => {
         analyse: analyseException,
         stopExisting: true,
       });
-      expect(started.ok).toBe(true);
+      assert.equal(started.ok, true);
       mainId = /\/main\/([^/?]+)/.exec(locationOf(started))?.[1] ?? '';
-      expect(mainId).toMatch(/^[0-9A-F]{32}$/);
+      assertMatch(mainId, /^[0-9A-F]{32}$/);
       const body = String(started.ok ? started.getResult().value.data : '');
-      expect(body).toContain('HANA_SESSION_ID');
+      assertContains(body, 'HANA_SESSION_ID');
       hanaSession = attr(body, 'amdpdbg:value') ?? '';
     },
-    STEP_TIMEOUT,
   );
 
   debuggerCase(
@@ -367,19 +376,18 @@ describe('AMDP debugger (AmdpDebugger)', () => {
       const synced = await onCommands.syncBreakpoints(mainId, breakpoints(), {
         analyse: analyseException,
       });
-      expect(synced.ok).toBe(true);
+      assert.equal(synced.ok, true);
       const requestId = locationOf(synced);
-      expect(requestId).toMatch(/^[0-9A-F]{32}$/);
+      assertMatch(requestId, /^[0-9A-F]{32}$/);
 
       const events = await until('SYNC_BREAKPOINTS');
       const sync = events.find((e) => e.kind === 'SYNC_BREAKPOINTS');
-      expect(sync?.requestId).toBe(requestId);
+      assert.equal(sync?.requestId, requestId);
       const states = [
         ...(sync?.body ?? '').matchAll(/amdpdbg:state="([^"]*)"/g),
       ].map((m) => m[1]);
-      expect(states).toEqual(['PENDING', 'PENDING']);
+      assertEqual(states, ['PENDING', 'PENDING']);
     },
-    STEP_TIMEOUT,
   );
 
   debuggerCase(
@@ -389,15 +397,17 @@ describe('AMDP debugger (AmdpDebugger)', () => {
       runClass();
       const events = await until('ON_BREAK');
       // The breakpoints turn valid once the database reaches the methods.
-      expect(events.some((e) => e.kind === 'ON_TOGGLE_BREAKPOINTS')).toBe(true);
+      assert.equal(
+        events.some((e) => e.kind === 'ON_TOGGLE_BREAKPOINTS'),
+        true,
+      );
       needs(lastBreak, 'a break');
-      expect(lineOf(lastBreak as IEvent)).toBe(LINE.loop);
+      assert.equal(lineOf(lastBreak as IEvent), LINE.loop);
       const vars = variablesOf(lastBreak as IEvent);
-      expect(vars.get('IV_LIMIT')).toBe('3');
-      expect(vars.get('LV_I')).toBe('1');
-      expect(vars.get('EV_TOTAL')).toBe('0');
+      assert.equal(vars.get('IV_LIMIT'), '3');
+      assert.equal(vars.get('LV_I'), '1');
+      assert.equal(vars.get('EV_TOTAL'), '0');
     },
-    STEP_TIMEOUT,
   );
 
   debuggerCase(
@@ -407,13 +417,12 @@ describe('AMDP debugger (AmdpDebugger)', () => {
       const stepped = await onCommands.step(mainId, debuggeeId, 'over', {
         analyse: analyseException,
       });
-      expect(stepped.ok).toBe(true);
-      expect(locationOf(stepped)).toMatch(/^[0-9A-F]{32}$/);
+      assert.equal(stepped.ok, true);
+      assertMatch(locationOf(stepped), /^[0-9A-F]{32}$/);
       await until('ON_BREAK');
-      expect(lineOf(lastBreak as IEvent)).toBe(LINE.loop + 1);
-      expect(variablesOf(lastBreak as IEvent).get('EV_TOTAL')).toBe('1');
+      assert.equal(lineOf(lastBreak as IEvent), LINE.loop + 1);
+      assert.equal(variablesOf(lastBreak as IEvent).get('EV_TOTAL'), '1');
     },
-    STEP_TIMEOUT,
   );
 
   debuggerCase(
@@ -427,8 +436,8 @@ describe('AMDP debugger (AmdpDebugger)', () => {
         'continue',
       );
       await until('ON_BREAK');
-      expect(lineOf(lastBreak as IEvent)).toBe(LINE.loop);
-      expect(variablesOf(lastBreak as IEvent).get('LV_I')).toBe('2');
+      assert.equal(lineOf(lastBreak as IEvent), LINE.loop);
+      assert.equal(variablesOf(lastBreak as IEvent).get('LV_I'), '2');
 
       expectResult(
         await onCommands.step(mainId, debuggeeId, 'continue', {
@@ -437,7 +446,7 @@ describe('AMDP debugger (AmdpDebugger)', () => {
         'continue',
       );
       await until('ON_BREAK');
-      expect(variablesOf(lastBreak as IEvent).get('LV_I')).toBe('3');
+      assert.equal(variablesOf(lastBreak as IEvent).get('LV_I'), '3');
 
       expectResult(
         await onCommands.step(mainId, debuggeeId, 'continue', {
@@ -446,9 +455,11 @@ describe('AMDP debugger (AmdpDebugger)', () => {
         'continue',
       );
       const end = await until('ON_EXECUTION_END', 'ON_BREAK');
-      expect(end.some((e) => e.kind === 'ON_EXECUTION_END')).toBe(true);
+      assert.equal(
+        end.some((e) => e.kind === 'ON_EXECUTION_END'),
+        true,
+      );
     },
-    STEP_TIMEOUT,
   );
 
   debuggerCase(
@@ -456,10 +467,9 @@ describe('AMDP debugger (AmdpDebugger)', () => {
     async () => {
       const procedureDebuggee = debuggeeId;
       if (lastBreak && lineOf(lastBreak) !== LINE.tf) await until('ON_BREAK');
-      expect(lineOf(lastBreak as IEvent)).toBe(LINE.tf);
-      expect(debuggeeId).not.toBe(procedureDebuggee);
+      assert.equal(lineOf(lastBreak as IEvent), LINE.tf);
+      assert.notEqual(debuggeeId, procedureDebuggee);
     },
-    STEP_TIMEOUT,
   );
 
   debuggerCase(
@@ -474,7 +484,7 @@ describe('AMDP debugger (AmdpDebugger)', () => {
         'continue',
       );
       await until('ON_BREAK');
-      expect(lineOf(lastBreak as IEvent)).toBe(LINE.tf);
+      assert.equal(lineOf(lastBreak as IEvent), LINE.tf);
 
       const where = {
         rowNumber: 100,
@@ -503,10 +513,10 @@ describe('AMDP debugger (AmdpDebugger)', () => {
         ...where,
         provideRowId: true,
       });
-      expect(whole.ok).toBe(true);
+      assert.equal(whole.ok, true);
       const wholeXml = String(whole.ok ? whole.getResult().value : '');
-      expect(column(wholeXml, 'N')).toEqual(['1']);
-      expect(column(wholeXml, 'SQUARE')).toEqual(['1']);
+      assertEqual(column(wholeXml, 'N'), ['1']);
+      assertEqual(column(wholeXml, 'SQUARE'), ['1']);
 
       // A SELECT of the caller's.
       const selected = await onCommands.getDataPreview({
@@ -515,25 +525,25 @@ describe('AMDP debugger (AmdpDebugger)', () => {
         ...where,
         query: 'SELECT ":LT_ROWS"."SQUARE" AS "SQUARE" FROM ":LT_ROWS"',
       });
-      expect(selected.ok).toBe(true);
+      assert.equal(selected.ok, true);
       const selectedXml = String(selected.ok ? selected.getResult().value : '');
-      expect(column(selectedXml, 'SQUARE')).toEqual(['1']);
-      expect(column(selectedXml, 'N')).toEqual([]);
+      assertEqual(column(selectedXml, 'SQUARE'), ['1']);
+      assertEqual(column(selectedXml, 'N'), []);
     },
-    STEP_TIMEOUT,
   );
 
   debuggerCase(
     'lets the run finish: no breakpoints, continue, and the run returns its output',
     async () => {
       needs(debuggeeId, 'a debuggee');
-      expect(
+      assert.equal(
         (
           await onCommands.syncBreakpoints(mainId, [], {
             analyse: analyseException,
           })
         ).ok,
-      ).toBe(true);
+        true,
+      );
       expectResult(
         await onCommands.step(mainId, debuggeeId, 'continue', {
           analyse: analyseException,
@@ -545,13 +555,13 @@ describe('AMDP debugger (AmdpDebugger)', () => {
 
       needs(run, 'the run');
       const output = await (run as Promise<IAdtResponse<unknown>>);
-      expect(output.ok).toBe(true);
-      expect(String(output.ok ? output.getResult().value : '').trim()).toBe(
+      assert.equal(output.ok, true);
+      assert.equal(
+        String(output.ok ? output.getResult().value : '').trim(),
         'total 6 steps 3 rows 3',
       );
       run = undefined;
     },
-    STEP_TIMEOUT,
   );
 
   debuggerCase(
@@ -571,37 +581,33 @@ describe('AMDP debugger (AmdpDebugger)', () => {
       const deleted = await onCommands.deleteDebuggee(mainId, debuggeeId, {
         analyse: analyseException,
       });
-      expect(deleted.ok).toBe(true);
+      assert.equal(deleted.ok, true);
       const events = await until('ON_EXECUTION_END');
       const warning = events.find((e) => e.kind === 'ON_WARNING');
-      expect(warning?.body).toMatch(/execution has been canceled/);
+      assertMatch(warning?.body, /execution has been canceled/);
       lastBreak = undefined;
 
       needs(run, 'the run');
       const output = await (run as Promise<IAdtResponse<unknown>>);
-      expect(output.ok).toBe(false);
+      assert.equal(output.ok, false);
       run = undefined;
     },
-    STEP_TIMEOUT,
   );
 
-  debuggerCase(
-    'stops the debug session',
-    async () => {
-      needs(mainId, 'a debug session');
-      expect(
-        (
-          await onCommands.syncBreakpoints(mainId, [], {
-            analyse: analyseException,
-          })
-        ).ok,
-      ).toBe(true);
-      const stopped = await onCommands.stop(mainId, {
-        analyse: analyseException,
-      });
-      expect(stopped.ok).toBe(true);
-      mainId = '';
-    },
-    STEP_TIMEOUT,
-  );
+  debuggerCase('stops the debug session', async () => {
+    needs(mainId, 'a debug session');
+    assert.equal(
+      (
+        await onCommands.syncBreakpoints(mainId, [], {
+          analyse: analyseException,
+        })
+      ).ok,
+      true,
+    );
+    const stopped = await onCommands.stop(mainId, {
+      analyse: analyseException,
+    });
+    assert.equal(stopped.ok, true);
+    mainId = '';
+  });
 });

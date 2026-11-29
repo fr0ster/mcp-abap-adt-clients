@@ -1,3 +1,5 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import type {
   IAbapConnection,
   IAdtWireResponse,
@@ -42,11 +44,12 @@ describe('scalarFunctionImplementation wire', () => {
       },
       'LH/1',
     );
-    expect(c.method).toBe('PUT');
-    expect(c.url).toBe(
+    assert.equal(c.method, 'PUT');
+    assert.equal(
+      c.url,
       '/sap/bc/adt/ddic/dsfi/zok_impl/source/main?lockHandle=LH%2F1&corrNr=TRLK9%201',
     );
-    expect(c.headers?.['Content-Type']).toBe('application/json');
+    assert.equal(c.headers?.['Content-Type'], 'application/json');
   });
 
   it('updateMetadata PUTs object URI (no /source/main) with encoded lockHandle+corrNr, blues v2 Content-Type', async () => {
@@ -62,11 +65,13 @@ describe('scalarFunctionImplementation wire', () => {
       },
       'LH/1',
     );
-    expect(c.method).toBe('PUT');
-    expect(c.url).toBe(
+    assert.equal(c.method, 'PUT');
+    assert.equal(
+      c.url,
       '/sap/bc/adt/ddic/dsfi/zok_impl?lockHandle=LH%2F1&corrNr=TRLK9%201',
     );
-    expect(c.headers?.['Content-Type']).toBe(
+    assert.equal(
+      c.headers?.['Content-Type'],
       'application/vnd.sap.adt.blues.v2+xml; charset=utf-8',
     );
   });
@@ -74,16 +79,18 @@ describe('scalarFunctionImplementation wire', () => {
   it('read source GETs /source/main with version + Accept application/json', async () => {
     const { c, conn } = cap();
     await getScalarFunctionImplementationSource(conn, 'ZOK_IMPL', 'inactive');
-    expect(c.url).toBe(
+    assert.equal(
+      c.url,
       '/sap/bc/adt/ddic/dsfi/zok_impl/source/main?version=inactive',
     );
-    expect(c.headers?.Accept).toBe('application/json');
+    assert.equal(c.headers?.Accept, 'application/json');
   });
 
   it('unlock POSTs _action=UNLOCK with encoded lockHandle', async () => {
     const { c, conn } = cap();
     await unlockScalarFunctionImplementation(conn, 'ZOK_IMPL', 'LH/1');
-    expect(c.url).toBe(
+    assert.equal(
+      c.url,
       '/sap/bc/adt/ddic/dsfi/zok_impl?_action=UNLOCK&lockHandle=LH%2F1',
     );
   });

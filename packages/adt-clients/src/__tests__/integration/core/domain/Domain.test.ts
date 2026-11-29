@@ -10,8 +10,10 @@
  * Run: npm test -- --testPathPatterns=domain/Domain
  */
 
+import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { afterEach, beforeEach, describe } from 'node:test';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import type { ILogger } from '@mcp-abap-adt/interfaces-utils';
 import * as dotenv from 'dotenv';
@@ -23,6 +25,7 @@ import {
 } from '../../../../core/domain';
 import { getDomain } from '../../../../core/domain/read';
 import { isCloudEnvironment } from '../../../../utils/systemInfo';
+import { assertEqual } from '../../../helpers/assertions';
 import { BaseTester, type IUpdatedObject } from '../../../helpers/BaseTester';
 import { gate, gateStandardObject } from '../../../helpers/caseGate';
 import { expectResult } from '../../../helpers/contract';
@@ -33,6 +36,8 @@ import {
   swbToolTooLong,
 } from '../../../helpers/descriptionLimit';
 import { contentAt, documentAt } from '../../../helpers/documentAt';
+import { after, before } from '../../../helpers/liveHooks';
+import { sourceDirOf } from '../../../helpers/packagePaths';
 import { patchedDocument } from '../../../helpers/patchedDocument';
 import { readRootDescription } from '../../../helpers/rootDescription';
 import {
@@ -120,7 +125,8 @@ const {
 } = require('../../../helpers/test-helper');
 
 const envPath =
-  process.env.MCP_ENV_PATH || path.resolve(__dirname, '../../../../.env');
+  process.env.MCP_ENV_PATH ||
+  path.resolve(sourceDirOf(__dirname), '../../../../.env');
 if (fs.existsSync(envPath)) {
   dotenv.config({ path: envPath, quiet: true });
 }
@@ -141,7 +147,7 @@ describe('Domain (using AdtClient)', () => {
   let isCloudSystem = false;
   let tester: BaseTester<IDomainConfig>;
 
-  beforeAll(async () => {
+  before(async () => {
     try {
       connection = await createTestConnection(connectionLogger);
       isCloudSystem = await isCloudEnvironment(connection);
@@ -219,7 +225,7 @@ describe('Domain (using AdtClient)', () => {
     }
   });
 
-  afterAll(() => tester?.afterAll()());
+  after(() => tester?.afterAll()());
 
   describe('Full workflow', () => {
     beforeEach(() => tester?.beforeEach()());
@@ -275,17 +281,20 @@ describe('Domain (using AdtClient)', () => {
           },
           afterUpdate: async (domain) => {
             let stored = await domain.read();
-            expect(readRootDescription(stored)).toBe(description);
-            expect(contentAt(stored, [...TYPE, 'doma:datatype'])).toBe(
+            assert.equal(readRootDescription(stored), description);
+            assert.equal(
+              contentAt(stored, [...TYPE, 'doma:datatype']),
               config.datatype || 'CHAR',
             );
-            expect(contentAt(stored, [...TYPE, 'doma:length'])).toBe(
+            assert.equal(
+              contentAt(stored, [...TYPE, 'doma:length']),
               String(config.length || 10).padStart(6, '0'),
             );
-            expect(contentAt(stored, [...OUTPUT, 'doma:lowercase'])).toBe(
+            assert.equal(
+              contentAt(stored, [...OUTPUT, 'doma:lowercase']),
               'true',
             );
-            expect(fixedValuesOf(stored)).toEqual([
+            assertEqual(fixedValuesOf(stored), [
               ['0001', 'A', 'C', 'A to C'],
               ['0002', 'Z', '', 'Zed'],
             ]);
@@ -297,14 +306,14 @@ describe('Domain (using AdtClient)', () => {
               valueTable: tableA,
               length: 10,
             });
-            expect(fixedValuesOf(stored)).toEqual([]);
-            expect(valueTableOf(stored)).toEqual(referenceTo(tableA));
+            assertEqual(fixedValuesOf(stored), []);
+            assertEqual(valueTableOf(stored), referenceTo(tableA));
 
             // One value table to another, by name alone.
             stored = await writeAndRead(domain, stored, {
               valueTable: tableB,
             });
-            expect(valueTableOf(stored)).toEqual(referenceTo(tableB));
+            assertEqual(valueTableOf(stored), referenceTo(tableB));
 
             // Over the limit: the patch passes it as given, SAP refuses it,
             // and the stored description stays.
@@ -319,14 +328,15 @@ describe('Domain (using AdtClient)', () => {
               ),
               swbToolTooLong(60),
             );
-            expect(readRootDescription(await domain.read())).toBe(description);
+            assert.equal(readRootDescription(await domain.read()), description);
 
             // A conversion exit on the character type: SAP's own ALPHA. A
             // fresh domain holds none.
             stored = await writeAndRead(domain, stored, {
               conversionExit: 'ALPHA',
             });
-            expect(contentAt(stored, [...OUTPUT, 'doma:conversionExit'])).toBe(
+            assert.equal(
+              contentAt(stored, [...OUTPUT, 'doma:conversionExit']),
               'ALPHA',
             );
 
@@ -341,12 +351,15 @@ describe('Domain (using AdtClient)', () => {
               conversionExit: '',
               lowercase: false,
             });
-            expect([
-              contentAt(stored, [...TYPE, 'doma:datatype']),
-              contentAt(stored, [...TYPE, 'doma:length']),
-              contentAt(stored, [...TYPE, 'doma:decimals']),
-              contentAt(stored, [...OUTPUT, 'doma:signExists']),
-            ]).toEqual(['DEC', '000015', '000002', 'true']);
+            assertEqual(
+              [
+                contentAt(stored, [...TYPE, 'doma:datatype']),
+                contentAt(stored, [...TYPE, 'doma:length']),
+                contentAt(stored, [...TYPE, 'doma:decimals']),
+                contentAt(stored, [...OUTPUT, 'doma:signExists']),
+              ],
+              ['DEC', '000015', '000002', 'true'],
+            );
           },
           updateConfig: {
             domainName: config.domainName,
@@ -355,7 +368,6 @@ describe('Domain (using AdtClient)', () => {
           },
         });
       },
-      getTimeout('test'),
     );
   });
 
@@ -386,15 +398,15 @@ describe('Domain (using AdtClient)', () => {
           const resultState = await tester.readTest({
             domainName: standardDomainName,
           });
-          expect(resultState).toBeDefined();
+          assert.notEqual(resultState, undefined);
           const domainConfig = resultState;
           if (
             domainConfig &&
             typeof domainConfig === 'object' &&
             'domainName' in domainConfig
           ) {
-            expect((domainConfig as any).domainName).toBe(standardDomainName);
-            expect((domainConfig as any).description).toBeDefined();
+            assert.equal((domainConfig as any).domainName, standardDomainName);
+            assert.notEqual((domainConfig as any).description, undefined);
           }
 
           logTestSuccess(testsLogger, 'Domain - read standard object');
@@ -405,7 +417,6 @@ describe('Domain (using AdtClient)', () => {
           logTestEnd(testsLogger, 'Domain - read standard object');
         }
       },
-      getTimeout('test'),
     );
   });
 });

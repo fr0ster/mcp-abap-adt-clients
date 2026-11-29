@@ -369,9 +369,11 @@ What stays declared locally, and why:
 ## Testing Architecture
 
 Current test setup:
-- Jest + `ts-jest`, roots at `src/`.
+- node:test, run by `tools/run-tests.mjs` over the test build (`.test-build/`,
+  compiled from `src/` by `tsc`); every test file in a process of its own.
 - Integration-heavy strategy against real SAP ADT system.
-- Sequential execution enforced (`maxWorkers: 1`, `maxConcurrency: 1`) to avoid shared-object contention.
+- Sequential execution enforced (one file at a time, `--test-concurrency=1`, fixed by
+  the runner) to avoid shared-object contention.
 - `src/__tests__/helpers/BaseTester.ts` provides reusable flow/read test orchestration.
 - Integration type-check is part of `pretest`.
 

@@ -14,6 +14,8 @@
  * one.
  */
 
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import type { IAdtError, IAnalyse } from '@mcp-abap-adt/interfaces-adt';
 import { ADT_NO_FAILURE } from '@mcp-abap-adt/interfaces-adt';
 import type {
@@ -22,6 +24,7 @@ import type {
 } from '@mcp-abap-adt/interfaces-adt-connection';
 import { AdtClient } from '../../../clients/AdtClient';
 import { headersOf } from '../../helpers/adtHeaders';
+import { assertEqual, assertMatch } from '../../helpers/assertions';
 
 /**
  * What a consumer who reads T100 keys would declare. The library ships no field
@@ -77,7 +80,7 @@ describe('the failure type a caller injected', () => {
         { headers: headersOf(client.getClass(), 'activate'), analyse: t100 },
       );
 
-    expect(answer.ok).toBe(false);
+    assert.equal(answer.ok, false);
     if (answer.ok) throw new Error('expected a refusal');
 
     // No cast, no `as`: `getError()` is typed `IT100Failure | IAdtError`
@@ -87,9 +90,9 @@ describe('the failure type a caller injected', () => {
     // catch.
     const failure = answer.getError();
     if (!('t100' in failure)) throw new Error('expected the injected failure');
-    expect(failure.t100).toEqual({ msgid: 'OO', msgno: '045' });
-    expect(failure.origin).toBe('refusal');
-    expect(failure.message).toMatch(/TMDIR/);
+    assertEqual(failure.t100, { msgid: 'OO', msgno: '045' });
+    assert.equal(failure.origin, 'refusal');
+    assertMatch(failure.message, /TMDIR/);
   });
 
   it('answers a refusal document as a result when nobody injects a strategy', async () => {
@@ -105,9 +108,10 @@ describe('the failure type a caller injected', () => {
     // Nothing here reads an activation checklist. ADT answered 200, so the
     // exchange succeeded and the document is the result; whether it says the
     // activation happened is the caller's reading.
-    expect(answer.ok).toBe(true);
+    assert.equal(answer.ok, true);
     if (!answer.ok) throw new Error('expected the document');
-    expect(String(answer.getResult().value)).toMatch(
+    assertMatch(
+      String(answer.getResult().value),
       /does not have a TMDIR entry/,
     );
   });
@@ -125,6 +129,6 @@ describe('the failure type a caller injected', () => {
 
     // Overruling in the other direction still works: a caller who considers
     // this answer fine gets the result half.
-    expect(answer.ok).toBe(true);
+    assert.equal(answer.ok, true);
   });
 });

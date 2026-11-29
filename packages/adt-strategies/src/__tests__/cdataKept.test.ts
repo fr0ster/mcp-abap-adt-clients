@@ -1,4 +1,7 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import type { IAdtWireResponse } from '@mcp-abap-adt/interfaces-adt-connection';
+import { assertEqual } from '../../../adt-clients/src/__tests__/helpers/assertions';
 import { feedEntries } from '../results/feeds';
 import { readNamedItems } from '../results/utils';
 
@@ -21,14 +24,14 @@ describe('CDATA is kept as written', () => {
         '<feed xmlns="http://www.w3.org/2005/Atom"><entry><id>e</id><title>t</title><content><![CDATA[a &amp; b]]></content></entry></feed>',
       ),
     );
-    expect(entry?.content).toBe('a &amp; b');
+    assert.equal(entry?.content, 'a &amp; b');
   });
 
   it('decodes the text beside a CDATA section, not the section', () => {
     const [item] = readNamedItems(
       '<nameditem:namedItemList xmlns:nameditem="http://www.sap.com/adt/nameditem"><nameditem:namedItem><nameditem:name>N</nameditem:name><nameditem:description>x &amp; <![CDATA[&amp;&#x26;]]></nameditem:description></nameditem:namedItem></nameditem:namedItemList>',
     );
-    expect(item?.description).toBe('x &&amp;&#x26;');
+    assert.equal(item?.description, 'x &&amp;&#x26;');
   });
 });
 
@@ -39,6 +42,6 @@ describe('a comment that looks like a CDATA opener is a comment', () => {
     const [item] = readNamedItems(
       '<nameditem:namedItemList xmlns:nameditem="http://www.sap.com/adt/nameditem"><!-- <![CDATA[ --><nameditem:namedItem><nameditem:name>A&amp;B</nameditem:name><nameditem:description><![CDATA[&amp;]]></nameditem:description></nameditem:namedItem></nameditem:namedItemList>',
     );
-    expect(item).toEqual({ name: 'A&B', description: '&amp;' });
+    assertEqual(item, { name: 'A&B', description: '&amp;' });
   });
 });

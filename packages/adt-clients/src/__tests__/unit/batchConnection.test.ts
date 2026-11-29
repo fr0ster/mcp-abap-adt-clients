@@ -1,5 +1,7 @@
+import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { describe, it, test } from 'node:test';
 import type {
   IAbapConnection,
   IAdtWireResponse,
@@ -13,9 +15,32 @@ import {
 } from '../../runtime/debugger/AbapDebugger';
 import { withRequestTrace } from '../../utils/requestTrace';
 import { headersOf } from '../helpers/adtHeaders';
+import {
+  assertCalledTimes,
+  assertContains,
+  assertEqual,
+  assertInstanceOf,
+  assertLength,
+  assertMatch,
+  assertNotContains,
+  assertNotMatch,
+  assertRejects,
+  rejectionOf,
+} from '../helpers/assertions';
+import { each } from '../helpers/eachTitle';
+import {
+  callsOf,
+  clearMock,
+  mockFn,
+  once,
+  rejectsOnce,
+  resolves,
+  resolvesOnce,
+} from '../helpers/mockFn';
+import { sourceDirOf } from '../helpers/packagePaths';
 
 function fixture(statuses = [200, 200]) {
-  const send = jest.fn(async (_request: unknown) => ({
+  const send = mockFn(async (_request: unknown) => ({
     status: 202,
     statusText: 'Accepted',
     headers: {
@@ -29,11 +54,11 @@ function fixture(statuses = [200, 200]) {
         )
         .join('') + '--answer--\r\n',
   }));
-  const session = jest.fn();
+  const session = mockFn();
   const connection = {
     makeAdtRequest: send,
     setSessionType: session,
-    connect: jest.fn(),
+    connect: mockFn(),
     getBaseUrl: async () => 'https://example.test',
     getSessionId: () => 'session',
   } as unknown as IAbapConnection;
@@ -55,24 +80,24 @@ test('sends consecutive same-kind runs in order and restores the session', async
   pending.push(batch.makeAdtRequest({ ...req, url: '/test?_action=UNLOCK' }));
   pending.push(batch.makeAdtRequest({ ...req, method: 'PUT', data: 'é' }));
   const single = await send({});
-  send.mockClear();
-  send.mockResolvedValue(single);
+  clearMock(send);
+  resolves(send, single);
   const result = await batch.execute();
-  expect(await Promise.all(pending)).toHaveLength(4);
-  expect(result).toBe(single);
-  expect(send).toHaveBeenCalledTimes(4);
-  const bodies = send.mock.calls.map(
+  assertLength(await Promise.all(pending), 4);
+  assert.equal(result, single);
+  assertCalledTimes(send, 4);
+  const bodies = callsOf(send).map(
     ([request]) => (request as any).data as string,
   );
-  expect(bodies[0]).toContain('GET /test HTTP/1.1');
-  expect(bodies[0]).not.toContain('stateful');
-  expect(bodies[1]).toContain('_action=LOCK');
-  expect(bodies[1]).not.toContain('_action=UNLOCK');
-  expect(bodies[2]).toContain('_action=UNLOCK');
-  expect(bodies[2]).not.toContain('_action=LOCK');
-  expect(bodies[3]).toContain('Content-Length: 2');
-  expect(bodies[3]).not.toContain('stateful');
-  expect(session.mock.calls).toEqual([
+  assertContains(bodies[0], 'GET /test HTTP/1.1');
+  assertNotContains(bodies[0], 'stateful');
+  assertContains(bodies[1], '_action=LOCK');
+  assertNotContains(bodies[1], '_action=UNLOCK');
+  assertContains(bodies[2], '_action=UNLOCK');
+  assertNotContains(bodies[2], '_action=LOCK');
+  assertContains(bodies[3], 'Content-Length: 2');
+  assertNotContains(bodies[3], 'stateful');
+  assertEqual(callsOf(session), [
     ['stateless'],
     ['stateful'],
     ['stateful'],
@@ -81,7 +106,7 @@ test('sends consecutive same-kind runs in order and restores the session', async
   ]);
 });
 
-test.each([
+each(test, [
   { actions: ['LOCK', 'UNLOCK'], sizes: [1, 1] },
   { actions: ['LOCK', 'LOCK', 'UNLOCK', 'UNLOCK'], sizes: [2, 2] },
   { actions: ['CREATE', 'LOCK', 'PUT', 'UNLOCK'], sizes: [1, 1, 1, 1] },
@@ -92,7 +117,7 @@ test.each([
     const { batch, send } = fixture([200]);
     for (const size of sizes) {
       const response = await fixture(Array(size).fill(200)).send({});
-      send.mockResolvedValueOnce(response);
+      resolvesOnce(send, response);
     }
     const pending = actions.map((action, index) => {
       if (['LOCK', 'UNLOCK', 'OTHER'].includes(action))
@@ -107,14 +132,15 @@ test.each([
     });
     await batch.execute();
     await Promise.all(pending);
-    expect(
-      send.mock.calls.map(
+    assertEqual(
+      callsOf(send).map(
         ([request]) =>
           ((request as any).data as string).match(
             /Content-Type: application\/http/g,
           )?.length,
       ),
-    ).toEqual(sizes);
+      sizes,
+    );
   },
 );
 
@@ -128,36 +154,36 @@ test('a failed envelope stops later runs and rejects unsent parts without a SAP 
   const failure = Object.assign(new Error('offline'), {
     response: { status: 503 },
   });
-  send.mockClear();
-  send.mockResolvedValueOnce(success).mockRejectedValueOnce(failure);
-  await expect(batch.execute()).rejects.toBe(failure);
-  expect((await first).status).toBe(200);
-  expect(await failed).toBe(failure);
+  clearMock(send);
+  rejectsOnce(resolvesOnce(send, success), failure);
+  assert.equal(await rejectionOf(batch.execute()), failure);
+  assert.equal((await first).status, 200);
+  assert.equal(await failed, failure);
   const skipped = await unsent;
-  expect(skipped.message).toMatch(/not sent.*earlier.*envelope failed/i);
-  expect(skipped.response).toBeUndefined();
-  expect(send).toHaveBeenCalledTimes(2);
-  expect((await batch.execute()).status).toBe(204);
+  assertMatch(skipped.message, /not sent.*earlier.*envelope failed/i);
+  assert.equal(skipped.response, undefined);
+  assertCalledTimes(send, 2);
+  assert.equal((await batch.execute()).status, 204);
 });
 test('part failure carries response while another succeeds', async () => {
   const { batch } = fixture([404, 200]);
   const a = batch.makeAdtRequest(req).catch((e) => e);
   const b = batch.makeAdtRequest(req);
   await batch.execute();
-  expect((await a).response.status).toBe(404);
-  expect((await b).status).toBe(200);
+  assert.equal((await a).response.status, 404);
+  assert.equal((await b).status, 200);
 });
 test('envelope failure rejects all; queue reusable; empty sends nothing', async () => {
   const { batch, send } = fixture();
   const failure = new Error('offline');
-  send.mockRejectedValueOnce(failure);
+  rejectsOnce(send, failure);
   const pending = [batch.makeAdtRequest(req), batch.makeAdtRequest(req)].map(
     (p) => p.catch((e) => e),
   );
-  await expect(batch.execute()).rejects.toBe(failure);
-  expect(await Promise.all(pending)).toEqual([failure, failure]);
-  expect((await batch.execute()).status).toBe(204);
-  expect(send).toHaveBeenCalledTimes(1);
+  assert.equal(await rejectionOf(batch.execute()), failure);
+  assertEqual(await Promise.all(pending), [failure, failure]);
+  assert.equal((await batch.execute()).status, 204);
+  assertCalledTimes(send, 1);
 });
 test('member response is identical to direct transport', async () => {
   const { batch, connection } = fixture([200]);
@@ -178,9 +204,9 @@ test('member response is identical to direct transport', async () => {
   const expected = await new AdtClient(direct)
     .getDomain()
     .readMetadata({ domainName: 'Z_TEST' });
-  expect(response.ok).toBe(expected.ok);
+  assert.equal(response.ok, expected.ok);
   if (response.ok && expected.ok)
-    expect(response.getResult()).toEqual(expected.getResult());
+    assertEqual(response.getResult(), expected.getResult());
 });
 test('debugger records step, stack and variables', async () => {
   const { connection, send } = fixture([200, 200, 200]);
@@ -192,8 +218,11 @@ test('debugger records step, stack and variables', async () => {
     api.getVariables(['id'], { headers: headersOf(api, 'getVariables') }),
   ];
   await batch.execute();
-  expect((await Promise.all(pending)).every((r) => r.ok)).toBe(true);
-  expect(send).toHaveBeenCalledTimes(1);
+  assert.equal(
+    (await Promise.all(pending)).every((r) => r.ok),
+    true,
+  );
+  assertCalledTimes(send, 1);
 });
 
 describe('innerRequest without a body', () => {
@@ -205,19 +234,19 @@ describe('innerRequest without a body', () => {
       data: null,
       headers: { 'X-sap-adt-sessiontype': 'stateful' },
     } as any);
-    expect(text).not.toContain('null');
-    expect(text).not.toMatch(/content-length/i);
-    expect(text.endsWith('\r\n\r\n')).toBe(true);
+    assertNotContains(text, 'null');
+    assertNotMatch(text, /content-length/i);
+    assert.equal(text.endsWith('\r\n\r\n'), true);
   });
 });
 
-test.each([406, 415])(
+each(test, [406, 415])(
   "a part answered %s is that call's answer, and nothing is resent",
   async (status) => {
     const { batch, send } = fixture([200]);
     const success = await send({});
-    send.mockClear();
-    send.mockResolvedValueOnce({
+    clearMock(send);
+    resolvesOnce(send, {
       ...success,
       data: `--answer\r\nContent-Type: application/http\r\n\r\nHTTP/1.1 ${status} Unsupported\r\nAccept: application/corrected+xml\r\nContent-Type: application/corrected+xml\r\n\r\nunsupported\r\n--answer--\r\n`,
     });
@@ -225,21 +254,21 @@ test.each([406, 415])(
       .getDomain()
       .readMetadata({ domainName: 'Z_TEST' });
     await batch.execute();
-    expect(send).toHaveBeenCalledTimes(1);
+    assertCalledTimes(send, 1);
     const answer = await pending;
-    expect(answer.ok).toBe(false);
+    assert.equal(answer.ok, false);
     if (answer.ok) throw new Error('expected a failure');
-    expect(answer.getError().response?.status).toBe(status);
+    assert.equal(answer.getError().response?.status, status);
   },
 );
 
-test.each([406, 415] as const)(
+each(test, [406, 415] as const)(
   'an AdtClient over a batch resends nothing (%s)',
   async (status) => {
     const { batch, send } = fixture([200]);
     const success = await send({});
-    send.mockClear();
-    send.mockResolvedValueOnce({
+    clearMock(send);
+    resolvesOnce(send, {
       ...success,
       data: `--answer\r\nContent-Type: application/http\r\n\r\nHTTP/1.1 ${status} Unsupported\r\nAccept: application/corrected+xml\r\nContent-Type: application/corrected+xml\r\n\r\nunsupported\r\n--answer--\r\n`,
     });
@@ -247,20 +276,20 @@ test.each([406, 415] as const)(
       .getDomain()
       .readMetadata({ domainName: 'Z_TEST' });
     await batch.execute();
-    expect(send).toHaveBeenCalledTimes(1);
+    assertCalledTimes(send, 1);
     const answer = await pending;
-    expect(answer.ok).toBe(false);
+    assert.equal(answer.ok, false);
     if (answer.ok) throw new Error('expected a failure');
-    expect(answer.getError().response?.status).toBe(status);
+    assert.equal(answer.getError().response?.status, status);
   },
 );
 
-test.each(['lock', 'unlock'] as const)(
+each(test, ['lock', 'unlock'] as const)(
   '%s scopes stateful mode to its own request',
   async (method) => {
     const { batch, send, session } = fixture([200, 200]);
     const single = await fixture([200]).send({});
-    send.mockResolvedValueOnce(single);
+    resolvesOnce(send, single);
     const domain = new AdtClient(batch).getDomain();
     const config = {
       domainName: 'Z_TEST',
@@ -274,16 +303,13 @@ test.each(['lock', 'unlock'] as const)(
     ];
     await batch.execute();
     await Promise.all(pending);
-    const body = (send.mock.calls[0][0] as any).data as string;
-    expect(body.match(/X-sap-adt-sessiontype: stateful/g)).toHaveLength(1);
-    expect(send).toHaveBeenCalledTimes(2);
-    expect((send.mock.calls[1][0] as any).data).not.toContain('stateful');
-    expect(session.mock.calls).toEqual([
-      ['stateful'],
-      ['stateless'],
-      ['stateless'],
-    ]);
-    expect(body).toMatch(
+    const body = (callsOf(send)[0][0] as any).data as string;
+    assertLength(body.match(/X-sap-adt-sessiontype: stateful/g), 1);
+    assertCalledTimes(send, 2);
+    assertNotContains((callsOf(send)[1][0] as any).data, 'stateful');
+    assertEqual(callsOf(session), [['stateful'], ['stateless'], ['stateless']]);
+    assertMatch(
+      body,
       new RegExp(
         `_action=${method.toUpperCase()}[^]*?X-sap-adt-sessiontype: stateful`,
       ),
@@ -291,7 +317,7 @@ test.each(['lock', 'unlock'] as const)(
   },
 );
 
-test.each(['\r\n', '\n'])(
+each(test, ['\r\n', '\n'])(
   'multipart delimiters preserve body text with %j lines',
   (eol) => {
     const body = `inline --answer${eol}--answersuffix${eol}--answer--suffix${eol}last`;
@@ -301,8 +327,8 @@ test.each(['\r\n', '\n'])(
       headers: { 'content-type': 'multipart/mixed; boundary=answer' },
       data: `--answer \t${eol}Content-Type: application/http${eol}${eol}HTTP/1.1 200 OK${eol}Content-Type: text/plain${eol}${eol}${body}${eol}--answer--${eol}`,
     });
-    expect(parts).toHaveLength(1);
-    expect(parts[0].data).toBe(body);
+    assertLength(parts, 1);
+    assert.equal(parts[0].data, body);
   },
 );
 
@@ -320,11 +346,11 @@ test('settlement chains are bounded and all recorded requests settle', async () 
     }
   };
   const pending = chain();
-  await expect(batch.execute()).rejects.toThrow('exceeded 100');
+  await assertRejects(batch.execute(), 'exceeded 100');
   await pending;
-  expect(send).toHaveBeenCalledTimes(100);
-  expect(answers).toHaveLength(101);
-  expect((await batch.execute()).status).toBe(204);
+  assertCalledTimes(send, 100);
+  assertLength(answers, 101);
+  assert.equal((await batch.execute()).status, 204);
 });
 
 test('envelope failures settle calls recorded while sending and their retries', async () => {
@@ -335,17 +361,17 @@ test('envelope failures settle calls recorded while sending and their retries', 
   const domain = new AdtClient(batch).getDomain();
   const first = domain.readMetadata({ domainName: 'Z_FIRST' });
   let second: typeof first;
-  send.mockImplementationOnce(async () => {
+  once(send, async () => {
     second = domain.readMetadata({ domainName: 'Z_SECOND' });
     throw failure;
   });
-  await expect(batch.execute()).rejects.toBe(failure);
-  expect((await first).ok).toBe(false);
-  expect((await second!).ok).toBe(false);
-  expect((await batch.execute()).status).toBe(204);
+  assert.equal(await rejectionOf(batch.execute()), failure);
+  assert.equal((await first).ok, false);
+  assert.equal((await second!).ok, false);
+  assert.equal((await batch.execute()).status, 204);
 });
 
-test.each(['parse', 'count'] as const)(
+each(test, ['parse', 'count'] as const)(
   '%s failure rejects unsent runs and restores the wrapped mode',
   async (kind) => {
     const { connection, send, session } = fixture([200]);
@@ -358,21 +384,22 @@ test.each(['parse', 'count'] as const)(
     batch.setSessionType('stateful');
     const unsent = batch.makeAdtRequest(req).catch((error) => error);
     const answer = await send({});
-    send.mockClear();
-    send.mockResolvedValueOnce({
+    clearMock(send);
+    resolvesOnce(send, {
       ...answer,
       headers: (kind === 'parse'
         ? {}
         : answer.headers) as typeof answer.headers,
       data: kind === 'parse' ? 'invalid' : '',
     });
-    await expect(batch.execute()).rejects.toThrow(
+    await assertRejects(
+      batch.execute(),
       kind === 'parse' ? 'missing multipart boundary' : 'part count',
     );
-    expect(await failed).toBeInstanceOf(Error);
-    expect((await unsent).message).toContain('not sent');
-    expect(send).toHaveBeenCalledTimes(1);
-    expect(session.mock.calls.at(-1)).toEqual(['stateful']);
+    assertInstanceOf(await failed, Error);
+    assertContains((await unsent).message, 'not sent');
+    assertCalledTimes(send, 1);
+    assertEqual(callsOf(session).at(-1), ['stateful']);
   },
 );
 
@@ -390,10 +417,13 @@ describe('a bodyless inner answer', () => {
       headers: { 'content-type': 'multipart/mixed; boundary=b; charset=utf-8' },
       data: body,
     } as any);
-    expect(parts.map((p) => [p.status, p.data])).toEqual([
-      [200, ''],
-      [200, ''],
-    ]);
+    assertEqual(
+      parts.map((p) => [p.status, p.data]),
+      [
+        [200, ''],
+        [200, ''],
+      ],
+    );
   });
 });
 
@@ -412,13 +442,13 @@ test('communication defaults to stateless on a stateful wrapped connection, whil
   ];
   await batch.execute();
   await Promise.all(pending);
-  expect(send).toHaveBeenCalledTimes(3);
-  const bodies = send.mock.calls.map(([request]) => (request as any).data);
-  expect(bodies[0]).not.toContain('stateful');
-  expect(bodies[1]).toContain('_action=LOCK');
-  expect(bodies[1]).toContain('X-sap-adt-sessiontype: stateful');
-  expect(bodies[2]).not.toContain('stateful');
-  expect(session.mock.calls).toEqual([
+  assertCalledTimes(send, 3);
+  const bodies = callsOf(send).map(([request]) => (request as any).data);
+  assertNotContains(bodies[0], 'stateful');
+  assertContains(bodies[1], '_action=LOCK');
+  assertContains(bodies[1], 'X-sap-adt-sessiontype: stateful');
+  assertNotContains(bodies[2], 'stateful');
+  assertEqual(callsOf(session), [
     ['stateless'],
     ['stateful'],
     ['stateless'],
@@ -426,7 +456,7 @@ test('communication defaults to stateless on a stateful wrapped connection, whil
   ]);
 });
 
-test.each(['stateful', 'stateless'] as const)(
+each(test, ['stateful', 'stateless'] as const)(
   'debugger defaults to stateful with a %s wrapped connection',
   async (mode) => {
     const { connection, send, session } = fixture([200, 200]);
@@ -441,17 +471,18 @@ test.each(['stateful', 'stateless'] as const)(
     ];
     await batch.execute();
     await Promise.all(pending);
-    expect(send).toHaveBeenCalledTimes(1);
-    expect(
-      (send.mock.calls[0][0] as any).data.match(
+    assertCalledTimes(send, 1);
+    assertLength(
+      (callsOf(send)[0][0] as any).data.match(
         /X-sap-adt-sessiontype: stateful/g,
       ),
-    ).toHaveLength(2);
-    expect(session.mock.calls).toEqual([['stateful'], [mode]]);
+      2,
+    );
+    assertEqual(callsOf(session), [['stateful'], [mode]]);
   },
 );
 
-test.each(['\r\n', '\n'])(
+each(test, ['\r\n', '\n'])(
   'parses headerless, bodyless and boundary-like bodies together with %j lines',
   (eol) => {
     const body = `inline --answer${eol}--answersuffix${eol}--answer--suffix${eol}last`;
@@ -483,28 +514,29 @@ test.each(['\r\n', '\n'])(
         '',
       ].join(eol),
     });
-    expect(
+    assertEqual(
       parts.map(({ status, headers, data }) => ({ status, headers, data })),
-    ).toEqual([
-      { status: 200, headers: {}, data: 'payload' },
-      { status: 200, headers: { '~server_protocol': 'HTTP/1.1' }, data: '' },
-      { status: 200, headers: { 'content-type': 'text/plain' }, data: body },
-    ]);
+      [
+        { status: 200, headers: {}, data: 'payload' },
+        { status: 200, headers: { '~server_protocol': 'HTTP/1.1' }, data: '' },
+        { status: 200, headers: { 'content-type': 'text/plain' }, data: body },
+      ],
+    );
   },
 );
 
-test.each(['../integration/runtime/debugger/DebuggerBatch.test.ts'])(
+each(test, ['../integration/runtime/debugger/DebuggerBatch.test.ts'])(
   '%s names no system',
   (file) => {
-    const source = readFileSync(join(__dirname, file), 'utf8');
+    const source = readFileSync(join(sourceDirOf(__dirname), file), 'utf8');
     const rule = readFileSync(
-      join(__dirname, 'notesNameNoSystem.test.ts'),
+      join(sourceDirOf(__dirname), 'notesNameNoSystem.test.ts'),
       'utf8',
     );
     const expression = /const FORBIDDEN =\s*(\/.*\/i);/.exec(rule)![1];
     const forbidden = new RegExp(expression.slice(1, -2), 'i');
-    expect(source).not.toMatch(forbidden);
-    expect(source).not.toMatch(/\b[A-Z][A-Z0-9]{2}K\d+\b/);
+    assertNotMatch(source, forbidden);
+    assertNotMatch(source, /\b[A-Z][A-Z0-9]{2}K\d+\b/);
   },
 );
 
@@ -527,13 +559,13 @@ describe('a refused envelope is sent once', () => {
             : '',
       },
     });
-    const send = jest.fn(async (_request: unknown) => {
+    const send = mockFn(async (_request: unknown) => {
       throw refusal;
     });
     const connection = {
       makeAdtRequest: send,
-      setSessionType: jest.fn(),
-      connect: jest.fn(),
+      setSessionType: mockFn(),
+      connect: mockFn(),
       getBaseUrl: async () => 'https://example.test',
       getSessionId: () => 'session',
     } as unknown as IAbapConnection;
@@ -542,7 +574,7 @@ describe('a refused envelope is sent once', () => {
     return { connection, send, refusal };
   }
 
-  it.each([406, 415] as const)(
+  each(it, [406, 415] as const)(
     'sends an envelope answered %s once, and the parts see that answer',
     async (status) => {
       const { connection, send, refusal } = refusing(status);
@@ -557,9 +589,9 @@ describe('a refused envelope is sent once', () => {
       });
       const settled = part.catch((error: unknown) => error);
 
-      await expect(batch.execute()).rejects.toBe(refusal);
-      expect(send).toHaveBeenCalledTimes(1);
-      expect(await settled).toBe(refusal);
+      assert.equal(await rejectionOf(batch.execute()), refusal);
+      assertCalledTimes(send, 1);
+      assert.equal(await settled, refusal);
     },
   );
 
@@ -578,16 +610,16 @@ describe('a refused envelope is sent once', () => {
       endpoint: 'communication',
     });
     const part = batch.makeAdtRequest(req).catch((e: unknown) => e);
-    await expect(batch.execute()).rejects.toBe(refusal);
-    expect(send).toHaveBeenCalledTimes(1);
-    expect(await part).toBe(refusal);
+    assert.equal(await rejectionOf(batch.execute()), refusal);
+    assertCalledTimes(send, 1);
+    assert.equal(await part, refusal);
   });
 
   it("a consumer wrapper over a batch: a part answered 406 is that call's answer", async () => {
     const { batch, send } = fixture([200]);
     const success = await send({});
-    send.mockClear();
-    send.mockResolvedValueOnce({
+    clearMock(send);
+    resolvesOnce(send, {
       ...success,
       data: '--answer\r\nContent-Type: application/http\r\n\r\nHTTP/1.1 406 Unsupported\r\nContent-Type: application/xml\r\n\r\n<message>The message content is not acceptable. Accepted content types: application/corrected+xml</message>\r\n--answer--\r\n',
     });
@@ -605,8 +637,8 @@ describe('a refused envelope is sent once', () => {
       .getDomain()
       .readMetadata({ domainName: 'Z_TEST' });
     await batch.execute();
-    expect(send).toHaveBeenCalledTimes(1);
-    expect((await pending).ok).toBe(false);
+    assertCalledTimes(send, 1);
+    assert.equal((await pending).ok, false);
   });
 });
 
@@ -621,7 +653,7 @@ describe('an envelope that fails as a whole', () => {
     { method: 'GET', url: '/sap/bc/adt/ddic/domains/z_third', timeout: 0 },
   ];
 
-  it.each([
+  each(it, [
     [
       'an outer 500',
       () =>
@@ -641,26 +673,26 @@ describe('an envelope that fails as a whole', () => {
     async (_name, make) => {
       const { batch, send } = fixture();
       const failure = make();
-      send.mockRejectedValueOnce(failure);
+      rejectsOnce(send, failure);
       const traced = withRequestTrace(batch);
       const settled = parts.map((part) =>
         traced.makeAdtRequest(part).catch((error: unknown) => error),
       );
 
-      await expect(batch.execute()).rejects.toBe(failure);
+      assert.equal(await rejectionOf(batch.execute()), failure);
       const errors = await Promise.all(settled);
 
-      expect(errors).toEqual([failure, failure, failure]);
-      for (const error of errors) expect(error).toBe(failure);
-      expect(failure.message).toBe(make().message);
-      expect((failure as { request?: unknown }).request).toEqual({
+      assertEqual(errors, [failure, failure, failure]);
+      for (const error of errors) assert.equal(error, failure);
+      assert.equal(failure.message, make().message);
+      assertEqual((failure as { request?: unknown }).request, {
         method: 'POST',
         url: '/sap/bc/adt/communication/batch',
       });
     },
   );
 
-  it.each([
+  each(it, [
     ['recorded directly', false],
     ['through the request trace', true],
   ])(
@@ -670,7 +702,7 @@ describe('an envelope that fails as a whole', () => {
       // parts from settling, nor replace what `execute()` throws.
       const { batch, send } = fixture();
       const failure = Object.freeze(new Error('offline'));
-      send.mockRejectedValueOnce(failure);
+      rejectsOnce(send, failure);
       const connection = trace ? withRequestTrace(batch) : batch;
       const outcomes: unknown[] = parts.map(() => 'pending');
       const settled = parts.map((part, index) =>
@@ -684,10 +716,10 @@ describe('an envelope that fails as a whole', () => {
         ),
       );
 
-      await expect(batch.execute()).rejects.toBe(failure);
+      assert.equal(await rejectionOf(batch.execute()), failure);
       await new Promise<void>((resolve) => setImmediate(resolve));
-      expect(outcomes).toEqual([failure, failure, failure]);
-      for (const outcome of outcomes) expect(outcome).toBe(failure);
+      assertEqual(outcomes, [failure, failure, failure]);
+      for (const outcome of outcomes) assert.equal(outcome, failure);
       await Promise.all(settled);
     },
   );
@@ -705,15 +737,15 @@ describe('an envelope that fails as a whole', () => {
         .makeAdtRequest({ ...parts[2], url: `${parts[2].url}?_action=LOCK` })
         .catch((e: unknown) => e),
     ];
-    send.mockRejectedValueOnce(failure);
+    rejectsOnce(send, failure);
 
-    await expect(batch.execute()).rejects.toBe(failure);
-    expect(await failed).toBe(failure);
+    assert.equal(await rejectionOf(batch.execute()), failure);
+    assert.equal(await failed, failure);
     const [a, b] = (await Promise.all(unsent)) as Error[];
-    expect(a).toBe(b);
-    expect(a.message).toMatch(/not sent/);
-    expect((a as { request?: unknown }).request).toBeUndefined();
-    expect(a.cause).toBe(failure);
+    assert.equal(a, b);
+    assertMatch(a.message, /not sent/);
+    assert.equal((a as { request?: unknown }).request, undefined);
+    assert.equal(a.cause, failure);
   });
 });
 
@@ -725,10 +757,13 @@ describe("the envelope answer's session mark", () => {
   async function partsOf(marked: boolean) {
     const { batch, send } = fixture([200, 500]);
     const single = await send({});
-    send.mockClear();
+    clearMock(send);
     // The fixture's mock is typed by its first answer; a marked one is that
     // answer with the connection's own field beside it.
-    send.mockResolvedValue(
+    resolves(
+      // The fixture's mock is typed by its first answer; a marked one is that
+      // answer with the connection's own field beside it.
+      send,
       (marked ? { ...single, sessionLost: REPLACED } : single) as typeof single,
     );
     const settled = [
@@ -747,11 +782,12 @@ describe("the envelope answer's session mark", () => {
   it('a marked envelope marks the resolved part and the refused part', async () => {
     const [answer, refusal] = await partsOf(true);
 
-    expect((answer as IAdtWireResponse).status).toBe(200);
-    expect((answer as IAdtWireResponse).sessionLost).toBe(REPLACED);
-    expect(refusal).toBeInstanceOf(Error);
-    expect((refusal as { sessionLost?: unknown }).sessionLost).toBe(REPLACED);
-    expect((refusal as { response?: IAdtWireResponse }).response?.status).toBe(
+    assert.equal((answer as IAdtWireResponse).status, 200);
+    assert.equal((answer as IAdtWireResponse).sessionLost, REPLACED);
+    assertInstanceOf(refusal, Error);
+    assert.equal((refusal as { sessionLost?: unknown }).sessionLost, REPLACED);
+    assert.equal(
+      (refusal as { response?: IAdtWireResponse }).response?.status,
       500,
     );
   });
@@ -759,8 +795,8 @@ describe("the envelope answer's session mark", () => {
   it('an unmarked envelope marks no part', async () => {
     const [answer, refusal] = await partsOf(false);
 
-    expect('sessionLost' in (answer as object)).toBe(false);
-    expect('sessionLost' in (refusal as object)).toBe(false);
+    assert.equal('sessionLost' in (answer as object), false);
+    assert.equal('sessionLost' in (refusal as object), false);
   });
 
   it('an envelope rejected with a marked refusal rejects every part with that object', async () => {
@@ -772,17 +808,17 @@ describe("the envelope answer's session mark", () => {
         sessionLost: REPLACED,
       },
     );
-    send.mockRejectedValueOnce(failure);
+    rejectsOnce(send, failure);
     const settled = [batch.makeAdtRequest(req), batch.makeAdtRequest(req)].map(
       (p) => p.catch((error: unknown) => error),
     );
 
-    await expect(batch.execute()).rejects.toBe(failure);
+    assert.equal(await rejectionOf(batch.execute()), failure);
     const errors = await Promise.all(settled);
 
     for (const error of errors) {
-      expect(error).toBe(failure);
-      expect((error as { sessionLost?: unknown }).sessionLost).toBe(REPLACED);
+      assert.equal(error, failure);
+      assert.equal((error as { sessionLost?: unknown }).sessionLost, REPLACED);
     }
   });
 });

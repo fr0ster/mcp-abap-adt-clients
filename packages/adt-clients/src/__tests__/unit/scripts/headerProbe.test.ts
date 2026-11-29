@@ -4,6 +4,8 @@
  * system: answers are built by hand in the shape the connection returns them.
  */
 
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import {
   eachInTurn,
   Interrupt,
@@ -29,6 +31,14 @@ import {
   renderMarkdown,
 } from '../../../../tools/header-probe/record';
 import { extractSupportedContentType } from '../../../utils/supportedMediaTypes';
+import {
+  assertContains,
+  assertEqual,
+  assertInstanceOf,
+  assertLength,
+  assertRejects,
+  rejectionOf,
+} from '../../helpers/assertions';
 
 const KNOWN = { accept: 'application/a+xml', contentType: 'application/c+xml' };
 
@@ -53,44 +63,45 @@ function answer(overrides: Partial<IProbeAnswer>): IProbeAnswer {
 describe('the pair table', () => {
   it('holds no member without both headers', () => {
     for (const pair of KNOWN_PAIRS) {
-      expect(pair.accept).not.toBe('');
-      expect(pair.contentType).not.toBe('');
+      assert.notEqual(pair.accept, '');
+      assert.notEqual(pair.contentType, '');
     }
   });
 
   it('takes a completed pair where 35.0.0 sent one header', () => {
-    expect(knownPair('getFunctionGroup()', 'create')).toEqual({
+    assertEqual(knownPair('getFunctionGroup()', 'create'), {
       accept: 'application/vnd.sap.adt.functions.groups.v3+xml',
       contentType: 'application/vnd.sap.adt.functions.groups.v3+xml',
     });
-    expect(knownPair('getClass()', 'create')).toEqual({
+    assertEqual(knownPair('getClass()', 'create'), {
       accept: 'application/vnd.sap.adt.oo.classes.v4+xml',
       contentType: 'application/vnd.sap.adt.oo.classes.v4+xml',
     });
-    expect(knownPair('getClass()', 'nothing')).toBeUndefined();
+    assert.equal(knownPair('getClass()', 'nothing'), undefined);
   });
 
   it('takes the corrected pair where SAP refuses the one 35.0.0 sent', () => {
-    expect(knownPair('getEnhancement()', 'check')).toEqual({
+    assertEqual(knownPair('getEnhancement()', 'check'), {
       accept: 'application/vnd.sap.adt.checkmessages+xml',
       contentType: 'application/vnd.sap.adt.checkobjects+xml',
     });
-    expect(
+    assert.equal(
       KNOWN_PAIRS.find(
         (p) => p.handler === 'getEnhancement()' && p.member === 'check',
       )?.from,
-    ).toBe('corrected');
+      'corrected',
+    );
   });
 });
 
 describe('probePair', () => {
   it('sends the probe type in exactly one header per bad probe', () => {
-    expect(probePair('known', KNOWN)).toEqual(KNOWN);
-    expect(probePair('badAccept', KNOWN)).toEqual({
+    assertEqual(probePair('known', KNOWN), KNOWN);
+    assertEqual(probePair('badAccept', KNOWN), {
       accept: PROBE_TYPE,
       contentType: KNOWN.contentType,
     });
-    expect(probePair('badContentType', KNOWN)).toEqual({
+    assertEqual(probePair('badContentType', KNOWN), {
       accept: KNOWN.accept,
       contentType: PROBE_TYPE,
     });
@@ -114,20 +125,22 @@ describe('readAnswer', () => {
         data: body,
       },
     });
-    expect(read.status).toBe(406);
-    expect(read.sapType).toBe('ExceptionNotAcceptable');
-    expect(read.sapMessage).toBe(
+    assert.equal(read.status, 406);
+    assert.equal(read.sapType, 'ExceptionNotAcceptable');
+    assert.equal(
+      read.sapMessage,
       'The message content is not acceptable. Accepted content types: application/a+xml, application/b+xml',
     );
-    expect(read.responseContentType).toBe('application/xml');
-    expect(read.supportedAccept).toEqual([
+    assert.equal(read.responseContentType, 'application/xml');
+    assertEqual(read.supportedAccept, [
       'application/a+xml',
       'application/b+xml',
     ]);
-    expect(read.acceptedText).toBe(
+    assert.equal(
+      read.acceptedText,
       'Accepted content types: application/a+xml, application/b+xml',
     );
-    expect(read.body).toBe(body);
+    assert.equal(read.body, body);
   });
 
   it('reads a 415 with extractSupportedContentType, as it returns', () => {
@@ -147,14 +160,15 @@ describe('readAnswer', () => {
       requests: [],
       wire,
     });
-    expect(read.status).toBe(415);
-    expect(read.sapType).toBe('ExceptionUnsupportedMediaType');
+    assert.equal(read.status, 415);
+    assert.equal(read.sapType, 'ExceptionUnsupportedMediaType');
     // Whatever the parser answers, as it answers it: the probe reports it.
-    expect(read.supportedContentType).toEqual(
+    assertEqual(
+      read.supportedContentType,
       extractSupportedContentType({ response: wire }),
     );
-    expect(read.supportedContentType).toContain('application/c+xml');
-    expect(read.acceptedText).toBeUndefined();
+    assertContains(read.supportedContentType, 'application/c+xml');
+    assert.equal(read.acceptedText, undefined);
   });
 
   it('keeps no body of a success', () => {
@@ -165,9 +179,9 @@ describe('readAnswer', () => {
       requests: [],
       wire: { status: 200, statusText: 'OK', headers: {}, data: '<ok/>' },
     });
-    expect(read.status).toBe(200);
-    expect(read.body).toBeUndefined();
-    expect(read.sapType).toBeUndefined();
+    assert.equal(read.status, 200);
+    assert.equal(read.body, undefined);
+    assert.equal(read.sapType, undefined);
   });
 
   it('records a probe that got no answer as a failure', () => {
@@ -178,76 +192,83 @@ describe('readAnswer', () => {
       requests: [],
       failure: 'socket hang up',
     });
-    expect(read.status).toBeUndefined();
-    expect(read.failure).toBe('socket hang up');
+    assert.equal(read.status, undefined);
+    assert.equal(read.failure, 'socket hang up');
   });
 });
 
 describe('readState', () => {
   it('tells an object that exists, with its version, from one that does not', () => {
-    expect(
+    assertEqual(
       readState({
         status: 200,
         statusText: 'OK',
         headers: {},
         data: '<x adtcore:version="inactive" adtcore:name="Z"/>',
       }),
-    ).toEqual({ status: 200, exists: true, version: 'inactive' });
-    expect(
+      { status: 200, exists: true, version: 'inactive' },
+    );
+    assertEqual(
       readState({ status: 404, statusText: '', headers: {}, data: '' }),
-    ).toEqual({ status: 404, exists: false });
-    expect(
+      { status: 404, exists: false },
+    );
+    assertEqual(
       readState({ status: 500, statusText: '', headers: {}, data: '' }),
-    ).toEqual({ status: 500, exists: 'unknown' });
-    expect(readState(undefined)).toEqual({ exists: 'unknown' });
+      { status: 500, exists: 'unknown' },
+    );
+    assertEqual(readState(undefined), { exists: 'unknown' });
   });
 });
 
 describe('endpointOf', () => {
   it('replaces the names, drops the query and keeps its _action', () => {
-    expect(
+    assertEqual(
       endpointOf(
         'post',
         '/sap/bc/adt/oo/classes/zhp1234?_action=LOCK&accessMode=MODIFY',
         undefined,
         ['ZHP1234'],
       ),
-    ).toEqual({
-      method: 'POST',
-      path: '/sap/bc/adt/oo/classes/{name}',
-      action: 'LOCK',
-    });
-    expect(
+      {
+        method: 'POST',
+        path: '/sap/bc/adt/oo/classes/{name}',
+        action: 'LOCK',
+      },
+    );
+    assertEqual(
       endpointOf(
         'PUT',
         '/sap/bc/adt/functions/groups/zhpg/fmodules/z_hp_f/source/main?lockHandle=x',
         undefined,
         ['ZHPG', 'Z_HP_F'],
       ),
-    ).toEqual({
-      method: 'PUT',
-      path: '/sap/bc/adt/functions/groups/{name}/fmodules/{name}/source/main',
-      // It runs under a lock: the handle is in the query.
-      lockHandle: true,
-    });
-    expect(
+      {
+        method: 'PUT',
+        path: '/sap/bc/adt/functions/groups/{name}/fmodules/{name}/source/main',
+        // It runs under a lock: the handle is in the query.
+        lockHandle: true,
+      },
+    );
+    assertEqual(
       endpointOf('DELETE', '/sap/bc/adt/x/zhp', { lockHandle: 'h' }, ['ZHP']),
-    ).toEqual({
-      method: 'DELETE',
-      path: '/sap/bc/adt/x/{name}',
-      lockHandle: true,
-    });
+      {
+        method: 'DELETE',
+        path: '/sap/bc/adt/x/{name}',
+        lockHandle: true,
+      },
+    );
   });
 
   it('reads _action from the params as well', () => {
-    expect(
+    assert.equal(
       endpointOf(
         'POST',
         '/sap/bc/adt/programs/programs/zhp',
         { _action: 'UNLOCK' },
         ['ZHP'],
       ).action,
-    ).toBe('UNLOCK');
+      'UNLOCK',
+    );
   });
 });
 
@@ -310,7 +331,7 @@ describe('the summary', () => {
   ];
 
   it('lists every known pair refused with 406 or 415, with what was named', () => {
-    expect(refusedKnownPairs(rows)).toEqual([
+    assertEqual(refusedKnownPairs(rows), [
       {
         objectType: 'program',
         member: 'check',
@@ -324,15 +345,16 @@ describe('the summary', () => {
 
   it('lists every endpoint two rows share, and flags answers that differ', () => {
     const collisions = pathCollisions(rows);
-    expect(collisions.map((entry) => entry.endpoint)).toEqual([
-      'POST /sap/bc/adt/checkruns',
-    ]);
+    assertEqual(
+      collisions.map((entry) => entry.endpoint),
+      ['POST /sap/bc/adt/checkruns'],
+    );
     const [checkruns] = collisions;
-    expect(checkruns.uses.map((use) => use.user)).toEqual([
-      'class.check',
-      'program.check',
-    ]);
-    expect(checkruns.answersDiffer).toBe(true);
+    assertEqual(
+      checkruns.uses.map((use) => use.user),
+      ['class.check', 'program.check'],
+    );
+    assert.equal(checkruns.answersDiffer, true);
   });
 
   it('does not flag a shared endpoint answered alike', () => {
@@ -340,8 +362,8 @@ describe('the summary', () => {
       rows[2],
       { ...rows[2], objectType: 'program' },
     ]);
-    expect(alike).toHaveLength(1);
-    expect(alike[0].answersDiffer).toBe(false);
+    assertLength(alike, 1);
+    assert.equal(alike[0].answersDiffer, false);
   });
 
   it('renders a table per object type and the summary', () => {
@@ -356,14 +378,14 @@ describe('the summary', () => {
       ],
     };
     const markdown = renderMarkdown(report);
-    expect(markdown).toContain('## class');
-    expect(markdown).toContain('## program');
-    expect(markdown).toContain('| program | check | 415 |');
-    expect(markdown).toContain('#### `POST /sap/bc/adt/checkruns`');
-    expect(markdown).toContain('the answers differ');
-    expect(markdown).toContain('table.activate: skipped: no tables here');
-    expect(markdown).toContain('**NOT REMOVED**: class ZHP2');
-    expect(markdown).toContain('1 temporary object(s) could not be removed');
+    assertContains(markdown, '## class');
+    assertContains(markdown, '## program');
+    assertContains(markdown, '| program | check | 415 |');
+    assertContains(markdown, '#### `POST /sap/bc/adt/checkruns`');
+    assertContains(markdown, 'the answers differ');
+    assertContains(markdown, 'table.activate: skipped: no tables here');
+    assertContains(markdown, '**NOT REMOVED**: class ZHP2');
+    assertContains(markdown, '1 temporary object(s) could not be removed');
   });
 
   it('compares a batched with a sequential run probe by probe', () => {
@@ -387,7 +409,7 @@ describe('the summary', () => {
         },
       ],
     };
-    expect(modeDifferences(batched, sequential)).toEqual([
+    assertEqual(modeDifferences(batched, sequential), [
       {
         objectType: 'class',
         member: 'create',
@@ -422,9 +444,9 @@ describe('the ledger', () => {
     const run = withCleanup(ledger, async () => {
       throw new Error('the system went away');
     });
-    await expect(run).rejects.toThrow('the system went away');
-    expect(removed).toEqual(['function module', 'function group']);
-    expect(reported).toEqual(['function module', 'function group']);
+    await assertRejects(run, 'the system went away');
+    assertEqual(removed, ['function module', 'function group']);
+    assertEqual(reported, ['function module', 'function group']);
   });
 
   it('reports a removal that throws as not removed and goes on', async () => {
@@ -440,7 +462,7 @@ describe('the ledger', () => {
       },
     });
     const removals = await ledger.cleanup();
-    expect(removals).toEqual([
+    assertEqual(removals, [
       {
         label: 'second',
         removed: false,
@@ -462,7 +484,7 @@ describe('the ledger', () => {
     });
     await Promise.all([ledger.cleanup(), ledger.cleanup()]);
     await ledger.cleanup();
-    expect(calls).toBe(1);
+    assert.equal(calls, 1);
   });
 });
 
@@ -480,8 +502,11 @@ describe('the ledger, late entries', () => {
     });
     ledger.add(entry('first', () => ledger.add(entry('late'))));
     const removals = await ledger.cleanup();
-    expect(removed).toEqual(['first', 'late']);
-    expect(removals.map((removal) => removal.label)).toEqual(['first', 'late']);
+    assertEqual(removed, ['first', 'late']);
+    assertEqual(
+      removals.map((removal) => removal.label),
+      ['first', 'late'],
+    );
   });
 
   it('removes on the next call what was added after a cleanup finished', async () => {
@@ -498,7 +523,7 @@ describe('the ledger, late entries', () => {
     await ledger.cleanup();
     ledger.add(entry('after'));
     await ledger.cleanup();
-    expect(removed).toEqual(['first', 'after']);
+    assertEqual(removed, ['first', 'after']);
   });
 });
 
@@ -562,37 +587,39 @@ describe('an interrupt', () => {
       await run.create('ZHP1');
       await run.create('ZHP2');
     });
-    const stopped = expect(probe).rejects.toBeInstanceOf(Interrupted);
+    const stopped = (async () =>
+      assertInstanceOf(await rejectionOf(probe), Interrupted))();
     await run.inFlight();
     run.interrupt.stop(); // Ctrl-C while ZHP1's create is on the wire
     run.answer(); // …and only then does SAP answer: ZHP1 now exists
     await stopped;
-    expect(run.sent).toEqual(['ZHP1']);
-    expect(run.exists.size).toBe(0);
+    assertEqual(run.sent, ['ZHP1']);
+    assert.equal(run.exists.size, 0);
   });
 });
 
 describe('prerequisites', () => {
   it('creates the class whatever the filters, so a filtered message update has one to work in', () => {
     const filters = { only: ['messageClass'], operation: 'update' };
-    expect(plannedKinds(filters, 'messageClass', 'create')).toEqual(['known']);
+    assertEqual(plannedKinds(filters, 'messageClass', 'create'), ['known']);
     // The message's one write upserts it (C7 of #304): no create to run first.
-    expect(plannedKinds(filters, 'messageClassMessage', 'update')).toEqual([
+    assertEqual(plannedKinds(filters, 'messageClassMessage', 'update'), [
       'known',
       'badAccept',
       'badContentType',
     ]);
-    expect(plannedKinds(filters, 'class', 'create')).toEqual([]);
+    assertEqual(plannedKinds(filters, 'class', 'create'), []);
   });
 
   it('keeps the delete order when the delete is asked for', () => {
-    expect(
+    assertEqual(
       plannedKinds({ operation: 'delete' }, 'domain', 'delete', [
         'badAccept',
         'badContentType',
         'known',
       ]),
-    ).toEqual(['badAccept', 'badContentType', 'known']);
+      ['badAccept', 'badContentType', 'known'],
+    );
   });
 });
 
@@ -647,12 +674,13 @@ describe('an interrupt, request by request', () => {
         await net.send();
       }),
     );
-    const stopped = expect(run).rejects.toBeInstanceOf(Interrupted);
+    const stopped = (async () =>
+      assertInstanceOf(await rejectionOf(run), Interrupted))();
     await net.inFlight();
     interrupt.stop();
     net.answer();
     await stopped;
-    expect(sent).toEqual(['create K', 'delete ZHP1']);
+    assertEqual(sent, ['create K', 'delete ZHP1']);
   });
 
   it('runs every item when there is no interrupt to ask (cleanup work)', async () => {
@@ -660,7 +688,7 @@ describe('an interrupt, request by request', () => {
     await eachInTurn([1, 2, 3], undefined, async (item) => {
       done.push(item);
     });
-    expect(done).toEqual([1, 2, 3]);
+    assertEqual(done, [1, 2, 3]);
   });
 
   it("a Ctrl-C during a prerequisite's lock still unlocks, then deletes", async () => {
@@ -695,17 +723,18 @@ describe('an interrupt, request by request', () => {
         },
       );
     });
-    const stopped = expect(setup).rejects.toBeInstanceOf(Interrupted);
+    const stopped = (async () =>
+      assertInstanceOf(await rejectionOf(setup), Interrupted))();
     await net.inFlight();
     interrupt.stop(); // while the LOCK is on the wire
     net.answer();
     await stopped;
-    expect(sent).toEqual(['lock', 'unlock', 'delete']);
+    assertEqual(sent, ['lock', 'unlock', 'delete']);
   });
 
   it('releases the lock when the write under it fails', async () => {
     const released: string[] = [];
-    await expect(
+    await assertRejects(
       withLock(
         'h',
         async (handle) => released.push(handle),
@@ -713,7 +742,8 @@ describe('an interrupt, request by request', () => {
           throw new Error('423');
         },
       ),
-    ).rejects.toThrow('423');
-    expect(released).toEqual(['h']);
+      '423',
+    );
+    assertEqual(released, ['h']);
   });
 });

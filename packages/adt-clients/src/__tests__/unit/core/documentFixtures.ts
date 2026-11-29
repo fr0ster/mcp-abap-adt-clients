@@ -4,11 +4,15 @@
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { sourceDirOf } from '../../helpers/packagePaths';
 
 export const RELEASES = ['s4-2025', 'abap-cloud'] as const;
 export type Release = (typeof RELEASES)[number];
 
-const DOCUMENTS = join(__dirname, '../../../../corpus/adt/documents');
+const DOCUMENTS = join(
+  sourceDirOf(__dirname),
+  '../../../../corpus/adt/documents',
+);
 
 /** `read-<case>--01-read-metadata.body.txt` of a release. */
 export function documentOf(release: Release, readCase: string): string {

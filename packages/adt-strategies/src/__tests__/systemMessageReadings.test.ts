@@ -1,7 +1,12 @@
+import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { describe, it } from 'node:test';
 import type { IAdtWireResponse } from '@mcp-abap-adt/interfaces-adt-connection';
+import { assertEqual } from '../../../adt-clients/src/__tests__/helpers/assertions';
+import { each } from '../../../adt-clients/src/__tests__/helpers/eachTitle';
 import { feedSystemMessages } from '../results/feeds';
+import { TESTS } from './paths';
 
 /**
  * The system-messages feed (0.28.0).
@@ -37,7 +42,7 @@ const ENTRY = `<?xml version="1.0" encoding="utf-8"?><atom:feed xmlns:atom="http
 
 describe('feedSystemMessages', () => {
   it('reads an entry as SAP writes one', () => {
-    expect(feedSystemMessages(answer(ENTRY))).toEqual([
+    assertEqual(feedSystemMessages(answer(ENTRY)), [
       {
         id: 'uuid:0000000042',
         messageId: '0000000042',
@@ -58,28 +63,27 @@ describe('feedSystemMessages', () => {
       '<P>&nbsp;&nbsp;Indented&nbsp;first</BR></BR>Third&nbsp;&nbsp;line</BR></P> ' +
       '<table><tr><td>Message ID</td><td>0000000043</td></tr></table> ';
     const entry = ENTRY.replace(escapedOnce(SUMMARY), escapedOnce(summary));
-    expect(entry).not.toBe(ENTRY);
+    assert.notEqual(entry, ENTRY);
     const [message] = feedSystemMessages(answer(entry));
-    expect(message?.text).toBe('  Indented first\n\nThird  line');
+    assert.equal(message?.text, '  Indented first\n\nThird  line');
   });
 
   it('answers no severity or validity, which SAP never writes', () => {
     const [entry] = feedSystemMessages(answer(ENTRY));
     for (const gone of ['severity', 'validFrom', 'validTo']) {
-      expect(entry !== undefined && gone in entry).toBe(false);
+      assert.equal(entry !== undefined && gone in entry, false);
     }
   });
 
-  it.each(['cloud-systemmessages.xml', 'onprem-systemmessages.xml'])(
+  each(it, ['cloud-systemmessages.xml', 'onprem-systemmessages.xml'])(
     'reads the recorded %s, which holds no entry, as none',
     (file) => {
-      expect(
+      assertEqual(
         feedSystemMessages(
-          answer(
-            readFileSync(join(__dirname, 'fixtures', 'feeds', file), 'utf-8'),
-          ),
+          answer(readFileSync(join(TESTS, 'fixtures', 'feeds', file), 'utf-8')),
         ),
-      ).toEqual([]);
+        [],
+      );
     },
   );
 });

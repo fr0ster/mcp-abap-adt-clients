@@ -5,17 +5,24 @@
  * same release as before, for the enhancement and for every other handler
  * with a tracker. The snapshot was written by the code before the change.
  */
+
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { describe, it } from 'node:test';
 import type {
   IAbapConnection,
   IAbapRequestOptions,
 } from '@mcp-abap-adt/interfaces-adt-connection';
 import { AdtClient } from '../../../clients/AdtClient';
+import { assertEqual } from '../../helpers/assertions';
+import { each } from '../../helpers/eachTitle';
+import { expectedSnapshot } from '../../helpers/expectedSnapshot';
+import { sourceDirOf } from '../../helpers/packagePaths';
+import { EXPECTED } from './__expected__/abandonedLockRelease';
 
 const LOCKED = readFileSync(
   join(
-    __dirname,
+    sourceDirOf(__dirname),
     '../../../../corpus/adt/answers/lock-success--01-lock.body.xml',
   ),
   'utf-8',
@@ -112,7 +119,7 @@ const handlerOf = (adt: AdtClient, getter: string): Locking =>
   (adt as unknown as Record<string, (...a: unknown[]) => Locking>)[getter]();
 
 describe('an abandoned lock is released as before', () => {
-  it.each(GETTERS)('%s', async (getter) => {
+  each(it, GETTERS)('%s', async (getter) => {
     const { client: adt, sent } = client();
     const locked = await handlerOf(adt, getter).lock(
       getter === 'getTextElements' ? TEXT_ELEMENTS : CONFIG,
@@ -120,17 +127,23 @@ describe('an abandoned lock is released as before', () => {
     const pending = adt.pendingLocks;
     const before = sent.length;
     const failures = await adt.unlockAll();
-    expect({
-      locked: locked.ok,
-      pending,
-      released: sent
-        .slice(before)
-        .map(({ method, url, params }) => ({ method, url, params })),
-      failures: failures.length,
-    }).toMatchSnapshot();
+    assertEqual(
+      {
+        locked: locked.ok,
+        pending,
+        released: sent
+          .slice(before)
+          .map(({ method, url, params }) => ({ method, url, params })),
+        failures: failures.length,
+      },
+      expectedSnapshot(
+        EXPECTED,
+        `an abandoned lock is released as before ${getter}`,
+      ),
+    );
   });
 
-  it.each(['badi_implementation', 'enhoxhh', 'enhoxh'])(
+  each(it, ['badi_implementation', 'enhoxhh', 'enhoxh'])(
     'getEnhancement, type %s',
     async (enhancementType) => {
       const { client: adt, sent } = client();
@@ -140,12 +153,18 @@ describe('an abandoned lock is released as before', () => {
       });
       const before = sent.length;
       await adt.unlockAll();
-      expect({
-        locked: locked.ok,
-        released: sent
-          .slice(before)
-          .map(({ method, url, params }) => ({ method, url, params })),
-      }).toMatchSnapshot();
+      assertEqual(
+        {
+          locked: locked.ok,
+          released: sent
+            .slice(before)
+            .map(({ method, url, params }) => ({ method, url, params })),
+        },
+        expectedSnapshot(
+          EXPECTED,
+          `an abandoned lock is released as before getEnhancement, type ${enhancementType}`,
+        ),
+      );
     },
   );
 });

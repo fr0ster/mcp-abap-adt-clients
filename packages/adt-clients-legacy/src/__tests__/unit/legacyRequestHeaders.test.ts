@@ -7,8 +7,15 @@
  */
 
 import { join } from 'node:path';
+import { describe, it } from 'node:test';
 import { utilDocuments } from '@mcp-abap-adt/adt-clients';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
+import {
+  assertCompare,
+  assertContains,
+  assertEqual,
+} from '../../../../adt-clients/src/__tests__/helpers/assertions';
+import { sourceDirOf } from '../../../../adt-clients/src/__tests__/helpers/packagePaths';
 import { createLibraryLogger } from '../../../../adt-clients/src/__tests__/helpers/testLogger';
 import {
   expectCarriesItsPair,
@@ -226,7 +233,7 @@ let scanned: ReturnType<typeof scanImplementations> | undefined;
 
 /** The scan of this package's `src`, made once. */
 function SCAN(): ReturnType<typeof scanImplementations> {
-  scanned ??= scanImplementations(join(__dirname, '..', '..'));
+  scanned ??= scanImplementations(join(sourceDirOf(__dirname), '..', '..'));
   return scanned;
 }
 
@@ -242,16 +249,19 @@ describe('the table covers every legacy implementation', () => {
   it('every class implementing a header member is reached by a row', () => {
     const reached = new Set(ROWS.map(ownerOfRow));
     const { found } = SCAN();
-    expect(found.length).toBeGreaterThan(0);
-    expect(found.filter((impl) => !reached.has(impl))).toEqual([]);
+    assertCompare(found.length, '>', 0);
+    assertEqual(
+      found.filter((impl) => !reached.has(impl)),
+      [],
+    );
   });
 
   it('every computed member name in a scanned class resolves', () => {
-    expect(SCAN().unresolvedNames).toEqual([]);
+    assertEqual(SCAN().unresolvedNames, []);
   });
 
   it('every exclusion still names a declared method', () => {
     const declared = new Set(SCAN().found);
-    for (const name of SENDS_NO_REQUEST) expect(declared).toContain(name);
+    for (const name of SENDS_NO_REQUEST) assertContains(declared, name);
   });
 });

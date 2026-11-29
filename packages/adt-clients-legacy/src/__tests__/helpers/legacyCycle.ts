@@ -13,6 +13,7 @@
  * reads it back, and names every object left behind.
  */
 
+import assert from 'node:assert/strict';
 import {
   analyseException,
   analyseValidation,
@@ -23,6 +24,10 @@ import type {
 } from '@mcp-abap-adt/interfaces-adt';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import { integrationHeadersOf } from '../../../../adt-clients/src/__tests__/helpers/adtHeaders';
+import {
+  assertEqual,
+  stringMatching,
+} from '../../../../adt-clients/src/__tests__/helpers/assertions';
 import {
   expectResult,
   raiseAfterCleanup,
@@ -358,9 +363,10 @@ export function expectSent(
   expected: readonly SentStep[],
 ): RecordedRequest[] {
   const sent = sentSince(recorder, mark);
-  expect(sent.map((r) => [stepLine(r), r.status])).toEqual(
+  assertEqual(
+    sent.map((r) => [stepLine(r), r.status]),
     expected.map(([line, status]) => [
-      typeof line === 'string' ? line : expect.stringMatching(line),
+      typeof line === 'string' ? line : stringMatching(line),
       status,
     ]),
   );
@@ -385,8 +391,8 @@ export function expectRefusedUnsent(
   recorder: RequestRecorder<IAbapConnection>,
   mark: number,
 ): void {
-  expect(answer.ok).toBe(false);
+  assert.equal(answer.ok, false);
   if (answer.ok) return;
-  expect(answer.getError().origin).toBe('refusal');
-  expect(sentSince(recorder, mark)).toEqual([]);
+  assert.equal(answer.getError().origin, 'refusal');
+  assertEqual(sentSince(recorder, mark), []);
 }

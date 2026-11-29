@@ -7,9 +7,19 @@
 
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { describe, it } from 'node:test';
+import {
+  assertCompare,
+  assertContains,
+  assertNotContains,
+} from '../../../helpers/assertions';
+import { sourceDirOf } from '../../../helpers/packagePaths';
 
 const DOC = fs.readFileSync(
-  path.resolve(__dirname, '../../../../../docs/usage/CLIENT_API_REFERENCE.md'),
+  path.resolve(
+    sourceDirOf(__dirname),
+    '../../../../../docs/usage/CLIENT_API_REFERENCE.md',
+  ),
   'utf8',
 );
 
@@ -23,15 +33,16 @@ describe('the abapGit wait example', () => {
   it('requires a new log link and a terminal status before unlink', () => {
     const guard = block.indexOf('if (!finished)');
     const unlink = block.indexOf('abapGit.unlink(');
-    expect(block).toContain('const before = linked.logLink;');
-    expect(block).toContain("['S', 'W', 'E', 'A']");
-    expect(block).toContain('const fresh = (r: typeof repo) =>');
-    expect(guard).toBeGreaterThan(0);
-    expect(unlink).toBeGreaterThan(guard);
-    expect(block).toContain(
+    assertContains(block, 'const before = linked.logLink;');
+    assertContains(block, "['S', 'W', 'E', 'A']");
+    assertContains(block, 'const fresh = (r: typeof repo) =>');
+    assertCompare(guard, '>', 0);
+    assertCompare(unlink, '>', guard);
+    assertContains(
+      block,
       'r.logLink !== undefined && r.logLink !== before && terminal(r.status)',
     );
-    expect(block).not.toContain('repo.logLink !== before && terminal');
-    expect(block).not.toContain("while (repo.status === 'R'");
+    assertNotContains(block, 'repo.logLink !== before && terminal');
+    assertNotContains(block, "while (repo.status === 'R'");
   });
 });

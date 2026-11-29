@@ -1,3 +1,4 @@
+import { describe, it } from 'node:test';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import { AdtClient } from '../../../../clients/AdtClient';
 import { create as createAccessControl } from '../../../../core/accessControl/create';
@@ -11,6 +12,8 @@ import { messageClassDocuments } from '../../../../core/messageClass/types';
 import { create as createServiceDefinition } from '../../../../core/serviceDefinition/create';
 import { create as createTransformation } from '../../../../core/transformation/create';
 import { headersFor, headersOf } from '../../../helpers/adtHeaders';
+import { assertContains, assertNotContains } from '../../../helpers/assertions';
+import { each } from '../../../helpers/eachTitle';
 
 // A create must carry the responsible person and the master system it has, and
 // must not write an empty attribute for one it lacks.
@@ -50,8 +53,8 @@ describe('message class create', () => {
         'create',
       ),
     });
-    expect(bodies[0]).toContain('adtcore:responsible="DEVELOPER"');
-    expect(bodies[0]).toContain('adtcore:masterSystem="SID"');
+    assertContains(bodies[0], 'adtcore:responsible="DEVELOPER"');
+    assertContains(bodies[0], 'adtcore:masterSystem="SID"');
   });
 
   it('writes neither attribute for an empty-string context', async () => {
@@ -74,8 +77,8 @@ describe('message class create', () => {
         'create',
       ),
     });
-    expect(bodies[0]).not.toContain('adtcore:responsible');
-    expect(bodies[0]).not.toContain('adtcore:masterSystem');
+    assertNotContains(bodies[0], 'adtcore:responsible');
+    assertNotContains(bodies[0], 'adtcore:masterSystem');
   });
 
   it('writes neither attribute when the context has none', async () => {
@@ -89,12 +92,12 @@ describe('message class create', () => {
         ),
       },
     );
-    expect(bodies[0]).not.toContain('adtcore:responsible');
-    expect(bodies[0]).not.toContain('adtcore:masterSystem');
+    assertNotContains(bodies[0], 'adtcore:responsible');
+    assertNotContains(bodies[0], 'adtcore:masterSystem');
   });
 });
 
-describe.each([
+each(describe, [
   [
     'service definition',
     (c: IAbapConnection, responsible?: string) =>
@@ -127,19 +130,19 @@ describe.each([
   it('writes no empty responsible attribute when there is none', async () => {
     const { conn, bodies } = recorder();
     await run(conn, undefined);
-    expect(bodies[0]).not.toContain('adtcore:responsible');
+    assertNotContains(bodies[0], 'adtcore:responsible');
   });
 
   it('escapes the values it writes', async () => {
     const { conn, bodies } = recorder();
     await run(conn, 'A&"B');
-    expect(bodies[0]).toContain('adtcore:responsible="A&amp;&quot;B"');
+    assertContains(bodies[0], 'adtcore:responsible="A&amp;&quot;B"');
   });
 
   it('writes the responsible person when set', async () => {
     const { conn, bodies } = recorder();
     await run(conn, 'DEVELOPER');
-    expect(bodies[0]).toContain('adtcore:responsible="DEVELOPER"');
+    assertContains(bodies[0], 'adtcore:responsible="DEVELOPER"');
   });
 });
 
@@ -159,8 +162,8 @@ describe('class create', () => {
           'create',
         ),
       });
-    expect(bodies[0]).not.toContain('adtcore:responsible');
-    expect(bodies[0]).toContain('adtcore:masterSystem="SID"');
+    assertNotContains(bodies[0], 'adtcore:responsible');
+    assertContains(bodies[0], 'adtcore:masterSystem="SID"');
   });
 
   it('sends no responsible from the config', async () => {
@@ -173,8 +176,8 @@ describe('class create', () => {
           'create',
         ),
       });
-    expect(bodies[0]).not.toContain('adtcore:responsible');
-    expect(bodies[0]).not.toContain('OTHER');
+    assertNotContains(bodies[0], 'adtcore:responsible');
+    assertNotContains(bodies[0], 'OTHER');
   });
 });
 
@@ -192,8 +195,8 @@ describe('behavior implementation create through the client', () => {
       } as never,
       { headers: headersOf(client.getBehaviorImplementation(), 'create') },
     );
-    expect(bodies[0]).not.toContain('adtcore:responsible');
-    expect(bodies[0]).toContain('adtcore:masterSystem="SID"');
+    assertNotContains(bodies[0], 'adtcore:responsible');
+    assertContains(bodies[0], 'adtcore:masterSystem="SID"');
   });
 
   it('the class itself, without a context, sends neither', async () => {
@@ -213,8 +216,8 @@ describe('behavior implementation create through the client', () => {
         ),
       },
     );
-    expect(bodies[0]).not.toContain('adtcore:responsible');
-    expect(bodies[0]).not.toContain('adtcore:masterSystem');
+    assertNotContains(bodies[0], 'adtcore:responsible');
+    assertNotContains(bodies[0], 'adtcore:masterSystem');
   });
 });
 
@@ -232,8 +235,8 @@ describe('include create', () => {
         'create',
       ),
     });
-    expect(bodies[0]).toContain('adtcore:responsible="DEVELOPER"');
-    expect(bodies[0]).toContain('adtcore:masterSystem="SID"');
+    assertContains(bodies[0], 'adtcore:responsible="DEVELOPER"');
+    assertContains(bodies[0], 'adtcore:masterSystem="SID"');
   });
 
   it('carries the client context when obtained through the client', async () => {
@@ -246,8 +249,8 @@ describe('include create', () => {
           'create',
         ),
       });
-    expect(bodies[0]).toContain('adtcore:responsible="DEVELOPER"');
-    expect(bodies[0]).toContain('adtcore:masterSystem="SID"');
+    assertContains(bodies[0], 'adtcore:responsible="DEVELOPER"');
+    assertContains(bodies[0], 'adtcore:masterSystem="SID"');
   });
 
   it('low-level create writes none when absent', async () => {
@@ -256,6 +259,6 @@ describe('include create', () => {
       includeName: 'ZINC',
       packageName: 'ZPKG',
     });
-    expect(bodies[0]).not.toContain('adtcore:responsible');
+    assertNotContains(bodies[0], 'adtcore:responsible');
   });
 });

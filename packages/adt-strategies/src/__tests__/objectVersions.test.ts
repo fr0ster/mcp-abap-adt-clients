@@ -1,4 +1,10 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import type { IAdtWireResponse } from '@mcp-abap-adt/interfaces-adt-connection';
+import {
+  assertEqual,
+  assertLength,
+} from '../../../adt-clients/src/__tests__/helpers/assertions';
 import { objectVersions } from '../results/versions';
 
 /**
@@ -23,8 +29,8 @@ const FEED_WITH_TRANSPORT = `<?xml version="1.0" encoding="UTF-8"?><atom:feed xm
 describe('objectVersions', () => {
   it('parses a single-entry feed', () => {
     const v = objectVersions(answer(FEED));
-    expect(v).toHaveLength(1);
-    expect(v[0]).toEqual({
+    assertLength(v, 1);
+    assertEqual(v[0], {
       transportRequest: undefined,
       transportDescription: undefined,
       versionId: '00000',
@@ -37,29 +43,30 @@ describe('objectVersions', () => {
   });
 
   it('returns [] for a feed with no entries', () => {
-    expect(objectVersions(answer(EMPTY))).toEqual([]);
+    assertEqual(objectVersions(answer(EMPTY)), []);
   });
 
   it('extracts transportRequest/transportDescription from the per-entry link (only where present)', () => {
     const v = objectVersions(answer(FEED_WITH_TRANSPORT));
-    expect(v).toHaveLength(3);
+    assertLength(v, 3);
 
     // 00002 carries a transport (two links, sapgui + adt, same name → first wins)
     const e2 = v.find((x) => x.versionId === '00002')!;
-    expect(e2.transportRequest).toBe('DEVK901917');
-    expect(e2.transportDescription).toBe(
+    assert.equal(e2.transportRequest, 'DEVK901917');
+    assert.equal(
+      e2.transportDescription,
       'EDI-94 Reports adjustments for RISE migration',
     );
 
     // 00000 / 00001 have no transport link → both fields undefined
     for (const id of ['00000', '00001']) {
       const e = v.find((x) => x.versionId === id)!;
-      expect(e.transportRequest).toBeUndefined();
-      expect(e.transportDescription).toBeUndefined();
+      assert.equal(e.transportRequest, undefined);
+      assert.equal(e.transportDescription, undefined);
     }
   });
 });
 
 it('an empty answer is an empty history, not an error', () => {
-  expect(objectVersions(answer(''))).toEqual([]);
+  assertEqual(objectVersions(answer('')), []);
 });

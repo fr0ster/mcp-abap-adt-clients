@@ -5,7 +5,7 @@
  * and the overlay keys that set them, with the root loader's rules
  * (`ALLOWED_OVERLAY_KEYS` there).
  *
- * Plain node, so both readers load it: the Jest helper
+ * Plain node, so both readers load it: the test helper
  * `src/__tests__/helpers/legacyTestConfig.ts`, which registers it with the
  * harness, and `scripts/check-config.js` (`npm run check:config`).
  */

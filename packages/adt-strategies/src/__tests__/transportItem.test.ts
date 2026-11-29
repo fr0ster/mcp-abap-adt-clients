@@ -1,4 +1,12 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import type { IAdtWireResponse } from '@mcp-abap-adt/interfaces-adt-connection';
+import {
+  assertEqual,
+  assertMatchObject,
+  assertThrows,
+} from '../../../adt-clients/src/__tests__/helpers/assertions';
+import { each } from '../../../adt-clients/src/__tests__/helpers/eachTitle';
 import { readTransportItem, transportItem } from '../results/transport';
 import {
   BARE_ROOT,
@@ -32,7 +40,7 @@ describe('transportItem reads a request or a task document', () => {
   it('a task document: its header, its parent’s header and its objects', () => {
     const item = readTransportItem(TASK_WITH_OBJECTS, TASK);
     if (item.kind !== 'task') throw new Error('expected a task');
-    expect(item.header).toEqual({
+    assertEqual(item.header, {
       number: TASK,
       parent: PARENT,
       description: 'Integration tests',
@@ -45,7 +53,7 @@ describe('transportItem reads a request or a task document', () => {
       ctsProject: '',
       lastChanged: '20261122090956',
     });
-    expect(item.parent).toEqual({
+    assertEqual(item.parent, {
       number: PARENT,
       parent: '',
       description: 'Integration tests',
@@ -58,63 +66,68 @@ describe('transportItem reads a request or a task document', () => {
       ctsProject: '',
       lastChanged: '20261122090950',
     });
-    expect(item.objects.map((o) => [o.task, o.name, o.position])).toEqual([
-      [TASK, 'ZCL_ONE', '000001'],
-      [TASK, 'ZCL_ONE                       RUN', '000002'],
-    ]);
+    assertEqual(
+      item.objects.map((o) => [o.task, o.name, o.position]),
+      [
+        [TASK, 'ZCL_ONE', '000001'],
+        [TASK, 'ZCL_ONE                       RUN', '000002'],
+      ],
+    );
   });
 
   it('the recorded cloud task holding nothing', () => {
     const item = transportItem(TASK)(wire(EMPTY_TASK));
-    expect(item.kind).toBe('task');
+    assert.equal(item.kind, 'task');
     if (item.kind !== 'task') return;
-    expect(item.header.number).toBe(TASK);
-    expect(item.parent?.number).toBe(PARENT);
-    expect(item.objects).toEqual([]);
+    assert.equal(item.header.number, TASK);
+    assert.equal(item.parent?.number, PARENT);
+    assertEqual(item.objects, []);
   });
 
   it('a request document: its header and its tasks with their object counts', () => {
     const item = readTransportItem(REQUEST, PARENT);
     if (item.kind !== 'request') throw new Error('expected a request');
-    expect(item.header).toMatchObject({
+    assertMatchObject(item.header, {
       number: PARENT,
       description: 'A request',
       type: 'K',
       target: '/SIDTOQAS/',
       client: 'CLIENT1',
     });
-    expect(item.header.lastChanged).toBeUndefined();
-    expect(
+    assert.equal(item.header.lastChanged, undefined);
+    assertEqual(
       item.tasks.map((t) => [t.header.number, t.header.owner, t.objectCount]),
-    ).toEqual([[TASK, 'SAPUSER01', 1]]);
+      [[TASK, 'SAPUSER01', 1]],
+    );
   });
 
   it('without tm:object_type, a tm:task naming the number makes it a task', () => {
     const unmarked = TASK_WITH_OBJECTS.replace('tm:object_type="T" ', '');
-    expect(readTransportItem(unmarked, TASK).kind).toBe('task');
+    assert.equal(readTransportItem(unmarked, TASK).kind, 'task');
     const request = REQUEST.replace('tm:object_type="R" ', '');
-    expect(readTransportItem(request, PARENT).kind).toBe('request');
+    assert.equal(readTransportItem(request, PARENT).kind, 'request');
   });
 
   // Since 0.28.1. SAP marks a task's document (`prepare_tm_root_for_task`,
   // on premise and on the cloud), so these documents are built from the
   // recorded cloud task and the on-premise reconstruction by removing the
   // marker: the case is defensive.
-  it.each([
+  each(it, [
     ['the on-premise task (reduced from a recording)', TASK_WITH_OBJECTS],
     ['the recorded cloud task', EMPTY_TASK],
   ])(
     'without tm:object_type, %s asked by its parent’s number is not the parent',
     (_what, document) => {
       const unmarked = document.replace('tm:object_type="T" ', '');
-      expect(() => readTransportItem(unmarked, PARENT)).toThrow(
+      assertThrows(
+        () => readTransportItem(unmarked, PARENT),
         'readTransportItem: the answer is not the transport request or task asked for',
       );
-      expect(readTransportItem(unmarked, TASK).kind).toBe('task');
+      assert.equal(readTransportItem(unmarked, TASK).kind, 'task');
     },
   );
 
-  it.each([
+  each(it, [
     ['another number', () => readTransportItem(TASK_WITH_OBJECTS, PARENT)],
     [
       'a task and its request both naming the number, marked',
@@ -167,7 +180,8 @@ describe('transportItem reads a request or a task document', () => {
     ['no transport document', () => readTransportItem(NOT_TRANSPORT, PARENT)],
     ['an empty body', () => readTransportItem('', PARENT)],
   ])('refuses %s, in fixed words', (_what, read) => {
-    expect(read).toThrow(
+    assertThrows(
+      read,
       'readTransportItem: the answer is not the transport request or task asked for',
     );
   });
@@ -192,7 +206,7 @@ const withDefaultTm = (document: string): string =>
   document.replace('<tm:root ', `<tm:root xmlns="${TM}" `);
 
 describe('transportItem counts elements by namespace, whatever the prefix', () => {
-  it.each([
+  each(it, [
     [
       'a bare task in the default tm namespace',
       () =>
@@ -238,7 +252,7 @@ describe('transportItem counts elements by namespace, whatever the prefix', () =
         ),
     ],
   ])('refuses a duplicate across prefixes: %s', (_what, read) => {
-    expect(read).toThrow(REFUSAL);
+    assertThrows(read, REFUSAL);
   });
 
   it('reads a task written under another prefix bound to tm', () => {
@@ -249,8 +263,8 @@ describe('transportItem counts elements by namespace, whatever the prefix', () =
       .replace('<tm:task tm:number=', '<t2:task t2:number=')
       .replace('</tm:task>', '</t2:task>');
     const item = readTransportItem(renamed, TASK);
-    expect(item.kind).toBe('task');
-    expect(item.header.number).toBe(TASK);
+    assert.equal(item.kind, 'task');
+    assert.equal(item.header.number, TASK);
   });
 
   it('does not count an element of another namespace', () => {
@@ -261,18 +275,19 @@ describe('transportItem counts elements by namespace, whatever the prefix', () =
       ),
       TASK,
     );
-    expect(item.kind).toBe('task');
+    assert.equal(item.kind, 'task');
   });
 });
 
 describe('transportItem trims a number or marker after decoding it', () => {
   it('reads the number asked for trimmed', () => {
-    expect(
+    assert.equal(
       readTransportItem(TASK_WITH_OBJECTS, ` ${TASK} `).header.number,
-    ).toBe(TASK);
+      TASK,
+    );
   });
 
-  it.each([
+  each(it, [
     ['literal', ` ${TASK} `, ' T '],
     ['entity-encoded', `&#32;${TASK}&#32;`, '&#32;T&#32;'],
   ])('reads %s padding as the value', (_what, number, marker) => {
@@ -281,11 +296,11 @@ describe('transportItem trims a number or marker after decoding it', () => {
       `<tm:task tm:number="${number}"`,
     ).replace('tm:object_type="T"', `tm:object_type="${marker}"`);
     const item = readTransportItem(padded, TASK);
-    expect(item.kind).toBe('task');
-    expect(item.header.number).toBe(TASK);
+    assert.equal(item.kind, 'task');
+    assert.equal(item.header.number, TASK);
   });
 
-  it.each([
+  each(it, [
     ['literal', '   '],
     ['entity-encoded', '&#32;'],
   ])(
@@ -295,8 +310,8 @@ describe('transportItem trims a number or marker after decoding it', () => {
         `<tm:task tm:number="${TASK}"`,
         `<tm:task tm:number="${blank}"`,
       );
-      expect(() => readTransportItem(document, ' ')).toThrow(REFUSAL);
-      expect(() => readTransportItem(document, '   ')).toThrow(REFUSAL);
+      assertThrows(() => readTransportItem(document, ' '), REFUSAL);
+      assertThrows(() => readTransportItem(document, '   '), REFUSAL);
     },
   );
 });
@@ -322,14 +337,14 @@ describe('transportItem reads every field of the item by namespace, whatever the
     const asTm = readTransportItem(TASK_WITH_OBJECTS, TASK);
     const t2Task = underT2(TASK_WITH_OBJECTS, '<tm:task ', '</tm:task>');
     const both = underT2(t2Task, '<tm:request ', '</tm:request>');
-    expect(readTransportItem(t2Task, TASK)).toEqual(asTm);
-    expect(readTransportItem(both, TASK)).toEqual(asTm);
+    assertEqual(readTransportItem(t2Task, TASK), asTm);
+    assertEqual(readTransportItem(both, TASK), asTm);
   });
 
   it('a request and its tasks under t2 read as under tm', () => {
     const asTm = readTransportItem(REQUEST, PARENT);
     const t2 = underT2(REQUEST, '<tm:request ', '</tm:request>');
-    expect(readTransportItem(t2, PARENT)).toEqual(asTm);
+    assertEqual(readTransportItem(t2, PARENT), asTm);
   });
 });
 
@@ -345,9 +360,9 @@ describe('transportItem: a tm-qualified attribute wins over a bare one', () => {
       `<tm:task number="SIDK999999" desc="BARE" tm:number="${TASK}"`,
     ).replace('tm:object_type="T"', 'object_type="R" tm:object_type="T"');
     const item = readTransportItem(document, TASK);
-    expect(item.kind).toBe('task');
-    expect(item.header.description).toBe('Integration tests');
-    expect(() => readTransportItem(document, 'SIDK999999')).toThrow(REFUSAL);
+    assert.equal(item.kind, 'task');
+    assert.equal(item.header.description, 'Integration tests');
+    assertThrows(() => readTransportItem(document, 'SIDK999999'), REFUSAL);
   });
 });
 
@@ -364,35 +379,37 @@ describe('transportItem trims every value after decoding it', () => {
       .split('tm:desc="Integration tests"')
       .join(`tm:desc="${pad}Integration tests${pad}"`);
 
-  it.each([
+  each(it, [
     ['a task document', TASK_WITH_OBJECTS, TASK],
     ['a request document', REQUEST, PARENT],
   ])(
     '%s reads the same padded literally, by reference, or not at all',
     (_what, document, number) => {
       const plain = readTransportItem(document, number);
-      expect(readTransportItem(padded(document, ' '), number)).toEqual(plain);
-      expect(readTransportItem(padded(document, '&#32;'), number)).toEqual(
-        plain,
-      );
+      assertEqual(readTransportItem(padded(document, ' '), number), plain);
+      assertEqual(readTransportItem(padded(document, '&#32;'), number), plain);
     },
   );
 
   it('pins the values read off a reference-padded task', () => {
     const item = readTransportItem(padded(TASK_WITH_OBJECTS, '&#32;'), TASK);
     if (item.kind !== 'task') throw new Error('expected a task');
-    expect(item.header.parent).toBe(PARENT);
-    expect(item.header.description).toBe('Integration tests');
-    expect(item.parent?.number).toBe(PARENT);
-    expect(item.objects.map((o) => o.task)).toEqual([TASK, TASK]);
+    assert.equal(item.header.parent, PARENT);
+    assert.equal(item.header.description, 'Integration tests');
+    assert.equal(item.parent?.number, PARENT);
+    assertEqual(
+      item.objects.map((o) => o.task),
+      [TASK, TASK],
+    );
   });
 
   it('pins the task summaries of a reference-padded request', () => {
     const item = readTransportItem(padded(REQUEST, '&#32;'), PARENT);
     if (item.kind !== 'request') throw new Error('expected a request');
-    expect(item.tasks.map((t) => [t.header.number, t.header.parent])).toEqual([
-      [TASK, PARENT],
-    ]);
+    assertEqual(
+      item.tasks.map((t) => [t.header.number, t.header.parent]),
+      [[TASK, PARENT]],
+    );
   });
 });
 
@@ -400,7 +417,7 @@ describe('transportItem: duplicates under one prefix, and elements of no tm name
   /** `SIDK…` with its first letter written as a numeric reference. */
   const referenced = (number: string): string => `&#83;${number.slice(1)}`;
 
-  it.each([
+  each(it, [
     [
       'a second tm:task',
       TASK_WITH_OBJECTS,
@@ -426,12 +443,13 @@ describe('transportItem: duplicates under one prefix, and elements of no tm name
       PARENT,
     ],
   ])('refuses %s', (_what, document, element, number) => {
-    expect(() =>
-      readTransportItem(withRootChild(document, element), number),
-    ).toThrow(REFUSAL);
+    assertThrows(
+      () => readTransportItem(withRootChild(document, element), number),
+      REFUSAL,
+    );
   });
 
-  it.each([
+  each(it, [
     [
       'a foreign task',
       TASK_WITH_OBJECTS,
@@ -464,8 +482,8 @@ describe('transportItem: duplicates under one prefix, and elements of no tm name
     'ignores %s carrying a valid tm:number',
     (_what, document, element, number, kind) => {
       const item = readTransportItem(withRootChild(document, element), number);
-      expect(item.kind).toBe(kind);
-      expect(item).toEqual(readTransportItem(document, number));
+      assert.equal(item.kind, kind);
+      assertEqual(item, readTransportItem(document, number));
     },
   );
 });

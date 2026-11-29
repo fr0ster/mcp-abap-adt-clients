@@ -16,11 +16,22 @@
  * that makes that rule, and only it, fail.
  */
 
+import assert from 'node:assert/strict';
+import { before, describe, it } from 'node:test';
 import {
   ADT_TYPES_ONPREM,
   type AdtApiTable,
   type AdtOperations,
 } from '@mcp-abap-adt/interfaces-adt';
+import {
+  assertCompare,
+  assertContains,
+  assertEqual,
+  assertLength,
+  assertNotEqual,
+  assertThrows,
+} from '../../helpers/assertions';
+import { each } from '../../helpers/eachTitle';
 import {
   type IIndexedSample,
   RELEASES,
@@ -53,6 +64,10 @@ import {
   recordedCoverage,
 } from './recorded';
 
+// Read by tests that run while the module is still loading (node:test starts
+// a top-level test as it is registered), so it is declared before them.
+const EVIDENCE = 'system-description-fixture--07-typestructure';
+
 const lines = (conflicts: readonly IConflict[]): string[] =>
   conflicts.map(conflictLine).sort();
 
@@ -64,7 +79,7 @@ function tableOf(release: RecordedRelease): AdtApiTable<string> {
 
 describe('one meaning per code', () => {
   it('every code of every entry of every table has one kind and one collection', () => {
-    expect(codesWithTwoMeanings(TYPE_TABLES)).toEqual([]);
+    assertEqual(codesWithTwoMeanings(TYPE_TABLES), []);
   });
 });
 
@@ -73,7 +88,7 @@ describe('one meaning per code', () => {
  * and of the fixture — read once, off a connection that records the request.
  */
 const SOURCE_TYPES = new Map<string, readonly string[]>();
-beforeAll(async () => {
+before(async () => {
   for (const table of [...Object.values(TYPE_TABLES), fixtureTable()]) {
     for (const [key, types] of await librarySourceTypesOf(table)) {
       SOURCE_TYPES.set(key, types);
@@ -87,11 +102,11 @@ const RECORDED: readonly RecordedRelease[] = [
   'basis-740',
 ];
 
-describe.each(RECORDED)(
+each(describe, RECORDED)(
   '%s: the table against the recorded answers',
   (release) => {
     let report: IConformanceReport;
-    beforeAll(() => {
+    before(() => {
       report = checkTypeTable(
         tableOf(release),
         recordedAnswers(release),
@@ -100,40 +115,42 @@ describe.each(RECORDED)(
     });
 
     it('finds exactly the committed divergences', () => {
-      expect(lines(report.conflicts)).toEqual(lines(DIVERGENCES[release]));
+      assertEqual(lines(report.conflicts), lines(DIVERGENCES[release]));
     });
 
     it('every divergence carries its reason', () => {
       for (const divergence of DIVERGENCES[release]) {
-        expect(divergence.reason.length).toBeGreaterThan(0);
+        assertCompare(divergence.reason.length, '>', 0);
       }
     });
 
     it('lists apart exactly the recorded creates without CREATE', () => {
-      expect(report.createWithoutCapability).toEqual(
+      assertEqual(
+        report.createWithoutCapability,
         CREATE_WITHOUT_CAPABILITY[release],
       );
     });
 
     it('reports exactly the recorded coverage', () => {
       const recorded = recordedCoverage(release);
-      expect(report.notCreated).toEqual(recorded.notCreated);
-      expect(Object.keys(report.unserved)).toEqual(recorded.unserved);
-      expect(report.capabilityNotUsed).toEqual(recorded.capabilityNotUsed);
+      assertEqual(report.notCreated, recorded.notCreated);
+      assertEqual(Object.keys(report.unserved), recorded.unserved);
+      assertEqual(report.capabilityNotUsed, recorded.capabilityNotUsed);
     });
 
     it('lists apart exactly the recorded collections with no app:accept for an updateMetadata', () => {
-      expect(report.metadataTypeUnadvertised).toEqual(
+      assertEqual(
+        report.metadataTypeUnadvertised,
         METADATA_TYPE_UNADVERTISED[release],
       );
     });
 
     it('names every sample with no readable answer', () => {
-      expect(report.unreadable).toEqual(NO_READABLE_SAMPLE[release]);
+      assertEqual(report.unreadable, NO_READABLE_SAMPLE[release]);
     });
 
     it('names every sample with no urimapper answer, where rule address is not run', () => {
-      expect(report.addressNotRun).toEqual(ADDRESS_NOT_RUN[release]);
+      assertEqual(report.addressNotRun, ADDRESS_NOT_RUN[release]);
     });
   },
 );
@@ -144,7 +161,7 @@ describe('basis-740: the sample rules on SAP_BASIS 7.40', () => {
   // code with its reason, not passed silently.
   let report: IConformanceReport;
   let answers: IReleaseAnswers;
-  beforeAll(() => {
+  before(() => {
     answers = recordedAnswers('basis-740');
     report = checkTypeTable(tableOf('basis-740'), answers, SOURCE_TYPES);
   });
@@ -153,30 +170,32 @@ describe('basis-740: the sample rules on SAP_BASIS 7.40', () => {
     const codes = Object.values(tableOf('basis-740')).flatMap((entry) =>
       Object.keys(entry?.codes ?? {}),
     );
-    expect(codes.length).toBeGreaterThan(0);
+    assertCompare(codes.length, '>', 0);
     for (const code of codes) {
-      expect(answers.samples?.get(code)?.readable).toBe(true);
+      assert.equal(answers.samples?.get(code)?.readable, true);
     }
-    expect(report.unreadable).toEqual({});
+    assertEqual(report.unreadable, {});
   });
 
-  it.each(Object.entries(ADDRESS_NOT_RUN['basis-740']))(
+  each(it, Object.entries(ADDRESS_NOT_RUN['basis-740']))(
     'address: not applicable for %s — %s',
     (code, reason) => {
       const sample = answers.samples?.get(code);
-      expect(sample?.readable === true && sample.urimapper).toEqual({
+      assertEqual(sample?.readable === true && sample.urimapper, {
         answered: false,
         reason,
       });
-      expect(report.addressNotRun[code]).toBe(reason);
-      expect(
+      assert.equal(report.addressNotRun[code], reason);
+      assertEqual(
         report.conflicts.filter((c) => c.rule === 'address' && c.code === code),
-      ).toEqual([]);
+        [],
+      );
     },
   );
 
   it('source: run for every code, finding exactly the committed source divergences', () => {
-    expect(lines(report.conflicts.filter((c) => c.rule === 'source'))).toEqual(
+    assertEqual(
+      lines(report.conflicts.filter((c) => c.rule === 'source')),
       lines(DIVERGENCES['basis-740'].filter((d) => d.rule === 'source')),
     );
   });
@@ -197,7 +216,8 @@ describe('a deliberate break fails the check against the recorded answers', () =
       recordedAnswers('s4-2025'),
       SOURCE_TYPES,
     );
-    expect(lines(report.conflicts)).toContain(
+    assertContains(
+      lines(report.conflicts),
       'name-length: class CLAS/OC: nameMaxLength 31 exceeds OBJNAME_MAXLENGTH 30',
     );
   });
@@ -211,7 +231,8 @@ describe('a deliberate break fails the check against the recorded answers', () =
       { ...recorded, collections },
       SOURCE_TYPES,
     );
-    expect(lines(report.conflicts)).toContain(
+    assertContains(
+      lines(report.conflicts),
       'collection: class CLAS/OC: /sap/bc/adt/oo/classes is not advertised',
     );
   });
@@ -231,18 +252,17 @@ describe('a deliberate break fails the check against the recorded answers', () =
       { ...recorded, collections },
       SOURCE_TYPES,
     );
-    expect(report.metadataTypeUnadvertised).not.toEqual(
+    assertNotEqual(
+      report.metadataTypeUnadvertised,
       METADATA_TYPE_UNADVERTISED['s4-2025'],
     );
-    expect(report.metadataTypeUnadvertised).toContain('/sap/bc/adt/oo/classes');
+    assertContains(report.metadataTypeUnadvertised, '/sap/bc/adt/oo/classes');
   });
 });
 
 // ---------------------------------------------------------------------------
 // The check bites: one fixture per rule
 // ---------------------------------------------------------------------------
-
-const EVIDENCE = 'system-description-fixture--07-typestructure';
 
 interface ITableChange {
   classOps?: AdtOperations;
@@ -517,18 +537,18 @@ describe('the check bites: the fixture passes', () => {
       fixtureAnswers(),
       SOURCE_TYPES,
     );
-    expect(lines(report.conflicts)).toEqual([]);
-    expect(report.createWithoutCapability).toEqual([]);
-    expect(report.notCreated).toEqual(['ZZZZ/Z']);
-    expect(report.unserved).toEqual({ 'ZZZZ/Z': 'Other' });
-    expect(report.capabilityNotUsed).toEqual({});
-    expect(report.unreadable).toEqual({});
-    expect(report.addressNotRun).toEqual({});
+    assertEqual(lines(report.conflicts), []);
+    assertEqual(report.createWithoutCapability, []);
+    assertEqual(report.notCreated, ['ZZZZ/Z']);
+    assertEqual(report.unserved, { 'ZZZZ/Z': 'Other' });
+    assertEqual(report.capabilityNotUsed, {});
+    assertEqual(report.unreadable, {});
+    assertEqual(report.addressNotRun, {});
   });
 });
 
 describe('the check bites: each conflict rule, alone', () => {
-  it.each<[string, AdtApiTable<string>, IReleaseAnswers, string]>([
+  each(it, [
     [
       'listed — an answer without the code',
       fixtureTable(),
@@ -692,7 +712,7 @@ describe('the check bites: each conflict rule, alone', () => {
       'sample: class CLAS/OC: no sample is recorded',
     ],
   ])('%s', (_case, table, answers, expected) => {
-    expect(conflictsOf(table, answers)).toEqual([expected]);
+    assertEqual(conflictsOf(table, answers), [expected]);
   });
 });
 
@@ -705,8 +725,8 @@ describe('the check bites: what is not a conflict', () => {
       }),
       SOURCE_TYPES,
     );
-    expect(lines(report.conflicts)).toEqual([]);
-    expect(report.createWithoutCapability).toEqual(['CLAS/OC']);
+    assertEqual(lines(report.conflicts), []);
+    assertEqual(report.createWithoutCapability, ['CLAS/OC']);
   });
 
   it('CREATE that no entry creates goes into the coverage', () => {
@@ -717,9 +737,9 @@ describe('the check bites: what is not a conflict', () => {
       fixtureAnswers(),
       SOURCE_TYPES,
     );
-    expect(lines(report.conflicts)).toEqual([]);
-    expect(report.notCreated).toEqual(['CLAS/OC', 'ZZZZ/Z']);
-    expect(report.unserved).toEqual({ 'ZZZZ/Z': 'Other' });
+    assertEqual(lines(report.conflicts), []);
+    assertEqual(report.notCreated, ['CLAS/OC', 'ZZZZ/Z']);
+    assertEqual(report.unserved, { 'ZZZZ/Z': 'Other' });
   });
 
   it('a sample whose metadata read answered 403 is named, and its sample rules are not run', () => {
@@ -734,8 +754,8 @@ describe('the check bites: what is not a conflict', () => {
       }),
       SOURCE_TYPES,
     );
-    expect(lines(report.conflicts)).toEqual([]);
-    expect(report.unreadable).toEqual({
+    assertEqual(lines(report.conflicts), []);
+    assertEqual(report.unreadable, {
       'CLAS/OC': 'the metadata read answered 403',
     });
   });
@@ -752,8 +772,8 @@ describe('the check bites: what is not a conflict', () => {
       }),
       SOURCE_TYPES,
     );
-    expect(lines(report.conflicts)).toEqual([]);
-    expect(report.unreadable).toEqual({
+    assertEqual(lines(report.conflicts), []);
+    assertEqual(report.unreadable, {
       'CLAS/OC': 'the metadata read answered 404',
     });
   });
@@ -771,41 +791,44 @@ describe('the check bites: what is not a conflict', () => {
       }),
       SOURCE_TYPES,
     );
-    expect(lines(report.conflicts)).toEqual([
+    assertEqual(lines(report.conflicts), [
       'source: functionGroup FUGR/F: source not listed, the metadata document links a text/plain or untyped source',
     ]);
-    expect(report.addressNotRun).toEqual({
+    assertEqual(report.addressNotRun, {
       'FUGR/F': 'no urimapper on this release',
     });
-    expect(report.unreadable).toEqual({});
+    assertEqual(report.unreadable, {});
   });
 
   it('a urimapper read that did not answer, with no reason in the index, is refused', () => {
-    expect(() =>
-      fixtureAnswers({
-        samples: samplesWith('CLAS/OC', { urimapperStatus: 404 }),
-      }),
-    ).toThrow('ZCL_X: urimapper answered 404, and the index gives no reason');
+    assertThrows(
+      () =>
+        fixtureAnswers({
+          samples: samplesWith('CLAS/OC', { urimapperStatus: 404 }),
+        }),
+      'ZCL_X: urimapper answered 404, and the index gives no reason',
+    );
   });
 
   it('a reason in the index where both reads answered is refused', () => {
-    expect(() =>
-      fixtureAnswers({
-        samples: samplesWith('CLAS/OC', { reason: 'stale' }),
-      }),
-    ).toThrow(
+    assertThrows(
+      () =>
+        fixtureAnswers({
+          samples: samplesWith('CLAS/OC', { reason: 'stale' }),
+        }),
       'ZCL_X: the index gives a reason, but urimapper and metadata both answered 200',
     );
   });
 
   it('a release with no recorded samples runs no sample rule', () => {
-    expect(
+    assertEqual(
       conflictsOf(fixtureTable(), fixtureAnswers({ samples: null })),
-    ).toEqual([]);
+      [],
+    );
   });
 
   it('a collection without app:accept: the metadata-type rule is not applied there', () => {
-    expect(
+    assertEqual(
       conflictsOf(
         fixtureTable(),
         fixtureAnswers({
@@ -815,9 +838,10 @@ describe('the check bites: what is not a conflict', () => {
           ],
         }),
       ),
-    ).toEqual([]);
+      [],
+    );
     // …and the collection is listed apart, for the recorded list to hold.
-    expect(
+    assertEqual(
       checkTypeTable(
         fixtureTable(),
         fixtureAnswers({
@@ -828,9 +852,10 @@ describe('the check bites: what is not a conflict', () => {
         }),
         SOURCE_TYPES,
       ).metadataTypeUnadvertised,
-    ).toEqual(['/sap/bc/adt/oo/classes']);
+      ['/sap/bc/adt/oo/classes'],
+    );
     // The same type against another advertised type is still refused.
-    expect(
+    assertLength(
       conflictsOf(
         fixtureTable(),
         fixtureAnswers({
@@ -843,7 +868,8 @@ describe('the check bites: what is not a conflict', () => {
           ],
         }),
       ),
-    ).toHaveLength(1);
+      1,
+    );
   });
 
   it('EXECUTE listed, no entry runs it: coverage, not a conflict', () => {
@@ -854,8 +880,8 @@ describe('the check bites: what is not a conflict', () => {
       fixtureAnswers(),
       SOURCE_TYPES,
     );
-    expect(lines(report.conflicts)).toEqual([]);
-    expect(report.capabilityNotUsed).toEqual({ 'CLAS/OC': ['EXECUTE'] });
+    assertEqual(lines(report.conflicts), []);
+    assertEqual(report.capabilityNotUsed, { 'CLAS/OC': ['EXECUTE'] });
   });
 
   it('PROFILE listed, no entry profiles it: coverage, not a conflict', () => {
@@ -866,34 +892,34 @@ describe('the check bites: what is not a conflict', () => {
       fixtureAnswers(),
       SOURCE_TYPES,
     );
-    expect(lines(report.conflicts)).toEqual([]);
-    expect(report.capabilityNotUsed).toEqual({ 'CLAS/OC': ['PROFILE'] });
+    assertEqual(lines(report.conflicts), []);
+    assertEqual(report.capabilityNotUsed, { 'CLAS/OC': ['PROFILE'] });
   });
 });
 
 describe('the check bites: one meaning per code', () => {
   it('a code with two kinds', () => {
-    expect(
+    assertEqual(
       codesWithTwoMeanings({
         a: fixtureTable(),
         b: fixtureTable({ classKind: 'klass' }),
       }),
-    ).toEqual(['CLAS/OC: kinds class, klass']);
+      ['CLAS/OC: kinds class, klass'],
+    );
   });
   it('a code in two collections', () => {
-    expect(
+    assertEqual(
       codesWithTwoMeanings({
         a: fixtureTable(),
         b: fixtureTable({ functionGroupCollection: '/sap/bc/adt/fg' }),
       }),
-    ).toEqual([
-      'FUGR/F: collections /sap/bc/adt/fg, /sap/bc/adt/functions/groups',
-    ]);
+      ['FUGR/F: collections /sap/bc/adt/fg, /sap/bc/adt/functions/groups'],
+    );
   });
 });
 
 describe("rule source reads the library's own source types", () => {
-  it.each([
+  each(it, [
     ['class', 'CLAS/OC', ['text/plain']],
     ['scalarFunctionImplementation', 'DSFI/SFI', ['application/json']],
     [
@@ -902,28 +928,32 @@ describe("rule source reads the library's own source types", () => {
       ['application/vnd.sap.adt.toggle.content.v2+json'],
     ],
   ] as const)('%s %s', async (api, code, types) => {
-    expect(await librarySourceTypes(api, code)).toEqual(types);
+    assertEqual(await librarySourceTypes(api, code), types);
   });
   it('an API with no source read has none', async () => {
-    expect(await librarySourceTypes('domain', 'DOMA/DD')).toBeUndefined();
+    assert.equal(await librarySourceTypes('domain', 'DOMA/DD'), undefined);
   });
 });
 
 describe('the readers refuse what is not the recorded shape', () => {
   it('a typestructure with a code twice', () => {
-    expect(() =>
-      readTypeStructure(
-        typestructureXml([...BASE_TYPES, ...BASE_TYPES.slice(0, 1)]),
-      ),
-    ).toThrow('CLAS/OC twice');
+    assertThrows(
+      () =>
+        readTypeStructure(
+          typestructureXml([...BASE_TYPES, ...BASE_TYPES.slice(0, 1)]),
+        ),
+      'CLAS/OC twice',
+    );
   });
   it('a urimapper answer with no object reference', () => {
-    expect(() => readUrimapperUri('<?xml version="1.0"?><x/>')).toThrow(
+    assertThrows(
+      () => readUrimapperUri('<?xml version="1.0"?><x/>'),
       'expected one objectReference, found 0',
     );
   });
   it('text that is not XML', () => {
-    expect(() => readSourceLinkTypes('<a><b></a>')).toThrow(
+    assertThrows(
+      () => readSourceLinkTypes('<a><b></a>'),
       'metadata is not XML',
     );
   });

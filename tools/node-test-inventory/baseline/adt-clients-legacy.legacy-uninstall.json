@@ -1,0 +1,5 @@
+{
+  "src/__tests__/admin/legacy-env/uninstall.test.ts": [
+    "Admin: legacy 7.40 test environment — uninstall skipped: not a legacy configuration (`is_legacy: true`)"
+  ]
+}

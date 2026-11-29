@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { CORPUS } from './paths';
 
 /**
  * The differential test of #304 (spec section 7): a scanner that replaces a
@@ -8,8 +9,6 @@ import { join } from 'node:path';
  * length over the pattern's significant characters plus seeded random ones.
  * The regex is the oracle, copied into the test, where regexes are allowed.
  */
-
-const CORPUS = join(__dirname, '../../../adt-clients/corpus/adt');
 
 /** Every recorded body and header value: what SAP actually sent. */
 let recorded: string[] | undefined;

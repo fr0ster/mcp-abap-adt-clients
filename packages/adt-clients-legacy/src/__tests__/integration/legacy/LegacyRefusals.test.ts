@@ -20,10 +20,20 @@
  * npm run test:detached -- integration/legacy/LegacyRefusals
  */
 
+import assert from 'node:assert/strict';
+import { it } from 'node:test';
 import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import { AdtObjectErrorCodes } from '@mcp-abap-adt/interfaces-adt';
 import { integrationHeadersOf } from '../../../../../adt-clients/src/__tests__/helpers/adtHeaders';
+import {
+  assertEqual,
+  stringMatching,
+} from '../../../../../adt-clients/src/__tests__/helpers/assertions';
 import { expectResult } from '../../../../../adt-clients/src/__tests__/helpers/contract';
+import {
+  after,
+  before,
+} from '../../../../../adt-clients/src/__tests__/helpers/liveHooks';
 import {
   closeLegacySession,
   type LegacySession,
@@ -91,12 +101,12 @@ describeLegacyRfc(
       const current = () => session as LegacySession;
       const guarded = () => denying as LegacySession;
 
-      beforeAll(async () => {
+      before(async () => {
         session = await openLegacySession();
         denying = await legacyClientsOn(session.connection, { deny: true });
-      }, 120000);
+      });
 
-      afterAll(async () => {
+      after(async () => {
         await closeLegacySession(session);
       });
 
@@ -114,14 +124,15 @@ describeLegacyRfc(
             getError: () => { origin: string; code?: string };
           };
 
-          expect(answer.ok).toBe(false);
-          expect(answer.getError().origin).toBe('refusal');
-          expect(answer.getError().code).toBe(
+          assert.equal(answer.ok, false);
+          assert.equal(answer.getError().origin, 'refusal');
+          assert.equal(
+            answer.getError().code,
             AdtObjectErrorCodes.UNSUPPORTED_OPERATION,
           );
-          expect(sentSince(recorder, mark)).toEqual([]);
-          expect(recorder.sessionTypes.slice(types)).toEqual([]);
-        }, 60000);
+          assertEqual(sentSince(recorder, mark), []);
+          assertEqual(recorder.sessionTypes.slice(types), []);
+        });
       }
 
       /**
@@ -166,11 +177,11 @@ describeLegacyRfc(
 
           expectResult(answer, `${member}(${objectType}, ${objectName})`);
           const sent = sentSince(recorder, mark);
-          expect(sent.map(lineOf)).toEqual([expect.stringMatching(/^GET /)]);
-          expect(sent[0]?.status).toBe(200);
+          assertEqual(sent.map(lineOf), [stringMatching(/^GET /)]);
+          assert.equal(sent[0]?.status, 200);
           if (member === 'readObjectMetadata' && kind === 'class')
-            expect(sent[0]?.headers?.Accept).toBe(CLASS_METADATA_ON_740);
-        }, 60000);
+            assert.equal(sent[0]?.headers?.Accept, CLASS_METADATA_ON_740);
+        });
       }
     });
   },

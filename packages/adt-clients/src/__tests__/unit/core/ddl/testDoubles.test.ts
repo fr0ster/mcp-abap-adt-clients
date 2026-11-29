@@ -3,12 +3,15 @@
  * so it is the view's handler that asks it — one POST.
  */
 
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import type {
   IAbapConnection,
   IAdtWireResponse,
 } from '@mcp-abap-adt/interfaces-adt-connection';
 import { AdtDdl } from '../../../../core/ddl/AdtDdl';
 import { ddlDocuments } from '../../../../core/ddl/types';
+import { assertLength } from '../../../helpers/assertions';
 import { createLibraryLogger } from '../../../helpers/testLogger';
 
 type Call = { url: string; method: string };
@@ -41,9 +44,10 @@ describe('AdtDdl.checkCdsTestDoubles', () => {
       results: ddlDocuments,
     }).checkCdsTestDoubles('ZI_VIEW');
 
-    expect(calls).toHaveLength(1);
-    expect(calls[0].method).toBe('POST');
-    expect(calls[0].url).toBe(
+    assertLength(calls, 1);
+    assert.equal(calls[0].method, 'POST');
+    assert.equal(
+      calls[0].url,
       '/sap/bc/adt/aunit/dbtestdoubles/cds/validation?ddlName=ZI_VIEW',
     );
   });

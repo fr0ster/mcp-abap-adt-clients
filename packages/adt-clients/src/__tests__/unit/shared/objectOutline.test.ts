@@ -5,16 +5,20 @@
  * to any other).
  */
 
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import { AdtUtils } from '../../../core/shared/AdtUtils';
 import type { AdtOutlineCode } from '../../../core/shared/objectStructure';
 import { utilDocuments } from '../../../core/shared/utilResultSet';
 import { noopLogger } from '../../../utils/noopLogger';
+import { assertLength } from '../../helpers/assertions';
+import { each } from '../../helpers/eachTitle';
 import { RecordingConnection } from '../../helpers/recordingConnection';
 
 const ACCEPT = 'application/vnd.sap.adt.objectstructure.v2+xml';
 
 describe('getObjectOutline', () => {
-  it.each([
+  each(it, [
     ['CLAS/OC', 'ZCL_X', '/sap/bc/adt/oo/classes/zcl_x/objectstructure'],
     ['INTF/OI', 'ZIF_X', '/sap/bc/adt/oo/interfaces/zif_x/objectstructure'],
     ['PROG/P', 'ZPROG', '/sap/bc/adt/programs/programs/zprog/objectstructure'],
@@ -28,11 +32,11 @@ describe('getObjectOutline', () => {
         logger: noopLogger,
         results: utilDocuments,
       }).getObjectOutline(kind, name);
-      expect(connection.sent).toHaveLength(1);
+      assertLength(connection.sent, 1);
       const [request] = connection.sent;
-      expect(request?.method).toBe('GET');
-      expect(request?.url).toBe(url);
-      expect(request?.headers?.Accept).toBe(ACCEPT);
+      assert.equal(request?.method, 'GET');
+      assert.equal(request?.url, url);
+      assert.equal(request?.headers?.Accept, ACCEPT);
     },
   );
 
@@ -46,9 +50,10 @@ describe('getObjectOutline', () => {
       accept: 'application/xml',
     });
     const [request] = connection.sent;
-    expect(request?.url).toBe(
+    assert.equal(
+      request?.url,
       '/sap/bc/adt/oo/classes/zcl_x/objectstructure?version=inactive',
     );
-    expect(request?.headers?.Accept).toBe('application/xml');
+    assert.equal(request?.headers?.Accept, 'application/xml');
   });
 });

@@ -4,23 +4,39 @@
  * a validation step. Each handler below honours the `analyse` it is passed,
  * as the library's members do, so the test proves the call asks for one.
  */
-let mockConfig: unknown;
 
-jest.mock('../../helpers/test-helper', () => ({
-  ...jest.requireActual('../../helpers/test-helper'),
-  loadTestConfig: () => mockConfig,
-  getEnvironmentConfig: () =>
-    (mockConfig as { environment: unknown }).environment,
-  getSessionConfig: () =>
-    (mockConfig as { session_config: unknown }).session_config,
-  ensurePackageConfig: () => ({ success: true }),
-}));
-jest.mock('../../helpers/adtHeaders', () => ({
+import assert from 'node:assert/strict';
+import type { Mock } from 'node:test';
+import { beforeEach, describe, it } from 'node:test';
+import {
+  assertMatch,
+  assertNotCalled,
+  assertRejects,
+} from '../../helpers/assertions';
+import { mockFn } from '../../helpers/mockFn';
+import { mockAdtHeaders } from '../../helpers/moduleMocks/adtHeaders';
+import { mockTestHelper } from '../../helpers/moduleMocks/testHelper';
+
+// The modules the code under test must see replaced, before it loads.
+mockTestHelper(
+  {
+    loadTestConfig: () => mockConfig,
+    getEnvironmentConfig: () =>
+      (mockConfig as { environment: unknown }).environment,
+    getSessionConfig: () =>
+      (mockConfig as { session_config: unknown }).session_config,
+    ensurePackageConfig: () => ({ success: true }),
+  },
+  { keepReal: true },
+);
+mockAdtHeaders({
   integrationHeadersOf: () => ({
     accept: 'text/plain',
     contentType: 'text/plain',
   }),
-}));
+});
+
+let mockConfig: unknown;
 
 import {
   feedDescriptors,
@@ -44,7 +60,7 @@ const ok = (value: unknown = '') => ({
 
 /** A member that answers `value` on a 200 and honours its `analyse`. */
 function honouring(value: unknown) {
-  return jest.fn(async (...args: unknown[]) => {
+  return mockFn(async (...args: unknown[]) => {
     const options = args.find(
       (a) => a !== null && typeof a === 'object' && 'analyse' in a,
     ) as { analyse?: (v: unknown, w: unknown) => unknown } | undefined;
@@ -56,8 +72,8 @@ function honouring(value: unknown) {
   });
 }
 
-function handlerWith(overrides: Record<string, jest.Mock>) {
-  const answer = (value?: unknown) => jest.fn(async () => ok(value));
+function handlerWith(overrides: Record<string, Mock<(...args: any[]) => any>>) {
+  const answer = (value?: unknown) => mockFn(async () => ok(value));
   return {
     validate: answer(''),
     create: answer(),
@@ -105,14 +121,16 @@ beforeEach(() => {
 describe('a BaseTester read', () => {
   it('fails on an exception document inside a 200', async () => {
     const handler = handlerWith({ read: honouring(EXCEPTION) });
-    await expect(testerOver(handler).readTest(config)).rejects.toThrow(
+    await assertRejects(
+      testerOver(handler).readTest(config),
       /No authorization for this object/,
     );
   });
 
   it('fails on an exception document answered to readMetadata', async () => {
     const handler = handlerWith({ readMetadata: honouring(EXCEPTION) });
-    await expect(testerOver(handler).readTest(config)).rejects.toThrow(
+    await assertRejects(
+      testerOver(handler).readTest(config),
       /No authorization for this object/,
     );
   });
@@ -121,22 +139,22 @@ describe('a BaseTester read', () => {
 describe('a validation step', () => {
   it('fails on an exception document, and creates nothing', async () => {
     const handler = handlerWith({ validate: honouring(EXCEPTION) });
-    await expect(
+    await assertRejects(
       testerOver(handler).flowTest(config, {}, { updateConfig: config }),
-    ).rejects.toThrow(/validate failed \[refusal\]: No authorization/);
-    expect(handler.create).not.toHaveBeenCalled();
+      /validate failed \[refusal\]: No authorization/,
+    );
+    assertNotCalled(handler.create);
   });
 
   it('fails on an exception document even from a member that ignores analyse', async () => {
     const handler = handlerWith({
-      validate: jest.fn(async () => ok(EXCEPTION)),
+      validate: mockFn(async () => ok(EXCEPTION)),
     });
-    await expect(
+    await assertRejects(
       testerOver(handler).flowTest(config, {}, { updateConfig: config }),
-    ).rejects.toThrow(
       'Validation failed with errors: No authorization for this object',
     );
-    expect(handler.create).not.toHaveBeenCalled();
+    assertNotCalled(handler.create);
   });
 });
 
@@ -160,7 +178,7 @@ describe('a feed call', () => {
 
   it('reads an exception document as [] when nothing judges it', async () => {
     const answer = await feeds.list();
-    expect(answer.ok).toBe(true);
+    assert.equal(answer.ok, true);
   });
 
   it('fails on it with analyseException, before the parser sees it', async () => {
@@ -169,9 +187,9 @@ describe('a feed call', () => {
       await feeds.variants('dumps', { analyse: analyseException }),
       await feeds.dumps({ analyse: analyseException }),
     ]) {
-      expect(answer.ok).toBe(false);
+      assert.equal(answer.ok, false);
       if (!answer.ok) {
-        expect(answer.getError().message).toMatch(/No authorization/);
+        assertMatch(answer.getError().message, /No authorization/);
       }
     }
   });

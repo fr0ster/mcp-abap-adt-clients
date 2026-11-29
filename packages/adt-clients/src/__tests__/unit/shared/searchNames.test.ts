@@ -12,12 +12,17 @@
  * `objectType` parameter. Each variant sends it for a name it takes; a code,
  * an unknown name, and a name another variant alone takes do not compile.
  */
+
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import type { AdtVariant } from '@mcp-abap-adt/interfaces-adt';
 import type { AdtModernVariant } from '../../../clients/variant';
 import { AdtUtils } from '../../../core/shared/AdtUtils';
 import { utilDocuments } from '../../../core/shared/utilResultSet';
 import { noopLogger } from '../../../utils/noopLogger';
 import type { ResultValuesOf } from '../../../utils/resultStrategy';
+import { assertEqual } from '../../helpers/assertions';
+import { each } from '../../helpers/eachTitle';
 import { RecordingConnection } from '../../helpers/recordingConnection';
 
 type R = ResultValuesOf<typeof utilDocuments>;
@@ -40,7 +45,7 @@ const SEARCH =
   '/sap/bc/adt/repository/informationsystem/search?operation=quickSearch';
 
 describe('search: the filter is a search name of the variant', () => {
-  it.each([
+  each(it, [
     ['onprem', 'DEVC'],
     ['onprem', 'STRU'],
     ['cloud', 'DEVC'],
@@ -59,35 +64,39 @@ describe('search: the filter is a search name of the variant', () => {
       await cloud.utils.search(query);
       connection = cloud.connection;
     }
-    expect(connection.sent.map((request) => request.url)).toEqual([
-      `${SEARCH}&query=Z*&maxResults=5&objectType=${name}`,
-    ]);
-    expect(connection.sent[0]?.method).toBe('GET');
-    expect(connection.sent[0]?.headers).toEqual({ Accept: 'application/xml' });
+    assertEqual(
+      connection.sent.map((request) => request.url),
+      [`${SEARCH}&query=Z*&maxResults=5&objectType=${name}`],
+    );
+    assert.equal(connection.sent[0]?.method, 'GET');
+    assertEqual(connection.sent[0]?.headers, { Accept: 'application/xml' });
   });
 
   it('the modern default sends a name both lists hold', async () => {
     const { connection, utils } = utilsOf<AdtModernVariant>();
     await utils.search({ query: 'Z*', objectType: 'DEVC', maxResults: 5 });
-    expect(connection.sent.map((request) => request.url)).toEqual([
-      `${SEARCH}&query=Z*&maxResults=5&objectType=DEVC`,
-    ]);
+    assertEqual(
+      connection.sent.map((request) => request.url),
+      [`${SEARCH}&query=Z*&maxResults=5&objectType=DEVC`],
+    );
   });
 
   it('7.40 sends a name measured to select there', async () => {
     const { connection, utils } = utilsOf<'basis740'>();
     await utils.search({ query: 'Z*', objectType: 'DEVC', maxResults: 5 });
-    expect(connection.sent.map((request) => request.url)).toEqual([
-      `${SEARCH}&query=Z*&maxResults=5&objectType=DEVC`,
-    ]);
+    assertEqual(
+      connection.sent.map((request) => request.url),
+      [`${SEARCH}&query=Z*&maxResults=5&objectType=DEVC`],
+    );
   });
 
   it('a search without a filter sends none', async () => {
     const { connection, utils } = utilsOf<'onprem'>();
     await utils.search({ query: 'Z*' });
-    expect(connection.sent.map((request) => request.url)).toEqual([
-      `${SEARCH}&query=Z*`,
-    ]);
+    assertEqual(
+      connection.sent.map((request) => request.url),
+      [`${SEARCH}&query=Z*`],
+    );
   });
 });
 
@@ -124,5 +133,5 @@ async function filterChecks(
 
 it('holds the compile checks above', () => {
   // Type-level: what matters is that this file compiles.
-  expect(typeof filterChecks).toBe('function');
+  assert.equal(typeof filterChecks, 'function');
 });

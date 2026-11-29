@@ -20,9 +20,11 @@
  * ETag the read answered, and the refusal of step 4 would prove nothing.
  */
 
+import assert from 'node:assert/strict';
 import type { IAdtResponse } from '@mcp-abap-adt/interfaces-adt';
 import type { IAdtWireResponse } from '@mcp-abap-adt/interfaces-adt-connection';
 import type { ILogger } from '@mcp-abap-adt/interfaces-utils';
+import { assertEqual } from './assertions';
 import {
   cleanupRefusal,
   expectFailure,
@@ -108,7 +110,7 @@ export async function proveIfMatch(
       );
       const secondEtag = etagOf(second, `read ${target.what} again`);
       logger.info?.(`second ETag: ${secondEtag}`);
-      expect(secondEtag).not.toBe(firstEtag);
+      assert.notEqual(secondEtag, firstEtag);
 
       logTestStep('write with the first ETag: refused', logger);
       const refused = expectFailure(
@@ -119,10 +121,10 @@ export async function proveIfMatch(
         ),
         `write ${target.what} with a stale ETag`,
       );
-      expect({
-        status: refused.response?.status,
-        type: refused.adtType,
-      }).toEqual({ status: 412, type: 'ExceptionPreconditionFailed' });
+      assertEqual(
+        { status: refused.response?.status, type: refused.adtType },
+        { status: 412, type: 'ExceptionPreconditionFailed' },
+      );
 
       logTestStep('write with the new ETag', logger);
       expectResult(

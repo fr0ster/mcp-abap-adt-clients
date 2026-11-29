@@ -9,11 +9,15 @@
  * field is what it was before the cause was added.
  */
 
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import { ADT_CONNECTION_CAUSES } from '@mcp-abap-adt/interfaces-adt';
 import type { IAdtWireResponse } from '@mcp-abap-adt/interfaces-adt-connection';
 import { AdtSAPError } from '../../../utils/adtErrors';
 import { answering } from '../../../utils/adtResponse';
 import { rawDocument } from '../../../utils/resultStrategy';
+import { assertEqual } from '../../helpers/assertions';
+import { each } from '../../helpers/eachTitle';
 
 /** The failure `answering` makes of what the request threw. */
 async function failureOf(thrown: unknown) {
@@ -30,14 +34,14 @@ function socketError(code: unknown, message = 'the socket failed'): Error {
 }
 
 describe('a connection failure names its cause by code', () => {
-  it.each(ADT_CONNECTION_CAUSES)('carries a listed code: %s', async (code) => {
+  each(it, ADT_CONNECTION_CAUSES)('carries a listed code: %s', async (code) => {
     const failure = await failureOf(socketError(code));
 
-    expect(failure.origin).toBe('connection');
-    expect(failure.connectionCause).toBe(code);
+    assert.equal(failure.origin, 'connection');
+    assert.equal(failure.connectionCause, code);
   });
 
-  it.each([
+  each(it, [
     'ECONNABORTED',
     'ERR_BAD_RESPONSE',
     'CERT_HAS_EXPIRED',
@@ -47,11 +51,11 @@ describe('a connection failure names its cause by code', () => {
   ])('names no cause for a code off the list: %j', async (code) => {
     const failure = await failureOf(socketError(code));
 
-    expect(failure.origin).toBe('connection');
-    expect('connectionCause' in failure).toBe(false);
+    assert.equal(failure.origin, 'connection');
+    assert.equal('connectionCause' in failure, false);
   });
 
-  it.each([
+  each(it, [
     ['a number', 111],
     ['null', null],
     ['an object', { toString: () => 'ECONNREFUSED' }],
@@ -59,13 +63,13 @@ describe('a connection failure names its cause by code', () => {
   ])('names no cause for a code that is %s', async (_, code) => {
     const failure = await failureOf(socketError(code));
 
-    expect('connectionCause' in failure).toBe(false);
+    assert.equal('connectionCause' in failure, false);
   });
 
   it('names no cause when nothing carries a code', async () => {
     const failure = await failureOf(new Error('the socket failed'));
 
-    expect('connectionCause' in failure).toBe(false);
+    assert.equal('connectionCause' in failure, false);
   });
 
   it('does not read the message: a listed code in the words is no cause', async () => {
@@ -73,8 +77,8 @@ describe('a connection failure names its cause by code', () => {
       new Error('connect ECONNREFUSED 127.0.0.1:1'),
     );
 
-    expect(failure.message).toBe('connect ECONNREFUSED 127.0.0.1:1');
-    expect('connectionCause' in failure).toBe(false);
+    assert.equal(failure.message, 'connect ECONNREFUSED 127.0.0.1:1');
+    assert.equal('connectionCause' in failure, false);
   });
 
   it('never runs a getter for the code, and names no cause from one', async () => {
@@ -89,9 +93,9 @@ describe('a connection failure names its cause by code', () => {
 
     const failure = await failureOf(thrown);
 
-    expect(read).toBe(0);
-    expect(failure.origin).toBe('connection');
-    expect('connectionCause' in failure).toBe(false);
+    assert.equal(read, 0);
+    assert.equal(failure.origin, 'connection');
+    assert.equal('connectionCause' in failure, false);
   });
 
   it('names no cause, and throws nothing, when inspecting the code throws', async () => {
@@ -107,11 +111,11 @@ describe('a connection failure names its cause by code', () => {
 
     const failure = await failureOf(thrown);
 
-    expect(failure.origin).toBe('connection');
-    expect(failure.message).toBe('x');
-    expect(failure.response).toBeUndefined();
-    expect(failure.request).toBeUndefined();
-    expect('connectionCause' in failure).toBe(false);
+    assert.equal(failure.origin, 'connection');
+    assert.equal(failure.message, 'x');
+    assert.equal(failure.response, undefined);
+    assert.equal(failure.request, undefined);
+    assert.equal('connectionCause' in failure, false);
   });
 
   it('reads only an own code, not one the prototype supplies', async () => {
@@ -119,18 +123,18 @@ describe('a connection failure names its cause by code', () => {
 
     const failure = await failureOf(thrown);
 
-    expect('connectionCause' in failure).toBe(false);
+    assert.equal('connectionCause' in failure, false);
   });
 
-  it.each([
+  each(it, [
     ['a string', 'ECONNREFUSED'],
     ['undefined', undefined],
     ['a number', 111],
   ])('names no cause when the thrown value is %s', async (_, thrown) => {
     const failure = await failureOf(thrown);
 
-    expect(failure.origin).toBe('connection');
-    expect('connectionCause' in failure).toBe(false);
+    assert.equal(failure.origin, 'connection');
+    assert.equal('connectionCause' in failure, false);
   });
 
   it('leaves every other field as it was', async () => {
@@ -149,17 +153,17 @@ describe('a connection failure names its cause by code', () => {
 
     const failure = await failureOf(thrown);
 
-    expect(failure).toEqual({
+    assertEqual(failure, {
       origin: 'connection',
       message: 'the socket failed',
       response,
       request,
       connectionCause: 'ECONNRESET',
     });
-    expect(failure.response).toBe(response);
+    assert.equal(failure.response, response);
     // Its string method and url, read off it (the owner's decision D4 of
     // #304), so a copy and not the object itself.
-    expect(failure.request).toEqual(request);
+    assertEqual(failure.request, request);
   });
 
   it('names no cause for a refusal, whatever the error carries', async () => {
@@ -181,8 +185,8 @@ describe('a connection failure names its cause by code', () => {
 
     const failure = await failureOf(refusal);
 
-    expect(failure.origin).toBe('refusal');
-    expect('connectionCause' in failure).toBe(false);
+    assert.equal(failure.origin, 'refusal');
+    assert.equal('connectionCause' in failure, false);
   });
 
   it('names no cause for the credential SAP refused with a 401', async () => {
@@ -207,8 +211,8 @@ describe('a connection failure names its cause by code', () => {
 
     const failure = await failureOf(thrown);
 
-    expect(failure.origin).toBe('connection');
-    expect(failure.response).toBe(unauthorized);
-    expect('connectionCause' in failure).toBe(false);
+    assert.equal(failure.origin, 'connection');
+    assert.equal(failure.response, unauthorized);
+    assert.equal('connectionCause' in failure, false);
   });
 });

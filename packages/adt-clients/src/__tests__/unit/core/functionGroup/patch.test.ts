@@ -2,7 +2,12 @@
  * `patchFunctionGroupDocument`: the description on the root, every other byte
  * as SAP sent it — on both releases' measured documents.
  */
+
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import { patchFunctionGroupDocument } from '../../../../index';
+import { assertContains, assertEqual } from '../../../helpers/assertions';
+import { each } from '../../../helpers/eachTitle';
 import {
   documentOf,
   onlyChanged,
@@ -22,19 +27,20 @@ function rootDescriptionOf(text: string): string {
   return (root.split(' adtcore:description="')[1] ?? '').split('"')[0] ?? '';
 }
 
-describe.each(RELEASES)('patchFunctionGroupDocument (%s)', (release) => {
+each(describe, RELEASES)('patchFunctionGroupDocument (%s)', (release) => {
   const read = documentOf(release, 'function-group');
   const description = rootDescriptionOf(read);
 
   it('writes the description on the root', () => {
-    expect(
+    assert.equal(
       onlyChanged(read, patched(read, 'Renamed'), [
         [
           `adtcore:description="${description}"`,
           'adtcore:description="Renamed"',
         ],
       ]),
-    ).toBe(true);
+      true,
+    );
   });
 
   it('adds it to a fresh root, a package reference that carries one untouched', () => {
@@ -51,25 +57,27 @@ describe.each(RELEASES)('patchFunctionGroupDocument (%s)', (release) => {
       '>',
       fresh.indexOf('<group:abapFunctionGroup'),
     );
-    expect(out).toBe(
+    assert.equal(
+      out,
       `${fresh.slice(0, rootEnd)} adtcore:description="Fresh"${fresh.slice(rootEnd)}`,
     );
   });
 
   it('passes a description beyond the 40 SAP accepts as given', () => {
     const long = 'F'.repeat(41);
-    expect(read).toContain('adtcore:descriptionTextLimit="40"');
-    expect(rootDescriptionOf(patched(read, long))).toBe(long);
+    assertContains(read, 'adtcore:descriptionTextLimit="40"');
+    assert.equal(rootDescriptionOf(patched(read, long)), long);
   });
 
   it('refuses another type’s document', () => {
-    expect(
+    assertEqual(
       patchFunctionGroupDocument(documentOf(release, 'message-class'), {
         description: 'x',
       }),
-    ).toEqual({
-      ok: false,
-      refusal: { kind: 'not-this-type', root: 'mc:messageClass' },
-    });
+      {
+        ok: false,
+        refusal: { kind: 'not-this-type', root: 'mc:messageClass' },
+      },
+    );
   });
 });

@@ -1,4 +1,12 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import type { IAdtWireResponse } from '@mcp-abap-adt/interfaces-adt-connection';
+import {
+  assertContains,
+  assertEqual,
+  assertThrows,
+} from '../../../adt-clients/src/__tests__/helpers/assertions';
+import { each } from '../../../adt-clients/src/__tests__/helpers/eachTitle';
 import {
   cloudTableSettings,
   readTableSettings,
@@ -21,7 +29,7 @@ function recorded(caseName: string): IAdtWireResponse {
 describe('tableSettings', () => {
   it('reads every setting of the on-premise read, its translation whole, and its ETag', () => {
     const answer = recorded('read-table-settings-s4-2025');
-    expect(tableSettings(answer)).toEqual({
+    assertEqual(tableSettings(answer), {
       name: 'SFLIGHT',
       description: 'Flight',
       version: 'active',
@@ -42,50 +50,53 @@ describe('tableSettings', () => {
         loggingEnabled: false,
       },
     });
-    expect(answer.headers?.etag).toContain('table.settings.v2+xml');
+    assertContains(answer.headers?.etag, 'table.settings.v2+xml');
   });
 
   it("reads the cloud's isWritableByAMDP, and no ETag where the answer kept none", () => {
     const read = tableSettings(recorded('read-table-settings-abap-cloud'));
-    expect(read.settings.isWritableByAMDP).toBe(false);
-    expect(read.settings.translation).toEqual({
+    assert.equal(read.settings.isWritableByAMDP, false);
+    assertEqual(read.settings.translation, {
       value: '',
       isVisible: false,
       isEditable: false,
       granularity: '2',
     });
-    expect(read.etag).toBeUndefined();
+    assert.equal(read.etag, undefined);
   });
 
-  it.each([
+  each(it, [
     ['<ts:storageType>C</ts:storageType>', 'ts:storageType is missing'],
     [' ts:isVisible="false"', 'ts:translation/@isVisible is missing'],
     ['<ts:sharingType/>', 'ts:sharingType is missing'],
   ])('throws, naming it, when the read lacks %s', (part, named) => {
     const xml = String(recorded('read-table-settings-s4-2025').data);
-    expect(xml).toContain(part);
-    expect(() => readTableSettings(xml.replace(part, ''))).toThrow(named);
+    assertContains(xml, part);
+    assertThrows(() => readTableSettings(xml.replace(part, '')), named);
   });
 
   // A count past Number.MAX_SAFE_INTEGER reads as another number, and a
   // write would send that one back: refused, as adt-clients 48.0.0's own
   // reading of the patch refused it (C7, 49.0.0: the strategy is the read).
-  it.each(['9'.repeat(400), '9007199254740993'])(
+  each(it, ['9'.repeat(400), '9007199254740993'])(
     'refuses an area-key count that is no safe integer (%#)',
     (digits) => {
       const xml = String(recorded('read-table-settings-s4-2025').data);
       const part = '<ts:areaKeyFields>0</ts:areaKeyFields>';
-      expect(xml).toContain(part);
-      expect(() =>
-        readTableSettings(
-          xml.replace(part, `<ts:areaKeyFields>${digits}</ts:areaKeyFields>`),
-        ),
-      ).toThrow('not a count');
+      assertContains(xml, part);
+      assertThrows(
+        () =>
+          readTableSettings(
+            xml.replace(part, `<ts:areaKeyFields>${digits}</ts:areaKeyFields>`),
+          ),
+        'not a count',
+      );
     },
   );
 
   it('refuses a document that is not ts:tableSettings', () => {
-    expect(() => readTableSettings('<other/>')).toThrow(
+    assertThrows(
+      () => readTableSettings('<other/>'),
       'no ts:tableSettings document',
     );
   });
@@ -102,26 +113,30 @@ describe('tableSettings', () => {
         '<ts:loadUnit> Caf&#xE9; &amp; x </ts:loadUnit>',
       );
     const read = readTableSettings(xml);
-    expect(read.description).toBe(' Caf\u00e9 & \u00e9t\u00e9 ');
-    expect(read.settings.translation.value).toBe('  a <b> ');
-    expect(read.settings.loadUnit).toBe(' Caf\u00e9 & x ');
+    assert.equal(read.description, ' Caf\u00e9 & \u00e9t\u00e9 ');
+    assert.equal(read.settings.translation.value, '  a <b> ');
+    assert.equal(read.settings.loadUnit, ' Caf\u00e9 & x ');
   });
 });
 
 describe('the ETag header', () => {
-  it.each(['etag', 'ETag', 'Etag'])('is read whatever its case (%s)', (key) => {
-    const answer = recorded('read-table-settings-s4-2025');
-    expect(tableSettings({ ...answer, headers: { [key]: '"E-1"' } }).etag).toBe(
-      '"E-1"',
-    );
-  });
+  each(it, ['etag', 'ETag', 'Etag'])(
+    'is read whatever its case (%s)',
+    (key) => {
+      const answer = recorded('read-table-settings-s4-2025');
+      assert.equal(
+        tableSettings({ ...answer, headers: { [key]: '"E-1"' } }).etag,
+        '"E-1"',
+      );
+    },
+  );
 });
 
 describe('cloudTableSettings', () => {
   it('reads the cloud flag as a boolean', () => {
     const read = cloudTableSettings(recorded('read-table-settings-abap-cloud'));
     const flag: boolean = read.settings.isWritableByAMDP;
-    expect(flag).toBe(false);
+    assert.equal(flag, false);
   });
 
   it('throws for a cloud read without ts:isWritableByAMDP, naming it', () => {
@@ -133,7 +148,8 @@ describe('cloudTableSettings', () => {
         '',
       ),
     };
-    expect(() => cloudTableSettings(without)).toThrow(
+    assertThrows(
+      () => cloudTableSettings(without),
       'ts:isWritableByAMDP is missing',
     );
   });

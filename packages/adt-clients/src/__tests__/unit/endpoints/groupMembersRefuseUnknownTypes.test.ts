@@ -5,23 +5,27 @@
  * check the network about an argument of theirs.
  */
 
+import { beforeEach, describe, it } from 'node:test';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import type { ILogger } from '@mcp-abap-adt/interfaces-utils';
 import { AdtUtils } from '../../../core/shared/AdtUtils';
 import { utilDocuments } from '../../../core/shared/utilResultSet';
 import { headersOf } from '../../helpers/adtHeaders';
+import { assertNotCalled, assertRejects } from '../../helpers/assertions';
+import { each } from '../../helpers/eachTitle';
+import { clearMock, mockFn } from '../../helpers/mockFn';
 
-const makeAdtRequest = jest.fn();
+const makeAdtRequest = mockFn();
 const connection = {
-  setSessionType: jest.fn(),
+  setSessionType: mockFn(),
   isConnected: () => true,
   makeAdtRequest,
 } as unknown as IAbapConnection;
 const logger = {
-  debug: jest.fn(),
-  info: jest.fn(),
-  warn: jest.fn(),
-  error: jest.fn(),
+  debug: mockFn(),
+  info: mockFn(),
+  warn: mockFn(),
+  error: mockFn(),
 } as unknown as ILogger;
 
 const utils = () =>
@@ -31,9 +35,9 @@ const untyped = [{ name: 'ZCL_X' }];
 const moduleWithoutGroup = [{ name: 'Z_FM', type: 'FUGR/FF' }];
 
 describe('group members refuse an object they cannot address', () => {
-  beforeEach(() => makeAdtRequest.mockClear());
+  beforeEach(() => clearMock(makeAdtRequest));
 
-  it.each([
+  each(it, [
     [
       'activateObjectsGroup',
       (o: never) =>
@@ -64,8 +68,8 @@ describe('group members refuse an object they cannot address', () => {
     ],
   ])('%s throws before any request', async (_name, call) => {
     for (const objects of [unknown, untyped, moduleWithoutGroup]) {
-      await expect(call(objects as never)).rejects.toThrow();
+      await assertRejects(call(objects as never));
     }
-    expect(makeAdtRequest).not.toHaveBeenCalled();
+    assertNotCalled(makeAdtRequest);
   });
 });

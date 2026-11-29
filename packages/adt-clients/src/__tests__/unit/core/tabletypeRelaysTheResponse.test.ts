@@ -1,6 +1,8 @@
+import { it } from 'node:test';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import { updateTableType } from '../../../core/tabletype/update';
 import { headersFor } from '../../helpers/adtHeaders';
+import { assertMatchObject, rejectionOf } from '../../helpers/assertions';
 
 const DOCUMENT =
   '<?xml version="1.0" encoding="UTF-8"?>' +
@@ -26,13 +28,16 @@ const refusingTheWrite = (): IAbapConnection =>
   }) as unknown as IAbapConnection;
 
 it('lets the refusal through with its response attached', async () => {
-  await expect(
-    updateTableType(
-      refusingTheWrite(),
-      headersFor('AdtDdicTableType.updateMetadata'),
-      undefined,
-      { tabletype_name: 'ZOK_TT' } as never,
-      DOCUMENT,
+  assertMatchObject(
+    await rejectionOf(
+      updateTableType(
+        refusingTheWrite(),
+        headersFor('AdtDdicTableType.updateMetadata'),
+        undefined,
+        { tabletype_name: 'ZOK_TT' } as never,
+        DOCUMENT,
+      ),
     ),
-  ).rejects.toMatchObject({ response: { status: 403 } });
+    { response: { status: 403 } },
+  );
 });

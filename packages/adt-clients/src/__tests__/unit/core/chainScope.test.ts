@@ -6,24 +6,38 @@
  * returned value now, so an unguarded early return would leave the object locked
  * on the server and the session stateful, and nothing would say so.
  */
+
+import assert from 'node:assert/strict';
+import { beforeEach, describe, it } from 'node:test';
 import type { IAdtResponse } from '@mcp-abap-adt/interfaces-adt';
 import { ADT_SESSION_ERROR } from '@mcp-abap-adt/interfaces-adt-connection';
 import type { ILogger } from '@mcp-abap-adt/interfaces-utils';
 import { chain } from '../../../core/shared/chain';
 import { failed, succeeded } from '../../../utils/adtResponse';
+import {
+  assertCalled,
+  assertCalledWith,
+  assertEqual,
+} from '../../helpers/assertions';
+import { clearMock, mockFn } from '../../helpers/mockFn';
 
-const logger = {
-  info: jest.fn(),
-  warn: jest.fn(),
-  error: jest.fn(),
-  debug: jest.fn(),
-} as unknown as ILogger;
+/** The file's mock functions, every one cleared before each case (jest.clearAllMocks). */
+const LOGGER_MOCKS = {
+  info: mockFn(),
+  warn: mockFn(),
+  error: mockFn(),
+  debug: mockFn(),
+};
+const logger = LOGGER_MOCKS as unknown as ILogger;
+const clearAllMocks = (): void => {
+  for (const m of Object.values(LOGGER_MOCKS)) clearMock(m);
+};
 
 const refusal = <T>(): IAdtResponse<T> =>
   failed<T>({ origin: 'refusal', message: 'SAP said no' });
 
 describe('chain', () => {
-  beforeEach(() => jest.clearAllMocks());
+  beforeEach(() => clearAllMocks());
 
   it('runs cleanup on the happy path, in reverse order', async () => {
     const order: string[] = [];
@@ -38,10 +52,10 @@ describe('chain', () => {
       return 'done';
     });
 
-    expect(answer.ok).toBe(true);
+    assert.equal(answer.ok, true);
     // Unlock first, then stateless: on older BASIS a lock handle is only valid
     // inside a stateful request, so going stateless first breaks the unlock.
-    expect(order).toEqual(['unlock', 'stateless']);
+    assertEqual(order, ['unlock', 'stateless']);
   });
 
   it('runs cleanup when a step returns a failure, and answers that failure', async () => {
@@ -55,11 +69,11 @@ describe('chain', () => {
       throw new Error('unreachable — the step abandons the chain');
     });
 
-    expect(cleaned).toEqual(['unlock']);
-    expect(answer.ok).toBe(false);
+    assertEqual(cleaned, ['unlock']);
+    assert.equal(answer.ok, false);
     if (answer.ok) throw new Error('expected a failure');
     // The reason the chain stopped is what the caller gets, not a cleanup error.
-    expect(answer.getError().message).toBe('SAP said no');
+    assert.equal(answer.getError().message, 'SAP said no');
   });
 
   it('runs cleanup when the body throws, and classifies the exception', async () => {
@@ -72,10 +86,10 @@ describe('chain', () => {
       throw new Error('connect ECONNREFUSED');
     });
 
-    expect(cleaned).toEqual(['unlock']);
-    expect(answer.ok).toBe(false);
+    assertEqual(cleaned, ['unlock']);
+    assert.equal(answer.ok, false);
     if (answer.ok) throw new Error('expected a failure');
-    expect(answer.getError().origin).toBe('connection');
+    assert.equal(answer.getError().origin, 'connection');
   });
 
   it('does not unlock twice when the chain unlocked as its own step', async () => {
@@ -90,7 +104,7 @@ describe('chain', () => {
       return 'done';
     });
 
-    expect(unlocks).toBe(1);
+    assert.equal(unlocks, 1);
   });
 
   it('never lets a failing cleanup replace the reason the chain failed', async () => {
@@ -102,10 +116,10 @@ describe('chain', () => {
       return 'unreachable';
     });
 
-    expect(answer.ok).toBe(false);
+    assert.equal(answer.ok, false);
     if (answer.ok) throw new Error('expected a failure');
-    expect(answer.getError().message).toBe('SAP said no');
-    expect(logger.warn).toHaveBeenCalled();
+    assert.equal(answer.getError().message, 'SAP said no');
+    assertCalled(logger.warn);
   });
 
   it('answers the body value when every step succeeded', async () => {
@@ -115,9 +129,9 @@ describe('chain', () => {
       return `${first}+${second}`;
     });
 
-    expect(answer.ok).toBe(true);
+    assert.equal(answer.ok, true);
     if (!answer.ok) throw new Error('expected a result');
-    expect(answer.getResult().value).toBe('one+two');
+    assert.equal(answer.getResult().value, 'one+two');
   });
 });
 
@@ -130,7 +144,7 @@ describe('chain: the session mark', () => {
    */
   const REPLACED = ADT_SESSION_ERROR.SESSION_REPLACED;
 
-  beforeEach(() => jest.clearAllMocks());
+  beforeEach(() => clearAllMocks());
 
   it("a marked last step: the chain's success carries the mark", async () => {
     const answer = await chain(logger, async ({ step }) => {
@@ -138,9 +152,9 @@ describe('chain: the session mark', () => {
       return step(Promise.resolve(succeeded('written', REPLACED)));
     });
 
-    expect(answer.ok).toBe(true);
+    assert.equal(answer.ok, true);
     if (!answer.ok) throw new Error('expected a success');
-    expect(answer.getResult()).toEqual({
+    assertEqual(answer.getResult(), {
       value: 'written',
       sessionLost: REPLACED,
     });
@@ -152,7 +166,7 @@ describe('chain: the session mark', () => {
     );
 
     if (!answer.ok) throw new Error('expected a success');
-    expect('sessionLost' in answer.getResult()).toBe(false);
+    assert.equal('sessionLost' in answer.getResult(), false);
   });
 
   it("a marked step, then a step refused ADT_NOT_CONNECTED: the failing request's facts", async () => {
@@ -169,12 +183,13 @@ describe('chain: the session mark', () => {
       );
     });
 
-    expect(answer.ok).toBe(false);
+    assert.equal(answer.ok, false);
     if (answer.ok) throw new Error('expected a failure');
-    expect(answer.getError().sessionError).toBe(
+    assert.equal(
+      answer.getError().sessionError,
       ADT_SESSION_ERROR.NOT_CONNECTED,
     );
-    expect('sessionLost' in answer.getError()).toBe(false);
+    assert.equal('sessionLost' in answer.getError(), false);
   });
 
   it('a cleanup refused ADT_NOT_CONNECTED after a successful chain: the success as it was, the cleanup logged', async () => {
@@ -188,11 +203,11 @@ describe('chain: the session mark', () => {
     });
 
     if (!answer.ok) throw new Error('expected a success');
-    expect(answer.getResult()).toEqual({
+    assertEqual(answer.getResult(), {
       value: 'written',
       sessionLost: REPLACED,
     });
-    expect(logger.warn).toHaveBeenCalledWith('cleanup failed', {
+    assertCalledWith(logger.warn, 'cleanup failed', {
       error: 'the session is gone',
     });
   });

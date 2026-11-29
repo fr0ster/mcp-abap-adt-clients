@@ -21,9 +21,11 @@
  * Run: npm test -- src/__tests__/integration/runtime/debugger/AbapDebugger.test.ts
  */
 
+import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { describe } from 'node:test';
 import {
   analyseDebuggeeEnd,
   analyseException,
@@ -48,6 +50,14 @@ import {
 } from '../../../../runtime/debugger/AbapDebugger';
 import { integrationHeadersOf } from '../../../helpers/adtHeaders';
 import {
+  assertCompare,
+  assertContains,
+  assertEqual,
+  assertLength,
+  assertMatch,
+  assertNotMatch,
+} from '../../../helpers/assertions';
+import {
   configuredCase,
   gate,
   missingCaseMessage,
@@ -59,6 +69,8 @@ import {
   markerLines,
   sharedSource,
 } from '../../../helpers/debuggerTargets';
+import { after, before } from '../../../helpers/liveHooks';
+import { sourceDirOf } from '../../../helpers/packagePaths';
 import { settleRun } from '../../../helpers/runSettlement';
 import {
   closeOwnTestConnection,
@@ -72,7 +84,8 @@ import {
 import { logTestStep } from '../../../helpers/testProgressLogger';
 
 const envPath =
-  process.env.MCP_ENV_PATH || path.resolve(__dirname, '../../../../../.env');
+  process.env.MCP_ENV_PATH ||
+  path.resolve(sourceDirOf(__dirname), '../../../../../.env');
 if (fs.existsSync(envPath)) {
   dotenv.config({ path: envPath, quiet: true });
 }
@@ -266,14 +279,14 @@ describe('ABAP debugger (AbapDebugger)', () => {
     });
     const caught = await listener;
     const document = documentOf(caught);
-    expect(caught.ok).toBe(true);
+    assert.equal(caught.ok, true);
     const debuggeeId = tag(document, 'DEBUGGEE_ID');
     needs(
       debuggeeId,
       `a debuggee in the listener's answer: ${document.slice(0, 300)}`,
     );
-    expect(tag(document, 'DBGEE_KIND')).toBe('DEBUGGEE');
-    process.stdout.write(
+    assert.equal(tag(document, 'DBGEE_KIND'), 'DEBUGGEE');
+    process.stderr.write(
       `MEASURED caught on ${tag(document, 'APPSERVER')} same=${tag(document, 'IS_SAME_SERVER')} cross=${tag(document, 'CAN_ADT_CROSS_SERVER')} impossible=${tag(document, 'IS_ATTACH_IMPOSSIBLE')}\n`,
     );
     // The debuggee's application server, which the attach is routed to.
@@ -315,7 +328,7 @@ describe('ABAP debugger (AbapDebugger)', () => {
     return top;
   }
 
-  beforeAll(async () => {
+  before(async () => {
     if (!testCase) {
       throw new Error(
         missingCaseMessage('runtime_debugger', 'adt_abap_debugger'),
@@ -349,9 +362,9 @@ describe('ABAP debugger (AbapDebugger)', () => {
 
     // Every debugger request needs the stateful session it attached on.
     listenerConnection.setSessionType('stateful');
-  }, STEP_TIMEOUT);
+  });
 
-  afterAll(async () => {
+  after(async () => {
     if (!listenerConnection) return;
     // Debugger state only: the probe is shared and stays. Every session this
     // file opened is logged off, and every failure is reported.
@@ -391,7 +404,7 @@ describe('ABAP debugger (AbapDebugger)', () => {
     await steps.logOff('the trigger session', triggerConnection);
     await steps.logOff('the listener session', listenerConnection);
     steps.finish();
-  }, STEP_TIMEOUT);
+  });
 
   // --- breakpoints -----------------------------------------------------------------
 
@@ -410,19 +423,16 @@ describe('ABAP debugger (AbapDebugger)', () => {
         validationOnly: true,
       });
       const document = documentOf(answer);
-      expect(answer.ok).toBe(true);
+      assert.equal(answer.ok, true);
       const rows = [...document.matchAll(/<breakpoint\b[^>]*>/g)].map(
         (m) => m[0],
       );
-      expect(rows.map((r) => attr(r, 'kind'))).toEqual([
-        'line',
-        'exception',
-        'statement',
-        'message',
-      ]);
-      for (const row of rows) expect(attr(row, 'errorMessage')).toBeFalsy();
+      assertEqual(
+        rows.map((r) => attr(r, 'kind')),
+        ['line', 'exception', 'statement', 'message'],
+      );
+      for (const row of rows) assert.ok(!attr(row, 'errorMessage'));
     },
-    STEP_TIMEOUT,
   );
 
   debuggerCase(
@@ -440,18 +450,17 @@ describe('ABAP debugger (AbapDebugger)', () => {
           headers: integrationHeadersOf(listenerApi, 'setBreakpoints'),
         },
       );
-      expect(answer.ok).toBe(true);
+      assert.equal(answer.ok, true);
       const ids = [
         ...documentOf(answer).matchAll(/<breakpoint\b[^>]*\bid="([^"]*)"/g),
       ].map((m) => m[1]);
       armed.push(...ids);
-      expect(ids).toHaveLength(3);
+      assertLength(ids, 3);
       // Renumbered: a class-source line becomes the method include's own.
-      expect(ids[0]).toMatch(/KIND=0\..*LINE_NR=\d+$/);
-      expect(ids[0]).not.toMatch(new RegExp(`LINE_NR=${LINE.loop}$`));
-      expect(ids[2]).toBe('KIND=5.EXCEPTION_CLASS=CX_SY_ZERODIVIDE');
+      assertMatch(ids[0], /KIND=0\..*LINE_NR=\d+$/);
+      assertNotMatch(ids[0], new RegExp(`LINE_NR=${LINE.loop}$`));
+      assert.equal(ids[2], 'KIND=5.EXCEPTION_CLASS=CX_SY_ZERODIVIDE');
     },
-    STEP_TIMEOUT,
   );
 
   // --- run 1: from the first breakpoint to the end ---------------------------------
@@ -470,16 +479,15 @@ describe('ABAP debugger (AbapDebugger)', () => {
       });
       const document = documentOf(answer);
       if (!answer.ok) {
-        process.stdout.write(
+        process.stderr.write(
           `MEASURED attach refused: ${statusOf(answer)} ${subtypeOf(answer) ?? ''} ${document.slice(0, 900)}\n`,
         );
       }
-      expect(answer.ok).toBe(true);
-      expect(attr(document, 'isSteppingPossible')).toBe('true');
-      expect(attr(document, 'debugSessionId')).toBeTruthy();
+      assert.equal(answer.ok, true);
+      assert.equal(attr(document, 'isSteppingPossible'), 'true');
+      assert.ok(attr(document, 'debugSessionId'));
       attached = true;
     },
-    STEP_TIMEOUT,
   );
 
   debuggerCase(
@@ -487,62 +495,54 @@ describe('ABAP debugger (AbapDebugger)', () => {
     async () => {
       needs(attached, 'an attached debuggee');
       const top = await topFrame();
-      expect(top.program.startsWith(CLASS_NAME)).toBe(true);
-      expect(top.event).toBe('IF_OO_ADT_CLASSRUN~MAIN');
-      expect(top.line).toBe(LINE.loop);
+      assert.equal(top.program.startsWith(CLASS_NAME), true);
+      assert.equal(top.event, 'IF_OO_ADT_CLASSRUN~MAIN');
+      assert.equal(top.line, LINE.loop);
     },
-    STEP_TIMEOUT,
   );
 
-  debuggerCase(
-    'expands the variable scopes and reads the locals',
-    async () => {
-      needs(attached, 'an attached debuggee');
-      const root = await debuggerApi.getChildVariables(['@ROOT'], {
-        analyse: analyseException,
-        headers: integrationHeadersOf(debuggerApi, 'getChildVariables'),
-      });
-      expect(root.ok).toBe(true);
-      const scopes = [
-        ...documentOf(root).matchAll(/<CHILD_ID>([^<]*)<\/CHILD_ID>/g),
-      ].map((m) => m[1]);
-      expect(scopes).toContain('@LOCALS');
-      const all = await debuggerApi.getChildVariables(scopes, {
-        analyse: analyseException,
-        headers: integrationHeadersOf(debuggerApi, 'getChildVariables'),
-      });
-      expect(all.ok).toBe(true);
-      const locals = values(documentOf(all));
-      expect(locals.get('LV_TOTAL')).toBe('0');
-      expect(locals.get('LV_TEXT')).toBe('start');
-    },
-    STEP_TIMEOUT,
-  );
+  debuggerCase('expands the variable scopes and reads the locals', async () => {
+    needs(attached, 'an attached debuggee');
+    const root = await debuggerApi.getChildVariables(['@ROOT'], {
+      analyse: analyseException,
+      headers: integrationHeadersOf(debuggerApi, 'getChildVariables'),
+    });
+    assert.equal(root.ok, true);
+    const scopes = [
+      ...documentOf(root).matchAll(/<CHILD_ID>([^<]*)<\/CHILD_ID>/g),
+    ].map((m) => m[1]);
+    assertContains(scopes, '@LOCALS');
+    const all = await debuggerApi.getChildVariables(scopes, {
+      analyse: analyseException,
+      headers: integrationHeadersOf(debuggerApi, 'getChildVariables'),
+    });
+    assert.equal(all.ok, true);
+    const locals = values(documentOf(all));
+    assert.equal(locals.get('LV_TOTAL'), '0');
+    assert.equal(locals.get('LV_TEXT'), 'start');
+  });
 
-  debuggerCase(
-    'reads one variable by its id',
-    async () => {
-      needs(attached, 'an attached debuggee');
-      const answer = await debuggerApi.getVariables(['LV_TOTAL'], {
-        analyse: analyseException,
-        headers: integrationHeadersOf(debuggerApi, 'getVariables'),
-      });
-      expect(answer.ok).toBe(true);
-      expect(values(documentOf(answer)).get('LV_TOTAL')).toBe('0');
-    },
-    STEP_TIMEOUT,
-  );
+  debuggerCase('reads one variable by its id', async () => {
+    needs(attached, 'an attached debuggee');
+    const answer = await debuggerApi.getVariables(['LV_TOTAL'], {
+      analyse: analyseException,
+      headers: integrationHeadersOf(debuggerApi, 'getVariables'),
+    });
+    assert.equal(answer.ok, true);
+    assert.equal(values(documentOf(answer)).get('LV_TOTAL'), '0');
+  });
 
   debuggerCase(
     'steps into the called method and sees its parameters',
     async () => {
       needs(attached, 'an attached debuggee');
-      expect(
+      assert.equal(
         (await debuggerApi.step('stepInto', { analyse: analyseException })).ok,
-      ).toBe(true);
+        true,
+      );
       const top = await topFrame();
-      expect(top.event).toBe('ADD');
-      expect(top.line).toBe(LINE.add);
+      assert.equal(top.event, 'ADD');
+      assert.equal(top.line, LINE.add);
       const params = values(
         documentOf(
           await debuggerApi.getVariables(['IV_A', 'IV_B'], {
@@ -551,10 +551,9 @@ describe('ABAP debugger (AbapDebugger)', () => {
           }),
         ),
       );
-      expect(params.get('IV_A')).toBe('0');
-      expect(params.get('IV_B')).toBe('1');
+      assert.equal(params.get('IV_A'), '0');
+      assert.equal(params.get('IV_B'), '1');
     },
-    STEP_TIMEOUT,
   );
 
   debuggerCase(
@@ -570,9 +569,9 @@ describe('ABAP debugger (AbapDebugger)', () => {
         (caller as IFrame).position,
         { analyse: analyseException },
       );
-      expect(moved.ok).toBe(true);
+      assert.equal(moved.ok, true);
       // The caller's local is readable from here…
-      expect(
+      assert.equal(
         values(
           documentOf(
             await debuggerApi.getVariables(['LV_TOTAL'], {
@@ -581,36 +580,33 @@ describe('ABAP debugger (AbapDebugger)', () => {
             }),
           ),
         ).get('LV_TOTAL'),
-      ).toBe('0');
+        '0',
+      );
       // …and the program still stands in the method.
-      expect((await topFrame()).event).toBe('ADD');
+      assert.equal((await topFrame()).event, 'ADD');
     },
-    STEP_TIMEOUT,
   );
 
-  debuggerCase(
-    'returns from the method to the caller',
-    async () => {
-      needs(attached, 'an attached debuggee');
-      expect(
-        (await debuggerApi.step('stepReturn', { analyse: analyseException }))
-          .ok,
-      ).toBe(true);
-      const top = await topFrame();
-      expect(top.event).toBe('IF_OO_ADT_CLASSRUN~MAIN');
-      expect(
-        values(
-          documentOf(
-            await debuggerApi.getVariables(['LV_TOTAL'], {
-              analyse: analyseException,
-              headers: integrationHeadersOf(debuggerApi, 'getVariables'),
-            }),
-          ),
-        ).get('LV_TOTAL'),
-      ).toBe('1');
-    },
-    STEP_TIMEOUT,
-  );
+  debuggerCase('returns from the method to the caller', async () => {
+    needs(attached, 'an attached debuggee');
+    assert.equal(
+      (await debuggerApi.step('stepReturn', { analyse: analyseException })).ok,
+      true,
+    );
+    const top = await topFrame();
+    assert.equal(top.event, 'IF_OO_ADT_CLASSRUN~MAIN');
+    assert.equal(
+      values(
+        documentOf(
+          await debuggerApi.getVariables(['LV_TOTAL'], {
+            analyse: analyseException,
+            headers: integrationHeadersOf(debuggerApi, 'getVariables'),
+          }),
+        ),
+      ).get('LV_TOTAL'),
+      '1',
+    );
+  });
 
   debuggerCase(
     'creates and lists a watchpoint, and continues to the next breakpoint',
@@ -619,7 +615,7 @@ describe('ABAP debugger (AbapDebugger)', () => {
       const created = await debuggerApi.createWatchpoint('LV_TOTAL', {
         analyse: analyseException,
       });
-      expect(created.ok).toBe(true);
+      assert.equal(created.ok, true);
       watchpointId = attr(documentOf(created), 'id');
       needs(
         watchpointId,
@@ -629,18 +625,17 @@ describe('ABAP debugger (AbapDebugger)', () => {
       const listed = await debuggerApi.listWatchpoints({
         analyse: analyseException,
       });
-      expect(listed.ok).toBe(true);
-      expect(documentOf(listed)).toContain(`id="${watchpointId}"`);
+      assert.equal(listed.ok, true);
+      assertContains(documentOf(listed), `id="${watchpointId}"`);
 
       // The loop breakpoint comes first: the assignment is on its line.
       const step = await debuggerApi.step('stepContinue', {
         analyse: analyseException,
       });
-      expect(step.ok).toBe(true);
-      expect(documentOf(step)).toContain('KIND=0.');
-      expect((await topFrame()).line).toBe(LINE.loop);
+      assert.equal(step.ok, true);
+      assertContains(documentOf(step), 'KIND=0.');
+      assert.equal((await topFrame()).line, LINE.loop);
     },
-    STEP_TIMEOUT,
   );
 
   debuggerCase(
@@ -650,9 +645,9 @@ describe('ABAP debugger (AbapDebugger)', () => {
       const step = await debuggerApi.step('stepContinue', {
         analyse: analyseException,
       });
-      expect(step.ok).toBe(true);
-      expect(documentOf(step)).toMatch(/reachedWatchpoints/);
-      expect(
+      assert.equal(step.ok, true);
+      assertMatch(documentOf(step), /reachedWatchpoints/);
+      assert.equal(
         values(
           documentOf(
             await debuggerApi.getVariables(['LV_TOTAL'], {
@@ -661,16 +656,16 @@ describe('ABAP debugger (AbapDebugger)', () => {
             }),
           ),
         ).get('LV_TOTAL'),
-      ).toBe('3');
+        '3',
+      );
 
       const deleted = await debuggerApi.deleteWatchpoint(
         watchpointId as string,
         { analyse: analyseException },
       );
-      expect(deleted.ok).toBe(true);
+      assert.equal(deleted.ok, true);
       watchpointId = undefined;
     },
-    STEP_TIMEOUT,
   );
 
   debuggerCase(
@@ -680,8 +675,8 @@ describe('ABAP debugger (AbapDebugger)', () => {
       const written = await debuggerApi.setVariableValue('LV_TOTAL', '100', {
         analyse: analyseException,
       });
-      expect(written.ok).toBe(true);
-      expect(
+      assert.equal(written.ok, true);
+      assert.equal(
         values(
           documentOf(
             await debuggerApi.getVariables(['LV_TOTAL'], {
@@ -690,52 +685,46 @@ describe('ABAP debugger (AbapDebugger)', () => {
             }),
           ),
         ).get('LV_TOTAL'),
-      ).toBe('100');
-    },
-    STEP_TIMEOUT,
-  );
-
-  debuggerCase(
-    'runs to a chosen line',
-    async () => {
-      needs(attached, 'an attached debuggee');
-      // The loop breakpoint is in the way on the last iteration; out of it first.
-      const ran = await debuggerApi.stepToLine(
-        'stepRunToLine',
-        `${SOURCE_URI}#start=${LINE.after}`,
-        { analyse: analyseException },
+        '100',
       );
-      expect(ran.ok).toBe(true);
-      const top = await topFrame();
-      expect([LINE.loop, LINE.after]).toContain(top.line);
-      if (top.line === LINE.loop) {
-        expect(
-          (
-            await debuggerApi.stepToLine(
-              'stepRunToLine',
-              `${SOURCE_URI}#start=${LINE.after}`,
-              { analyse: analyseException },
-            )
-          ).ok,
-        ).toBe(true);
-        expect((await topFrame()).line).toBe(LINE.after);
-      }
     },
-    STEP_TIMEOUT,
   );
 
-  debuggerCase(
-    'steps over a statement',
-    async () => {
-      needs(attached, 'an attached debuggee');
-      const before = (await topFrame()).line;
-      expect(
-        (await debuggerApi.step('stepOver', { analyse: analyseException })).ok,
-      ).toBe(true);
-      expect((await topFrame()).line).toBeGreaterThan(before);
-    },
-    STEP_TIMEOUT,
-  );
+  debuggerCase('runs to a chosen line', async () => {
+    needs(attached, 'an attached debuggee');
+    // The loop breakpoint is in the way on the last iteration; out of it first.
+    const ran = await debuggerApi.stepToLine(
+      'stepRunToLine',
+      `${SOURCE_URI}#start=${LINE.after}`,
+      { analyse: analyseException },
+    );
+    assert.equal(ran.ok, true);
+    const top = await topFrame();
+    assertContains([LINE.loop, LINE.after], top.line);
+    if (top.line === LINE.loop) {
+      assert.equal(
+        (
+          await debuggerApi.stepToLine(
+            'stepRunToLine',
+            `${SOURCE_URI}#start=${LINE.after}`,
+            { analyse: analyseException },
+          )
+        ).ok,
+        true,
+      );
+      assert.equal((await topFrame()).line, LINE.after);
+    }
+  });
+
+  debuggerCase('steps over a statement', async () => {
+    needs(attached, 'an attached debuggee');
+    const before = (await topFrame()).line;
+    assert.equal(
+      (await debuggerApi.step('stepOver', { analyse: analyseException })).ok,
+      true,
+    );
+    assertCompare((await topFrame()).line, '>', before);
+  });
 
   debuggerCase(
     'stops on the exception breakpoint, reported at the CATCH line',
@@ -744,15 +733,15 @@ describe('ABAP debugger (AbapDebugger)', () => {
       const step = await debuggerApi.step('stepContinue', {
         analyse: analyseException,
       });
-      expect(step.ok).toBe(true);
-      expect(documentOf(step)).toContain(
+      assert.equal(step.ok, true);
+      assertContains(
+        documentOf(step),
         'KIND=5.EXCEPTION_CLASS=CX_SY_ZERODIVIDE',
       );
       // Measured on premise (2026-10-09): the stack names the CATCH line,
       // not the raising statement above it.
-      expect((await topFrame()).line).toBe(LINE.raise + 1);
+      assert.equal((await topFrame()).line, LINE.raise + 1);
     },
-    STEP_TIMEOUT,
   );
 
   debuggerCase(
@@ -763,25 +752,24 @@ describe('ABAP debugger (AbapDebugger)', () => {
       const toCatch = await debuggerApi.step('stepContinue', {
         analyse: analyseException,
       });
-      expect(toCatch.ok).toBe(true);
-      expect((await topFrame()).line).toBe(LINE.catch);
+      assert.equal(toCatch.ok, true);
+      assert.equal((await topFrame()).line, LINE.catch);
 
       // SAP answers the end 500 debuggeeEnded; analyseDebuggeeEnd reads it as
       // the step having worked, the result naming the subtype (ERRATA.md).
       const toEnd = await debuggerApi.step('stepContinue', {
         analyse: analyseDebuggeeEnd,
       });
-      expect(toEnd.ok).toBe(true);
-      expect(subtypeOf(toEnd)).toBe('debuggeeEnded');
+      assert.equal(toEnd.ok, true);
+      assert.equal(subtypeOf(toEnd), 'debuggeeEnded');
       attached = false;
 
       needs(run, 'the run');
       const output = await (run as Promise<IAdtResponse<unknown>>);
-      expect(output.ok).toBe(true);
-      expect(documentOf(output).trim()).toBe('caught');
+      assert.equal(output.ok, true);
+      assert.equal(documentOf(output).trim(), 'caught');
       run = undefined;
     },
-    STEP_TIMEOUT,
   );
 
   // --- run 2: terminated where it stands -------------------------------------------
@@ -799,13 +787,13 @@ describe('ABAP debugger (AbapDebugger)', () => {
         server,
       });
       if (!second.ok) {
-        process.stdout.write(
+        process.stderr.write(
           `MEASURED attach refused: ${statusOf(second)} ${subtypeOf(second) ?? ''} ${documentOf(second).slice(0, 900)}\n`,
         );
       }
-      expect(second.ok).toBe(true);
+      assert.equal(second.ok, true);
       attached = true;
-      expect((await topFrame()).line).toBe(LINE.loop);
+      assert.equal((await topFrame()).line, LINE.loop);
 
       // A jump moves the debuggee without running what lies between.
       const jumped = await debuggerApi.stepToLine(
@@ -813,21 +801,21 @@ describe('ABAP debugger (AbapDebugger)', () => {
         `${SOURCE_URI}#start=${LINE.after}`,
         { analyse: analyseException },
       );
-      expect(jumped.ok).toBe(true);
-      expect((await topFrame()).line).toBe(LINE.after);
+      assert.equal(jumped.ok, true);
+      assert.equal((await topFrame()).line, LINE.after);
 
       // On premise 500 subtype terminateDebuggee, on the cloud 200: either is
       // the debuggee ended as asked, and analyseDebuggeeEnd reads both so.
       const terminated = await debuggerApi.terminateDebuggee({
         analyse: analyseDebuggeeEnd,
       });
-      expect(terminated.ok).toBe(true);
+      assert.equal(terminated.ok, true);
       attached = false;
 
       const afterwards = await debuggerApi.getStack({
         analyse: analyseException,
       });
-      expect(afterwards.ok).toBe(false);
+      assert.equal(afterwards.ok, false);
 
       needs(run, 'the run');
       await settleRun(
@@ -838,31 +826,28 @@ describe('ABAP debugger (AbapDebugger)', () => {
       );
       run = undefined;
     },
-    STEP_TIMEOUT,
   );
 
-  debuggerCase(
-    'deletes the armed breakpoints and the listener',
-    async () => {
-      for (const id of armed.splice(0)) {
-        expect(
-          (
-            await listenerApi.deleteBreakpoint(identity, id, {
-              analyse: analyseException,
-            })
-          ).ok,
-        ).toBe(true);
-      }
-      expect(
+  debuggerCase('deletes the armed breakpoints and the listener', async () => {
+    for (const id of armed.splice(0)) {
+      assert.equal(
         (
-          await listenerApi.stopListener(identity, {
+          await listenerApi.deleteBreakpoint(identity, id, {
             analyse: analyseException,
           })
         ).ok,
-      ).toBe(true);
-    },
-    STEP_TIMEOUT,
-  );
+        true,
+      );
+    }
+    assert.equal(
+      (
+        await listenerApi.stopListener(identity, {
+          analyse: analyseException,
+        })
+      ).ok,
+      true,
+    );
+  });
 
   // --- conflict: two listeners for one user -----------------------------------------
 
@@ -893,8 +878,8 @@ describe('ABAP debugger (AbapDebugger)', () => {
             analyse: analyseException,
             holdSeconds: 10,
           });
-          expect(statusOf(refused)).toBe(409);
-          expect(subtypeOf(refused)).toBe('conflictDetected');
+          assert.equal(statusOf(refused), 409);
+          assert.equal(subtypeOf(refused), 'conflictDetected');
 
           // The holder's own long poll ends when its hold runs out, with
           // nothing caught: an answer, not a refusal.
@@ -913,7 +898,6 @@ describe('ABAP debugger (AbapDebugger)', () => {
         },
       );
     },
-    STEP_TIMEOUT,
   );
 
   debuggerCase(
@@ -951,10 +935,10 @@ describe('ABAP debugger (AbapDebugger)', () => {
           // at once, 409 with the subtype conflictNotification — the notice
           // Eclipse shows.
           const displaced = await holding;
-          expect(statusOf(displaced)).toBe(409);
-          expect(subtypeOf(displaced)).toBe('conflictNotification');
+          assert.equal(statusOf(displaced), 409);
+          assert.equal(subtypeOf(displaced), 'conflictNotification');
           const took = await taking;
-          expect(took.ok).toBe(true);
+          assert.equal(took.ok, true);
         },
         async (steps) => {
           await steps.run(
@@ -974,7 +958,6 @@ describe('ABAP debugger (AbapDebugger)', () => {
         },
       );
     },
-    STEP_TIMEOUT,
   );
 
   debuggerCase(
@@ -1004,8 +987,8 @@ describe('ABAP debugger (AbapDebugger)', () => {
             analyse: analyseException,
             holdSeconds: 3,
           });
-          expect(statusOf(beside)).toBe(409);
-          expect(subtypeOf(beside)).toBe('conflictDetected');
+          assert.equal(statusOf(beside), 409);
+          assert.equal(subtypeOf(beside), 'conflictDetected');
 
           // The holder's own long poll ends when its hold runs out, with
           // nothing caught: an answer, not a refusal.
@@ -1030,7 +1013,6 @@ describe('ABAP debugger (AbapDebugger)', () => {
         },
       );
     },
-    STEP_TIMEOUT,
   );
 
   debuggerCase(
@@ -1061,7 +1043,7 @@ describe('ABAP debugger (AbapDebugger)', () => {
             analyse: analyseException,
             holdSeconds: 3,
           });
-          expect(statusOf(beside)).toBe(200);
+          assert.equal(statusOf(beside), 200);
           // The holder's own long poll ends when its hold runs out, with
           // nothing caught: an answer, not a refusal.
           expectResult(await holding, "the holder's listen");
@@ -1082,6 +1064,5 @@ describe('ABAP debugger (AbapDebugger)', () => {
         },
       );
     },
-    STEP_TIMEOUT,
   );
 });

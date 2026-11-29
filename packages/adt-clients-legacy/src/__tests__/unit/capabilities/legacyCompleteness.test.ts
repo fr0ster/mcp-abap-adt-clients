@@ -9,6 +9,8 @@
  * entire job is to notice what is missing.
  */
 
+import { describe, it } from 'node:test';
+import { assertEqual } from '../../../../../adt-clients/src/__tests__/helpers/assertions';
 import { factoryOf } from '../../../../../adt-clients/src/__tests__/unit/capabilities/behaviourGuard';
 import {
   HANDLERS,
@@ -36,6 +38,6 @@ describe('capability guard — completeness', () => {
       (name) => !claimedFactories.has(name) && !(name in NOT_HANDLERS),
     );
 
-    expect(unaccounted).toEqual([]);
+    assertEqual(unaccounted, []);
   });
 });

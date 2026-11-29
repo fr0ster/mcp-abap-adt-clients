@@ -1,3 +1,6 @@
+import assert from 'node:assert/strict';
+import type { Mock } from 'node:test';
+import { describe, it } from 'node:test';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import {
   FeedRepository,
@@ -11,6 +14,8 @@ import {
   SystemMessages,
   systemMessagesDocuments,
 } from '../../../runtime/systemMessages/SystemMessages';
+import { assertEqual, assertMatchObject } from '../../helpers/assertions';
+import { callsOf, mockFn, resolves } from '../../helpers/mockFn';
 
 /**
  * 47.0.0, grounded in SAP's code (read on premise and on the cloud):
@@ -21,16 +26,20 @@ import {
  *   register_resources`, l. 31-48, registers the collection alone), so
  *   `SystemMessages` has no member that asks for one.
  */
-function connection(): IAbapConnection & { makeAdtRequest: jest.Mock } {
+function connection(): IAbapConnection & {
+  makeAdtRequest: Mock<(...args: any[]) => any>;
+} {
   return {
-    makeAdtRequest: jest.fn().mockResolvedValue({ status: 200, data: '' }),
-  } as unknown as IAbapConnection & { makeAdtRequest: jest.Mock };
+    makeAdtRequest: resolves(mockFn(), { status: 200, data: '' }),
+  } as unknown as IAbapConnection & {
+    makeAdtRequest: Mock<(...args: any[]) => any>;
+  };
 }
 const logger = {
-  debug: jest.fn(),
-  info: jest.fn(),
-  warn: jest.fn(),
-  error: jest.fn(),
+  debug: mockFn(),
+  info: mockFn(),
+  warn: mockFn(),
+  error: mockFn(),
 };
 
 describe('the gateway error document is asked for as HTML', () => {
@@ -40,7 +49,7 @@ describe('the gateway error document is asked for as HTML', () => {
       logger,
       results: gatewayErrorLogDocuments,
     }).getById('Frontend Error', 'BA98DDFC64FB1FE1B9D15494303F12B9');
-    expect(c.makeAdtRequest.mock.calls[0]?.[0]?.headers).toEqual({
+    assertEqual(callsOf(c.makeAdtRequest)[0]?.[0]?.headers, {
       Accept: 'text/html',
     });
   });
@@ -51,7 +60,7 @@ describe('the gateway error document is asked for as HTML', () => {
       logger,
       results: feedDocuments,
     }).gatewayErrorDetail('/sap/bc/adt/gw/errorlog/Backend%20Error/BA98');
-    expect(c.makeAdtRequest.mock.calls[0]?.[0]).toMatchObject({
+    assertMatchObject(callsOf(c.makeAdtRequest)[0]?.[0], {
       url: '/sap/bc/adt/gw/errorlog/Backend%20Error/BA98',
       headers: { Accept: 'text/html' },
     });
@@ -64,7 +73,7 @@ describe('SystemMessages asks for no message by id', () => {
       logger,
       results: systemMessagesDocuments,
     });
-    expect('getById' in messages).toBe(false);
-    expect(Object.keys(systemMessagesDocuments)).toEqual(['list']);
+    assert.equal('getById' in messages, false);
+    assertEqual(Object.keys(systemMessagesDocuments), ['list']);
   });
 });

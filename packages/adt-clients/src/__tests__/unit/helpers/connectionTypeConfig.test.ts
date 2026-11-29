@@ -2,12 +2,22 @@
  * The wire comes from the configuration. One that cannot be read throws:
  * read as "http", a test would run on a wire nobody configured.
  */
-let mockEnvironment: () => unknown;
 
-jest.mock('../../helpers/test-helper', () => ({
-  ...jest.requireActual('../../helpers/test-helper'),
-  getEnvironmentConfig: () => mockEnvironment(),
-}));
+import assert from 'node:assert/strict';
+import { afterEach, beforeEach, describe, it } from 'node:test';
+import { assertNotThrows, assertThrows } from '../../helpers/assertions';
+import { each } from '../../helpers/eachTitle';
+import { mockTestHelper } from '../../helpers/moduleMocks/testHelper';
+
+// The modules the code under test must see replaced, before it loads.
+mockTestHelper(
+  {
+    getEnvironmentConfig: () => mockEnvironment(),
+  },
+  { keepReal: true },
+);
+
+let mockEnvironment: () => unknown;
 
 import {
   getConfig,
@@ -18,22 +28,23 @@ import {
 describe('getConnectionType', () => {
   it('answers the stated wire', () => {
     mockEnvironment = () => ({ connection_type: 'rfc' });
-    expect(getConnectionType()).toBe('rfc');
+    assert.equal(getConnectionType(), 'rfc');
     mockEnvironment = () => ({ connection_type: 'http' });
-    expect(getConnectionType()).toBe('http');
+    assert.equal(getConnectionType(), 'http');
   });
 
-  it.each([
+  each(it, [
     ['absent', {}],
     ['unknown', { connection_type: 'Sentinel-wire' }],
   ])(
     'refuses an %s connection_type by its key, never guessing HTTP',
     (_case, environment) => {
       mockEnvironment = () => environment;
-      expect(() => getConnectionType()).toThrow(
+      assertThrows(
+        () => getConnectionType(),
         'environment.connection_type is not "http" or "rfc"',
       );
-      expect(() => getConnectionType()).not.toThrow('Sentinel');
+      assertNotThrows(() => getConnectionType(), 'Sentinel');
     },
   );
 
@@ -43,7 +54,7 @@ describe('getConnectionType', () => {
         'test-config.overlay.yaml: environment.system is required',
       );
     };
-    expect(() => getConnectionType()).toThrow(/environment.system is required/);
+    assertThrows(() => getConnectionType(), /environment.system is required/);
   });
 });
 
@@ -75,10 +86,11 @@ describe('getConfig: the authentication type', () => {
     process.env.SAP_AUTH_TYPE = 'Sentinel-jwtt';
     process.env.SAP_USERNAME = 'U';
     process.env.SAP_PASSWORD = 'P';
-    expect(() => getConfig()).toThrow(
+    assertThrows(
+      () => getConfig(),
       'SAP_AUTH_TYPE is not one of basic, jwt, xsuaa',
     );
-    expect(() => getConfig()).not.toThrow('Sentinel');
+    assertNotThrows(() => getConfig(), 'Sentinel');
   });
 
   it('refuses it on the RFC wire too', () => {
@@ -86,10 +98,11 @@ describe('getConfig: the authentication type', () => {
     process.env.SAP_AUTH_TYPE = 'Sentinel-basik';
     process.env.SAP_USERNAME = 'U';
     process.env.SAP_PASSWORD = 'P';
-    expect(() => getConfig()).toThrow(
+    assertThrows(
+      () => getConfig(),
       'SAP_AUTH_TYPE is not one of basic, jwt, xsuaa',
     );
-    expect(() => getConfig()).not.toThrow('Sentinel');
+    assertNotThrows(() => getConfig(), 'Sentinel');
   });
 
   it('takes a stated type as stated', () => {
@@ -97,24 +110,24 @@ describe('getConfig: the authentication type', () => {
     process.env.SAP_JWT_TOKEN = 'T';
     process.env.SAP_USERNAME = 'U';
     process.env.SAP_PASSWORD = 'P';
-    expect(getConfig().authType).toBe('jwt');
+    assert.equal(getConfig().authType, 'jwt');
   });
 
   it('refuses a missing type, whatever the credentials, naming the key', () => {
     process.env.SAP_USERNAME = 'U';
     process.env.SAP_PASSWORD = 'P';
-    expect(() => getConfig()).toThrow(/SAP_AUTH_TYPE is not set/);
+    assertThrows(() => getConfig(), /SAP_AUTH_TYPE is not set/);
     delete process.env.SAP_USERNAME;
     delete process.env.SAP_PASSWORD;
     process.env.SAP_JWT_TOKEN = 'T';
-    expect(() => getConfig()).toThrow(/SAP_AUTH_TYPE is not set/);
+    assertThrows(() => getConfig(), /SAP_AUTH_TYPE is not set/);
   });
 
   it('refuses a missing type on the RFC wire too', () => {
     mockEnvironment = () => ({ connection_type: 'rfc' });
     process.env.SAP_USERNAME = 'U';
     process.env.SAP_PASSWORD = 'P';
-    expect(() => getConfig()).toThrow(/SAP_AUTH_TYPE is not set/);
+    assertThrows(() => getConfig(), /SAP_AUTH_TYPE is not set/);
   });
 
   it('takes basic as stated', () => {
@@ -122,26 +135,29 @@ describe('getConfig: the authentication type', () => {
     process.env.SAP_USERNAME = 'U';
     process.env.SAP_PASSWORD = 'P';
     process.env.SAP_JWT_TOKEN = 'T';
-    expect(getConfig().authType).toBe('basic');
+    assert.equal(getConfig().authType, 'basic');
   });
 });
 
 describe('requiredEnvironmentFlag', () => {
   it('answers a stated boolean', () => {
     mockEnvironment = () => ({ read_message_class_after_create: false });
-    expect(requiredEnvironmentFlag('read_message_class_after_create')).toBe(
+    assert.equal(
+      requiredEnvironmentFlag('read_message_class_after_create'),
       false,
     );
   });
 
   it('refuses a missing or non-boolean value, naming the key', () => {
     mockEnvironment = () => ({});
-    expect(() =>
-      requiredEnvironmentFlag('read_message_class_after_create'),
-    ).toThrow(/environment\.read_message_class_after_create is not set/);
+    assertThrows(
+      () => requiredEnvironmentFlag('read_message_class_after_create'),
+      /environment\.read_message_class_after_create is not set/,
+    );
     mockEnvironment = () => ({ read_message_class_after_create: 'true' });
-    expect(() =>
-      requiredEnvironmentFlag('read_message_class_after_create'),
-    ).toThrow(/is not set \(found "true"\)/);
+    assertThrows(
+      () => requiredEnvironmentFlag('read_message_class_after_create'),
+      /is not set \(found "true"\)/,
+    );
   });
 });

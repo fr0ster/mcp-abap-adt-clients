@@ -21,8 +21,10 @@
  * Run: npm test -- integration/shared/activationAnswers
  */
 
+import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { describe } from 'node:test';
 import {
   ACTIVATION_RUNS_COLLECTION,
   analyseActivation,
@@ -45,6 +47,11 @@ import { isCloudEnvironment } from '../../../utils/systemInfo';
 import { activationJudged } from '../../helpers/activationJudged';
 import { integrationHeadersOf } from '../../helpers/adtHeaders';
 import {
+  arrayContaining,
+  assertContains,
+  assertEqual,
+} from '../../helpers/assertions';
+import {
   configuredCase,
   gate,
   missingCaseMessage,
@@ -52,7 +59,9 @@ import {
 import { CleanupSteps } from '../../helpers/cleanupSteps';
 import { expectFailure, expectResult } from '../../helpers/contract';
 import { judged } from '../../helpers/judged';
+import { after, before } from '../../helpers/liveHooks';
 import { removeLeftover } from '../../helpers/objectPresence';
+import { sourceDirOf } from '../../helpers/packagePaths';
 import {
   type RequestRecorder,
   recordRequests,
@@ -77,7 +86,8 @@ const {
 } = require('../../helpers/test-helper');
 
 const envPath =
-  process.env.MCP_ENV_PATH || path.resolve(__dirname, '../../../../.env');
+  process.env.MCP_ENV_PATH ||
+  path.resolve(sourceDirOf(__dirname), '../../../../.env');
 if (fs.existsSync(envPath)) {
   dotenv.config({ path: envPath, quiet: true });
 }
@@ -98,7 +108,7 @@ describe('Activation answers (fr0ster/mcp-abap-adt#351)', () => {
   let packageName = '';
   let transportRequest = '';
 
-  beforeAll(async () => {
+  before(async () => {
     try {
       connection = await createTestConnection(connectionLogger);
       recorder = recordRequests(connection);
@@ -117,9 +127,9 @@ describe('Activation answers (fr0ster/mcp-abap-adt#351)', () => {
     } catch (error) {
       skipUnlessConfigured(error, testsLogger);
     }
-  }, getTimeout('connection') ?? 120000);
+  });
 
-  afterAll(async () => {
+  after(async () => {
     if (connection) await releaseTestConnection(connection);
   });
 
@@ -151,10 +161,9 @@ describe('Activation answers (fr0ster/mcp-abap-adt#351)', () => {
           .discovery({}, { analyse: analyseException }),
         'discovery',
       );
-      expect(collections.has('/sap/bc/adt/activation')).toBe(true);
-      expect(collections.has(ACTIVATION_RUNS_COLLECTION)).toBe(true);
+      assert.equal(collections.has('/sap/bc/adt/activation'), true);
+      assert.equal(collections.has(ACTIVATION_RUNS_COLLECTION), true);
     },
-    getTimeout('read') ?? 120000,
   );
 
   gate(HANDLER, CASE)(
@@ -210,7 +219,7 @@ describe('Activation answers (fr0ster/mcp-abap-adt#351)', () => {
           },
           testsLogger,
         );
-        expect(await listed(uri)).toBe(true);
+        assert.equal(await listed(uri), true);
 
         let mark = recorder.requests.length;
         expectResult(
@@ -223,8 +232,8 @@ describe('Activation answers (fr0ster/mcp-abap-adt#351)', () => {
           ),
           'activate, default',
         );
-        expect(sentSince(mark)).toEqual([`POST ${ACTIVATION}true`]);
-        expect(await listed(uri)).toBe(false);
+        assertEqual(sentSince(mark), [`POST ${ACTIVATION}true`]);
+        assert.equal(await listed(uri), false);
 
         // Again with preauditRequested=false: the silent checklist. The
         // member sends the activation alone; the caller reads the list once
@@ -243,9 +252,9 @@ describe('Activation answers (fr0ster/mcp-abap-adt#351)', () => {
           inactiveList,
           [buildObjectUri(className, 'CLAS/OC')],
         );
-        expect(again.verdict).toBe(ADT_NO_FAILURE);
-        expect(again.listRead).toBe(true);
-        expect(sentSince(mark)).toEqual([`POST ${ACTIVATION}false`, INACTIVE]);
+        assert.equal(again.verdict, ADT_NO_FAILURE);
+        assert.equal(again.listRead, true);
+        assertEqual(sentSince(mark), [`POST ${ACTIVATION}false`, INACTIVE]);
       } catch (error) {
         cleanup.record('test', error);
       } finally {
@@ -262,7 +271,6 @@ describe('Activation answers (fr0ster/mcp-abap-adt#351)', () => {
       }
       cleanup.finish();
     },
-    getTimeout('long') ?? 600000,
   );
 
   gate(HANDLER, CASE)(
@@ -322,7 +330,7 @@ describe('Activation answers (fr0ster/mcp-abap-adt#351)', () => {
           },
           testsLogger,
         );
-        expect(await listed(uri)).toBe(true);
+        assert.equal(await listed(uri), true);
 
         // The group's reference alone, preauditRequested=true.
         let mark = recorder.requests.length;
@@ -333,12 +341,13 @@ describe('Activation answers (fr0ster/mcp-abap-adt#351)', () => {
           }),
           'the group alone, preauditRequested=true',
         );
-        expect(sentSince(mark)).toEqual([`POST ${ACTIVATION}true`]);
-        expect(notActivated.message).toContain(
+        assertEqual(sentSince(mark), [`POST ${ACTIVATION}true`]);
+        assertContains(
+          notActivated.message,
           'SAP answered the objects still inactive',
         );
-        expect(stillInactiveUris(notActivated)).toContain(uri);
-        expect(await listed(uri)).toBe(true);
+        assertContains(stillInactiveUris(notActivated), uri);
+        assert.equal(await listed(uri), true);
 
         // The same reference, preauditRequested=false: the silent checklist;
         // the caller reads the list once and judges by it.
@@ -352,7 +361,7 @@ describe('Activation answers (fr0ster/mcp-abap-adt#351)', () => {
           inactiveList,
           [buildObjectUri(group, 'FUGR/F')],
         );
-        expect(sentSince(mark)).toEqual([`POST ${ACTIVATION}false`, INACTIVE]);
+        assertEqual(sentSince(mark), [`POST ${ACTIVATION}false`, INACTIVE]);
         if (
           judgedSilent.verdict === ADT_NO_FAILURE ||
           !('stillInactive' in judgedSilent.verdict)
@@ -360,10 +369,8 @@ describe('Activation answers (fr0ster/mcp-abap-adt#351)', () => {
           throw new Error('the group alone, false: expected not activated');
         }
         const silent = judgedSilent.verdict;
-        expect(silent.message).toContain('the inactive list still names');
-        expect(stillInactiveUris(silent)).toEqual(
-          expect.arrayContaining([uri]),
-        );
+        assertContains(silent.message, 'the inactive list still names');
+        assertEqual(stillInactiveUris(silent), arrayContaining([uri]));
 
         // The second step: the group and its main program, false. The main
         // program's reference is the one the library builds for it — `FUGR/I`
@@ -388,15 +395,17 @@ describe('Activation answers (fr0ster/mcp-abap-adt#351)', () => {
         );
         // One request, and nothing after it: the answer stated the
         // activation, so no inactive-list read follows.
-        expect(sentSince(mark)).toEqual([`POST ${ACTIVATION}false`]);
+        assertEqual(sentSince(mark), [`POST ${ACTIVATION}false`]);
         const body = String(recorder.requests[mark]?.data);
-        expect(body).toContain(
+        assertContains(
+          body,
           `adtcore:uri="${uri}" adtcore:type="FUGR/F" adtcore:name="${group}"`,
         );
-        expect(body).toContain(
+        assertContains(
+          body,
           `adtcore:type="FUGR/I" adtcore:name="${mainProgram}"`,
         );
-        expect(await listed(uri)).toBe(false);
+        assert.equal(await listed(uri), false);
       } catch (error) {
         cleanup.record('test', error);
       } finally {
@@ -416,7 +425,6 @@ describe('Activation answers (fr0ster/mcp-abap-adt#351)', () => {
       }
       cleanup.finish();
     },
-    getTimeout('long') ?? 600000,
   );
 });
 

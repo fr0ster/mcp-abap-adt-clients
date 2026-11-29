@@ -6,7 +6,12 @@
  * writes a description on the object's own root, adding it when the root
  * carries none — never on the package reference beside it.
  */
+
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import { patchDomainDocument } from '../../../../core/domain/patch';
+import { assertContains, assertEqual } from '../../../helpers/assertions';
+import { each } from '../../../helpers/eachTitle';
 import { conformingRead, readAt } from '../conformingRead';
 import {
   documentOf,
@@ -21,10 +26,10 @@ const ROOT_DESCRIPTION =
 const PACKAGE_DESCRIPTION =
   'adtcore:description="Shared test dependencies package"';
 
-describe.each(RELEASES)('the shared rules (%s)', (release) => {
+each(describe, RELEASES)('the shared rules (%s)', (release) => {
   const read = documentOf(release, 'domain-shared');
 
-  it.each([
+  each(it, [
     ['empty', ''],
     ['blank', '  \n'],
     ['not XML', 'Request failed with status code 500'],
@@ -55,19 +60,20 @@ describe.each(RELEASES)('the shared rules (%s)', (release) => {
       read.replace('</doma:domain>', '\u0000</doma:domain>'),
     ],
   ])('answers not-a-document for %s, without throwing', (_what, text) => {
-    expect(patchDomainDocument(text, { description: 'x' })).toEqual({
+    assertEqual(patchDomainDocument(text, { description: 'x' }), {
       ok: false,
       refusal: { kind: 'not-a-document' },
     });
   });
 
   it('accepts a leading BOM before a bare root and keeps it', () => {
-    expect(
+    assertEqual(
       patchDomainDocument('\ufeff<doma:domain/>', { description: 'x' }),
-    ).toEqual({
-      ok: true,
-      document: '\ufeff<doma:domain adtcore:description="x"/>',
-    });
+      {
+        ok: true,
+        document: '\ufeff<doma:domain adtcore:description="x"/>',
+      },
+    );
   });
 
   it('accepts a leading BOM before the namespaced root and keeps it', () => {
@@ -77,12 +83,12 @@ describe.each(RELEASES)('the shared rules (%s)', (release) => {
       length: 4,
     });
     if (!plain.ok || !withBom.ok) throw new Error('refused');
-    expect(withBom.document).toBe(`\ufeff${plain.document}`);
+    assert.equal(withBom.document, `\ufeff${plain.document}`);
   });
 
   it('answers not-this-type for another type’s document, naming its root', () => {
     const tableType = documentOf(release, 'table-type');
-    expect(patchDomainDocument(tableType, { description: 'x' })).toEqual({
+    assertEqual(patchDomainDocument(tableType, { description: 'x' }), {
       ok: false,
       refusal: { kind: 'not-this-type', root: 'ttyp:tableType' },
     });
@@ -101,7 +107,7 @@ describe.each(RELEASES)('the shared rules (%s)', (release) => {
       description: 'kept out',
       dataType: 'CHAR',
     });
-    expect(answer).toEqual({
+    assertEqual(answer, {
       ok: false,
       refusal: {
         kind: 'element-missing',
@@ -109,11 +115,11 @@ describe.each(RELEASES)('the shared rules (%s)', (release) => {
         path: 'doma:domain/doma:content/doma:typeInformation/doma:datatype',
       },
     });
-    expect('document' in answer).toBe(false);
+    assert.equal('document' in answer, false);
   });
 
   it('gives the input back when no field is named', () => {
-    expect(patchDomainDocument(read, {})).toEqual({ ok: true, document: read });
+    assertEqual(patchDomainDocument(read, {}), { ok: true, document: read });
   });
 
   it('leaves a field left undefined byte-equal', () => {
@@ -123,35 +129,38 @@ describe.each(RELEASES)('the shared rules (%s)', (release) => {
       description: 'New',
     });
     if (!answer.ok) throw new Error('refused');
-    expect(
+    assert.equal(
       onlyChanged(read, answer.document, [
         [
           'adtcore:description="Shared domain — base of the group-activation chain"',
           'adtcore:description="New"',
         ],
       ]),
-    ).toBe(true);
+      true,
+    );
   });
 
   it("writes '' as the empty element SAP answers for an empty value", () => {
     const answer = patchDomainDocument(read, { dataType: '' });
     if (!answer.ok) throw new Error('refused');
-    expect(
+    assert.equal(
       onlyChanged(read, answer.document, [
         ['<doma:datatype>CHAR</doma:datatype>', '<doma:datatype/>'],
       ]),
-    ).toBe(true);
+      true,
+    );
   });
 
   it('sets the description on the root, the package reference byte-equal', () => {
     const answer = patchDomainDocument(read, { description: 'Renamed' });
     if (!answer.ok) throw new Error('refused');
-    expect(
+    assert.equal(
       onlyChanged(read, answer.document, [
         [ROOT_DESCRIPTION, ' adtcore:description="Renamed"'],
       ]),
-    ).toBe(true);
-    expect(answer.document).toContain(PACKAGE_DESCRIPTION);
+      true,
+    );
+    assertContains(answer.document, PACKAGE_DESCRIPTION);
   });
 
   it('adds the description to a root that carries none, the package reference byte-equal', () => {
@@ -159,14 +168,15 @@ describe.each(RELEASES)('the shared rules (%s)', (release) => {
     const answer = patchDomainDocument(fresh, { description: 'Fresh' });
     if (!answer.ok) throw new Error('refused');
     const rootEnd = fresh.indexOf('>', fresh.indexOf('<doma:domain'));
-    expect(answer.document).toBe(
+    assert.equal(
+      answer.document,
       `${fresh.slice(0, rootEnd)} adtcore:description="Fresh"${fresh.slice(rootEnd)}`,
     );
-    expect(answer.document).toContain(PACKAGE_DESCRIPTION);
+    assertContains(answer.document, PACKAGE_DESCRIPTION);
   });
 });
 
-describe.each(RELEASES)('values reach the reader as given (%s)', (release) => {
+each(describe, RELEASES)('values reach the reader as given (%s)', (release) => {
   const read = documentOf(release, 'domain-shared');
   const DESCRIPTION = ['doma:domain', '@_adtcore:description'];
   const CONVERSION_EXIT = [
@@ -176,7 +186,7 @@ describe.each(RELEASES)('values reach the reader as given (%s)', (release) => {
     'doma:conversionExit',
   ];
 
-  it.each([
+  each(it, [
     ['a line feed', 'a\nb'],
     ['a tab', 'a\tb'],
     ['a carriage return', 'a\rb'],
@@ -190,11 +200,11 @@ describe.each(RELEASES)('values reach the reader as given (%s)', (release) => {
     });
     if (!answer.ok) throw new Error('refused');
     const parsed = conformingRead(answer.document);
-    expect(readAt(parsed, DESCRIPTION)).toBe(value);
-    expect(readAt(parsed, CONVERSION_EXIT)).toBe(value);
+    assert.equal(readAt(parsed, DESCRIPTION), value);
+    assert.equal(readAt(parsed, CONVERSION_EXIT), value);
   });
 
-  it.each([
+  each(it, [
     ['all the white space', 'a\nb\tc\rd\r\ne'],
     ['the escaped characters', `a&b<c>d"e'f`],
   ])('keeps %s in a single-quoted attribute', (_what, value) => {
@@ -205,7 +215,7 @@ describe.each(RELEASES)('values reach the reader as given (%s)', (release) => {
     );
     const answer = patchDomainDocument(quoted, { description: value });
     if (!answer.ok) throw new Error('refused');
-    expect(readAt(conformingRead(answer.document), DESCRIPTION)).toBe(value);
+    assert.equal(readAt(conformingRead(answer.document), DESCRIPTION), value);
   });
 
   it('keeps the white space in an attribute the patch adds', () => {
@@ -214,10 +224,10 @@ describe.each(RELEASES)('values reach the reader as given (%s)', (release) => {
       description: value,
     });
     if (!answer.ok) throw new Error('refused');
-    expect(readAt(conformingRead(answer.document), DESCRIPTION)).toBe(value);
+    assert.equal(readAt(conformingRead(answer.document), DESCRIPTION), value);
   });
 
-  it.each([
+  each(it, [
     ['a bare &', 'a & b'],
     ['an undefined entity', '&foo;'],
     ['a malformed character reference', '&#xZZ;'],
@@ -229,7 +239,7 @@ describe.each(RELEASES)('values reach the reader as given (%s)', (release) => {
         ' adtcore:description="Shared domain — base of the group-activation chain"',
         ` adtcore:description="${raw}"`,
       );
-      expect(patchDomainDocument(broken, { description: 'x' })).toEqual({
+      assertEqual(patchDomainDocument(broken, { description: 'x' }), {
         ok: false,
         refusal: { kind: 'not-a-document' },
       });

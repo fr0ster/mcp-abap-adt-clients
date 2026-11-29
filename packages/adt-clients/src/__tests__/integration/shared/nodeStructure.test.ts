@@ -5,6 +5,8 @@
  * Enable debug logs: DEBUG_TESTS=true npm test -- unit/shared/nodeStructure.test
  */
 
+import assert from 'node:assert/strict';
+import { afterEach, beforeEach, describe } from 'node:test';
 import {
   analyseException,
   type IRepositoryNodeContents,
@@ -24,6 +26,7 @@ import { integrationHeadersOf } from '../../helpers/adtHeaders';
 import type { TestableObject } from '../../helpers/BaseTester';
 import { BaseTester } from '../../helpers/BaseTester';
 import { gate } from '../../helpers/caseGate';
+import { after, before } from '../../helpers/liveHooks';
 import {
   createTestAdtClient,
   createTestConnection,
@@ -145,7 +148,7 @@ describe('Shared - fetchNodeStructure', () => {
   let isCloudSystem = false;
   let tester: BaseTester<INodeStructureParams>;
 
-  beforeAll(async () => {
+  before(async () => {
     try {
       connection = await createTestConnection(connectionLogger);
       const { client: resolvedClient } = await createTestAdtClient(
@@ -203,7 +206,7 @@ describe('Shared - fetchNodeStructure', () => {
     }
   });
 
-  afterAll(() => tester?.afterAll()());
+  after(() => tester?.afterAll()());
 
   beforeEach(() => tester?.beforeEach()());
   afterEach(() => tester?.afterEach()());
@@ -226,8 +229,8 @@ describe('Shared - fetchNodeStructure', () => {
         })) as IRepositoryNodeContents;
         // The reading's own shape, not the envelope's: a level is the objects
         // it holds and the typed nodes below it.
-        expect(result?.objects).toBeDefined();
-        expect(result?.childNodes).toBeDefined();
+        assert.notEqual(result?.objects, undefined);
+        assert.notEqual(result?.childNodes, undefined);
         logTestSuccess(testsLogger, testName);
       } catch (error: any) {
         if (error?.response?.status === 406) {
@@ -255,6 +258,5 @@ describe('Shared - fetchNodeStructure', () => {
         logTestEnd(testsLogger, testName);
       }
     },
-    getTimeout('test'),
   );
 });

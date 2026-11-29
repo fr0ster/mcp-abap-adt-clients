@@ -9,6 +9,9 @@
  * One path per helper: `answering` (a member), `getSystemInformation`, and
  * the abapGit facts exchange (a new-form member).
  */
+
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import {
   ADT_NO_FAILURE,
   type AdtNoFailure,
@@ -18,6 +21,7 @@ import {
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import { AdtClient } from '../../../clients/AdtClient';
 import { getSystemInformation } from '../../../utils/systemInfo';
+import { assertLength, assertMatchObject } from '../../helpers/assertions';
 import { gitClient } from '../clients/abapGit/abapGitHelpers';
 
 /** A connection whose every request fails with no response. */
@@ -51,11 +55,11 @@ describe('the no-answer path: analyse once, then the library fallback', () => {
     const answer = await new AdtClient(noAnswer())
       .getClass()
       .readMetadata({ className: 'ZCL_X' }, { analyse: judge });
-    expect(calls).toHaveLength(1);
-    expect(calls[0]?.[1]).toBeUndefined();
-    expect(calls[0]?.[0]).toMatchObject({ origin: 'connection' });
+    assertLength(calls, 1);
+    assert.equal(calls[0]?.[1], undefined);
+    assertMatchObject(calls[0]?.[0], { origin: 'connection' });
     if (answer.ok) throw new Error('expected a failure');
-    expect(answer.getError()).toBe(mine);
+    assert.equal(answer.getError(), mine);
   });
 
   it('answering: cleared, the library verdict stands', async () => {
@@ -63,18 +67,18 @@ describe('the no-answer path: analyse once, then the library fallback', () => {
     const answer = await new AdtClient(noAnswer())
       .getClass()
       .readMetadata({ className: 'ZCL_X' }, { analyse: judge });
-    expect(calls).toHaveLength(1);
+    assertLength(calls, 1);
     if (answer.ok) throw new Error('expected a failure');
-    expect(answer.getError()).toBe(calls[0]?.[0]);
+    assert.equal(answer.getError(), calls[0]?.[0]);
   });
 
   it('getSystemInformation: cleared, the library verdict stands', async () => {
     const { calls, judge } = spy<IAdtError, AdtNoFailure>(() => ADT_NO_FAILURE);
     const answer = await getSystemInformation(noAnswer(), { analyse: judge });
-    expect(calls).toHaveLength(1);
-    expect(calls[0]?.[1]).toBeUndefined();
+    assertLength(calls, 1);
+    assert.equal(calls[0]?.[1], undefined);
     if (answer.ok) throw new Error('expected a failure');
-    expect(answer.getError()).toBe(calls[0]?.[0]);
+    assert.equal(answer.getError(), calls[0]?.[0]);
   });
 
   it('the abapGit facts exchange: cleared, the library verdict stands', async () => {
@@ -85,9 +89,9 @@ describe('the no-answer path: analyse once, then the library fallback', () => {
       { key: '000001' },
       { analyse: judge },
     );
-    expect(calls).toHaveLength(1);
-    expect(calls[0]?.[1]).toBeUndefined();
+    assertLength(calls, 1);
+    assert.equal(calls[0]?.[1], undefined);
     if (answer.ok) throw new Error('expected a failure');
-    expect(answer.getError()).toBe(calls[0]?.[0]);
+    assert.equal(answer.getError(), calls[0]?.[0]);
   });
 });

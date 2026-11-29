@@ -6,6 +6,8 @@
  * never called from anywhere.
  */
 
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import {
   type ResultValuesOf,
   transportDocuments,
@@ -17,9 +19,15 @@ import type {
   IAdtWireResponse,
 } from '@mcp-abap-adt/interfaces-adt-connection';
 import {
+  assertEqual,
+  assertLength,
+  assertMatch,
+} from '../../../../../../adt-clients/src/__tests__/helpers/assertions';
+import {
   expectFailure,
   expectResult,
 } from '../../../../../../adt-clients/src/__tests__/helpers/contract';
+import { each } from '../../../../../../adt-clients/src/__tests__/helpers/eachTitle';
 import { transportParsing } from '../../../../../../adt-clients/src/__tests__/helpers/transportParsing';
 import { AdtRequestLegacy } from '../../../../core/transport/AdtRequestLegacy';
 
@@ -57,10 +65,10 @@ describe('legacy transport list', () => {
       'legacy list',
     );
 
-    expect(calls).toHaveLength(1);
-    expect(calls[0].url).toBe('/sap/bc/cts/transportrequests');
+    assertLength(calls, 1);
+    assert.equal(calls[0].url, '/sap/bc/cts/transportrequests');
     // An empty list is an answer.
-    expect(tree.requests).toEqual([]);
+    assertEqual(tree.requests, []);
   });
 
   it('refuses configUri instead of silently ignoring it', async () => {
@@ -73,10 +81,11 @@ describe('legacy transport list', () => {
       'legacy list with configUri',
     );
 
-    expect(failure.message).toMatch(
+    assertMatch(
+      failure.message,
       /not supported on a legacy system \(7\.40 SP04\)/,
     );
-    expect(calls).toHaveLength(0);
+    assertLength(calls, 0);
   });
 
   /**
@@ -95,10 +104,11 @@ describe('legacy transport list', () => {
       'legacy list with a user query',
     );
 
-    expect(failure.message).toMatch(
+    assertMatch(
+      failure.message,
       /^user is not supported on a legacy system \(7\.40 SP04\)/,
     );
-    expect(calls).toHaveLength(0);
+    assertLength(calls, 0);
   });
 
   it('takes no query field beside a configUri, in the type', () => {
@@ -118,7 +128,7 @@ describe('legacy transport list', () => {
       // @ts-expect-error -- a query field without the query's user
       () => request.list(queryAlone),
     ];
-    expect(refused).toHaveLength(3);
+    assertLength(refused, 3);
   });
 });
 
@@ -135,10 +145,11 @@ describe('legacy transport update/delete', () => {
       'legacy update',
     );
 
-    expect(failure.message).toMatch(
+    assertMatch(
+      failure.message,
       /not supported on a legacy system \(7\.40 SP04\)/,
     );
-    expect(calls).toHaveLength(0);
+    assertLength(calls, 0);
   });
 
   it('refuses delete() instead of inheriting the modern endpoint (zero requests)', async () => {
@@ -153,10 +164,11 @@ describe('legacy transport update/delete', () => {
       'legacy delete',
     );
 
-    expect(failure.message).toMatch(
+    assertMatch(
+      failure.message,
       /not supported on a legacy system \(7\.40 SP04\)/,
     );
-    expect(calls).toHaveLength(0);
+    assertLength(calls, 0);
   });
 });
 
@@ -203,7 +215,7 @@ describe('legacy transport members', () => {
     ['delete', (h) => h.delete()],
   ];
 
-  it.each(refused)('%s refuses without a request', async (_member, call) => {
+  each(it, refused)('%s refuses without a request', async (_member, call) => {
     const { connection, calls } = recordingConnection();
 
     const failure = expectFailure(
@@ -213,10 +225,11 @@ describe('legacy transport members', () => {
       'legacy transport member',
     );
 
-    expect(failure.message).toMatch(
+    assertMatch(
+      failure.message,
       /not supported on a legacy system \(7\.40 SP04\)/,
     );
-    expect(calls).toHaveLength(0);
+    assertLength(calls, 0);
   });
 
   it('list and readMetadata send one GET to the legacy collection', async () => {
@@ -230,9 +243,9 @@ describe('legacy transport members', () => {
       await call(
         new AdtRequestLegacy(connection, { results: transportParsing }),
       );
-      expect(calls).toHaveLength(1);
-      expect(calls[0].method).toBe('GET');
-      expect(calls[0].url).toBe('/sap/bc/cts/transportrequests');
+      assertLength(calls, 1);
+      assert.equal(calls[0].method, 'GET');
+      assert.equal(calls[0].url, '/sap/bc/cts/transportrequests');
     }
   });
 });

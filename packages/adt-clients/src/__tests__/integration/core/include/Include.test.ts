@@ -21,6 +21,7 @@
 
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { afterEach, beforeEach, describe } from 'node:test';
 import {
   analyseDeletion,
   analyseException,
@@ -33,10 +34,13 @@ import type { AdtClient } from '../../../../clients/AdtClient';
 import { getIncludeSource } from '../../../../core/include';
 import { isCloudEnvironment } from '../../../../utils/systemInfo';
 import { integrationHeadersOf } from '../../../helpers/adtHeaders';
+import { assertContains, assertNotContains } from '../../../helpers/assertions';
 import { BaseTester } from '../../../helpers/BaseTester';
 import { gate, gateAll, gateStandardObject } from '../../../helpers/caseGate';
 import { expectResult, failureOf } from '../../../helpers/contract';
 import { judged } from '../../../helpers/judged';
+import { after, before } from '../../../helpers/liveHooks';
+import { sourceDirOf } from '../../../helpers/packagePaths';
 import {
   createTestAdtClient,
   createTestConnection,
@@ -62,7 +66,8 @@ const {
 } = require('../../../helpers/test-helper');
 
 const envPath =
-  process.env.MCP_ENV_PATH || path.resolve(__dirname, '../../../../.env');
+  process.env.MCP_ENV_PATH ||
+  path.resolve(sourceDirOf(__dirname), '../../../../.env');
 if (fs.existsSync(envPath)) {
   dotenv.config({ path: envPath, quiet: true });
 }
@@ -79,7 +84,7 @@ describe('Include (PROG/I, using AdtClient)', () => {
   let systemContext: Awaited<ReturnType<typeof resolveSystemContext>>;
   let tester: BaseTester<IIncludeConfig>;
 
-  beforeAll(async () => {
+  before(async () => {
     try {
       connection = await createTestConnection(connectionLogger);
       isCloudSystem = await isCloudEnvironment(connection);
@@ -184,7 +189,7 @@ describe('Include (PROG/I, using AdtClient)', () => {
     }
   });
 
-  afterAll(() => tester?.afterAll()());
+  after(() => tester?.afterAll()());
 
   describe('Full workflow', () => {
     beforeEach(() => tester?.beforeEach()());
@@ -215,7 +220,6 @@ describe('Include (PROG/I, using AdtClient)', () => {
           },
         });
       },
-      getTimeout('test'),
     );
   });
 
@@ -223,54 +227,48 @@ describe('Include (PROG/I, using AdtClient)', () => {
     gateAll(
       gate('create_include', 'adt_include'),
       gateStandardObject('include'),
-    )(
-      'reads back include:abapInclude with adtcore:type="PROG/I"',
-      async () => {
-        const testName = 'Include - metadata shape';
+    )('reads back include:abapInclude with adtcore:type="PROG/I"', async () => {
+      const testName = 'Include - metadata shape';
 
-        // A standard, SAP-delivered include, from the same registry every other
-        // suite reads its read-only fixtures out of. Nothing is created: the
-        // question is what the document looks like, and an include that has
-        // always existed answers it without leaving anything behind.
-        const standard = tester.getStandardObject('include');
-        if (!standard?.name) {
-          throw new Error(
-            'No standard include configured for this environment',
-          );
-        }
+      // A standard, SAP-delivered include, from the same registry every other
+      // suite reads its read-only fixtures out of. Nothing is created: the
+      // question is what the document looks like, and an include that has
+      // always existed answers it without leaving anything behind.
+      const standard = tester.getStandardObject('include');
+      if (!standard?.name) {
+        throw new Error('No standard include configured for this environment');
+      }
 
-        logTestStart(testsLogger, testName, {
-          name: 'metadata_shape',
-          params: { include_name: standard.name },
-        });
+      logTestStart(testsLogger, testName, {
+        name: 'metadata_shape',
+        params: { include_name: standard.name },
+      });
 
-        try {
-          const body = expectResult(
-            await client
-              .getInclude()
-              .readMetadata(
-                { includeName: standard.name },
-                { analyse: analyseException },
-              ),
-            'read include metadata',
-          );
+      try {
+        const body = expectResult(
+          await client
+            .getInclude()
+            .readMetadata(
+              { includeName: standard.name },
+              { analyse: analyseException },
+            ),
+          'read include metadata',
+        );
 
-          // The whole reason this is a separate module: an include answers with
-          // its own root and type, and carries none of the program attributes.
-          expect(body).toContain('include:abapInclude');
-          expect(body).toContain('adtcore:type="PROG/I"');
-          expect(body).not.toContain('program:abapProgram');
-          expect(body).not.toContain('program:programType');
+        // The whole reason this is a separate module: an include answers with
+        // its own root and type, and carries none of the program attributes.
+        assertContains(body, 'include:abapInclude');
+        assertContains(body, 'adtcore:type="PROG/I"');
+        assertNotContains(body, 'program:abapProgram');
+        assertNotContains(body, 'program:programType');
 
-          logTestSuccess(testsLogger, testName);
-        } catch (error) {
-          logTestError(testsLogger, testName, error);
-          throw error;
-        } finally {
-          logTestEnd(testsLogger, testName);
-        }
-      },
-      getTimeout('test'),
-    );
+        logTestSuccess(testsLogger, testName);
+      } catch (error) {
+        logTestError(testsLogger, testName, error);
+        throw error;
+      } finally {
+        logTestEnd(testsLogger, testName);
+      }
+    });
   });
 });

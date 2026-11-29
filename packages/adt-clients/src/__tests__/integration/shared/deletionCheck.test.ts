@@ -30,6 +30,7 @@
  * Enable debug logs: DEBUG_ADT_TESTS=true npm test -- integration/shared/deletionCheck
  */
 
+import { describe } from 'node:test';
 import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import type {
   IAbapConnection,
@@ -38,7 +39,9 @@ import type {
 import type { ILogger } from '@mcp-abap-adt/interfaces-utils';
 import type { AdtClient } from '../../../clients/AdtClient';
 import { integrationHeadersOf } from '../../helpers/adtHeaders';
+import { assertContains, assertNotContains } from '../../helpers/assertions';
 import { gateOn } from '../../helpers/caseGate';
+import { after, before } from '../../helpers/liveHooks';
 import {
   createTestAdtClient,
   createTestConnection,
@@ -74,7 +77,7 @@ describe('Shared - the deletion check, per type', () => {
   let connection: IAbapConnection & ISessionLifecycleAware;
   let client: AdtClient;
 
-  beforeAll(async () => {
+  before(async () => {
     try {
       connection = await createTestConnection(testsLogger);
       const { client: resolved } = await createTestAdtClient(
@@ -85,9 +88,9 @@ describe('Shared - the deletion check, per type', () => {
     } catch (error) {
       skipUnlessConfigured(error, testsLogger);
     }
-  }, 120000);
+  });
 
-  afterAll(async () => {
+  after(async () => {
     if (connection) {
       await releaseTestConnection(connection);
     }
@@ -192,9 +195,8 @@ describe('Shared - the deletion check, per type', () => {
         if (!ok) {
           throw new Error(`deletion check for a ${label} refused: ${text}`);
         }
-        expect(text).toContain(expected());
+        assertContains(text, expected());
       },
-      60000,
     );
   }
 
@@ -227,9 +229,8 @@ describe('Shared - the deletion check, per type', () => {
       if (!answer.ok) {
         throw new Error(`deletion check for a class refused: ${text}`);
       }
-      expect(text).toContain('del:');
-      expect(text).not.toContain('chkl:messages');
+      assertContains(text, 'del:');
+      assertNotContains(text, 'chkl:messages');
     },
-    60000,
   );
 });

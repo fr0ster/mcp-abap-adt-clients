@@ -12,8 +12,11 @@
  * `parseTransportTree.test.ts`, and how the search configuration is resolved in
  * `listResolution.test.ts`; this is the seam between them.
  */
+
+import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { describe, it } from 'node:test';
 import type {
   IAbapConnection,
   IAbapRequestOptions,
@@ -21,11 +24,16 @@ import type {
 } from '@mcp-abap-adt/interfaces-adt-connection';
 import { AdtRequest } from '../../../../core/transport/AdtRequest';
 import { transportDocuments } from '../../../../core/transport/types';
+import { assertLength } from '../../../helpers/assertions';
 import { expectResult } from '../../../helpers/contract';
+import { sourceDirOf } from '../../../helpers/packagePaths';
 import { transportParsing } from '../../../helpers/transportParsing';
 
 const fixture = (name: string): string =>
-  readFileSync(join(__dirname, '../../../fixtures/transport', name), 'utf8');
+  readFileSync(
+    join(sourceDirOf(__dirname), '../../../fixtures/transport', name),
+    'utf8',
+  );
 
 const CONFIGURATIONS =
   '<configurations:configurations xmlns:configurations="c">' +
@@ -68,7 +76,7 @@ describe('AdtRequest.list()', () => {
       'list transport requests',
     );
 
-    expect(document).toBe(xml);
+    assert.equal(document, xml);
   });
 
   // With the tree reading named: the parse is the strategy's, not the default.
@@ -84,9 +92,9 @@ describe('AdtRequest.list()', () => {
       'list transport requests',
     );
 
-    expect(tree.requests).toHaveLength(7);
+    assertLength(tree.requests, 7);
     // The listing alone: the caller named the search, and nothing is
     // re-fetched to read the document a second time.
-    expect(calls).toHaveLength(1);
+    assertLength(calls, 1);
   });
 });

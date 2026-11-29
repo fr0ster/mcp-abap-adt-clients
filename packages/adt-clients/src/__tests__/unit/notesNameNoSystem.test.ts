@@ -1,6 +1,10 @@
 import { execSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { describe, it } from 'node:test';
+import { assertCompare, assertNotMatch } from '../helpers/assertions';
+import { each } from '../helpers/eachTitle';
+import { sourceDirOf } from '../helpers/packagePaths';
 
 /**
  * Keep observations, but remove the identity of the measured system.
@@ -24,7 +28,7 @@ const SELF = `${PACKAGE}src/__tests__/unit/notesNameNoSystem.test.ts`;
  * packages' sources hold observations too. This file is in
  * packages/adt-clients/src/__tests__/unit.
  */
-const ROOT = resolve(__dirname, '../../../../..');
+const ROOT = resolve(sourceDirOf(__dirname), '../../../../..');
 
 describe('notes', () => {
   // Include unstaged renames in the working tree as well as indexed files.
@@ -54,18 +58,18 @@ describe('notes', () => {
     );
 
   it('finds the files to check', () => {
-    expect(files.length).toBeGreaterThan(100);
+    assertCompare(files.length, '>', 100);
   });
 
-  it.each(paths)('%s has no system in its path', (file) => {
-    expect(file).not.toMatch(SYSTEM_ID);
+  each(it, paths)('%s has no system in its path', (file) => {
+    assertNotMatch(file, SYSTEM_ID);
   });
 
-  it.each(files)('%s names no system', (file) => {
+  each(it, files)('%s names no system', (file) => {
     const content = readFileSync(join(ROOT, file), 'utf8');
-    expect(content).not.toMatch(SYSTEM_ID);
-    expect(content).not.toMatch(FORBIDDEN);
-    expect(content).not.toMatch(CAPTURED_OBJECTS);
-    if (file !== TEMPLATE) expect(content).not.toMatch(CONFIGURED_OBJECTS);
+    assertNotMatch(content, SYSTEM_ID);
+    assertNotMatch(content, FORBIDDEN);
+    assertNotMatch(content, CAPTURED_OBJECTS);
+    if (file !== TEMPLATE) assertNotMatch(content, CONFIGURED_OBJECTS);
   });
 });

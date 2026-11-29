@@ -10,6 +10,8 @@
  * change that makes that rule, and only it, fail.
  */
 
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import {
   ABAP_UNIT_RUN_TYPES,
   type AbapUnitRunTypeTable,
@@ -18,6 +20,13 @@ import {
   checkAbapUnitRunTypes,
   readAbapUnitMetadata,
 } from '../../helpers/abapUnitConformance';
+import {
+  assertEqual,
+  assertLength,
+  assertNotContains,
+  assertThrows,
+} from '../../helpers/assertions';
+import { each } from '../../helpers/eachTitle';
 import {
   type RecordedRelease,
   recordedAbapUnitMetadata,
@@ -32,44 +41,47 @@ function listed(release: RecordedRelease): string[] {
   return codes;
 }
 
-describe.each(ANSWERED)(
+each(describe, ANSWERED)(
   '%s: the ABAP Unit run registry against the recorded metadata',
   (release) => {
     it('lists the 23 supported types', () => {
-      expect(listed(release)).toHaveLength(23);
+      assertLength(listed(release), 23);
     });
 
     it('finds no conflict', () => {
-      expect(
+      assertEqual(
         checkAbapUnitRunTypes(ABAP_UNIT_RUN_TYPES, listed(release)),
-      ).toEqual([]);
+        [],
+      );
     });
   },
 );
 
 describe('basis-740: no /abapunit/metadata', () => {
   it('has no recorded answer, so no ABAP Unit rule runs for it', () => {
-    expect(recordedAbapUnitMetadata('basis-740')).toBeUndefined();
+    assert.equal(recordedAbapUnitMetadata('basis-740'), undefined);
   });
 });
 
 describe('a deliberate break fails the check against the recorded answers', () => {
   it('a recorded answer listing a type the registry lacks: unregistered alone', () => {
-    expect(
+    assertEqual(
       checkAbapUnitRunTypes(ABAP_UNIT_RUN_TYPES, [
         ...listed('s4-2025'),
         'WAPA/WO',
       ]),
-    ).toEqual([{ rule: 'unregistered', code: 'WAPA/WO' }]);
+      [{ rule: 'unregistered', code: 'WAPA/WO' }],
+    );
   });
 
   it('a recorded answer losing a type entered on its evidence: unlisted alone', () => {
-    expect(
+    assertEqual(
       checkAbapUnitRunTypes(
         ABAP_UNIT_RUN_TYPES,
         listed('abap-cloud').filter((code) => code !== 'CLAS/OCI'),
       ),
-    ).toEqual([{ rule: 'unlisted', code: 'CLAS/OCI' }]);
+      [{ rule: 'unlisted', code: 'CLAS/OCI' }],
+    );
   });
 });
 
@@ -85,39 +97,42 @@ const FIXTURE_LISTED = ['CLAS/OC', 'PROG/I', 'FUGR/FF'];
 
 describe('the check bites: the fixture passes', () => {
   it('a registry and an answer that agree report no conflict', () => {
-    expect(checkAbapUnitRunTypes(FIXTURE_REGISTRY, FIXTURE_LISTED)).toEqual([]);
+    assertEqual(checkAbapUnitRunTypes(FIXTURE_REGISTRY, FIXTURE_LISTED), []);
   });
 
   it('a recorded key the metadata does not list is no conflict', () => {
     // `CLAS` rests on a measured run: the metadata never lists it.
-    expect(FIXTURE_LISTED).not.toContain('CLAS');
-    expect(checkAbapUnitRunTypes(FIXTURE_REGISTRY, FIXTURE_LISTED)).toEqual([]);
+    assertNotContains(FIXTURE_LISTED, 'CLAS');
+    assertEqual(checkAbapUnitRunTypes(FIXTURE_REGISTRY, FIXTURE_LISTED), []);
   });
 });
 
 describe('the check bites: each rule, alone', () => {
   it('unregistered: the answer lists a code the registry has no key for', () => {
-    expect(
+    assertEqual(
       checkAbapUnitRunTypes(FIXTURE_REGISTRY, [...FIXTURE_LISTED, 'DDLS/DF']),
-    ).toEqual([{ rule: 'unregistered', code: 'DDLS/DF' }]);
+      [{ rule: 'unregistered', code: 'DDLS/DF' }],
+    );
   });
 
   it("unlisted: a key of evidence 'metadata' the answer does not list", () => {
-    expect(
+    assertEqual(
       checkAbapUnitRunTypes(
         FIXTURE_REGISTRY,
         FIXTURE_LISTED.filter((code) => code !== 'PROG/I'),
       ),
-    ).toEqual([{ rule: 'unlisted', code: 'PROG/I' }]);
+      [{ rule: 'unlisted', code: 'PROG/I' }],
+    );
   });
 
   it("unlisted: a key of evidence 'metadataRunEmpty' the answer does not list", () => {
-    expect(
+    assertEqual(
       checkAbapUnitRunTypes(
         FIXTURE_REGISTRY,
         FIXTURE_LISTED.filter((code) => code !== 'FUGR/FF'),
       ),
-    ).toEqual([{ rule: 'unlisted', code: 'FUGR/FF' }]);
+      [{ rule: 'unlisted', code: 'FUGR/FF' }],
+    );
   });
 });
 
@@ -126,45 +141,53 @@ describe('the reader refuses what is not the recorded shape', () => {
     `<?xml version="1.0" encoding="utf-8"?><aunit:metadata xmlns:aunit="http://www.sap.com/adt/aunit">${inner}</aunit:metadata>`;
 
   it('reads the codes in document order', () => {
-    expect(
+    assertEqual(
       readAbapUnitMetadata(
         wrap(
           '<aunit:supportedTypeFeatures globalWorkbenchType="DDLS/DF" ownTests="false" assignedTests="true" coverage="false"/>' +
             '<aunit:supportedTypeFeatures globalWorkbenchType="CLAS/OC" ownTests="true" assignedTests="true" coverage="true"/>',
         ),
       ),
-    ).toEqual(['DDLS/DF', 'CLAS/OC']);
+      ['DDLS/DF', 'CLAS/OC'],
+    );
   });
 
   it('an answer with no supportedTypeFeatures', () => {
-    expect(() =>
-      readAbapUnitMetadata(
-        wrap('<aunit:clientSetup maxRiskLevel="harmless"/>'),
-      ),
-    ).toThrow('abapunit metadata: no supportedTypeFeatures');
+    assertThrows(
+      () =>
+        readAbapUnitMetadata(
+          wrap('<aunit:clientSetup maxRiskLevel="harmless"/>'),
+        ),
+      'abapunit metadata: no supportedTypeFeatures',
+    );
   });
 
   it('an entry without globalWorkbenchType', () => {
-    expect(() =>
-      readAbapUnitMetadata(
-        wrap('<aunit:supportedTypeFeatures ownTests="true"/>'),
-      ),
-    ).toThrow('without globalWorkbenchType');
+    assertThrows(
+      () =>
+        readAbapUnitMetadata(
+          wrap('<aunit:supportedTypeFeatures ownTests="true"/>'),
+        ),
+      'without globalWorkbenchType',
+    );
   });
 
   it('a code twice', () => {
-    expect(() =>
-      readAbapUnitMetadata(
-        wrap(
-          '<aunit:supportedTypeFeatures globalWorkbenchType="CLAS/OC"/>' +
-            '<aunit:supportedTypeFeatures globalWorkbenchType="CLAS/OC"/>',
+    assertThrows(
+      () =>
+        readAbapUnitMetadata(
+          wrap(
+            '<aunit:supportedTypeFeatures globalWorkbenchType="CLAS/OC"/>' +
+              '<aunit:supportedTypeFeatures globalWorkbenchType="CLAS/OC"/>',
+          ),
         ),
-      ),
-    ).toThrow('abapunit metadata: CLAS/OC twice');
+      'abapunit metadata: CLAS/OC twice',
+    );
   });
 
   it('text that is not XML', () => {
-    expect(() => readAbapUnitMetadata('not xml <')).toThrow(
+    assertThrows(
+      () => readAbapUnitMetadata('not xml <'),
       'abapunit metadata is not XML',
     );
   });

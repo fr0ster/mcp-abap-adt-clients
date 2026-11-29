@@ -24,8 +24,10 @@
  * Enable debug logs: DEBUG_ADT_TESTS=true npm test -- integration/shared/responseContract
  */
 
+import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { describe } from 'node:test';
 // The source path, not the package: these readings are new in adt-strategies
 // and the package's built entry point does not carry them until it is released.
 import { analyseException, utilSearchHits } from '@mcp-abap-adt/adt-strategies';
@@ -39,7 +41,10 @@ import * as dotenv from 'dotenv';
 import type { AdtClient } from '../../../clients/AdtClient';
 import { utilDocuments } from '../../../core/shared/utilResultSet';
 import { integrationHeadersOf } from '../../helpers/adtHeaders';
+import { assertCompare, assertContains } from '../../helpers/assertions';
 import { gateOn } from '../../helpers/caseGate';
+import { after, before } from '../../helpers/liveHooks';
+import { sourceDirOf } from '../../helpers/packagePaths';
 import {
   createTestAdtClient,
   createTestConnection,
@@ -50,7 +55,8 @@ import { createTestsLogger } from '../../helpers/testLogger';
 import { logTestStep } from '../../helpers/testProgressLogger';
 
 const envPath =
-  process.env.MCP_ENV_PATH || path.resolve(__dirname, '../../../../.env');
+  process.env.MCP_ENV_PATH ||
+  path.resolve(sourceDirOf(__dirname), '../../../../.env');
 if (fs.existsSync(envPath)) {
   dotenv.config({ path: envPath, quiet: true });
 }
@@ -68,7 +74,7 @@ describe('Response contract - 17.0.0', () => {
   let connection: IAbapConnection & ISessionLifecycleAware;
   let client: AdtClient;
 
-  beforeAll(async () => {
+  before(async () => {
     try {
       connection = await createTestConnection(testsLogger);
       const { client: resolved } = await createTestAdtClient(
@@ -79,9 +85,9 @@ describe('Response contract - 17.0.0', () => {
     } catch (error) {
       skipUnlessConfigured(error, testsLogger);
     }
-  }, 120000);
+  });
 
-  afterAll(async () => {
+  after(async () => {
     if (connection) {
       await releaseTestConnection(connection);
     }
@@ -97,44 +103,35 @@ describe('Response contract - 17.0.0', () => {
         const answer = await client
           .getUtils({ ...utilDocuments, search: utilSearchHits })
           .search({ query: 'CL_ABAP*' }, { analyse: analyseException });
-
-        expect(answer.ok).toBe(true);
         if (!answer.ok) {
           throw new Error(`expected a result: ${answer.getError().message}`);
         }
 
         const hits = answer.getResult().value;
-        expect(Array.isArray(hits)).toBe(true);
-        expect(hits.length).toBeGreaterThan(0);
+        assert.equal(Array.isArray(hits), true);
+        assertCompare(hits.length, '>', 0);
 
         // A migration that wraps 780 call sites can drop a field and stay green.
         // These are the ones a caller reads.
-        expect(typeof hits[0].name).toBe('string');
-        expect(typeof hits[0].type).toBe('string');
+        assert.equal(typeof hits[0].name, 'string');
+        assert.equal(typeof hits[0].type, 'string');
         testsLogger.info?.(`✅ ${hits.length} hits, first: ${hits[0].name}`);
       },
-      60000,
     );
 
-    gateOn(() => true)(
-      'has no error on the successful half',
-      async () => {
-        const answer = await client
-          .getUtils()
-          .getAllTypes(50, undefined, undefined, { analyse: analyseException });
-
-        expect(answer.ok).toBe(true);
-        if (!answer.ok) {
-          throw new Error(`expected a result: ${answer.getError().message}`);
-        }
-        // The union's other guarantee, and the one a caller relies on when they
-        // branch: the success half declares no `getError` at all, so reaching for
-        // one does not compile. Asserted here as the runtime shape, since the
-        // compile-time half is what the narrowing above already proves.
-        expect('getError' in answer).toBe(false);
-      },
-      60000,
-    );
+    gateOn(() => true)('has no error on the successful half', async () => {
+      const answer = await client
+        .getUtils()
+        .getAllTypes(50, undefined, undefined, { analyse: analyseException });
+      if (!answer.ok) {
+        throw new Error(`expected a result: ${answer.getError().message}`);
+      }
+      // The union's other guarantee, and the one a caller relies on when they
+      // branch: the success half declares no `getError` at all, so reaching for
+      // one does not compile. Asserted here as the runtime shape, since the
+      // compile-time half is what the narrowing above already proves.
+      assert.equal('getError' in answer, false);
+    });
   });
 
   describe('the failing half — what a stub cannot prove', () => {
@@ -153,7 +150,7 @@ describe('Response contract - 17.0.0', () => {
         // and be stored as a result. If this assertion fails, that is still what
         // happens — the unit tests cannot tell, because they send the document I
         // wrote rather than the one this system sends.
-        expect(answer.ok).toBe(false);
+        assert.equal(answer.ok, false);
         if (answer.ok) {
           throw new Error(
             'the server answered a result for an object that does not exist — ' +
@@ -169,14 +166,13 @@ describe('Response contract - 17.0.0', () => {
 
         // Not "something went wrong": `origin` is what tells a caller which system
         // to go and look at.
-        expect(['refusal', 'connection', 'parse']).toContain(failure.origin);
-        expect(failure.message.length).toBeGreaterThan(0);
+        assertContains(['refusal', 'connection', 'parse'], failure.origin);
+        assertCompare(failure.message.length, '>', 0);
 
         // And the caller must be able to locate it. `create()` issues six calls;
         // "object is locked" means a different thing depending on which asked.
-        expect(failure.request?.url).toContain('/sap/bc/adt/');
+        assertContains(failure.request?.url, '/sap/bc/adt/');
       },
-      60000,
     );
 
     gateOn(() => true)(
@@ -188,7 +184,7 @@ describe('Response contract - 17.0.0', () => {
             analyse: analyseException,
           });
 
-        expect(answer.ok).toBe(false);
+        assert.equal(answer.ok, false);
         if (answer.ok) throw new Error('expected a refusal');
 
         const failure = answer.getError();
@@ -197,7 +193,7 @@ describe('Response contract - 17.0.0', () => {
         // invented would pass a weaker assertion and tell the caller nothing they
         // can act on — which is what the old "may be locked by another user" did.
         if (failure.response) {
-          expect(typeof failure.response.status).toBe('number');
+          assert.equal(typeof failure.response.status, 'number');
           testsLogger.info?.(
             `📄 status=${failure.response.status}, ${String(failure.response.data ?? '').length} bytes`,
           );
@@ -207,9 +203,8 @@ describe('Response contract - 17.0.0', () => {
         // origin and the thrown error behind the failure: `parse` described this
         // library failing to read a document, which is not a verdict about the
         // server, and `cause` published what it had thrown internally.
-        expect(['connection', 'refusal']).toContain(failure.origin);
+        assertContains(['connection', 'refusal'], failure.origin);
       },
-      60000,
     );
 
     gateOn(() => true)(
@@ -240,19 +235,17 @@ describe('Response contract - 17.0.0', () => {
         // The walk that used to raise for this left with the other multi-request
         // members. A caller who needs the distinction makes it here, on the body,
         // and `scripts/lib/packageWalk.ts` shows one doing exactly that.
-        expect(answer.ok).toBe(true);
         if (!answer.ok) throw new Error('expected an answer to read');
 
         // The default reading is the document itself. This read `.data` off the
         // value while the default was a parse, which is `undefined` on any value
         // and so asserted nothing; the body is what carries the claim.
         const body = String(answer.getResult().value ?? '');
-        expect(body.trim().length).toBe(0);
+        assert.equal(body.trim().length, 0);
         testsLogger.info?.(
           `📛 ${NEVER_EXISTS} answered 200 with ${body.length} bytes — absence and emptiness are the same document`,
         );
       },
-      60000,
     );
   });
 
@@ -283,17 +276,16 @@ describe('Response contract - 17.0.0', () => {
           testsLogger.info?.(
             `📄 absence reached the caller as an empty read (${String(source).length} bytes)`,
           );
-          expect(String(source)).toBe('');
+          assert.equal(String(source), '');
         } else {
           const failure = answer.getError();
           testsLogger.info?.(
             `📛 absence reached the caller as [${failure.origin}] ${failure.message}`,
           );
-          expect(failure.message.length).toBeGreaterThan(0);
-          expect(['connection', 'refusal']).toContain(failure.origin);
+          assertCompare(failure.message.length, '>', 0);
+          assertContains(['connection', 'refusal'], failure.origin);
         }
       },
-      60000,
     );
 
     gateOn(() => true)(
@@ -315,11 +307,9 @@ describe('Response contract - 17.0.0', () => {
             headers: integrationHeadersOf(client.getClass(), 'activate'),
           },
         );
-
-        expect(unjudged.ok).toBe(true);
         if (!unjudged.ok) throw new Error('expected the answer, not a verdict');
         const document = String(unjudged.getResult().value ?? '');
-        expect(document.length).toBeGreaterThan(0);
+        assertCompare(document.length, '>', 0);
 
         // And here the caller decides, with the strategy this package stopped
         // shipping. A consumer builds theirs from their own corpus of answers;
@@ -337,13 +327,12 @@ describe('Response contract - 17.0.0', () => {
           },
         );
 
-        expect(judged.ok).toBe(false);
+        assert.equal(judged.ok, false);
         if (judged.ok) throw new Error('expected the caller to decide');
         const failure = judged.getError();
-        expect(failure.origin).toBe('refusal');
-        expect(failure.message.length).toBeGreaterThan(0);
+        assert.equal(failure.origin, 'refusal');
+        assertCompare(failure.message.length, '>', 0);
       },
-      60000,
     );
   });
 });

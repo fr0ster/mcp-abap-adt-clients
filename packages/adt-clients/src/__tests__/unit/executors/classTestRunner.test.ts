@@ -3,6 +3,8 @@
  * manages the tests themselves — that is the local test class's.
  */
 
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import { analyseUnitTest, unitTestRunId } from '@mcp-abap-adt/adt-strategies';
 import type {
   IAbapConnection,
@@ -13,6 +15,13 @@ import {
   ClassTestRunner,
   classTestRunnerDocuments,
 } from '../../../executors/class/ClassTestRunner';
+import {
+  assertContains,
+  assertEqual,
+  assertInstanceOf,
+  assertLength,
+  assertNotContains,
+} from '../../helpers/assertions';
 import { expectFailure, expectResult } from '../../helpers/contract';
 import { createLibraryLogger } from '../../helpers/testLogger';
 
@@ -98,11 +107,11 @@ describe('ClassTestRunner — running', () => {
       'start a run',
     );
 
-    expect(runId).toBe('00155D-3F2A');
-    expect(calls).toHaveLength(1);
-    expect(calls[0].method).toBe('POST');
-    expect(calls[0].url).toBe('/sap/bc/adt/abapunit/runs');
-    expect(String(calls[0].data)).toContain('<aunit:tests>');
+    assert.equal(runId, '00155D-3F2A');
+    assertLength(calls, 1);
+    assert.equal(calls[0].method, 'POST');
+    assert.equal(calls[0].url, '/sap/bc/adt/abapunit/runs');
+    assertContains(String(calls[0].data), '<aunit:tests>');
   });
 
   it('a class name runs the whole class, by object', async () => {
@@ -114,9 +123,10 @@ describe('ClassTestRunner — running', () => {
 
     await runner.run('zcl_tests');
 
-    expect(calls).toHaveLength(1);
-    expect(calls[0].url).toBe('/sap/bc/adt/abapunit/runs');
-    expect(String(calls[0].data)).toContain(
+    assertLength(calls, 1);
+    assert.equal(calls[0].url, '/sap/bc/adt/abapunit/runs');
+    assertContains(
+      String(calls[0].data),
       '<osl:object name="ZCL_TESTS" type="CLAS"/>',
     );
   });
@@ -131,10 +141,13 @@ describe('ClassTestRunner — running', () => {
     await runner.getStatus('00155D-3F2A', false);
     await runner.getResult('00155D-3F2A');
 
-    expect(calls.map((c) => `${c.method} ${c.url}`)).toEqual([
-      'GET /sap/bc/adt/abapunit/runs/00155D-3F2A',
-      'GET /sap/bc/adt/abapunit/results/00155D-3F2A',
-    ]);
+    assertEqual(
+      calls.map((c) => `${c.method} ${c.url}`),
+      [
+        'GET /sap/bc/adt/abapunit/runs/00155D-3F2A',
+        'GET /sap/bc/adt/abapunit/results/00155D-3F2A',
+      ],
+    );
   });
 
   it('manages nothing: no create, update, delete or lock', () => {
@@ -145,14 +158,15 @@ describe('ClassTestRunner — running', () => {
     });
 
     for (const name of ['create', 'read', 'update', 'delete', 'lock']) {
-      expect(name in runner).toBe(false);
+      assert.equal(name in runner, false);
     }
   });
 
   it('is what AdtExecutor hands out', () => {
     const { conn } = makeConn();
 
-    expect(new AdtExecutor(conn).getClassTestRunner()).toBeInstanceOf(
+    assertInstanceOf(
+      new AdtExecutor(conn).getClassTestRunner(),
       ClassTestRunner,
     );
   });
@@ -175,11 +189,11 @@ describe('ClassTestRunner — running synchronously (runSync)', () => {
 
     const answer = expectResult(await runner.runSync('zcl_tests'), 'runSync');
 
-    expect(answer).toBe('read by result');
-    expect(calls).toHaveLength(1);
-    expect(calls[0].method).toBe('POST');
-    expect(calls[0].url).toBe('/sap/bc/adt/abapunit/testruns');
-    expect(calls[0].headers).toEqual({
+    assert.equal(answer, 'read by result');
+    assertLength(calls, 1);
+    assert.equal(calls[0].method, 'POST');
+    assert.equal(calls[0].url, '/sap/bc/adt/abapunit/testruns');
+    assertEqual(calls[0].headers, {
       'Content-Type': 'application/xml',
       Accept: 'application/xml',
     });
@@ -195,22 +209,27 @@ describe('ClassTestRunner — running synchronously (runSync)', () => {
     await runner.runSync('zcl_tests');
 
     const body = String(calls[0].data);
-    expect(body).toContain(
+    assertContains(
+      body,
       '<aunit:runConfiguration xmlns:aunit="http://www.sap.com/adt/aunit">',
     );
-    expect(body).toContain(
+    assertContains(
+      body,
       '<adtcore:objectReference adtcore:uri="/sap/bc/adt/oo/classes/zcl_tests"/>',
     );
-    expect(body).toContain(
+    assertContains(
+      body,
       '<testDeterminationStrategy sameProgram="true" assignedTests="false" appendAssignedTestsPreview="true"/>',
     );
-    expect(body).toContain(
+    assertContains(
+      body,
       '<testRiskLevels harmless="true" dangerous="true" critical="true"/>',
     );
-    expect(body).toContain(
+    assertContains(
+      body,
       '<testDurations short="true" medium="true" long="true"/>',
     );
-    expect(body).not.toContain('<aunit:run ');
+    assertNotContains(body, '<aunit:run ');
   });
 
   it('the body is pinned byte for byte', async () => {
@@ -222,7 +241,7 @@ describe('ClassTestRunner — running synchronously (runSync)', () => {
 
     await runner.runSync('ZCL_TESTS');
 
-    expect(calls[0].data).toBe(SYNC_BODY);
+    assert.equal(calls[0].data, SYNC_BODY);
   });
 
   it('scope, risk levels and durations are sent as given', async () => {
@@ -240,17 +259,20 @@ describe('ClassTestRunner — running synchronously (runSync)', () => {
     });
 
     const body = String(calls[0].data);
-    expect(body).toContain(
+    assertContains(
+      body,
       '<testDeterminationStrategy sameProgram="false" assignedTests="true" appendAssignedTestsPreview="true"/>',
     );
-    expect(body).toContain(
+    assertContains(
+      body,
       '<testRiskLevels harmless="true" dangerous="false" critical="false"/>',
     );
-    expect(body).toContain(
+    assertContains(
+      body,
       '<testDurations short="true" medium="true" long="false"/>',
     );
-    expect(body).not.toContain('not in this format');
-    expect(body).not.toContain('analyse');
+    assertNotContains(body, 'not in this format');
+    assertNotContains(body, 'analyse');
   });
 
   it('test definitions run each distinct container whole', async () => {
@@ -271,7 +293,7 @@ describe('ClassTestRunner — running synchronously (runSync)', () => {
         /objectReference adtcore:uri="([^"]+)"/g,
       ),
     ].map((m) => m[1]);
-    expect(refs).toEqual([
+    assertEqual(refs, [
       '/sap/bc/adt/oo/classes/zcl_a',
       '/sap/bc/adt/oo/classes/zcl_b',
     ]);
@@ -288,15 +310,13 @@ describe('ClassTestRunner — running synchronously (runSync)', () => {
       await runner.runSync('ZCL_TESTS'),
       'no analyse',
     );
-    expect(String(asItCame)).toContain('FAILS_ON_PURPOSE');
+    assertContains(String(asItCame), 'FAILS_ON_PURPOSE');
 
     const judged = expectFailure(
       await runner.runSync('ZCL_TESTS', { analyse: analyseUnitTest }),
       'analyseUnitTest',
     );
-    expect(judged.message).toContain(
-      "Critical Assertion Error: 'Assert Equals'",
-    );
+    assertContains(judged.message, "Critical Assertion Error: 'Assert Equals'");
   });
 
   it('AdtExecutor hands it out; the asynchronous `run` stays on /runs', async () => {
@@ -306,9 +326,9 @@ describe('ClassTestRunner — running synchronously (runSync)', () => {
     await runner.run('ZCL_TESTS');
     await runner.runSync('ZCL_TESTS');
 
-    expect(calls.map((c) => c.url)).toEqual([
-      '/sap/bc/adt/abapunit/runs',
-      '/sap/bc/adt/abapunit/testruns',
-    ]);
+    assertEqual(
+      calls.map((c) => c.url),
+      ['/sap/bc/adt/abapunit/runs', '/sap/bc/adt/abapunit/testruns'],
+    );
   });
 });

@@ -11,6 +11,20 @@
  * Local HTTP stub — no SAP, no credentials.
  */
 
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import { mockFn } from '../../helpers/mockFn';
+import { mockSharedSession } from '../../helpers/moduleMocks/sharedSession';
+
+// The modules the code under test must see replaced, before it loads.
+mockSharedSession(
+  {
+    readSessionMaterial: () => null,
+    publishSessionMaterial: mockFn(),
+  },
+  { keepReal: true },
+);
+
 import { BasicAuthProvider } from '@mcp-abap-adt/auth-providers';
 import {
   AdtOnPremConnector,
@@ -23,13 +37,6 @@ import { startAdtStub } from './adtStubServer';
 
 // A live run's globalSetup publishes its session to the shared file; this stub
 // run is cut off from it, as in the other stub suites.
-jest.mock('../../helpers/sharedSession', () => ({
-  ...jest.requireActual('../../helpers/sharedSession'),
-  readSessionMaterial: () => null,
-  publishSessionMaterial: jest.fn(),
-}));
-
-jest.setTimeout(20_000);
 
 describe('a request on a connection whose system went away', () => {
   it('fails with origin connection, no answer, and the cause ECONNREFUSED', async () => {
@@ -53,12 +60,12 @@ describe('a request on a connection whose system went away', () => {
       });
       const answer = await utils.search({ query: 'ZCL_*' });
 
-      expect(answer.ok).toBe(false);
+      assert.equal(answer.ok, false);
       if (answer.ok) throw new Error('expected a failure');
       const failure = answer.getError();
-      expect(failure.origin).toBe('connection');
-      expect(failure.response).toBeUndefined();
-      expect(failure.connectionCause).toBe('ECONNREFUSED');
+      assert.equal(failure.origin, 'connection');
+      assert.equal(failure.response, undefined);
+      assert.equal(failure.connectionCause, 'ECONNREFUSED');
     } finally {
       await connection.disconnect().catch(() => undefined);
     }

@@ -8,14 +8,22 @@
  * built from it says nothing of why the step failed.
  */
 
+import assert from 'node:assert/strict';
+import type { Mock } from 'node:test';
 // The headers each member sends are recorded per real handler class; this
 // fake is none of them, and what it is sent is not what is under test.
-jest.mock('../../helpers/adtHeaders', () => ({
+import { describe, it } from 'node:test';
+import { assertContains, assertNotContains } from '../../helpers/assertions';
+import { mockFn } from '../../helpers/mockFn';
+import { mockAdtHeaders } from '../../helpers/moduleMocks/adtHeaders';
+
+// The modules the code under test must see replaced, before it loads.
+mockAdtHeaders({
   integrationHeadersOf: () => ({
     accept: 'text/plain',
     contentType: 'text/plain',
   }),
-}));
+});
 
 import type { IAdtFailure, IAdtSuccess } from '@mcp-abap-adt/interfaces-adt';
 import type { ILogger } from '@mcp-abap-adt/interfaces-utils';
@@ -79,12 +87,14 @@ function recordingLogger(): { logger: ILogger; warned: string[] } {
   };
 }
 
-function handler(overrides: Record<string, jest.Mock> = {}) {
+function handler(
+  overrides: Record<string, Mock<(...args: any[]) => any>> = {},
+) {
   return {
-    lock: jest.fn(async () => ok('SECRET01')),
-    update: jest.fn(async () => ok('')),
-    unlock: jest.fn(async () => ok('')),
-    activate: jest.fn(async () => ok('')),
+    lock: mockFn(async () => ok('SECRET01')),
+    update: mockFn(async () => ok('')),
+    unlock: mockFn(async () => ok('')),
+    activate: mockFn(async () => ok('')),
     ...overrides,
   };
 }
@@ -99,10 +109,10 @@ async function thrownBy(work: () => Promise<unknown>): Promise<string> {
 }
 
 function expectSapAnswer(text: string | undefined): void {
-  expect(text).toBeDefined();
-  for (const part of SAP_ANSWER) expect(text).toContain(part);
-  expect(text).not.toContain('SECRET01');
-  expect(text).not.toContain('_action=');
+  assert.notEqual(text, undefined);
+  for (const part of SAP_ANSWER) assertContains(text, part);
+  assertNotContains(text, 'SECRET01');
+  assertNotContains(text, '_action=');
 }
 
 describe("test-helper.js step failures carry SAP's answer, never the lock handle", () => {
@@ -110,13 +120,13 @@ describe("test-helper.js step failures carry SAP's answer, never the lock handle
     const { logger } = recordingLogger();
     const thrown = await thrownBy(() =>
       writeSource(
-        handler({ unlock: jest.fn(async () => refusedUnlock()) }),
+        handler({ unlock: mockFn(async () => refusedUnlock()) }),
         { interfaceName: 'ZTHING' },
         { source: 'INTERFACE zthing.' },
         logger,
       ),
     );
-    expect(thrown).toContain('unlock failed');
+    assertContains(thrown, 'unlock failed');
     expectSapAnswer(thrown);
   });
 
@@ -125,17 +135,17 @@ describe("test-helper.js step failures carry SAP's answer, never the lock handle
     const thrown = await thrownBy(() =>
       writeSource(
         handler({
-          update: jest.fn(async () =>
+          update: mockFn(async () =>
             failedOnTheWire('PUT', 'lockHandle=SECRET01'),
           ),
-          unlock: jest.fn(async () => refusedUnlock()),
+          unlock: mockFn(async () => refusedUnlock()),
         }),
         { interfaceName: 'ZTHING' },
         { source: 'INTERFACE zthing.' },
         logger,
       ),
     );
-    expect(thrown).toContain('update failed');
+    assertContains(thrown, 'update failed');
     expectSapAnswer(thrown);
     expectSapAnswer(warned.find((line) => line.includes('unlock failed')));
   });
@@ -144,7 +154,7 @@ describe("test-helper.js step failures carry SAP's answer, never the lock handle
     const thrown = await thrownBy(() =>
       writeAndActivate(
         handler({
-          activate: jest.fn(async () =>
+          activate: mockFn(async () =>
             failedOnTheWire('POST', 'method=activate&lockHandle=SECRET01'),
           ),
         }),
@@ -153,7 +163,7 @@ describe("test-helper.js step failures carry SAP's answer, never the lock handle
         recordingLogger().logger,
       ),
     );
-    expect(thrown).toContain('activate failed');
+    assertContains(thrown, 'activate failed');
     expectSapAnswer(thrown);
   });
 
@@ -164,7 +174,7 @@ describe("test-helper.js step failures carry SAP's answer, never the lock handle
     } catch (error) {
       thrown = error instanceof Error ? error.message : String(error);
     }
-    expect(thrown).toContain('update failed');
+    assertContains(thrown, 'update failed');
     expectSapAnswer(thrown);
   });
 });

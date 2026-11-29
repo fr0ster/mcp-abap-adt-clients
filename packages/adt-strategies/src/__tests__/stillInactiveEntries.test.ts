@@ -1,4 +1,6 @@
+import { describe, it } from 'node:test';
 import type { IAdtWireResponse } from '@mcp-abap-adt/interfaces-adt-connection';
+import { assertEqual } from '../../../adt-clients/src/__tests__/helpers/assertions';
 import { stillInactiveAmong } from '../refusals/read';
 import { stepTagged } from './corpus';
 
@@ -15,10 +17,10 @@ const MAIN = '/sap/bc/adt/functions/groups/zact751p9325/source/main';
 
 describe('stillInactiveAmong reads every object of an entry', () => {
   it('names the recorded S/4HANA 2025 listing’s group and its include', () => {
-    expect(stillInactiveAmong([GROUP], recorded)?.map((o) => o.name)).toEqual([
-      'ZACT751P9325',
-      'SAPLZACT751P9325',
-    ]);
+    assertEqual(
+      stillInactiveAmong([GROUP], recorded)?.map((o) => o.name),
+      ['ZACT751P9325', 'SAPLZACT751P9325'],
+    );
   });
 
   // Written from the recorded listing: its two object entries joined into one
@@ -36,13 +38,13 @@ describe('stillInactiveAmong reads every object of an entry', () => {
     );
     const joined = `${body.slice(0, first)}<ioc:entry>${objects[0]}${doubled}<ioc:transport/></ioc:entry></ioc:inactiveObjects>`;
     const answer: IAdtWireResponse = { ...recorded, data: joined };
-    expect(stillInactiveAmong([GROUP], answer)?.map((o) => o.name)).toEqual([
-      'ZACT751P9325',
-      'SAPLZACT751P9325',
-      'LZACT751P9325TOP',
-    ]);
-    expect(stillInactiveAmong([MAIN], answer)?.map((o) => o.name)).toEqual([
-      'SAPLZACT751P9325',
-    ]);
+    assertEqual(
+      stillInactiveAmong([GROUP], answer)?.map((o) => o.name),
+      ['ZACT751P9325', 'SAPLZACT751P9325', 'LZACT751P9325TOP'],
+    );
+    assertEqual(
+      stillInactiveAmong([MAIN], answer)?.map((o) => o.name),
+      ['SAPLZACT751P9325'],
+    );
   });
 });

@@ -1,4 +1,12 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import type { IAdtWireResponse } from '@mcp-abap-adt/interfaces-adt-connection';
+import {
+  assertEqual,
+  assertLength,
+  assertThrows,
+} from '../../../adt-clients/src/__tests__/helpers/assertions';
+import { each } from '../../../adt-clients/src/__tests__/helpers/eachTitle';
 import {
   readSelectionTexts,
   readTextHeadings,
@@ -27,14 +35,14 @@ describe('text symbols', () => {
     const { part, symbols } = textSymbols(
       answerFor('read-text-symbols-s4-2025'),
     );
-    expect(part).toBe('symbols');
-    expect(symbols).toHaveLength(77);
-    expect(symbols[0]).toEqual({
+    assert.equal(part, 'symbols');
+    assertLength(symbols, 77);
+    assertEqual(symbols[0], {
       key: '110',
       text: 'Referenzbenutzer',
       maxLength: 20,
     });
-    expect(symbols.at(-1)).toEqual({
+    assertEqual(symbols.at(-1), {
       key: 'T12',
       text: 'Dokumentation',
       maxLength: 23,
@@ -43,18 +51,21 @@ describe('text symbols', () => {
 
   it('keeps a leading space of a text', () => {
     const { symbols } = textSymbols(answerFor('read-text-symbols-s4-2025'));
-    expect(symbols.find((s) => s.key === 'E01')).toEqual({
-      key: 'E01',
-      text: ' Defektes Sammelprofil',
-      maxLength: 30,
-    });
+    assertEqual(
+      symbols.find((s) => s.key === 'E01'),
+      {
+        key: 'E01',
+        text: ' Defektes Sammelprofil',
+        maxLength: 30,
+      },
+    );
   });
 
   it('reads non-ASCII text and a text holding commas as it came', () => {
     const { symbols } = textSymbols(
       answerFor('read-text-symbols-umlauts-s4-2025'),
     );
-    expect(symbols[0]).toEqual({
+    assertEqual(symbols[0], {
       key: '001',
       text: 'Fehler, als Objekt ist nur TEXT,STYL,FORM,PRIN möglich',
       maxLength: 54,
@@ -62,14 +73,14 @@ describe('text symbols', () => {
   });
 
   it('reads an empty answer as no symbols', () => {
-    expect(textSymbols(answerFor('read-text-symbols-empty-s4-2025'))).toEqual({
+    assertEqual(textSymbols(answerFor('read-text-symbols-empty-s4-2025')), {
       part: 'symbols',
       symbols: [],
     });
   });
 
   it('reads the answer of a write: the part as saved', () => {
-    expect(textSymbols(answerFor('write-text-symbols-abap-cloud'))).toEqual({
+    assertEqual(textSymbols(answerFor('write-text-symbols-abap-cloud')), {
       part: 'symbols',
       symbols: [
         { key: '001', text: 'Symbol one EN', maxLength: 20 },
@@ -79,12 +90,12 @@ describe('text symbols', () => {
   });
 
   it('a text holding "=" keeps everything after the first one', () => {
-    expect(readTextSymbols('@MaxLength:5\r\n001=a=b').symbols).toEqual([
+    assertEqual(readTextSymbols('@MaxLength:5\r\n001=a=b').symbols, [
       { key: '001', text: 'a=b', maxLength: 5 },
     ]);
   });
 
-  it.each([
+  each(it, [
     [
       'a symbol without its length line',
       '001=x',
@@ -111,15 +122,16 @@ describe('text symbols', () => {
     ],
     ['a bare LF between lines', '@MaxLength:3\n001=a', 'is not a length'],
   ])('refuses %s, naming the line', (_name, body, words) => {
-    expect(() => readTextSymbols(body)).toThrow(words);
+    assertThrows(() => readTextSymbols(body), words);
   });
 });
 
 describe('a letter key', () => {
   it('reads AB1 as stored', () => {
-    expect(
+    assertEqual(
       textSymbols(answerFor('read-text-symbols-letter-key-s4-2025')).symbols,
-    ).toEqual([{ key: 'AB1', text: 'Letter key', maxLength: 20 }]);
+      [{ key: 'AB1', text: 'Letter key', maxLength: 20 }],
+    );
   });
 });
 
@@ -135,46 +147,45 @@ describe('selection texts', () => {
         },
       ],
     };
-    expect(selectionTexts(answerFor('read-text-selections-s4-2025'))).toEqual(
+    assertEqual(
+      selectionTexts(answerFor('read-text-selections-s4-2025')),
       expected,
     );
-    expect(
+    assertEqual(
       selectionTexts(answerFor('read-text-selections-abap-cloud')),
-    ).toEqual(expected);
+      expected,
+    );
   });
 
   it('keeps the name as SAP pads it: P_TEST written, "P_TEST  " answered', () => {
-    expect(
+    assertEqual(
       selectionTexts(answerFor('write-text-selections-s4-2025')).selections,
-    ).toEqual([
-      { name: 'P_TEST  ', text: 'Test parameter EN', ddicReference: false },
-    ]);
+      [{ name: 'P_TEST  ', text: 'Test parameter EN', ddicReference: false }],
+    );
   });
 
   it('reads every entry apart by an empty line, a dictionary one by its @DDICReference line', () => {
-    expect(
+    assertEqual(
       selectionTexts(answerFor('read-text-selections-ddic-s4-2025')).selections,
-    ).toEqual([
-      { name: 'P_ARBGB ', text: 'Application Area', ddicReference: true },
-      { name: 'P_CHAR  ', text: 'Character parameter', ddicReference: false },
-      { name: 'P_FLAG  ', text: 'A checkbox', ddicReference: false },
-      { name: 'S_DATE  ', text: 'Date range', ddicReference: false },
-      { name: 'S_MSGNR ', text: 'Message', ddicReference: true },
-    ]);
+      [
+        { name: 'P_ARBGB ', text: 'Application Area', ddicReference: true },
+        { name: 'P_CHAR  ', text: 'Character parameter', ddicReference: false },
+        { name: 'P_FLAG  ', text: 'A checkbox', ddicReference: false },
+        { name: 'S_DATE  ', text: 'Date range', ddicReference: false },
+        { name: 'S_MSGNR ', text: 'Message', ddicReference: true },
+      ],
+    );
   });
 
   it('reads the answer of a write: sorted, the dictionary text as its label', () => {
     const { selections } = selectionTexts(
       answerFor('write-text-selections-ddic-s4-2025'),
     );
-    expect(selections.map((s) => s.name)).toEqual([
-      'P_ARBGB ',
-      'P_CHAR  ',
-      'P_FLAG  ',
-      'S_DATE  ',
-      'S_MSGNR ',
-    ]);
-    expect(selections[0]).toEqual({
+    assertEqual(
+      selections.map((s) => s.name),
+      ['P_ARBGB ', 'P_CHAR  ', 'P_FLAG  ', 'S_DATE  ', 'S_MSGNR '],
+    );
+    assertEqual(selections[0], {
       name: 'P_ARBGB ',
       text: 'Application Area',
       ddicReference: true,
@@ -185,18 +196,18 @@ describe('selection texts', () => {
     const { selections } = selectionTexts(
       answerFor('read-text-selections-placeholders-s4-2025'),
     );
-    expect(selections).toHaveLength(5);
+    assertLength(selections, 5);
     for (const selection of selections) {
-      expect(selection.text).toBe('?...');
-      expect(selection.ddicReference).toBe(false);
+      assert.equal(selection.text, '?...');
+      assert.equal(selection.ddicReference, false);
     }
   });
 
   it('reads an empty answer as none', () => {
-    expect(readSelectionTexts('').selections).toEqual([]);
+    assertEqual(readSelectionTexts('').selections, []);
   });
 
-  it.each([
+  each(it, [
     [
       'two entries with no empty line between them',
       'A=1\r\nB=2',
@@ -210,13 +221,13 @@ describe('selection texts', () => {
     ],
     ['a trailing line break', 'A=1\r\n', 'line 3 is missing'],
   ])('refuses %s, naming the line', (_name, body, words) => {
-    expect(() => readSelectionTexts(body)).toThrow(words);
+    assertThrows(() => readSelectionTexts(body), words);
   });
 });
 
 describe('list and column headings', () => {
   it('reads the six lines of a standard program’s headings', () => {
-    expect(textHeadings(answerFor('read-text-headings-s4-2025'))).toEqual({
+    assertEqual(textHeadings(answerFor('read-text-headings-s4-2025')), {
       part: 'headings',
       headings: {
         listHeader: '',
@@ -229,38 +240,41 @@ describe('list and column headings', () => {
   });
 
   it('reads a written header and columns, every key listed, an empty one as empty', () => {
-    expect(
+    assertEqual(
       textHeadings(answerFor('write-text-headings-s4-2025')).headings,
-    ).toEqual({
-      listHeader: 'List header EN',
-      columnHeader1: 'Col one',
-      columnHeader2: 'Col two',
-      columnHeader3: 'Col three',
-      columnHeader4: '',
-    });
-    expect(
+      {
+        listHeader: 'List header EN',
+        columnHeader1: 'Col one',
+        columnHeader2: 'Col two',
+        columnHeader3: 'Col three',
+        columnHeader4: '',
+      },
+    );
+    assert.equal(
       textHeadings(answerFor('read-text-headings-column-empty-s4-2025'))
         .headings.columnHeader2,
-    ).toBe('');
+      '',
+    );
   });
 
   it('reads each heading by its own line', () => {
-    expect(
+    assertEqual(
       textHeadings(
         answer(
           'listHeader=List\r\n\r\ncolumnHeader_1=A\r\ncolumnHeader_2=B=b\r\ncolumnHeader_3= C\r\ncolumnHeader_4=D',
         ),
       ).headings,
-    ).toEqual({
-      listHeader: 'List',
-      columnHeader1: 'A',
-      columnHeader2: 'B=b',
-      columnHeader3: ' C',
-      columnHeader4: 'D',
-    });
+      {
+        listHeader: 'List',
+        columnHeader1: 'A',
+        columnHeader2: 'B=b',
+        columnHeader3: ' C',
+        columnHeader4: 'D',
+      },
+    );
   });
 
-  it.each([
+  each(it, [
     ['an empty answer', '', '0 line(s), not 6'],
     [
       'no empty line after the list header',
@@ -278,14 +292,14 @@ describe('list and column headings', () => {
       "line 1 has no '='",
     ],
   ])('refuses %s', (_name, body, words) => {
-    expect(() => readTextHeadings(body)).toThrow(words);
+    assertThrows(() => readTextHeadings(body), words);
   });
 });
 
 describe('an answer with no text', () => {
   it('reads as an empty part, never as the text "undefined"', () => {
     const empty = answer(undefined);
-    expect(textSymbols(empty).symbols).toEqual([]);
-    expect(selectionTexts(empty).selections).toEqual([]);
+    assertEqual(textSymbols(empty).symbols, []);
+    assertEqual(selectionTexts(empty).selections, []);
   });
 });

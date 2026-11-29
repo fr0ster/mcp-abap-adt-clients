@@ -12,6 +12,8 @@
  * point is what a consumer's editor tells them before they run anything.
  */
 
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import type {
   IAdtLockFreeUpdatable,
   IServiceBindingPublicationConfig,
@@ -121,6 +123,6 @@ describe('the publication signature says what it needs', () => {
     // each fails the build if that call starts compiling. This one only proves
     // the file reached the member it is about.
     const bindings = new AdtClient(connection, logger).getServiceBinding();
-    expect(typeof bindings.update).toBe('function');
+    assert.equal(typeof bindings.update, 'function');
   });
 });

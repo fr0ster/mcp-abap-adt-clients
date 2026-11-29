@@ -1,5 +1,12 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import { ADT_NO_FAILURE } from '@mcp-abap-adt/interfaces-adt';
 import type { IAdtWireResponse } from '@mcp-abap-adt/interfaces-adt-connection';
+import {
+  assertContains,
+  assertEqual,
+} from '../../../adt-clients/src/__tests__/helpers/assertions';
+import { each } from '../../../adt-clients/src/__tests__/helpers/eachTitle';
 import {
   analyseActivation,
   type IAdtActivationFailure,
@@ -86,19 +93,21 @@ const failure = (
 };
 
 describe('no activationExecuted, warnings only: the inactive list decides', () => {
-  describe.each(ISSUE_752)('the 7.52 shape %s', (_label, document) => {
+  each(describe, ISSUE_752)('the 7.52 shape %s', (_label, document) => {
     it('none of the named objects listed: activated', () => {
-      expect(
+      assert.equal(
         readActivationRefusal(document, {
           named: [GROUP],
           inactiveObjects: EMPTY_LIST(),
         }),
-      ).toBeNull();
-      expect(
+        null,
+      );
+      assert.equal(
         analyseActivation(ADT_NO_FAILURE, wire(document), {
           activation: { named: [GROUP], inactiveObjects: EMPTY_LIST() },
         }),
-      ).toBe(ADT_NO_FAILURE);
+        ADT_NO_FAILURE,
+      );
     });
 
     it('a named object still listed: not activated, with stillInactive', () => {
@@ -107,25 +116,28 @@ describe('no activationExecuted, warnings only: the inactive list decides', () =
           activation: { named: [GROUP], inactiveObjects: LIST_NAMING_GROUP() },
         }),
       );
-      expect(verdict.message).toContain(
+      assertContains(
+        verdict.message,
         'SAP answered no activationExecuted verdict and only warnings, and the inactive list still names 2 object(s)',
       );
-      expect(verdict.stillInactive.map((o) => o.uri)).toEqual([
-        GROUP,
-        `${GROUP}/source/main`,
-      ]);
+      assertEqual(
+        verdict.stillInactive.map((o) => o.uri),
+        [GROUP, `${GROUP}/source/main`],
+      );
       // SAP's warning is kept beside the sentence.
-      expect(verdict.messages.map((m) => m.text)).toContain(
+      assertContains(
+        verdict.messages.map((m) => m.text),
         'Program ZUNITTEST_MOCKUP_LOADER_EXMPL',
       );
     });
 
     it('without the inactive list: undecided', () => {
       const found = readActivationRefusal(document);
-      expect(found?.message).toContain(
+      assertContains(
+        found?.message,
         "SAP answered no activationExecuted verdict and only warnings; without the list of inactive objects the activation's outcome could not be decided",
       );
-      expect(found?.stillInactive).toEqual([]);
+      assertEqual(found?.stillInactive, []);
     });
 
     it('with a list that cannot be read: undecided', () => {
@@ -133,7 +145,8 @@ describe('no activationExecuted, warnings only: the inactive list decides', () =
         named: [GROUP],
         inactiveObjects: { ...EMPTY_LIST(), status: 500 },
       });
-      expect(found?.message).toContain(
+      assertContains(
+        found?.message,
         "SAP answered no activationExecuted verdict and only warnings, and the inactive list could not be read; the activation's outcome could not be decided",
       );
     });
@@ -153,36 +166,39 @@ describe('no activationExecuted, warnings only: the inactive list decides', () =
         activation: { named: [GROUP], inactiveObjects: LIST_NAMING_GROUP() },
       }),
     );
-    expect(verdict.message).toContain(
+    assertContains(
+      verdict.message,
       'the inactive list still names 2 object(s)',
     );
-    expect(verdict.stillInactive.map((o) => o.uri)).toEqual([
-      GROUP,
-      `${GROUP}/source/main`,
-    ]);
-    expect(verdict.messages.map((m) => m.text)).toContain(
+    assertEqual(
+      verdict.stillInactive.map((o) => o.uri),
+      [GROUP, `${GROUP}/source/main`],
+    );
+    assertContains(
+      verdict.messages.map((m) => m.text),
       'Activation was cancelled.',
     );
   });
 
-  it.each(['I', 'S'])('a message of type %s counts as a warning', (type) => {
-    expect(
+  each(it, ['I', 'S'])('a message of type %s counts as a warning', (type) => {
+    assert.equal(
       readActivationRefusal(withMessage(undefined, type), {
         named: [GROUP],
         inactiveObjects: EMPTY_LIST(),
       }),
-    ).toBeNull();
+      null,
+    );
   });
 
-  it.each(['E', 'A', 'X'])(
+  each(it, ['E', 'A', 'X'])(
     'a message of type %s stays refused, whatever the list says',
     (type) => {
       const document = withMessage(undefined, type);
       const facts = { named: [GROUP], inactiveObjects: EMPTY_LIST() };
       const found = readActivationRefusal(document, facts);
-      expect(found?.message).toContain(`message of type ${type}`);
+      assertContains(found?.message, `message of type ${type}`);
       // Exactly what it answered without the list: the list changes nothing.
-      expect(found).toEqual(readActivationRefusal(document));
+      assertEqual(found, readActivationRefusal(document));
     },
   );
 
@@ -191,23 +207,27 @@ describe('no activationExecuted, warnings only: the inactive list decides', () =
       `<?xml version="1.0" encoding="utf-8"?><chkl:messages xmlns:chkl="${CHECKLIST_NS}"><chkl:properties checkExecuted="true"/></chkl:messages>`,
       { named: [GROUP], inactiveObjects: EMPTY_LIST() },
     );
-    expect(found?.message).toContain('neither an activationExecuted verdict');
+    assertContains(found?.message, 'neither an activationExecuted verdict');
   });
 });
 
 describe('activationExecuted="true" stays as it was', () => {
   it('recorded (816): one warning is activated', () => {
-    expect(readActivationRefusal(RECORDED_816_WARNING)).toBeNull();
+    assert.equal(readActivationRefusal(RECORDED_816_WARNING), null);
   });
 });
 
 describe('activationExecuted="false" with messages stays refused', () => {
   it('recorded (816): a cancelled activation is refused, its E explains it', () => {
     const found = readActivationRefusal(RECORDED_816_CANCELLED);
-    expect(found?.message).toBe(
+    assert.equal(
+      found?.message,
       'Activation failed: The specified formats "/" and "1" must be specified as one word: "/1".',
     );
-    expect(found?.messages.map((m) => m.type)).toEqual(['W', 'E', 'W']);
+    assertEqual(
+      found?.messages.map((m) => m.type),
+      ['W', 'E', 'W'],
+    );
   });
 
   it('its warning alone is refused too, and the list is not asked', () => {
@@ -216,7 +236,8 @@ describe('activationExecuted="false" with messages stays refused', () => {
       named: [GROUP],
       inactiveObjects: EMPTY_LIST(),
     });
-    expect(found?.message).toBe(
+    assert.equal(
+      found?.message,
       'Activation failed: Activation did not run and SAP attached no error: W: Activation was cancelled.',
     );
   });
@@ -237,7 +258,7 @@ describe('a namespaced object counts however its escapes are cased', () => {
   const LIST = wire(LIST_XML);
   const SILENT = `<?xml version="1.0" encoding="utf-8"?><chkl:messages xmlns:chkl="${CHECKLIST_NS}"><chkl:properties checkExecuted="true" activationExecuted="false" generationExecuted="false"/></chkl:messages>`;
 
-  it.each([
+  each(it, [
     ['no verdict, warnings alone', ISSUE_752_PROPERTIES],
     ['the silent checklist', SILENT],
   ])(
@@ -248,7 +269,10 @@ describe('a namespaced object counts however its escapes are cased', () => {
           activation: { named: [NAMED], inactiveObjects: LIST },
         }),
       );
-      expect(verdict.stillInactive.map((o) => o.uri)).toEqual([LISTED]);
+      assertEqual(
+        verdict.stillInactive.map((o) => o.uri),
+        [LISTED],
+      );
     },
   );
 
@@ -264,9 +288,10 @@ describe('a namespaced object counts however its escapes are cased', () => {
         },
       }),
     );
-    expect(verdict.stillInactive.map((o) => o.uri)).toEqual([
-      '/sap/bc/adt/oo/classes/%2fabc%2fcl_x/includes/definitions',
-    ]);
+    assertEqual(
+      verdict.stillInactive.map((o) => o.uri),
+      ['/sap/bc/adt/oo/classes/%2fabc%2fcl_x/includes/definitions'],
+    );
   });
 
   it('and the other way round: named in lowercase, listed in uppercase', () => {
@@ -276,10 +301,13 @@ describe('a namespaced object counts however its escapes are cased', () => {
         activation: { named: [LISTED], inactiveObjects: upper },
       }),
     );
-    expect(verdict.stillInactive.map((o) => o.uri)).toEqual([NAMED]);
+    assertEqual(
+      verdict.stillInactive.map((o) => o.uri),
+      [NAMED],
+    );
   });
 
-  it.each([
+  each(it, [
     ['another namespaced object', '/sap/bc/adt/programs/programs/%2fabc%2fzq'],
     ['the name without its escapes', '/sap/bc/adt/programs/programs/abczp'],
     [
@@ -290,10 +318,11 @@ describe('a namespaced object counts however its escapes are cased', () => {
     const other = wire(
       `<?xml version="1.0" encoding="utf-8"?><ioc:inactiveObjects xmlns:ioc="http://www.sap.com/abapxml/inactiveCtsObjects"><ioc:entry><ioc:object ioc:user="" ioc:deleted="false"><ioc:ref adtcore:uri="${uri}" adtcore:type="PROG/P" adtcore:name="X" xmlns:adtcore="http://www.sap.com/adt/core"/></ioc:object><ioc:transport/></ioc:entry></ioc:inactiveObjects>`,
     );
-    expect(
+    assert.equal(
       analyseActivation(ADT_NO_FAILURE, wire(SILENT), {
         activation: { named: [NAMED], inactiveObjects: other },
       }),
-    ).toBe(ADT_NO_FAILURE);
+      ADT_NO_FAILURE,
+    );
   });
 });

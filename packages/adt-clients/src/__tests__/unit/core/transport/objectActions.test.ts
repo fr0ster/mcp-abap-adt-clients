@@ -13,6 +13,8 @@
  * everything else in it — or SE09 by hand.
  */
 
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import { ADT_TASK_TYPE } from '@mcp-abap-adt/interfaces-adt';
 import type {
   IAbapConnection,
@@ -23,6 +25,14 @@ import { AdtClient } from '../../../../clients/AdtClient';
 import { AdtRequest } from '../../../../core/transport/AdtRequest';
 import { transportDocuments } from '../../../../core/transport/types';
 import { headersOf } from '../../../helpers/adtHeaders';
+import {
+  assertContains,
+  assertEqual,
+  assertLength,
+  assertNotContains,
+  assertNotMatch,
+} from '../../../helpers/assertions';
+import { each } from '../../../helpers/eachTitle';
 import { transportParsing } from '../../../helpers/transportParsing';
 
 const REMOVED =
@@ -125,20 +135,20 @@ describe('removeObject', () => {
       },
     );
 
-    expect(answer.ok).toBe(true);
-    expect(calls).toHaveLength(1);
-    expect(calls[0].method).toBe('PUT');
+    assert.equal(answer.ok, true);
+    assertLength(calls, 1);
+    assert.equal(calls[0].method, 'PUT');
     // The task, not the request above it: objects live on tasks.
-    expect(calls[0].url).toBe('/sap/bc/adt/cts/transportrequests/DEVK905942');
+    assert.equal(calls[0].url, '/sap/bc/adt/cts/transportrequests/DEVK905942');
 
     const body = String(calls[0].data);
-    expect(body).toContain('tm:useraction="removeobject"');
-    expect(body).toContain('tm:number="DEVK905942"');
-    expect(body).toContain('tm:pgmid="R3TR"');
-    expect(body).toContain('tm:type="FUGR"');
-    expect(body).toContain('tm:name="ZMCP_BLD_FGR_H1"');
-    expect(body).toContain('tm:obj_desc="Function Group"');
-    expect(body).toContain('tm:position="000025"');
+    assertContains(body, 'tm:useraction="removeobject"');
+    assertContains(body, 'tm:number="DEVK905942"');
+    assertContains(body, 'tm:pgmid="R3TR"');
+    assertContains(body, 'tm:type="FUGR"');
+    assertContains(body, 'tm:name="ZMCP_BLD_FGR_H1"');
+    assertContains(body, 'tm:obj_desc="Function Group"');
+    assertContains(body, 'tm:position="000025"');
   });
 
   /**
@@ -165,8 +175,9 @@ describe('removeObject', () => {
       },
     );
 
-    expect(calls[0].headers?.['Content-Type']).toBe('text/plain');
-    expect(calls[0].headers?.Accept).toBe(
+    assert.equal(calls[0].headers?.['Content-Type'], 'text/plain');
+    assert.equal(
+      calls[0].headers?.Accept,
       'application/vnd.sap.adt.transportorganizer.v1+xml',
     );
   });
@@ -202,10 +213,10 @@ describe('removeObject', () => {
     );
 
     const body = String(calls[0].data);
-    expect(body).toContain('tm:position="000007"');
-    expect(body).not.toContain('tm:obj_desc');
+    assertContains(body, 'tm:position="000007"');
+    assertNotContains(body, 'tm:obj_desc');
     // pgmid is the one default, because a workbench object is R3TR.
-    expect(body).toContain('tm:pgmid="R3TR"');
+    assertContains(body, 'tm:pgmid="R3TR"');
   });
 
   it('escapes what would otherwise break the document', async () => {
@@ -230,7 +241,8 @@ describe('removeObject', () => {
     );
 
     const body = String(calls[0].data);
-    expect(body).toContain(
+    assertContains(
+      body,
       'tm:obj_desc="Fix &quot;quoted&quot; &amp; &lt;angled&gt;"',
     );
   });
@@ -255,8 +267,8 @@ describe('addObject', () => {
     );
 
     const body = String(calls[0].data);
-    expect(body).toContain('tm:useraction="addobject"');
-    expect(body).toContain('tm:name="Z_CL_000001"');
+    assertContains(body, 'tm:useraction="addobject"');
+    assertContains(body, 'tm:name="Z_CL_000001"');
   });
 
   /**
@@ -291,7 +303,7 @@ describe('addObject', () => {
       },
     );
 
-    expect(answer.ok).toBe(false);
+    assert.equal(answer.ok, false);
   });
 });
 
@@ -311,14 +323,15 @@ describe('createTask', () => {
       targetUser: 'SAPUSER01',
     });
 
-    expect(answer.ok).toBe(true);
-    expect(calls[0].method).toBe('POST');
-    expect(calls[0].url).toBe(
+    assert.equal(answer.ok, true);
+    assert.equal(calls[0].method, 'POST');
+    assert.equal(
+      calls[0].url,
       '/sap/bc/adt/cts/transportrequests/DEVK905941/tasks',
     );
     const body = String(calls[0].data);
-    expect(body).toContain('tm:useraction="newtask"');
-    expect(body).toContain('tm:targetuser="SAPUSER01"');
+    assertContains(body, 'tm:useraction="newtask"');
+    assertContains(body, 'tm:targetuser="SAPUSER01"');
   });
 
   /**
@@ -346,8 +359,8 @@ describe('createTask', () => {
       transportNumber: string;
       uri?: string;
     };
-    expect(created.transportNumber).toBe('DEVK907073');
-    expect(created.uri).toBe('/sap/bc/adt/cts/transportrequests/DEVK907073');
+    assert.equal(created.transportNumber, 'DEVK907073');
+    assert.equal(created.uri, '/sap/bc/adt/cts/transportrequests/DEVK907073');
   });
 
   /**
@@ -380,7 +393,7 @@ describe('createTask', () => {
       targetUser: 'SAPUSER01',
     });
 
-    expect(String(calls[0].data)).toContain('tm:targetuser="SAPUSER01"');
+    assertContains(String(calls[0].data), 'tm:targetuser="SAPUSER01"');
   });
 });
 
@@ -393,12 +406,14 @@ describe('readActionLog', () => {
     }).readActionLog('DEVK905942');
 
     if (!answer.ok) throw new Error('expected the log');
-    expect(calls[0].method).toBe('GET');
-    expect(calls[0].url).toBe(
+    assert.equal(calls[0].method, 'GET');
+    assert.equal(
+      calls[0].url,
       '/sap/bc/adt/cts/transportrequests/DEVK905942/actionlogs',
     );
-    expect(calls[0].headers?.Accept).toBe('application/vnd.sap.adt.logs+xml');
-    expect(String(answer.getResult().value)).toContain(
+    assert.equal(calls[0].headers?.Accept, 'application/vnd.sap.adt.logs+xml');
+    assertContains(
+      String(answer.getResult().value),
       'deleted following object R3TR FUGR ZMCP_BLD_FGR_H1',
     );
   });
@@ -418,14 +433,15 @@ describe('readObjects', () => {
       results: transportDocuments,
     }).readObjects('DEVK905942');
 
-    expect(calls).toHaveLength(1);
-    expect(calls[0].method).toBe('GET');
-    expect(calls[0].url).toBe('/sap/bc/adt/cts/transportrequests/DEVK905942');
+    assertLength(calls, 1);
+    assert.equal(calls[0].method, 'GET');
+    assert.equal(calls[0].url, '/sap/bc/adt/cts/transportrequests/DEVK905942');
     // **The whole reason this is not `readMetadata`.** That reader sends no
     // `Accept`, and what the server picks for a request naming none carries
     // no `tm:abap_object` at all — measured on an on-premise system,
     // 2026-09-21.
-    expect(calls[0].headers?.Accept).toBe(
+    assert.equal(
+      calls[0].headers?.Accept,
       'application/vnd.sap.adt.transportorganizer.v1+xml',
     );
   });
@@ -440,7 +456,7 @@ describe('readObjects', () => {
     if (!answer.ok) throw new Error('expected the list');
     const entries = answer.getResult().value;
     // Each entry names the task it is on (adt-strategies 0.28.0).
-    expect(entries).toEqual([
+    assertEqual(entries, [
       {
         task: 'DEVK905943',
         name: 'ZMCP_BLD_FGR_H1',
@@ -477,7 +493,7 @@ describe('readObjects', () => {
     }).readObjects('DEVK905942');
 
     if (!answer.ok) throw new Error('expected the list');
-    expect(answer.getResult().value[0].position).toBe('000025');
+    assert.equal(answer.getResult().value[0].position, '000025');
   });
 
   /**
@@ -509,10 +525,10 @@ describe('readObjects', () => {
 
     if (!answer.ok) throw new Error('expected the list');
     const [entry] = answer.getResult().value;
-    expect(entry.name).toBe('ZCL_NO_POS');
-    expect(entry.position).toBeUndefined();
+    assert.equal(entry.name, 'ZCL_NO_POS');
+    assert.equal(entry.position, undefined);
     // The shape that used to come back, and must not again.
-    expect(entry.position).not.toBe('');
+    assert.notEqual(entry.position, '');
   });
 
   /** An empty request is a request with nothing in it, not a failure. */
@@ -530,7 +546,7 @@ describe('readObjects', () => {
     }).readObjects('DEVK905942');
 
     if (!answer.ok) throw new Error('expected the list');
-    expect(answer.getResult().value).toEqual([]);
+    assertEqual(answer.getResult().value, []);
   });
 
   /**
@@ -548,9 +564,9 @@ describe('readObjects', () => {
 
     if (!answer.ok) throw new Error('expected the list');
     const entries = answer.getResult().value;
-    expect(entries).toHaveLength(1);
-    expect(entries[0].name).toBe('ZMCP_BLD_FGR_H1');
-    expect(entries[0].position).toBe('000025');
+    assertLength(entries, 1);
+    assert.equal(entries[0].name, 'ZMCP_BLD_FGR_H1');
+    assert.equal(entries[0].position, '000025');
   });
 });
 
@@ -580,17 +596,17 @@ describe('changeTaskType', () => {
       ),
     });
 
-    expect(calls).toHaveLength(1);
-    expect(calls[0].method).toBe('PUT');
+    assertLength(calls, 1);
+    assert.equal(calls[0].method, 'PUT');
     // The TASK's own URL: that is where the listing puts the
     // `changetasktype` link, never on the request above it.
-    expect(calls[0].url).toBe('/sap/bc/adt/cts/transportrequests/DEVK905943');
+    assert.equal(calls[0].url, '/sap/bc/adt/cts/transportrequests/DEVK905943');
 
     const body = String(calls[0].data);
-    expect(body).toContain('tm:useraction="changetasktype"');
-    expect(body).toContain('<tm:task tm:number="DEVK905943" tm:type="S"/>');
+    assertContains(body, 'tm:useraction="changetasktype"');
+    assertContains(body, '<tm:task tm:number="DEVK905943" tm:type="S"/>');
     // The shape that was refused six times over.
-    expect(body).not.toMatch(/<tm:root[^>]*tm:type=/);
+    assertNotMatch(body, /<tm:root[^>]*tm:type=/);
   });
 
   it('carries the headers its user-action siblings carry', async () => {
@@ -605,14 +621,15 @@ describe('changeTaskType', () => {
       ),
     });
 
-    expect(calls[0].headers?.['Content-Type']).toBe('text/plain');
-    expect(calls[0].headers?.Accept).toBe(
+    assert.equal(calls[0].headers?.['Content-Type'], 'text/plain');
+    assert.equal(
+      calls[0].headers?.Accept,
       'application/vnd.sap.adt.transportorganizer.v1+xml',
     );
   });
 
   /** `X` puts a task back in the state every task is created in. */
-  it.each(['S', 'R', 'X'] as const)(
+  each(it, ['S', 'R', 'X'] as const)(
     'sends %s as the server spells it',
     async (type) => {
       const { connection, calls } = connectionOver(() => answering(REMOVED));
@@ -626,7 +643,7 @@ describe('changeTaskType', () => {
         ),
       });
 
-      expect(String(calls[0].data)).toContain(`tm:type="${type}"`);
+      assertContains(String(calls[0].data), `tm:type="${type}"`);
     },
   );
 });
@@ -644,17 +661,19 @@ describe('sortAndCompress', () => {
       results: transportDocuments,
     }).sortAndCompress('DEVK905943');
 
-    expect(calls).toHaveLength(1);
-    expect(calls[0].method).toBe('POST');
-    expect(calls[0].url).toBe(
+    assertLength(calls, 1);
+    assert.equal(calls[0].method, 'POST');
+    assert.equal(
+      calls[0].url,
       '/sap/bc/adt/cts/transportrequests/DEVK905943/sortandcompress',
     );
-    expect(calls[0].data).toBeUndefined();
-    expect(calls[0].headers?.Accept).toBe(
+    assert.equal(calls[0].data, undefined);
+    assert.equal(
+      calls[0].headers?.Accept,
       'application/vnd.sap.adt.transportorganizer.v1+xml',
     );
     if (!answer.ok) throw new Error('expected the answer');
-    expect(answer.getResult().value).toBe('');
+    assert.equal(answer.getResult().value, '');
   });
 
   it('leaves the verdict to the strategy the caller passes', async () => {
@@ -666,7 +685,7 @@ describe('sortAndCompress', () => {
       analyse: () => ({ origin: 'refusal', message: 'not this time' }),
     });
 
-    expect(answer.ok).toBe(false);
+    assert.equal(answer.ok, false);
   });
 });
 
@@ -701,21 +720,24 @@ describe('moveObjects', () => {
       },
     );
 
-    expect(calls).toHaveLength(1);
-    expect(calls[0].method).toBe('POST');
-    expect(calls[0].url).toBe(
+    assertLength(calls, 1);
+    assert.equal(calls[0].method, 'POST');
+    assert.equal(
+      calls[0].url,
       '/sap/bc/adt/cts/transportrequests/DEVK905943/moveobjects',
     );
-    expect(calls[0].headers?.['Content-Type']).toBe('text/plain');
-    expect(calls[0].headers?.Accept).toBe(
+    assert.equal(calls[0].headers?.['Content-Type'], 'text/plain');
+    assert.equal(
+      calls[0].headers?.Accept,
       'application/vnd.sap.adt.transportorganizer.v1+xml',
     );
     const body = String(calls[0].data);
-    expect(body).toContain('tm:number="DEVK907073"');
-    expect(body).toContain('tm:useraction="moveobjects"');
+    assertContains(body, 'tm:number="DEVK907073"');
+    assertContains(body, 'tm:useraction="moveobjects"');
     // The name keeps its padding: a method entry is class and method in
     // fixed columns, and that is how the server spells it.
-    expect(body).toContain(
+    assertContains(
+      body,
       'tm:pgmid="LIMU" tm:type="METH" tm:name="ZCL_X                         RUN" tm:position="000005"',
     );
   });
@@ -741,7 +763,7 @@ describe('moveObjects', () => {
     );
 
     const entries = String(calls[0].data).match(/<tm:abap_object [^>]*\/>/g);
-    expect(entries).toEqual([
+    assertEqual(entries, [
       '<tm:abap_object tm:pgmid="R3TR" tm:type="TABL" tm:name="ZT_A" tm:position="000001"/>',
       '<tm:abap_object tm:pgmid="R3TR" tm:type="TABL" tm:name="ZT_B" tm:position="000002"/>',
     ]);
@@ -760,7 +782,7 @@ describe('readObjects and createTask by default', () => {
     }).readObjects('DEVK905942');
 
     if (!answer.ok) throw new Error('expected the document');
-    expect(answer.getResult().value).toBe(OBJECT_LIST);
+    assert.equal(answer.getResult().value, OBJECT_LIST);
   });
 
   it('answers the created task as it arrived', async () => {
@@ -777,7 +799,7 @@ describe('readObjects and createTask by default', () => {
     });
 
     if (!answer.ok) throw new Error('expected the document');
-    expect(answer.getResult().value).toBe(NEW_TASK);
+    assert.equal(answer.getResult().value, NEW_TASK);
   });
 });
 
@@ -797,7 +819,7 @@ describe('the contract a consumer actually holds', () => {
     const request = new AdtClient(connection).getRequest();
     const object = { name: 'ZCL_X', type: 'CLAS' };
 
-    expect(
+    assert.equal(
       (
         await request.removeObject(
           'DEVK905942',
@@ -808,25 +830,28 @@ describe('the contract a consumer actually holds', () => {
           { headers: headersOf(request, 'removeObject') },
         )
       ).ok,
-    ).toBe(true);
-    expect(
+      true,
+    );
+    assert.equal(
       (
         await request.addObject('DEVK905942', object, {
           headers: headersOf(request, 'addObject'),
         })
       ).ok,
-    ).toBe(true);
-    expect(
+      true,
+    );
+    assert.equal(
       (
         await request.createTask('DEVK905941', {
           headers: headersOf(request, 'createTask'),
           targetUser: 'SAPUSER01',
         })
       ).ok,
-    ).toBe(true);
-    expect((await request.readActionLog('DEVK905942')).ok).toBe(true);
-    expect((await request.sortAndCompress('DEVK905943')).ok).toBe(true);
-    expect(
+      true,
+    );
+    assert.equal((await request.readActionLog('DEVK905942')).ok, true);
+    assert.equal((await request.sortAndCompress('DEVK905943')).ok, true);
+    assert.equal(
       (
         await request.moveObjects(
           'DEVK905943',
@@ -835,7 +860,8 @@ describe('the contract a consumer actually holds', () => {
           { headers: headersOf(request, 'moveObjects') },
         )
       ).ok,
-    ).toBe(true);
-    expect(calls).toHaveLength(6);
+      true,
+    );
+    assertLength(calls, 6);
   });
 });

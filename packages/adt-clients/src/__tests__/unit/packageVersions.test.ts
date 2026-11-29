@@ -8,6 +8,8 @@
  * offered them.
  */
 
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import { AdtPackage } from '../../core/package/AdtPackage';
 import { packageDocuments } from '../../core/package/types';
 
@@ -15,13 +17,13 @@ describe('AdtPackage version history (non-source)', () => {
   it('has no version methods at all', () => {
     const pkg = new AdtPackage({} as never, { results: packageDocuments });
 
-    expect('getVersions' in pkg).toBe(false);
-    expect('getVersionSource' in pkg).toBe(false);
+    assert.equal('getVersions' in pkg, false);
+    assert.equal('getVersionSource' in pkg, false);
   });
 
   it('has no activate either — ADT activates no package', () => {
     const pkg = new AdtPackage({} as never, { results: packageDocuments });
 
-    expect('activate' in pkg).toBe(false);
+    assert.equal('activate' in pkg, false);
   });
 });

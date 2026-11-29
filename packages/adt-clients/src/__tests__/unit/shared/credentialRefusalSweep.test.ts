@@ -10,6 +10,9 @@
  * The connection's own class is used, not a copy.
  */
 
+import assert from 'node:assert/strict';
+import type { Mock } from 'node:test';
+import { describe, it } from 'node:test';
 import { AuthRefusedError } from '@mcp-abap-adt/connection';
 import type { IAdtResponse } from '@mcp-abap-adt/interfaces-adt';
 import type {
@@ -39,6 +42,17 @@ import {
   isModernAdtSystem,
 } from '../../../utils/systemInfo';
 import { headersOf } from '../../helpers/adtHeaders';
+import {
+  assertCalledTimes,
+  assertCalledWith,
+  assertContains,
+  assertEqual,
+  assertLength,
+  assertNotCalled,
+  rejectionOf,
+} from '../../helpers/assertions';
+import { each } from '../../helpers/eachTitle';
+import { mockFn, once } from '../../helpers/mockFn';
 
 /** A refusal the provider raised before SAP was asked. */
 function refused(): AuthRefusedError {
@@ -54,13 +68,13 @@ function ownKeys(value: object): string[] {
   return Reflect.ownKeys(value).map(String).sort();
 }
 
-function logger(): ILogger & { warn: jest.Mock } {
+function logger(): ILogger & { warn: Mock<(...args: any[]) => any> } {
   return {
-    info: jest.fn(),
-    warn: jest.fn(),
-    error: jest.fn(),
-    debug: jest.fn(),
-  } as unknown as ILogger & { warn: jest.Mock };
+    info: mockFn(),
+    warn: mockFn(),
+    error: mockFn(),
+    debug: mockFn(),
+  } as unknown as ILogger & { warn: Mock<(...args: any[]) => any> };
 }
 
 const LOCK = (h: string) =>
@@ -103,19 +117,22 @@ describe('a message-class message member (C7 of #304: one request each)', () => 
       thrown,
     );
     const m = message(connection);
-    await expect(
-      m.update(
-        { className: 'ZT', msgno: '001', msgtext: 'NEW' },
-        {
-          headers: headersOf(m, 'update'),
-          classDocument: CLASS_XML,
-          classLockHandle: 'H',
-          messageLockHandle: 'H',
-        },
+    assert.equal(
+      await rejectionOf(
+        m.update(
+          { className: 'ZT', msgno: '001', msgtext: 'NEW' },
+          {
+            headers: headersOf(m, 'update'),
+            classDocument: CLASS_XML,
+            classLockHandle: 'H',
+            messageLockHandle: 'H',
+          },
+        ),
       ),
-    ).rejects.toBe(thrown);
-    expect(calls).toHaveLength(1);
-    expect(ownKeys(thrown)).toEqual(keys);
+      thrown,
+    );
+    assertLength(calls, 1);
+    assertEqual(ownKeys(thrown), keys);
   });
 
   it('the class-for-message lock rejects with the same object when it is refused', async () => {
@@ -124,13 +141,16 @@ describe('a message-class message member (C7 of #304: one request each)', () => 
       (o) => o.url.includes('onSave=X'),
       thrown,
     );
-    await expect(
-      message(connection).lockClassForMessage({
-        className: 'ZT',
-        msgno: '001',
-      }),
-    ).rejects.toBe(thrown);
-    expect(calls).toHaveLength(1);
+    assert.equal(
+      await rejectionOf(
+        message(connection).lockClassForMessage({
+          className: 'ZT',
+          msgno: '001',
+        }),
+      ),
+      thrown,
+    );
+    assertLength(calls, 1);
   });
 });
 
@@ -144,27 +164,30 @@ describe('a class create', () => {
       },
     } as unknown as IAbapConnection;
 
-    await expect(
-      new AdtClass(connection, {
-        logger: noopLogger,
-        results: classDocuments,
-      }).create(
-        {
-          className: 'ZCL_T',
-          packageName: 'ZP',
-          description: 'd',
-        },
-        {
-          headers: headersOf(
-            new AdtClass(connection, {
-              logger: noopLogger,
-              results: classDocuments,
-            }),
-            'create',
-          ),
-        },
+    assert.equal(
+      await rejectionOf(
+        new AdtClass(connection, {
+          logger: noopLogger,
+          results: classDocuments,
+        }).create(
+          {
+            className: 'ZCL_T',
+            packageName: 'ZP',
+            description: 'd',
+          },
+          {
+            headers: headersOf(
+              new AdtClass(connection, {
+                logger: noopLogger,
+                results: classDocuments,
+              }),
+              'create',
+            ),
+          },
+        ),
       ),
-    ).rejects.toBe(thrown);
+      thrown,
+    );
   });
 });
 
@@ -175,26 +198,30 @@ describe('chain', () => {
     const keys = ownKeys(thrown);
     const order: string[] = [];
 
-    await expect(
-      chain(log, async ({ step, onScopeEnd, onFailure }) => {
-        onFailure(async () => {
-          order.push('rollback');
-          throw new Error('delete refused');
-        });
-        onScopeEnd(async () => {
-          order.push('unlock');
-        });
-        await step(
-          answering(async () => {
-            throw thrown;
-          }, rawDocument),
-        );
-      }),
-    ).rejects.toBe(thrown);
+    assert.equal(
+      await rejectionOf(
+        chain(log, async ({ step, onScopeEnd, onFailure }) => {
+          onFailure(async () => {
+            order.push('rollback');
+            throw new Error('delete refused');
+          });
+          onScopeEnd(async () => {
+            order.push('unlock');
+          });
+          await step(
+            answering(async () => {
+              throw thrown;
+            }, rawDocument),
+          );
+        }),
+      ),
+      thrown,
+    );
 
-    expect(order).toEqual(['unlock', 'rollback']);
-    expect(ownKeys(thrown)).toEqual(keys);
-    expect(log.warn).toHaveBeenCalledWith(
+    assertEqual(order, ['unlock', 'rollback']);
+    assertEqual(ownKeys(thrown), keys);
+    assertCalledWith(
+      log.warn,
       'rollback did not complete before the credential refusal',
       { error: 'delete refused' },
     );
@@ -204,40 +231,47 @@ describe('chain', () => {
     const thrown = refused();
     const cleaned: string[] = [];
 
-    await expect(
-      chain(logger(), async ({ onScopeEnd }) => {
-        onScopeEnd(async () => {
-          cleaned.push('stateless');
-        });
-        onScopeEnd(async () => {
-          throw thrown;
-        });
-        return 'saved';
-      }),
-    ).rejects.toBe(thrown);
+    assert.equal(
+      await rejectionOf(
+        chain(logger(), async ({ onScopeEnd }) => {
+          onScopeEnd(async () => {
+            cleaned.push('stateless');
+          });
+          onScopeEnd(async () => {
+            throw thrown;
+          });
+          return 'saved';
+        }),
+      ),
+      thrown,
+    );
 
     // The refusal ends nothing early: every cleanup still ran.
-    expect(cleaned).toEqual(['stateless']);
+    assertEqual(cleaned, ['stateless']);
   });
 
   it('rejects with the refusal a cleanup met on a chain that failed, the failure logged', async () => {
     const log = logger();
     const thrown = refused();
 
-    await expect(
-      chain(log, async ({ step, onScopeEnd }) => {
-        onScopeEnd(async () => {
-          throw thrown;
-        });
-        await step(
-          Promise.resolve(
-            failed<string>({ origin: 'refusal', message: 'SAP said no' }),
-          ),
-        );
-      }),
-    ).rejects.toBe(thrown);
+    assert.equal(
+      await rejectionOf(
+        chain(log, async ({ step, onScopeEnd }) => {
+          onScopeEnd(async () => {
+            throw thrown;
+          });
+          await step(
+            Promise.resolve(
+              failed<string>({ origin: 'refusal', message: 'SAP said no' }),
+            ),
+          );
+        }),
+      ),
+      thrown,
+    );
 
-    expect(log.warn).toHaveBeenCalledWith(
+    assertCalledWith(
+      log.warn,
       'chain failed before a cleanup met a credential refusal',
       { error: 'SAP said no' },
     );
@@ -254,7 +288,7 @@ describe('chain', () => {
       },
     );
 
-    expect(answer.ok).toBe(true);
+    assert.equal(answer.ok, true);
   });
 });
 
@@ -265,18 +299,18 @@ describe('the lock registry', () => {
     const registry = new LockRegistry({
       setSessionType: (t) => sessions.push(t),
     });
-    const third = jest.fn(async () => undefined);
+    const third = mockFn(async () => undefined);
     registry.track('A', async () => undefined);
     registry.track('B', async () => {
       throw thrown;
     });
     registry.track('C', third);
 
-    await expect(registry.unlockAll()).rejects.toBe(thrown);
+    assert.equal(await rejectionOf(registry.unlockAll()), thrown);
 
-    expect(third).not.toHaveBeenCalled();
-    expect(registry.pending).toEqual(['B', 'C']);
-    expect(sessions).toEqual(['stateful', 'stateless']);
+    assertNotCalled(third);
+    assertEqual(registry.pending, ['B', 'C']);
+    assertEqual(sessions, ['stateful', 'stateless']);
   });
 
   it('still returns an ordinary unlock failure as a failure', async () => {
@@ -286,7 +320,7 @@ describe('the lock registry', () => {
       throw error;
     });
 
-    await expect(registry.unlockAll()).resolves.toEqual([{ key: 'A', error }]);
+    assertEqual(await registry.unlockAll(), [{ key: 'A', error }]);
   });
 });
 
@@ -300,10 +334,13 @@ describe('the request trace', () => {
       },
     } as unknown as IAbapConnection);
 
-    await expect(
-      connection.makeAdtRequest({ method: 'GET', url: '/x', timeout: 0 }),
-    ).rejects.toBe(thrown);
-    expect(ownKeys(thrown)).toEqual(keys);
+    assert.equal(
+      await rejectionOf(
+        connection.makeAdtRequest({ method: 'GET', url: '/x', timeout: 0 }),
+      ),
+      thrown,
+    );
+    assertEqual(ownKeys(thrown), keys);
   });
 
   it('still traces an ordinary failure', async () => {
@@ -314,10 +351,13 @@ describe('the request trace', () => {
       },
     } as unknown as IAbapConnection);
 
-    await expect(
-      connection.makeAdtRequest({ method: 'GET', url: '/x', timeout: 0 }),
-    ).rejects.toBe(error);
-    expect((error as { request?: unknown }).request).toEqual({
+    assert.equal(
+      await rejectionOf(
+        connection.makeAdtRequest({ method: 'GET', url: '/x', timeout: 0 }),
+      ),
+      error,
+    );
+    assertEqual((error as { request?: unknown }).request, {
       method: 'GET',
       url: '/x',
     });
@@ -334,27 +374,27 @@ describe('catches that already let it through', () => {
       },
     }) as unknown as IAbapConnection;
 
-  it.each([
+  each(it, [
     ['discovery', (c: IAbapConnection) => fetchDiscoveryEndpoints(c)],
     ['system information', (c: IAbapConnection) => getSystemInformation(c)],
     ['modern ADT probe', (c: IAbapConnection) => isModernAdtSystem(c)],
   ])('%s rejects with the same object', async (_, run) => {
     const thrown = refused();
-    await expect(run(refusing(thrown))).rejects.toBe(thrown);
+    assert.equal(await rejectionOf(run(refusing(thrown))), thrown);
   });
 });
 
 describe('a batch whose envelope is refused before SAP', () => {
   function batchFixture(thrown: unknown) {
-    const send = jest.fn(
+    const send = mockFn(
       async (_request: unknown): Promise<IAdtWireResponse> => {
         throw thrown;
       },
     );
     const connection = {
       makeAdtRequest: send,
-      setSessionType: jest.fn(),
-      connect: jest.fn(),
+      setSessionType: mockFn(),
+      connect: mockFn(),
       getBaseUrl: async () => 'https://example.test',
       getSessionId: () => 'session',
     } as unknown as IAbapConnection;
@@ -374,18 +414,18 @@ describe('a batch whose envelope is refused before SAP', () => {
       .catch((e) => e);
     const unsent = batch.makeAdtRequest(req).catch((e) => e);
     let late: Promise<unknown> | undefined;
-    send.mockImplementationOnce(async () => {
+    once(send, async () => {
       late = batch.makeAdtRequest(req).catch((e) => e);
       throw thrown;
     });
 
-    await expect(batch.execute()).rejects.toBe(thrown);
+    assert.equal(await rejectionOf(batch.execute()), thrown);
 
-    expect(await locked).toBe(thrown);
-    expect(await unsent).toBe(thrown);
-    expect(await late).toBe(thrown);
-    expect(send).toHaveBeenCalledTimes(1);
-    expect(isUnansweredCredentialRefusal(thrown)).toBe(true);
+    assert.equal(await locked, thrown);
+    assert.equal(await unsent, thrown);
+    assert.equal(await late, thrown);
+    assertCalledTimes(send, 1);
+    assert.equal(isUnansweredCredentialRefusal(thrown), true);
   });
 
   it('a member through answering rejects, not ok:false', async () => {
@@ -393,20 +433,24 @@ describe('a batch whose envelope is refused before SAP', () => {
     const { batch, send } = batchFixture(thrown);
     const domain = new AdtClient(batch).getDomain();
     // Expectations attached before the trigger, so no rejection is unhandled.
-    const first = expect(
-      domain.readMetadata({ domainName: 'Z_FIRST' }),
-    ).rejects.toBe(thrown);
+    const first = (async () =>
+      assert.equal(
+        await rejectionOf(domain.readMetadata({ domainName: 'Z_FIRST' })),
+        thrown,
+      ))();
     let second: Promise<void> | undefined;
-    send.mockImplementationOnce(async () => {
-      second = expect(
-        domain.readMetadata({ domainName: 'Z_SECOND' }),
-      ).rejects.toBe(thrown);
+    once(send, async () => {
+      second = (async () =>
+        assert.equal(
+          await rejectionOf(domain.readMetadata({ domainName: 'Z_SECOND' })),
+          thrown,
+        ))();
       throw thrown;
     });
 
-    await expect(batch.execute()).rejects.toBe(thrown);
+    assert.equal(await rejectionOf(batch.execute()), thrown);
     await first;
-    expect(second).toBeDefined();
+    assert.notEqual(second, undefined);
     await second;
   });
 
@@ -419,8 +463,8 @@ describe('a batch whose envelope is refused before SAP', () => {
       .catch((e) => e);
     const unsent = batch.makeAdtRequest(req).catch((e) => e);
 
-    await expect(batch.execute()).rejects.toBe(failure);
-    expect(await locked).toBe(failure);
-    expect((await unsent).message).toContain('not sent');
+    assert.equal(await rejectionOf(batch.execute()), failure);
+    assert.equal(await locked, failure);
+    assertContains((await unsent).message, 'not sent');
   });
 });

@@ -7,8 +7,10 @@
  * Enable debug logs: DEBUG_TESTS=true npm test -- unit/shared/tableContents.test
  */
 
+import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { describe } from 'node:test';
 import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import type { SapConfig } from '@mcp-abap-adt/connection';
 import type {
@@ -23,6 +25,8 @@ import { isCloudEnvironment } from '../../../utils/systemInfo';
 import { integrationHeadersOf } from '../../helpers/adtHeaders';
 import { gate, missingCaseMessage } from '../../helpers/caseGate';
 import { expectResult } from '../../helpers/contract';
+import { after, before } from '../../helpers/liveHooks';
+import { sourceDirOf } from '../../helpers/packagePaths';
 import {
   createTestAdtClient,
   createTestConnection,
@@ -36,7 +40,8 @@ import { logTestStep } from '../../helpers/testProgressLogger';
 const { withAcceptHandling } = require('../../helpers/test-helper');
 
 const envPath =
-  process.env.MCP_ENV_PATH || path.resolve(__dirname, '../../../../.env');
+  process.env.MCP_ENV_PATH ||
+  path.resolve(sourceDirOf(__dirname), '../../../../.env');
 if (fs.existsSync(envPath)) {
   dotenv.config({ path: envPath, quiet: true });
 }
@@ -48,7 +53,7 @@ describe('Shared - getTableContents', () => {
   let client: AdtClient;
   let isCloudSystem = false;
 
-  beforeAll(async () => {
+  before(async () => {
     try {
       connection = await createTestConnection(testsLogger);
       const { client: resolvedClient } = await createTestAdtClient(
@@ -65,7 +70,7 @@ describe('Shared - getTableContents', () => {
     }
   });
 
-  afterAll(async () => {
+  after(async () => {
     if (connection) {
       await releaseTestConnection(connection);
     }
@@ -117,9 +122,8 @@ describe('Shared - getTableContents', () => {
         ),
         'table contents',
       ) as string;
-      expect(typeof document).toBe('string');
+      assert.equal(typeof document, 'string');
     },
-    30000,
   );
 
   gate('table_contents', 'get_table_contents_default_max_rows')(
@@ -167,9 +171,8 @@ describe('Shared - getTableContents', () => {
         ),
         'table contents',
       ) as string;
-      expect(typeof document).toBe('string');
+      assert.equal(typeof document, 'string');
     },
-    30000,
   );
 
   // Asks the same of the system as the first case of the section.
@@ -192,7 +195,7 @@ describe('Shared - getTableContents', () => {
         },
       );
 
-      expect(answer.ok).toBe(false);
+      assert.equal(answer.ok, false);
       if (answer.ok) throw new Error('expected the server to refuse');
       testsLogger.info?.(
         `📛 ${answer.getError().origin}: ${answer.getError().message}`,

@@ -26,8 +26,10 @@
  * Run: npm test -- src/__tests__/integration/runtime/atc/AtcRun.test.ts
  */
 
+import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { describe } from 'node:test';
 import {
   analyseException,
   atcRunStatus,
@@ -45,11 +47,18 @@ import * as dotenv from 'dotenv';
 import { AdtAtc, atcDocuments } from '../../../../runtime/atc/AdtAtc';
 import type { ResultValuesOf } from '../../../../utils/resultStrategy';
 import {
+  assertCompare,
+  assertContains,
+  assertMatch,
+} from '../../../helpers/assertions';
+import {
   configuredCase,
   gate,
   missingCaseMessage,
 } from '../../../helpers/caseGate';
 import { expectResult } from '../../../helpers/contract';
+import { after, before } from '../../../helpers/liveHooks';
+import { sourceDirOf } from '../../../helpers/packagePaths';
 import {
   createTestConnection,
   releaseTestConnection,
@@ -71,7 +80,8 @@ import {
 const { getTimeout } = require('../../../helpers/test-helper');
 
 const envPath =
-  process.env.MCP_ENV_PATH || path.resolve(__dirname, '../../../../../.env');
+  process.env.MCP_ENV_PATH ||
+  path.resolve(sourceDirOf(__dirname), '../../../../../.env');
 if (fs.existsSync(envPath)) {
   dotenv.config({ path: envPath, quiet: true });
 }
@@ -177,7 +187,7 @@ function findingsFor(worklist: string, objectName: string): string[] {
 describe('ATC check runs (using AdtRuntimeClient)', () => {
   let connection: IAbapConnection & ISessionLifecycleAware;
 
-  beforeAll(async () => {
+  before(async () => {
     try {
       connection = await createTestConnection(connectionLogger);
     } catch (error) {
@@ -187,7 +197,7 @@ describe('ATC check runs (using AdtRuntimeClient)', () => {
     }
   });
 
-  afterAll(async () => {
+  after(async () => {
     if (connection) {
       await releaseTestConnection(connection);
     }
@@ -233,11 +243,11 @@ describe('ATC check runs (using AdtRuntimeClient)', () => {
         // Narrowing on `waited` is how the rest of the shape is reached, and
         // the flag is worth asserting on its own: an answer that did not wait
         // carries no triple at all.
-        expect(result.waited).toBe(true);
+        assert.equal(result.waited, true);
         if (!result.waited) return;
 
-        expect(result.worklistId).toBeTruthy();
-        expect(result.findingStats).toMatch(/^\d+,\d+,\d+$/);
+        assert.ok(result.worklistId);
+        assertMatch(result.findingStats, /^\d+,\d+,\d+$/);
 
         const counts = countsOf(result.findingStats);
         const total = counts.reduce((sum, n) => sum + n, 0);
@@ -250,7 +260,7 @@ describe('ATC check runs (using AdtRuntimeClient)', () => {
         // written to be found in is not a clean class: it is a system whose
         // nominated check variant looks for none of what the class does wrong,
         // and every other assertion here would pass while meaning nothing.
-        expect(total).toBeGreaterThan(0);
+        assertCompare(total, '>', 0);
 
         logTestSuccess(testsLogger, testName);
       } catch (error) {
@@ -260,7 +270,6 @@ describe('ATC check runs (using AdtRuntimeClient)', () => {
         logTestEnd(testsLogger, testName);
       }
     },
-    JEST_TIMEOUT,
   );
 
   gate(SECTION, CASE)(
@@ -325,10 +334,10 @@ describe('ATC check runs (using AdtRuntimeClient)', () => {
           'ATC run',
         );
 
-        expect(started.waited).toBe(false);
+        assert.equal(started.waited, false);
         if (started.waited) return;
-        expect(started.runId).toBeTruthy();
-        expect(worklistId).toBeTruthy();
+        assert.ok(started.runId);
+        assert.ok(worklistId);
 
         // The bound is the caller's to choose — there is no waitForRun helper,
         // and its absence is the library's design rather than an omission.
@@ -349,18 +358,18 @@ describe('ATC check runs (using AdtRuntimeClient)', () => {
         }
         // `isFinished` is completion, not success — so this says the run
         // reached an end, and the worklist below says what it found.
-        expect(status.isFinished).toBe(true);
+        assert.equal(status.isFinished, true);
 
         logTestStep(`read worklist ${worklistId}`, testsLogger);
         const worklist = expectResult(
           await atc.getFindings(worklistId, { analyse: analyseException }),
           'ATC findings',
         );
-        expect(typeof worklist).toBe('string');
+        assert.equal(typeof worklist, 'string');
 
         // The worklist lists every object the run checked, clean ones included,
         // so finding the name proves the run covered it and nothing more.
-        expect(worklist).toContain(className);
+        assertContains(worklist, className);
 
         // What it found ON OUR OBJECT. This assertion is the system-independent
         // one and it is never conditional: whatever a system's nominated
@@ -375,7 +384,7 @@ describe('ATC check runs (using AdtRuntimeClient)', () => {
             )
             .join(', ')}`,
         );
-        expect(findings.length).toBeGreaterThan(0);
+        assertCompare(findings.length, '>', 0);
 
         // And which finding, where the case says so. Optional because the
         // answer belongs to the system's check variant, not to this library:
@@ -389,7 +398,7 @@ describe('ATC check runs (using AdtRuntimeClient)', () => {
               finding.includes(`atcfinding:messageId="${expectedMessageId}"`) &&
               finding.includes(`atcfinding:priority="${expectedPriority}"`),
           );
-          expect(match).toBeDefined();
+          assert.notEqual(match, undefined);
         }
 
         logTestSuccess(testsLogger, testName);
@@ -400,6 +409,5 @@ describe('ATC check runs (using AdtRuntimeClient)', () => {
         logTestEnd(testsLogger, testName);
       }
     },
-    JEST_TIMEOUT,
   );
 });

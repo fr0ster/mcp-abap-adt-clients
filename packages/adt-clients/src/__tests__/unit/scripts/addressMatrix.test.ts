@@ -4,25 +4,29 @@
  * crashed on.
  */
 
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import { addressFor } from '../../../../scripts/lib/addressMatrix';
 import { PROGRAM } from '../../../endpoints/objects';
+import { assertEqual } from '../../helpers/assertions';
 
 describe('addressFor', () => {
   it('builds a named address through the record', () => {
-    expect(addressFor(PROGRAM, ['ZREP'])).toEqual({
+    assertEqual(addressFor(PROGRAM, ['ZREP']), {
       url: '/sap/bc/adt/programs/programs/zrep',
       byName: true,
     });
   });
   it('reads a collection-only record at its collection', () => {
-    expect(
+    assertEqual(
       addressFor({ collection: '/sap/bc/adt/x/collection' }, ['ANY']),
-    ).toEqual({
-      url: '/sap/bc/adt/x/collection',
-      byName: false,
-    });
+      {
+        url: '/sap/bc/adt/x/collection',
+        byName: false,
+      },
+    );
   });
   it('answers nothing for a record with neither', () => {
-    expect(addressFor({ root: '/x' }, [])).toBeUndefined();
+    assert.equal(addressFor({ root: '/x' }, []), undefined);
   });
 });

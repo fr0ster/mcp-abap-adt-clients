@@ -1,3 +1,5 @@
+import { describe, it } from 'node:test';
+import { assertEqual } from '../../../adt-clients/src/__tests__/helpers/assertions';
 import { parseSearchConfigurations } from '../results/transport';
 
 /**
@@ -21,7 +23,7 @@ describe('parseSearchConfigurations reads the href off the link, not the element
   it('reads uri, etag and the element attributes verbatim', () => {
     const configurations = parseSearchConfigurations(CONFIGURATIONS_XML);
 
-    expect(configurations).toEqual([
+    assertEqual(configurations, [
       {
         uri: '/sap/bc/adt/cts/transportrequests/searchconfiguration/configurations/7E5B',
         etag: '20260807095048',
@@ -37,16 +39,17 @@ describe('parseSearchConfigurations reads the href off the link, not the element
   });
 
   it('returns none for a system with no saved configuration', () => {
-    expect(
+    assertEqual(
       parseSearchConfigurations(
         '<configurations:configurations xmlns:configurations="c"/>',
       ),
-    ).toEqual([]);
+      [],
+    );
   });
 
   it('returns none for an empty body rather than throwing', () => {
-    expect(parseSearchConfigurations('')).toEqual([]);
-    expect(parseSearchConfigurations(undefined)).toEqual([]);
+    assertEqual(parseSearchConfigurations(''), []);
+    assertEqual(parseSearchConfigurations(undefined), []);
   });
 
   it('drops a configuration with no href, since it cannot be addressed', () => {
@@ -55,6 +58,6 @@ describe('parseSearchConfigurations reads the href off the link, not the element
       '<configuration:configuration client="100" xmlns:configuration="k"/>' +
       '</configurations:configurations>';
 
-    expect(parseSearchConfigurations(xml)).toEqual([]);
+    assertEqual(parseSearchConfigurations(xml), []);
   });
 });

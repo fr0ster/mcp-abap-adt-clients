@@ -6,8 +6,10 @@
  * - DEBUG_ADT_TESTS=true npm test -- --testPathPatterns=package  (ADT-clients logs)
  */
 
+import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { afterEach, beforeEach, describe } from 'node:test';
 import {
   analyseDeletion,
   analyseException,
@@ -24,6 +26,11 @@ import {
 import { deletePackage } from '../../../../core/package/delete';
 import { isCloudEnvironment } from '../../../../utils/systemInfo';
 import { integrationHeadersOf } from '../../../helpers/adtHeaders';
+import {
+  assertContainsEqual,
+  assertEqual,
+  objectContaining,
+} from '../../../helpers/assertions';
 import { BaseTester } from '../../../helpers/BaseTester';
 import { gate, gateStandardObject } from '../../../helpers/caseGate';
 import { expectFailure, expectResult } from '../../../helpers/contract';
@@ -35,7 +42,9 @@ import {
 } from '../../../helpers/descriptionLimit';
 import { documentAt } from '../../../helpers/documentAt';
 import { judged } from '../../../helpers/judged';
+import { after, before } from '../../../helpers/liveHooks';
 import { presenceOf } from '../../../helpers/objectPresence';
+import { sourceDirOf } from '../../../helpers/packagePaths';
 import { patchedDocument } from '../../../helpers/patchedDocument';
 import { readRootDescription } from '../../../helpers/rootDescription';
 import {
@@ -72,7 +81,8 @@ const SOFTWARE_COMPONENT = ['pak:transport', 'pak:softwareComponent'];
 const TRANSPORT_LAYER = ['pak:transport', 'pak:transportLayer'];
 
 const envPath =
-  process.env.MCP_ENV_PATH || path.resolve(__dirname, '../../../../.env');
+  process.env.MCP_ENV_PATH ||
+  path.resolve(sourceDirOf(__dirname), '../../../../.env');
 if (fs.existsSync(envPath)) {
   dotenv.config({ path: envPath, quiet: true });
 }
@@ -98,7 +108,7 @@ describe('Package (using AdtClient)', () => {
   let isCloudSystem = false;
   let tester: BaseTester<IPackageConfig>;
 
-  beforeAll(async () => {
+  before(async () => {
     try {
       const config = getConfig();
       _connectionConfig = config;
@@ -232,7 +242,7 @@ describe('Package (using AdtClient)', () => {
     }
   });
 
-  afterAll(() => tester?.afterAll()());
+  after(() => tester?.afterAll()());
 
   describe('Full workflow', () => {
     beforeEach(() => tester?.beforeEach()());
@@ -268,7 +278,7 @@ describe('Package (using AdtClient)', () => {
           // The super package moved by name alone; SAP resolves the reference
           // (measured): the read-back carries its own uri and type.
           afterUpdate: async (pkg) => {
-            expect(readRootDescription(await pkg.read())).toBe(description);
+            assert.equal(readRootDescription(await pkg.read()), description);
             // A write from the session that wrote last is refused (#176).
             ({ connection, client } = await tester.recycleSession());
             const target = getSharedDependenciesConfig()?.package;
@@ -284,15 +294,18 @@ describe('Package (using AdtClient)', () => {
             const stored = await pkg.read();
             const reference =
               documentAt(stored, ['pak:superPackage'])?.attributes ?? {};
-            expect([
-              reference['adtcore:uri'],
-              reference['adtcore:type'],
-              reference['adtcore:name'],
-            ]).toEqual([
-              `/sap/bc/adt/packages/${target.toLowerCase()}`,
-              'DEVC/K',
-              target,
-            ]);
+            assertEqual(
+              [
+                reference['adtcore:uri'],
+                reference['adtcore:type'],
+                reference['adtcore:name'],
+              ],
+              [
+                `/sap/bc/adt/packages/${target.toLowerCase()}`,
+                'DEVC/K',
+                target,
+              ],
+            );
 
             // Over the limit: passed as given, refused by SAP, and the stored
             // description stays.
@@ -308,7 +321,7 @@ describe('Package (using AdtClient)', () => {
               ),
               swbToolTooLong(60),
             );
-            expect(readRootDescription(await pkg.read())).toBe(description);
+            assert.equal(readRootDescription(await pkg.read()), description);
 
             // Every other field, one write each, through the shipped patch.
             // Where the system offers no other value, the patch writes its own
@@ -388,7 +401,7 @@ describe('Package (using AdtClient)', () => {
             ];
             for (const step of kept) {
               const field = Object.keys(step.changes).join();
-              expect(step.value).toBeDefined();
+              assert.notEqual(step.value, undefined);
               ({ connection, client } = await tester.recycleSession());
               await pkg.write(
                 patchedDocument(
@@ -396,7 +409,8 @@ describe('Package (using AdtClient)', () => {
                   `package ${field}`,
                 ),
               );
-              expect(attributeOf(await pkg.read(), step.at, step.name)).toBe(
+              assert.equal(
+                attributeOf(await pkg.read(), step.at, step.name),
                 step.value,
               );
             }
@@ -418,7 +432,7 @@ describe('Package (using AdtClient)', () => {
                   ? { status: 404, t100: { id: 'PAK', no: '188' } }
                   : {
                       status: 400,
-                      t100: expect.objectContaining({ id: '00', no: '001' }),
+                      t100: objectContaining({ id: '00', no: '001' }),
                     }),
               },
               {
@@ -451,11 +465,13 @@ describe('Package (using AdtClient)', () => {
                 await attemptChange(step.changes, `package ${field}`),
                 `package ${field}`,
               );
-              expect(failure.response?.status).toBe(step.status);
-              expect(failure.messages.map((m) => m.t100)).toContainEqual(
+              assert.equal(failure.response?.status, step.status);
+              assertContainsEqual(
+                failure.messages.map((m) => m.t100),
                 step.t100,
               );
-              expect(attributeOf(await pkg.read(), step.at, step.name)).toBe(
+              assert.equal(
+                attributeOf(await pkg.read(), step.at, step.name),
                 before,
               );
             }
@@ -475,7 +491,6 @@ describe('Package (using AdtClient)', () => {
           },
         });
       },
-      getTimeout('test'),
     );
   });
 
@@ -505,14 +520,15 @@ describe('Package (using AdtClient)', () => {
           const resultState = await tester.readTest({
             packageName: standardPackageName,
           });
-          expect(resultState).toBeDefined();
+          assert.notEqual(resultState, undefined);
           const packageConfig = resultState;
           if (
             packageConfig &&
             typeof packageConfig === 'object' &&
             'packageName' in packageConfig
           ) {
-            expect((packageConfig as any).packageName).toBe(
+            assert.equal(
+              (packageConfig as any).packageName,
               standardPackageName,
             );
           }
@@ -525,7 +541,6 @@ describe('Package (using AdtClient)', () => {
           logTestEnd(testsLogger, 'Package - read standard object');
         }
       },
-      getTimeout('test'),
     );
   });
 });

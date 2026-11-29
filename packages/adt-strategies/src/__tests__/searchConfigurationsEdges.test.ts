@@ -1,3 +1,5 @@
+import { describe, it } from 'node:test';
+import { assertEqual } from '../../../adt-clients/src/__tests__/helpers/assertions';
 import { parseSearchConfigurations } from '../results/transport';
 
 /**
@@ -13,19 +15,21 @@ const NS =
 
 describe('parseSearchConfigurations on what is no element', () => {
   it('reads a root written as text as no configuration', () => {
-    expect(
+    assertEqual(
       parseSearchConfigurations(
         `<configurations:configurations ${NS}>text</configurations:configurations>`,
       ),
-    ).toEqual([]);
+      [],
+    );
   });
 
   it('reads a configuration written as text as none', () => {
-    expect(
+    assertEqual(
       parseSearchConfigurations(
         `<configurations:configurations ${NS}><configuration:configuration>x</configuration:configuration></configurations:configurations>`,
       ),
-    ).toEqual([]);
+      [],
+    );
   });
 
   it('skips a text configuration beside a real one, and keeps the real one', () => {
@@ -35,16 +39,17 @@ describe('parseSearchConfigurations on what is no element', () => {
         '<configuration:configuration client="100"><atom:link href="/c/1" etag="E"/></configuration:configuration>' +
         '</configurations:configurations>',
     );
-    expect(parsed).toEqual([
+    assertEqual(parsed, [
       { uri: '/c/1', etag: 'E', attributes: { client: '100' } },
     ]);
   });
 
   it('reads a link written as text as no address', () => {
-    expect(
+    assertEqual(
       parseSearchConfigurations(
         `<configurations:configurations ${NS}><configuration:configuration client="1"><atom:link>t</atom:link></configuration:configuration></configurations:configurations>`,
       ),
-    ).toEqual([]);
+      [],
+    );
   });
 });

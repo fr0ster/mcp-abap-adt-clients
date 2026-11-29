@@ -18,8 +18,10 @@
  * Enable debug logs: DEBUG_ADT_TESTS=true npm test -- integration/shared/navigationTarget
  */
 
+import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { describe } from 'node:test';
 import {
   analyseException,
   type IOutlineElement,
@@ -36,7 +38,10 @@ import { AdtBatchConnection } from '../../../batch/AdtBatchConnection';
 import { AdtUtils } from '../../../core/shared/AdtUtils';
 import type { AdtOutlineCode } from '../../../core/shared/objectStructure';
 import { utilDocuments } from '../../../core/shared/utilResultSet';
+import { assertContains, assertEqual } from '../../helpers/assertions';
 import { configuredCase, gate } from '../../helpers/caseGate';
+import { after, before } from '../../helpers/liveHooks';
+import { sourceDirOf } from '../../helpers/packagePaths';
 import {
   createTestConnection,
   releaseTestConnection,
@@ -46,7 +51,8 @@ import { createTestsLogger } from '../../helpers/testLogger';
 import { logTestStep } from '../../helpers/testProgressLogger';
 
 const envPath =
-  process.env.MCP_ENV_PATH || path.resolve(__dirname, '../../../../.env');
+  process.env.MCP_ENV_PATH ||
+  path.resolve(sourceDirOf(__dirname), '../../../../.env');
 if (fs.existsSync(envPath)) {
   dotenv.config({ path: envPath, quiet: true });
 }
@@ -132,7 +138,7 @@ describe('Shared - getNavigationTarget', () => {
   let connection: (IAbapConnection & ISessionLifecycleAware) | undefined;
   let utils: AdtUtils | undefined;
 
-  beforeAll(async () => {
+  before(async () => {
     try {
       connection = await createTestConnection(testsLogger);
       utils = new AdtUtils(connection, {
@@ -144,7 +150,7 @@ describe('Shared - getNavigationTarget', () => {
     }
   });
 
-  afterAll(async () => {
+  after(async () => {
     if (connection) await releaseTestConnection(connection);
   });
 
@@ -178,7 +184,7 @@ describe('Shared - getNavigationTarget', () => {
         const implementations = firstLinks(root, 'implementationIdentifier');
         const kinds = definitions.map((item) => item.kind);
         testsLogger.info?.(`kinds found: ${kinds.join(', ')}`);
-        expect(kinds).toContain('PU');
+        assertContains(kinds, 'PU');
 
         // Each element's start, one request each: the same include, a start.
         const alone = definitions
@@ -192,8 +198,8 @@ describe('Shared - getNavigationTarget', () => {
           });
           if (!answer.ok) throw new Error(answer.getError().message);
           const reference = referenceOf(answer.getResult().value);
-          expect(reference).toContain('#start=');
-          expect(objectOf(reference ?? '')).toBe(objectOf(item.href));
+          assertContains(reference, '#start=');
+          assert.equal(objectOf(reference ?? ''), objectOf(item.href));
           answers.push(answer.getResult().value);
         }
 
@@ -213,15 +219,16 @@ describe('Shared - getNavigationTarget', () => {
             `definition link ${definition.type} ${definition.href} -> ${answer.ok ? referenceOf(answer.getResult().value) : answer.getError().response?.status}`,
           );
           if (definition.type.startsWith('FUGR/')) {
-            expect(answer.ok).toBe(false);
-            expect(answer.ok ? 0 : answer.getError().response?.status).toBe(
+            assert.equal(answer.ok, false);
+            assert.equal(
+              answer.ok ? 0 : answer.getError().response?.status,
               400,
             );
           } else {
             if (!answer.ok) throw new Error(answer.getError().message);
             const reference = referenceOf(answer.getResult().value);
-            expect(reference).toContain('#start=');
-            expect(objectOf(reference ?? '')).toBe(objectOf(definition.href));
+            assertContains(reference, '#start=');
+            assert.equal(objectOf(reference ?? ''), objectOf(definition.href));
           }
         } else {
           testsLogger.info?.(
@@ -243,13 +250,13 @@ describe('Shared - getNavigationTarget', () => {
         );
         await batch.execute();
         const parts = await Promise.all(pending);
-        expect(
+        assertEqual(
           parts.map((part) =>
             part.ok ? referenceOf(part.getResult().value) : 'refused',
           ),
-        ).toEqual(answers.map(referenceOf));
+          answers.map(referenceOf),
+        );
       },
-      120000,
     );
   }
 });

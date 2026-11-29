@@ -10,8 +10,10 @@
  * Run: npm test -- --testPathPatterns=dataElement/DataElement
  */
 
+import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { describe } from 'node:test';
 import { analyseDeletion } from '@mcp-abap-adt/adt-strategies';
 import type {
   IAbapConnection,
@@ -27,6 +29,7 @@ import {
 import { getDataElement } from '../../../../core/dataElement/read';
 import { isCloudEnvironment } from '../../../../utils/systemInfo';
 import { integrationHeadersOf } from '../../../helpers/adtHeaders';
+import { assertEqual, assertRejects } from '../../../helpers/assertions';
 import { BaseTester } from '../../../helpers/BaseTester';
 import {
   configuredCase,
@@ -44,6 +47,8 @@ import {
 } from '../../../helpers/descriptionLimit';
 import { contentAt } from '../../../helpers/documentAt';
 import { judged } from '../../../helpers/judged';
+import { after, before } from '../../../helpers/liveHooks';
+import { sourceDirOf } from '../../../helpers/packagePaths';
 import { patchedDocument } from '../../../helpers/patchedDocument';
 import { readRootDescription } from '../../../helpers/rootDescription';
 import {
@@ -92,12 +97,12 @@ function sharedDomain(): { name: string; datatype: string; length: number } {
 }
 
 const envPath =
-  process.env.MCP_ENV_PATH || path.resolve(__dirname, '../../../../.env');
+  process.env.MCP_ENV_PATH ||
+  path.resolve(sourceDirOf(__dirname), '../../../../.env');
 if (fs.existsSync(envPath)) {
   dotenv.config({ path: envPath, quiet: true });
 }
 
-// E2E tests use DEBUG_ADT_E2E_TESTS for test code
 // Connection logs use DEBUG_CONNECTORS (from @mcp-abap-adt/connection)
 // Library code (DataElement) uses DEBUG_ADT_LIBS
 
@@ -125,7 +130,7 @@ describe('DataElement (using AdtClient)', () => {
   let hasConfig = false;
   let isCloudSystem = false;
 
-  beforeAll(async () => {
+  before(async () => {
     try {
       connection = await createTestConnection(connectionLogger);
       isCloudSystem = await isCloudEnvironment(connection);
@@ -147,7 +152,7 @@ describe('DataElement (using AdtClient)', () => {
     }
   });
 
-  afterAll(async () => {
+  after(async () => {
     if (connection) {
       await releaseTestConnection(connection);
     }
@@ -220,7 +225,7 @@ describe('DataElement (using AdtClient)', () => {
     let domainCreated: boolean = false;
     let setupError: string | null = null;
 
-    beforeAll(async () => {
+    before(async () => {
       setupError = null;
       testCase = null;
       dataElementName = null;
@@ -323,7 +328,7 @@ describe('DataElement (using AdtClient)', () => {
       }
     });
 
-    afterAll(async () => {
+    after(async () => {
       // Cleanup domain if it was created in beforeEach
       // Check cleanup settings: cleanup_after_test (global) and skip_cleanup (test-specific or global)
       const envConfig = getEnvironmentConfig();
@@ -485,43 +490,46 @@ describe('DataElement (using AdtClient)', () => {
             },
             afterUpdate: async (element) => {
               const stored = await element.read();
-              expect(readRootDescription(stored)).toBe(description);
+              assert.equal(readRootDescription(stored), description);
               const at = (name: string) =>
                 contentAt(stored, ['dtel:dataElement', name]);
-              expect(at('dtel:typeKind')).toBe(typeKind);
+              assert.equal(at('dtel:typeKind'), typeKind);
               if (typed.typeName !== undefined) {
-                expect(at('dtel:typeName')).toBe(typed.typeName);
+                assert.equal(at('dtel:typeName'), typed.typeName);
               }
               if (typed.dataType !== undefined) {
-                expect(at('dtel:dataType')).toBe(typed.dataType);
+                assert.equal(at('dtel:dataType'), typed.dataType);
                 // SAP's six digits; a fresh element holds 000000 for both.
-                expect([
-                  at('dtel:dataTypeLength'),
-                  at('dtel:dataTypeDecimals'),
-                ]).toEqual([
-                  String(typed.length).padStart(6, '0'),
-                  String(typed.decimals).padStart(6, '0'),
-                ]);
+                assertEqual(
+                  [at('dtel:dataTypeLength'), at('dtel:dataTypeDecimals')],
+                  [
+                    String(typed.length).padStart(6, '0'),
+                    String(typed.decimals).padStart(6, '0'),
+                  ],
+                );
               }
-              expect([
-                at('dtel:shortFieldLabel'),
-                at('dtel:shortFieldLength'),
-                at('dtel:mediumFieldLabel'),
-                at('dtel:mediumFieldLength'),
-                at('dtel:longFieldLabel'),
-                at('dtel:longFieldLength'),
-                at('dtel:headingFieldLabel'),
-                at('dtel:headingFieldLength'),
-              ]).toEqual([
-                labels.shortLabel,
-                '10',
-                labels.mediumLabel,
-                '20',
-                labels.longLabel,
-                '40',
-                labels.headingLabel,
-                '55',
-              ]);
+              assertEqual(
+                [
+                  at('dtel:shortFieldLabel'),
+                  at('dtel:shortFieldLength'),
+                  at('dtel:mediumFieldLabel'),
+                  at('dtel:mediumFieldLength'),
+                  at('dtel:longFieldLabel'),
+                  at('dtel:longFieldLength'),
+                  at('dtel:headingFieldLabel'),
+                  at('dtel:headingFieldLength'),
+                ],
+                [
+                  labels.shortLabel,
+                  '10',
+                  labels.mediumLabel,
+                  '20',
+                  labels.longLabel,
+                  '40',
+                  labels.headingLabel,
+                  '55',
+                ],
+              );
 
               // Over the limit: passed as given, refused by SAP, and the
               // stored description stays.
@@ -536,7 +544,8 @@ describe('DataElement (using AdtClient)', () => {
                 ),
                 swbToolTooLong(60),
               );
-              expect(readRootDescription(await element.read())).toBe(
+              assert.equal(
+                readRootDescription(await element.read()),
                 description,
               );
 
@@ -548,18 +557,20 @@ describe('DataElement (using AdtClient)', () => {
                   `data element ${step.what}`,
                 );
                 if (isCloudSystem) {
-                  await expect(element.write(withReference)).rejects.toThrow(
+                  await assertRejects(
+                    element.write(withReference),
                     step.cloudRefusal,
                   );
                   continue;
                 }
                 await element.write(withReference);
                 const written = await element.read();
-                expect(
+                assertEqual(
                   step.stored.map((name) =>
                     contentAt(written, ['dtel:dataElement', name]),
                   ),
-                ).toEqual(Object.values(step.changes));
+                  Object.values(step.changes),
+                );
               }
 
               // A packed number with decimals: a fresh element holds 000000.
@@ -574,14 +585,20 @@ describe('DataElement (using AdtClient)', () => {
                 ),
               );
               let written = await element.read();
-              expect([
-                contentAt(written, ['dtel:dataElement', 'dtel:dataType']),
-                contentAt(written, ['dtel:dataElement', 'dtel:dataTypeLength']),
-                contentAt(written, [
-                  'dtel:dataElement',
-                  'dtel:dataTypeDecimals',
-                ]),
-              ]).toEqual(['DEC', '000015', '000002']);
+              assertEqual(
+                [
+                  contentAt(written, ['dtel:dataElement', 'dtel:dataType']),
+                  contentAt(written, [
+                    'dtel:dataElement',
+                    'dtel:dataTypeLength',
+                  ]),
+                  contentAt(written, [
+                    'dtel:dataElement',
+                    'dtel:dataTypeDecimals',
+                  ]),
+                ],
+                ['DEC', '000015', '000002'],
+              );
 
               // Label lengths other than a fresh element's 10, 20, 40 and 55
               // (SAP's maximums, which the flow writes too), each still
@@ -598,14 +615,15 @@ describe('DataElement (using AdtClient)', () => {
                 ),
               );
               written = await element.read();
-              expect(
+              assertEqual(
                 [
                   'dtel:shortFieldLength',
                   'dtel:mediumFieldLength',
                   'dtel:longFieldLength',
                   'dtel:headingFieldLength',
                 ].map((name) => contentAt(written, ['dtel:dataElement', name])),
-              ).toEqual(['05', '15', '25', '30']);
+                ['05', '15', '25', '30'],
+              );
 
               // Typed by a domain: the shared one, present on every system.
               // SAP stores the domain's own type beside its name (measured).
@@ -626,17 +644,23 @@ describe('DataElement (using AdtClient)', () => {
                 ),
               );
               written = await element.read();
-              expect([
-                contentAt(written, ['dtel:dataElement', 'dtel:typeKind']),
-                contentAt(written, ['dtel:dataElement', 'dtel:typeName']),
-                contentAt(written, ['dtel:dataElement', 'dtel:dataType']),
-                contentAt(written, ['dtel:dataElement', 'dtel:dataTypeLength']),
-              ]).toEqual([
-                'domain',
-                domain.name,
-                domain.datatype,
-                String(domain.length).padStart(6, '0'),
-              ]);
+              assertEqual(
+                [
+                  contentAt(written, ['dtel:dataElement', 'dtel:typeKind']),
+                  contentAt(written, ['dtel:dataElement', 'dtel:typeName']),
+                  contentAt(written, ['dtel:dataElement', 'dtel:dataType']),
+                  contentAt(written, [
+                    'dtel:dataElement',
+                    'dtel:dataTypeLength',
+                  ]),
+                ],
+                [
+                  'domain',
+                  domain.name,
+                  domain.datatype,
+                  String(domain.length).padStart(6, '0'),
+                ],
+              );
             },
             updateConfig: {
               dataElementName: config.dataElementName,
@@ -657,7 +681,6 @@ describe('DataElement (using AdtClient)', () => {
           logTestEnd(testsLogger, 'DataElement - full workflow');
         }
       },
-      getTimeout('test'),
     );
   });
 
@@ -666,75 +689,68 @@ describe('DataElement (using AdtClient)', () => {
     gateAll(
       gate('create_data_element', 'adt_data_element'),
       gateStandardObject('dataElement'),
-    )(
-      'should read standard SAP data element',
-      async () => {
-        // Use TestConfigResolver for consistent parameter resolution
-        const resolver = new TestConfigResolver({
-          isCloud: isCloudSystem,
-          logger: testsLogger,
-          handlerName: 'create_data_element',
-          testCaseName: 'adt_data_element',
+    )('should read standard SAP data element', async () => {
+      // Use TestConfigResolver for consistent parameter resolution
+      const resolver = new TestConfigResolver({
+        isCloud: isCloudSystem,
+        logger: testsLogger,
+        handlerName: 'create_data_element',
+        testCaseName: 'adt_data_element',
+      });
+
+      const standardObject = resolver.getStandardObject('dataElement');
+
+      if (!standardObject) {
+        throw new Error(
+          `Standard data element not configured for ${isCloudSystem ? 'cloud' : 'on-premise'} environment`,
+        );
+      }
+
+      const standardDataElementName = standardObject.name;
+      logTestStart(testsLogger, 'DataElement - read standard object', {
+        name: 'read_standard',
+        params: { data_element_name: standardDataElementName },
+      });
+
+      try {
+        // Create BaseTester instance
+        const tester = new BaseTester(
+          // getDataElement() declares no IAdtVersionable (no
+          // getVersions/getVersionSource); cast through the full interface.
+          client.getDataElement(),
+          'DataElement',
+          'create_data_element',
+          'adt_data_element',
+          testsLogger,
+        );
+
+        // Use BaseTester.readTest() for standardized read operation
+        const resultState = await tester.readTest({
+          dataElementName: standardDataElementName,
         });
 
-        const standardObject = resolver.getStandardObject('dataElement');
-
-        if (!standardObject) {
-          throw new Error(
-            `Standard data element not configured for ${isCloudSystem ? 'cloud' : 'on-premise'} environment`,
+        assert.notEqual(resultState, undefined);
+        assert.notEqual(resultState, undefined);
+        // DataElement read returns data element config - check if dataElementName is present
+        const dataElementConfig = resultState;
+        if (
+          dataElementConfig &&
+          typeof dataElementConfig === 'object' &&
+          'dataElementName' in dataElementConfig
+        ) {
+          assert.equal(
+            (dataElementConfig as any).dataElementName,
+            standardDataElementName,
           );
         }
 
-        const standardDataElementName = standardObject.name;
-        logTestStart(testsLogger, 'DataElement - read standard object', {
-          name: 'read_standard',
-          params: { data_element_name: standardDataElementName },
-        });
-
-        try {
-          // Create BaseTester instance
-          const tester = new BaseTester(
-            // getDataElement() declares no IAdtVersionable (no
-            // getVersions/getVersionSource); cast through the full interface.
-            client.getDataElement(),
-            'DataElement',
-            'create_data_element',
-            'adt_data_element',
-            testsLogger,
-          );
-
-          // Use BaseTester.readTest() for standardized read operation
-          const resultState = await tester.readTest({
-            dataElementName: standardDataElementName,
-          });
-
-          expect(resultState).toBeDefined();
-          expect(resultState).toBeDefined();
-          // DataElement read returns data element config - check if dataElementName is present
-          const dataElementConfig = resultState;
-          if (
-            dataElementConfig &&
-            typeof dataElementConfig === 'object' &&
-            'dataElementName' in dataElementConfig
-          ) {
-            expect((dataElementConfig as any).dataElementName).toBe(
-              standardDataElementName,
-            );
-          }
-
-          logTestSuccess(testsLogger, 'DataElement - read standard object');
-        } catch (error) {
-          logTestError(
-            testsLogger,
-            'DataElement - read standard object',
-            error,
-          );
-          throw error;
-        } finally {
-          logTestEnd(testsLogger, 'DataElement - read standard object');
-        }
-      },
-      getTimeout('test'),
-    );
+        logTestSuccess(testsLogger, 'DataElement - read standard object');
+      } catch (error) {
+        logTestError(testsLogger, 'DataElement - read standard object', error);
+        throw error;
+      } finally {
+        logTestEnd(testsLogger, 'DataElement - read standard object');
+      }
+    });
   });
 });

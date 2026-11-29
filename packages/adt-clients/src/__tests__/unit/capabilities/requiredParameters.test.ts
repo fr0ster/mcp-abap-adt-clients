@@ -22,8 +22,17 @@
  * The subject is the factory return type, like the rest of this folder: a
  * consumer never names the class.
  */
+
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import { AdtClient } from '../../../clients/AdtClient';
+import {
+  assertCompare,
+  assertHasProperty,
+  assertInstanceOf,
+  assertRejects,
+} from '../../helpers/assertions';
 import { HANDLERS } from './manifest';
 
 /**
@@ -60,7 +69,7 @@ describe('a create without a package', () => {
   it('has handlers to check', () => {
     // If the manifest stops carrying packageName, this file silently checks
     // nothing — so the count is asserted rather than assumed.
-    expect(entries.length).toBeGreaterThan(15);
+    assertCompare(entries.length, '>', 15);
   });
 
   for (const [name, entry] of entries) {
@@ -76,7 +85,7 @@ describe('a create without a package', () => {
         string,
         unknown
       >;
-      expect(packageName).toBeDefined();
+      assert.notEqual(packageName, undefined);
 
       // **A throw, and no request.** 19.0.0 removed 454 input guards on the
       // rule that the server judges its own requests; this is the one that
@@ -84,7 +93,7 @@ describe('a create without a package', () => {
       // response with `ok: false` would pass while the request had already gone
       // out and made the object — which is the state this guard exists to
       // prevent.
-      await expect(handler.create(withoutPackage)).rejects.toThrow(/package/i);
+      await assertRejects(handler.create(withoutPackage), /package/i);
     });
   }
 });
@@ -130,9 +139,9 @@ describe('a create without the object\u2019s name', () => {
       // surfacing in the caller's stack, which is also accepted.
       try {
         const answered = await handler.create(withoutName);
-        expect(answered).toHaveProperty('ok', false);
+        assertHasProperty(answered, 'ok', false);
       } catch (error) {
-        expect(error).toBeInstanceOf(TypeError);
+        assertInstanceOf(error, TypeError);
       }
     });
   }

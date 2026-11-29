@@ -1,3 +1,13 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import {
+  assertCompare,
+  assertContains,
+  assertEqual,
+  assertLength,
+  assertNotContains,
+} from '../../../adt-clients/src/__tests__/helpers/assertions';
+import { each } from '../../../adt-clients/src/__tests__/helpers/eachTitle';
 import {
   isIndeterminateWalkAnswer,
   readActivationRefusal,
@@ -26,7 +36,7 @@ import { answerFor, stepsOf } from './corpus';
 const documentOf = (caseName: string): string => rawOf(answerFor(caseName));
 
 describe('each reading, against its own pair', () => {
-  it.each([
+  each(it, [
     [
       'activation',
       readActivationRefusal,
@@ -71,12 +81,12 @@ describe('each reading, against its own pair', () => {
     ],
   ])('%s', (_label, read, refused, allowed, form) => {
     const found = read(documentOf(refused));
-    expect(found).not.toBeNull();
-    expect(found?.form).toBe(form);
-    expect(found?.message.length).toBeGreaterThan(0);
-    expect(found?.messages.length).toBeGreaterThan(0);
+    assert.notEqual(found, null);
+    assert.equal(found?.form, form);
+    assertCompare(found?.message.length, '>', 0);
+    assertCompare(found?.messages.length, '>', 0);
 
-    expect(read(documentOf(allowed))).toBeNull();
+    assert.equal(read(documentOf(allowed)), null);
   });
 
   /**
@@ -91,15 +101,16 @@ describe('each reading, against its own pair', () => {
    */
   it('activation: nothing to activate, by the empty inactive list', () => {
     const document = documentOf('activation-nothing-to-activate');
-    expect(document).toContain('activationExecuted="false"');
-    expect(document).not.toContain('<msg');
+    assertContains(document, 'activationExecuted="false"');
+    assertNotContains(document, '<msg');
 
-    expect(
+    assert.equal(
       readActivationRefusal(document, {
         named: ['/sap/bc/adt/oo/classes/zmcp_bld_ansch01'],
         inactiveObjects: stepsOf('activation-reactivate-active-s4-2025')[3],
       }),
-    ).toBeNull();
+      null,
+    );
   });
 
   /**
@@ -112,12 +123,12 @@ describe('each reading, against its own pair', () => {
       '<?xml version="1.0" encoding="utf-8"?><chkl:messages xmlns:chkl="http://www.sap.com/abapxml/checklist"><chkl:properties checkExecuted="true" activationExecuted="false" generationExecuted="false"/><msg type="W" objDescr="Class ZCL_X"><shortText><txt>Object is locked in another session</txt></shortText></msg></chkl:messages>';
 
     const found = readActivationRefusal(warned);
-    expect(found).not.toBeNull();
-    expect(found?.form).toBe('activation');
+    assert.notEqual(found, null);
+    assert.equal(found?.form, 'activation');
     // No `E` among them, so the message is built from what there was rather
     // than from a sentence about the attribute.
-    expect(found?.message).toContain('Object is locked in another session');
-    expect(found?.messages).toHaveLength(1);
+    assertContains(found?.message, 'Object is locked in another session');
+    assertLength(found?.messages, 1);
   });
 
   it('the unit-test reading, whose refusal is three steps away', () => {
@@ -125,10 +136,10 @@ describe('each reading, against its own pair', () => {
     const passing = stepsOf('unittest-run-passing');
 
     const found = readUnitTestRefusal(rawOf(failing[failing.length - 1]));
-    expect(found).not.toBeNull();
-    expect(found?.messages.length).toBeGreaterThan(0);
+    assert.notEqual(found, null);
+    assertCompare(found?.messages.length, '>', 0);
 
-    expect(readUnitTestRefusal(rawOf(passing[passing.length - 1]))).toBeNull();
+    assert.equal(readUnitTestRefusal(rawOf(passing[passing.length - 1])), null);
   });
 });
 
@@ -144,7 +155,7 @@ describe('every reading answers null rather than guessing', () => {
     readAdtRefusal,
   ];
 
-  it.each([
+  each(it, [
     ['an empty document', ''],
     ['whitespace', '   \n  '],
     ['plain text that is not XML', 'CLASS zcl_x DEFINITION.'],
@@ -154,21 +165,21 @@ describe('every reading answers null rather than guessing', () => {
     ],
   ])('on %s', (_label, document) => {
     for (const read of readings) {
-      expect(read(document)).toBeNull();
+      assert.equal(read(document), null);
     }
   });
 
   it('on a value that is not a string at all', () => {
     for (const read of readings) {
-      expect(read(undefined)).toBeNull();
-      expect(read(null)).toBeNull();
-      expect(read(42)).toBeNull();
+      assert.equal(read(undefined), null);
+      assert.equal(read(null), null);
+      assert.equal(read(42), null);
     }
   });
 });
 
 describe('the activation reading on a document that is no checklist', () => {
-  it.each([
+  each(it, [
     ['an empty document', ''],
     ['whitespace', '   \n  '],
     ['no body at all', undefined],
@@ -176,11 +187,11 @@ describe('the activation reading on a document that is no checklist', () => {
   ])(
     'on %s: activated (an empty answer activated on every release measured)',
     (_label, document) => {
-      expect(readActivationRefusal(document)).toBeNull();
+      assert.equal(readActivationRefusal(document), null);
     },
   );
 
-  it.each([
+  each(it, [
     ['plain text that is not XML', 'CLASS zcl_x DEFINITION.'],
     [
       'XML of an unrelated shape',
@@ -189,27 +200,27 @@ describe('the activation reading on a document that is no checklist', () => {
     ['a value that is not a string', 42],
   ])('on %s: the answer does not state the activation', (_label, document) => {
     const found = readActivationRefusal(document);
-    expect(found?.form).toBe('activation');
-    expect(found?.message).toContain('does not state the activation');
-    expect(found?.messages).toHaveLength(1);
-    expect(found?.stillInactive).toEqual([]);
+    assert.equal(found?.form, 'activation');
+    assertContains(found?.message, 'does not state the activation');
+    assertLength(found?.messages, 1);
+    assertEqual(found?.stillInactive, []);
   });
 
   it('the dispatcher still answers null for them', () => {
-    expect(readAdtRefusal('CLASS zcl_x DEFINITION.')).toBeNull();
-    expect(readAdtRefusal(documentOf('activation-still-inactive'))).toBeNull();
+    assert.equal(readAdtRefusal('CLASS zcl_x DEFINITION.'), null);
+    assert.equal(readAdtRefusal(documentOf('activation-still-inactive')), null);
   });
 });
 
 describe('the dispatcher picks the form', () => {
-  it.each([
+  each(it, [
     ['refusal-activation-fails', 'activation'],
     ['refusal-syntax-check', 'checkrun'],
     ['refusal-delete-refused', 'deletion'],
     ['refusal-validation-name-taken-ddl', 'validation'],
     ['refusal-validation-name-taken-class', 'exception'],
   ])('%s is read as %s', (name, form) => {
-    expect(readAdtRefusal(documentOf(name))?.form).toBe(form);
+    assert.equal(readAdtRefusal(documentOf(name))?.form, form);
   });
 });
 
@@ -221,19 +232,21 @@ describe('isIndeterminateWalkAnswer', () => {
    * document to read, so this says so rather than choosing.
    */
   it('is true for the empty node structure both cases produce', () => {
-    expect(isIndeterminateWalkAnswer('')).toBe(true);
-    expect(isIndeterminateWalkAnswer('   ')).toBe(true);
-    expect(
+    assert.equal(isIndeterminateWalkAnswer(''), true);
+    assert.equal(isIndeterminateWalkAnswer('   '), true);
+    assert.equal(
       isIndeterminateWalkAnswer(
         documentOf('refusal-package-not-found-objectslist-empty'),
       ),
-    ).toBe(true);
+      true,
+    );
   });
 
   it('is false once the server sent a tree', () => {
-    expect(
+    assert.equal(
       isIndeterminateWalkAnswer(documentOf('read-object-tree-structure')),
-    ).toBe(false);
+      false,
+    );
   });
 });
 
@@ -253,12 +266,12 @@ describe('severities the recordings do not contain', () => {
   it('grades TOLERABLE as a warning, so it is not a failure on its own', () => {
     // ABAP Unit's own scale. A run whose only alert is tolerable has no `E`,
     // and the reading answers null — the caller decides what a warning means.
-    expect(readUnitTestRefusal(runResult('tolerable'))).toBeNull();
+    assert.equal(readUnitTestRefusal(runResult('tolerable')), null);
   });
 
   it('grades FATAL as an error', () => {
     const found = readUnitTestRefusal(runResult('fatal'));
-    expect(found?.messages[0].type).toBe('E');
+    assert.equal(found?.messages[0].type, 'E');
   });
 
   it('passes an unrecognised spelling through rather than guessing', () => {
@@ -266,22 +279,23 @@ describe('severities the recordings do not contain', () => {
     // so a caller matching on it sees what the server said instead of a
     // silent reclassification.
     const found = readUnitTestRefusal(runResult('critical'));
-    expect(found?.messages[0].type).toBe('E');
+    assert.equal(found?.messages[0].type, 'E');
 
     const odd = readUnitTestRefusal(runResult('blocker'));
     // No `E` among the messages, so not a refusal — but the spelling survived.
-    expect(odd).toBeNull();
+    assert.equal(odd, null);
   });
 });
 
 describe('a document the parser cannot read', () => {
   it('does not throw; for an activation it states nothing', () => {
     const malformed = '<?xml version="1.0"?><chkl:messages><msg type="E"';
-    expect(() => readActivationRefusal(malformed)).not.toThrow();
-    expect(readActivationRefusal(malformed)?.message).toContain(
+    assert.doesNotThrow(() => readActivationRefusal(malformed));
+    assertContains(
+      readActivationRefusal(malformed)?.message,
       'does not state the activation',
     );
-    expect(readAdtRefusal(malformed)).toBeNull();
+    assert.equal(readAdtRefusal(malformed), null);
   });
 });
 
@@ -304,11 +318,12 @@ describe('a deletion answer naming several objects', () => {
     `<del:object del:isDeleted="${ok}" adtcore:name="${name}" adtcore:type="CLAS/OC"><del:message del:priority="0" del:type="${ok ? 'S' : 'E'}"><del:text>${text}</del:text></del:message></del:object>`;
 
   it('is not a refusal when every object was deleted', () => {
-    expect(
+    assert.equal(
       readDeletionRefusal(
         deletionResult(deleted('ZCL_A', true), deleted('ZCL_B', true)),
       ),
-    ).toBeNull();
+      null,
+    );
   });
 
   it('is a refusal when one of them was not, and names that one', () => {
@@ -318,11 +333,11 @@ describe('a deletion answer naming several objects', () => {
         deleted('ZCL_B', false, 'You are already editing ZCL_B'),
       ),
     );
-    expect(found).not.toBeNull();
-    expect(found?.messages).toHaveLength(1);
-    expect(found?.message).toContain('ZCL_B');
-    expect(found?.message).not.toContain('ZCL_A');
-    expect(found?.messages[0].text).toContain('already editing');
+    assert.notEqual(found, null);
+    assertLength(found?.messages, 1);
+    assertContains(found?.message, 'ZCL_B');
+    assertNotContains(found?.message, 'ZCL_A');
+    assertContains(found?.messages[0].text, 'already editing');
   });
 
   it('reports each refused object when more than one was', () => {
@@ -332,16 +347,17 @@ describe('a deletion answer naming several objects', () => {
         deleted('ZCL_B', false, 'in use'),
       ),
     );
-    expect(found?.messages).toHaveLength(2);
-    expect(found?.message).toContain('ZCL_A');
-    expect(found?.message).toContain('ZCL_B');
+    assertLength(found?.messages, 2);
+    assertContains(found?.message, 'ZCL_A');
+    assertContains(found?.message, 'ZCL_B');
   });
 
   it('still reads the single-object answer the corpus recorded', () => {
-    expect(
+    assert.notEqual(
       readDeletionRefusal(documentOf('refusal-delete-refused')),
-    ).not.toBeNull();
-    expect(readDeletionRefusal(documentOf('delete-success'))).toBeNull();
+      null,
+    );
+    assert.equal(readDeletionRefusal(documentOf('delete-success')), null);
   });
 });
 
@@ -387,7 +403,7 @@ describe('a deletion answer carrying several messages per object', () => {
   const CHECK_REFUSED_BY_REFERENCES = `<del:checkResponse ${NS}><del:object del:externalStrongReferences="5" del:externalWeakReferences="3" del:isDeletable="false" adtcore:name="ZMCP_SHR_RTABL"/></del:checkResponse>`;
 
   it('keeps every message SAP sent, in its order, instead of the reference counts', () => {
-    expect(readDeletionRefusal(SRVB_CHECK_TWO_MESSAGES)).toEqual({
+    assertEqual(readDeletionRefusal(SRVB_CHECK_TWO_MESSAGES), {
       form: 'deletion',
       message: 'ADT refuses to delete ZMCP_BLD_SRVB01',
       messages: [
@@ -407,8 +423,8 @@ describe('a deletion answer carrying several messages per object', () => {
 
   it('refuses only the object not deleted, with its own message', () => {
     const found = readDeletionRefusal(TABL_DELETE_TWO_OBJECTS);
-    expect(found?.message).toBe('ADT refuses to delete ZMCP_BLD_TAB_H1');
-    expect(found?.messages).toEqual([
+    assert.equal(found?.message, 'ADT refuses to delete ZMCP_BLD_TAB_H1');
+    assertEqual(found?.messages, [
       {
         type: 'W',
         text: 'ZMCP_BLD_TAB_H1: Release transport DEVK905876 to remove the object directory entry',
@@ -418,7 +434,7 @@ describe('a deletion answer carrying several messages per object', () => {
   });
 
   it('carries the T100 key and its values from the long-text link', () => {
-    expect(readDeletionRefusal(BDEF_DELETE_T100)?.messages).toEqual([
+    assertEqual(readDeletionRefusal(BDEF_DELETE_T100)?.messages, [
       {
         type: 'E',
         text: 'ZMCP_BLD_I_BDEF: Error while deleting object ZMCP_BLD_I_BDEF from the database',
@@ -428,7 +444,7 @@ describe('a deletion answer carrying several messages per object', () => {
   });
 
   it('falls back to the reference counts only when SAP gave no text', () => {
-    expect(readDeletionRefusal(CHECK_REFUSED_BY_REFERENCES)?.messages).toEqual([
+    assertEqual(readDeletionRefusal(CHECK_REFUSED_BY_REFERENCES)?.messages, [
       {
         type: 'E',
         text: 'ZMCP_SHR_RTABL: 5 strong and 3 weak external references',
@@ -437,12 +453,12 @@ describe('a deletion answer carrying several messages per object', () => {
   });
 
   it('a permitted object is no refusal, and an E message on it is one', () => {
-    expect(readDeletionRefusal(CHECK_DELETABLE)).toBeNull();
+    assert.equal(readDeletionRefusal(CHECK_DELETABLE), null);
     const withError = CHECK_DELETABLE.replace(
       '/>',
       '><del:message del:type="E"><del:text>locked</del:text></del:message></del:object>',
     );
-    expect(readDeletionRefusal(withError)?.messages).toEqual([
+    assertEqual(readDeletionRefusal(withError)?.messages, [
       { type: 'E', text: 'ZX: locked', t100: undefined },
     ]);
   });
@@ -454,7 +470,7 @@ describe('a deletion answer carrying several messages per object', () => {
       'del:isDeletable="false"',
       'del:isDeletable="true"',
     );
-    expect(readDeletionRefusal(permitted)).not.toBeNull();
+    assert.notEqual(readDeletionRefusal(permitted), null);
   });
 
   it('an untyped placeholder message does not overturn isDeleted="true"', () => {
@@ -464,17 +480,18 @@ describe('a deletion answer carrying several messages per object', () => {
     // verdict. Read as an `E`, it turned every DDLS delete into a refusal.
     const DDLS_DELETED_WITH_PLACEHOLDER =
       '<?xml version="1.0" encoding="utf-8"?><del:deletionResult xmlns:del="http://www.sap.com/adt/deletion"><del:object del:isDeleted="true" adtcore:uri="/sap/bc/adt/ddic/ddl/sources/ZAC_VIEW_DDLS" adtcore:type="DDLS/DF" adtcore:name="ZAC_VIEW_DDLS" adtcore:packageName="ZAC_TEST_PKG" xmlns:adtcore="http://www.sap.com/adt/core"><del:message del:priority="0" del:type=""><del:text>S::000</del:text><atom:link href="/sap/bc/adt/messageclass//messages/000/longtext?language=E" rel="http://www.sap.com/adt/relations/longtext" type="text/html" xmlns:atom="http://www.w3.org/2005/Atom"/><atom:link href="/sap/bc/adt/ddic/logs/db/USER20260926125954" rel="http://www.sap.com/adt/relations/ddic/deletionlog" type="application/vnd.sap.adt.logs+xml" title="Deletion Log" xmlns:atom="http://www.w3.org/2005/Atom"/></del:message></del:object></del:deletionResult>';
-    expect(readDeletionRefusal(DDLS_DELETED_WITH_PLACEHOLDER)).toBeNull();
+    assert.equal(readDeletionRefusal(DDLS_DELETED_WITH_PLACEHOLDER), null);
 
     // The same message on a refused object still explains the refusal.
-    expect(
+    assert.equal(
       readDeletionRefusal(
         DDLS_DELETED_WITH_PLACEHOLDER.replace(
           'del:isDeleted="true"',
           'del:isDeleted="false"',
         ),
       )?.message,
-    ).toBe('ADT refuses to delete ZAC_VIEW_DDLS');
+      'ADT refuses to delete ZAC_VIEW_DDLS',
+    );
   });
 });
 
@@ -491,13 +508,13 @@ describe('a check run answering several reports', () => {
     '<chkrun:checkReport chkrun:reporter="abapCheckRun" chkrun:triggeringUri="/y" chkrun:status="processed" chkrun:statusText="Object checked"><chkrun:checkMessageList><chkrun:checkMessage chkrun:type="E" chkrun:shortText="Syntax error"/></chkrun:checkMessageList></chkrun:checkReport>';
 
   it('two clean reports are not a check that never ran', () => {
-    expect(readCheckRunRefusal(reports(clean, clean))).toBeNull();
+    assert.equal(readCheckRunRefusal(reports(clean, clean)), null);
   });
 
   it('one failing report among clean ones is a refusal, with its message', () => {
     const found = readCheckRunRefusal(reports(clean, failing));
-    expect(found?.message).toBe('Syntax error');
-    expect(found?.messages).toEqual([
+    assert.equal(found?.message, 'Syntax error');
+    assertEqual(found?.messages, [
       { type: 'E', text: 'Syntax error', code: undefined },
     ]);
   });
@@ -516,11 +533,12 @@ describe('an activation that reports no reason', () => {
       '<?xml version="1.0" encoding="utf-8"?><chkl:messages xmlns:chkl="http://www.sap.com/abapxml/checklist"><chkl:properties checkExecuted="true" activationExecuted="false" generationExecuted="false"/></chkl:messages>';
 
     const found = readActivationRefusal(silent);
-    expect(found?.message).toContain(
+    assertContains(
+      found?.message,
       "the activation's outcome could not be decided",
     );
-    expect(found?.messages).toHaveLength(1);
-    expect(found?.messages[0].type).toBe('E');
+    assertLength(found?.messages, 1);
+    assert.equal(found?.messages[0].type, 'E');
   });
 
   /**
@@ -539,14 +557,14 @@ describe('an activation that reports no reason', () => {
 
     const found = readActivationRefusal(noVerdict);
 
-    expect(found).not.toBeNull();
-    expect(found?.form).toBe('activation');
+    assert.notEqual(found, null);
+    assert.equal(found?.form, 'activation');
     // Nothing is quoted because nothing was said. The sentence describes the
     // document, and this is the one place this reading composes one rather
     // than repeating SAP.
-    expect(found?.message).toContain('neither an activationExecuted verdict');
-    expect(found?.messages).toHaveLength(1);
-    expect(found?.messages[0].type).toBe('E');
+    assertContains(found?.message, 'neither an activationExecuted verdict');
+    assertLength(found?.messages, 1);
+    assert.equal(found?.messages[0].type, 'E');
   });
 
   it('activation: no verdict but a message — the message is the account', () => {
@@ -555,9 +573,9 @@ describe('an activation that reports no reason', () => {
 
     const found = readActivationRefusal(noProperties);
 
-    expect(found?.message).toContain('Object is locked in another session');
-    expect(found?.message).not.toContain('neither an activationExecuted');
-    expect(found?.messages).toHaveLength(1);
+    assertContains(found?.message, 'Object is locked in another session');
+    assertNotContains(found?.message, 'neither an activationExecuted');
+    assertLength(found?.messages, 1);
   });
 
   it('every refusal this reading builds carries the messages it read', () => {
@@ -566,10 +584,10 @@ describe('an activation that reports no reason', () => {
       '<?xml version="1.0" encoding="utf-8"?><chkl:messages xmlns:chkl="http://www.sap.com/abapxml/checklist"><chkl:properties activationExecuted="false"/><msg type="W"><shortText><txt>Locked elsewhere</txt></shortText></msg></chkl:messages>',
     ]) {
       const found = readActivationRefusal(document);
-      expect(found?.messages.length).toBeGreaterThan(0);
+      assertCompare(found?.messages.length, '>', 0);
       // Read, not composed: every message text is in the document it came from.
       for (const message of found?.messages ?? []) {
-        expect(document).toContain(message.text);
+        assertContains(document, message.text);
       }
     }
   });

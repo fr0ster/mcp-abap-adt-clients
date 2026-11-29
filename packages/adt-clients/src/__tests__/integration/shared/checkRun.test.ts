@@ -37,6 +37,8 @@
  * Enable debug logs: DEBUG_ADT_TESTS=true npm test -- integration/shared/checkRun
  */
 
+import assert from 'node:assert/strict';
+import { describe } from 'node:test';
 import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import type { IAdtError, IAnalyse } from '@mcp-abap-adt/interfaces-adt';
 import type {
@@ -46,8 +48,10 @@ import type {
 import type { ILogger } from '@mcp-abap-adt/interfaces-utils';
 import type { AdtClient } from '../../../clients/AdtClient';
 import { integrationHeadersOf } from '../../helpers/adtHeaders';
+import { assertCompare, assertContains } from '../../helpers/assertions';
 import { gate, gateAll, gateOn } from '../../helpers/caseGate';
 import { expectCheckReport } from '../../helpers/checkReport';
+import { after, before } from '../../helpers/liveHooks';
 import {
   createTestAdtClient,
   createTestConnection,
@@ -111,7 +115,7 @@ describe('Shared - what check answers', () => {
   // '' until configured: a case runs only with a class name (D1 of #304).
   let className = '';
 
-  beforeAll(async () => {
+  before(async () => {
     try {
       connection = await createTestConnection(testsLogger);
       const { client: resolved } = await createTestAdtClient(
@@ -124,9 +128,9 @@ describe('Shared - what check answers', () => {
     } catch (error) {
       skipUnlessConfigured(error, testsLogger);
     }
-  }, 120000);
+  });
 
-  afterAll(async () => {
+  after(async () => {
     if (connection) {
       await releaseTestConnection(connection);
     }
@@ -151,9 +155,8 @@ describe('Shared - what check answers', () => {
 
       // The assertion. `notProcessed` carries no messages either, so counting
       // them would call a refusal a clean check.
-      expect(statusOf(report)).toBe('processed');
+      assert.equal(statusOf(report), 'processed');
     },
-    60000,
   );
 
   /**
@@ -187,10 +190,9 @@ describe('Shared - what check answers', () => {
       // The check ran, and it found something. Both halves matter: `processed`
       // without findings would mean the source never reached the checker, and
       // findings are what the throw used to discard.
-      expect(statusOf(report)).toBe('processed');
-      expect(messageCountOf(report)).toBeGreaterThan(0);
+      assert.equal(statusOf(report), 'processed');
+      assertCompare(messageCountOf(report), '>', 0);
     },
-    60000,
   );
 
   /**
@@ -222,11 +224,10 @@ describe('Shared - what check answers', () => {
         `status=${statusOf(report)} text=${statusTextOf(report)} messages=${messageCountOf(report)}`,
       );
 
-      expect(statusOf(report)).toBe('notProcessed');
+      assert.equal(statusOf(report), 'notProcessed');
       // The half that makes counting messages unsafe.
-      expect(messageCountOf(report)).toBe(0);
+      assert.equal(messageCountOf(report), 0);
     },
-    60000,
   );
 
   /**
@@ -255,13 +256,12 @@ describe('Shared - what check answers', () => {
           analyse: everythingIsAFailure,
         });
 
-      expect(judged.ok).toBe(false);
+      assert.equal(judged.ok, false);
       if (judged.ok) throw new Error('the strategy was not consulted');
       const failure = judged.getError();
-      expect(failure.origin).toBe('refusal');
+      assert.equal(failure.origin, 'refusal');
       // The document reached the strategy, rather than a summary of it.
-      expect(failure.message).toContain('chkrun:');
+      assertContains(failure.message, 'chkrun:');
     },
-    60000,
   );
 });

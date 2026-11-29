@@ -10,11 +10,16 @@
  *   with the library's own error.
  * What well-formed values give is unchanged (the other suites).
  */
+
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import { ADT_NO_FAILURE } from '@mcp-abap-adt/interfaces-adt';
 import { AdtBatchConnection } from '../../../batch';
 import { answering, recogniseFailure } from '../../../utils/adtResponse';
 import { requestOf } from '../../../utils/requestTrace';
 import { rawDocument } from '../../../utils/resultStrategy';
+import { assertEqual, assertThrows } from '../../helpers/assertions';
+import { each } from '../../helpers/eachTitle';
 
 const wellFormed = {
   status: 404,
@@ -25,31 +30,36 @@ const wellFormed = {
 
 describe('a thrown value fills a failure only with what has its shape', () => {
   it('keeps a message only when it is a string', () => {
-    expect(recogniseFailure({ message: 42 }).message).toBe(
+    assert.equal(
+      recogniseFailure({ message: 42 }).message,
       'The request did not complete',
     );
-    expect(recogniseFailure({ message: 'said' }).message).toBe('said');
+    assert.equal(recogniseFailure({ message: 'said' }).message, 'said');
   });
 
   it('keeps a response only when its status is an integer', () => {
-    expect(
+    assert.equal(
       recogniseFailure({ response: { ...wellFormed, status: '404' } }).response,
-    ).toBeUndefined();
-    expect(
+      undefined,
+    );
+    assert.equal(
       recogniseFailure({ response: { ...wellFormed, status: 404.5 } }).response,
-    ).toBeUndefined();
-    expect(recogniseFailure({ response: 'text' }).response).toBeUndefined();
-    expect(recogniseFailure({ response: wellFormed }).response).toBe(
+      undefined,
+    );
+    assert.equal(recogniseFailure({ response: 'text' }).response, undefined);
+    assert.equal(
+      recogniseFailure({ response: wellFormed }).response,
       wellFormed,
     );
   });
 
   it('keeps of a request only its string method and url', () => {
-    expect(
+    assertEqual(
       recogniseFailure({ request: { method: 1, url: '/u', body: 'secret' } })
         .request,
-    ).toEqual({ url: '/u' });
-    expect(recogniseFailure({ request: 'GET /u' }).request).toBeUndefined();
+      { url: '/u' },
+    );
+    assert.equal(recogniseFailure({ request: 'GET /u' }).request, undefined);
   });
 
   it('answers no answer for a thrown response whose status is no integer', async () => {
@@ -58,13 +68,14 @@ describe('a thrown value fills a failure only with what has its shape', () => {
       rawDocument,
       () => ADT_NO_FAILURE,
     );
-    expect(answer.ok).toBe(false);
+    assert.equal(answer.ok, false);
   });
 
   it('reads of an answer’s request only its string method and url', () => {
-    expect(
+    assertEqual(
       requestOf({ ...wellFormed, request: { method: 5, url: '/x' } }),
-    ).toEqual({ url: '/x' });
+      { url: '/x' },
+    );
   });
 });
 
@@ -87,7 +98,7 @@ describe('a batch request’s params', () => {
     params,
   });
 
-  it.each([
+  each(it, [
     ['an array', [['a', '1']]],
     ['a Map', new Map([['a', '1']])],
     [
@@ -101,18 +112,19 @@ describe('a batch request’s params', () => {
     // Not in D4's list: `null` is a value, not the omission `undefined` is.
     ['null', null],
   ])('refuses %s with the library’s own error', (_, params) => {
-    expect(() => batch().makeAdtRequest(request(params))).toThrow(
+    assertThrows(
+      () => batch().makeAdtRequest(request(params)),
       "a batch request's params must be a string, a URLSearchParams or a plain object of string, number or boolean values",
     );
   });
 
-  it.each([
+  each(it, [
     ['a string', 'a=1'],
     ['a URLSearchParams', new URLSearchParams({ a: '1' })],
     ['a plain object', { a: '1', b: 2, c: true }],
     ['a null-prototype object', Object.assign(Object.create(null), { a: '1' })],
     ['undefined', undefined],
   ])('accepts %s', (_, params) => {
-    expect(() => batch().makeAdtRequest(request(params))).not.toThrow();
+    assert.doesNotThrow(() => batch().makeAdtRequest(request(params)));
   });
 });

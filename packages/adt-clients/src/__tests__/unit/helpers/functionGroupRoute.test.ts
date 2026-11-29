@@ -5,12 +5,26 @@
  * a read that could not find out is never "absent", and a refused create is
  * never redeemed by a later read.
  */
-jest.mock('../../helpers/adtHeaders', () => ({
+
+import assert from 'node:assert/strict';
+import type { Mock } from 'node:test';
+import { describe, it } from 'node:test';
+import {
+  assertCalledTimes,
+  assertNotCalled,
+  assertRejects,
+  assertThrows,
+} from '../../helpers/assertions';
+import { mockFn, resolves, resolvesOnce } from '../../helpers/mockFn';
+import { mockAdtHeaders } from '../../helpers/moduleMocks/adtHeaders';
+
+// The modules the code under test must see replaced, before it loads.
+mockAdtHeaders({
   integrationHeadersOf: () => ({
     accept: 'text/plain',
     contentType: 'text/plain',
   }),
-}));
+});
 
 import {
   ensureFunctionGroupFor,
@@ -33,8 +47,8 @@ const refused = (message: string, status?: number) =>
 
 function setupWith(overrides: Partial<ISharedSetup> = {}): ISharedSetup {
   return {
-    ensureSharedPackage: jest.fn(async () => undefined),
-    ensureSharedDependency: jest.fn(async () => undefined),
+    ensureSharedPackage: mockFn(async () => undefined),
+    ensureSharedDependency: mockFn(async () => undefined),
     resolvePackageName: () => 'ZPKG',
     resolveTransportRequest: () => undefined,
     ...overrides,
@@ -42,8 +56,8 @@ function setupWith(overrides: Partial<ISharedSetup> = {}): ISharedSetup {
 }
 
 function clientWith(
-  read: jest.Mock,
-  create: jest.Mock = jest.fn(),
+  read: Mock<(...args: any[]) => any>,
+  create: Mock<(...args: any[]) => any> = mockFn(),
 ): IFunctionGroupClient {
   return {
     getFunctionGroup: () => ({ readMetadata: read, create }),
@@ -59,29 +73,31 @@ const inPackage = {
 
 describe('functionGroupRouteOf', () => {
   it('reads the two routes', () => {
-    expect(functionGroupRouteOf(shared, LABEL)).toBe('shared');
-    expect(functionGroupRouteOf(inPackage, LABEL)).toBe('default_package');
+    assert.equal(functionGroupRouteOf(shared, LABEL), 'shared');
+    assert.equal(functionGroupRouteOf(inPackage, LABEL), 'default_package');
   });
 
   it('throws a configuration defect for a missing or unknown route', () => {
-    expect(() => functionGroupRouteOf({}, LABEL)).toThrow(
+    assertThrows(
+      () => functionGroupRouteOf({}, LABEL),
       /params.function_group_route must be/,
     );
-    expect(() =>
-      functionGroupRouteOf({ function_group_route: 'fallback' }, LABEL),
-    ).toThrow(/got "fallback"/);
+    assertThrows(
+      () => functionGroupRouteOf({ function_group_route: 'fallback' }, LABEL),
+      /got "fallback"/,
+    );
   });
 });
 
 describe('ensureFunctionGroupFor — the shared route', () => {
   it('fails when the shared package setup fails, and never falls back', async () => {
-    const read = jest.fn();
+    const read = mockFn();
     const setup = setupWith({
-      ensureSharedPackage: jest.fn(async () => {
+      ensureSharedPackage: mockFn(async () => {
         throw new Error('no transport layer');
       }),
     });
-    await expect(
+    await assertRejects(
       ensureFunctionGroupFor(
         clientWith(read),
         shared,
@@ -90,18 +106,19 @@ describe('ensureFunctionGroupFor — the shared route', () => {
         undefined,
         setup,
       ),
-    ).rejects.toThrow('no transport layer');
-    expect(read).not.toHaveBeenCalled();
+      'no transport layer',
+    );
+    assertNotCalled(read);
   });
 
   it('fails when the shared dependency setup fails', async () => {
-    const read = jest.fn();
+    const read = mockFn();
     const setup = setupWith({
-      ensureSharedDependency: jest.fn(async () => {
+      ensureSharedDependency: mockFn(async () => {
         throw new Error('group still inactive');
       }),
     });
-    await expect(
+    await assertRejects(
       ensureFunctionGroupFor(
         clientWith(read),
         shared,
@@ -110,17 +127,18 @@ describe('ensureFunctionGroupFor — the shared route', () => {
         undefined,
         setup,
       ),
-    ).rejects.toThrow('group still inactive');
-    expect(read).not.toHaveBeenCalled();
+      'group still inactive',
+    );
+    assertNotCalled(read);
   });
 });
 
 describe('ensureFunctionGroupFor — the default-package route', () => {
   it('creates an absent group', async () => {
-    const create = jest.fn(async () => ok());
+    const create = mockFn(async () => ok());
     await ensureFunctionGroupFor(
       clientWith(
-        jest.fn(async () => refused('not found', 404)),
+        mockFn(async () => refused('not found', 404)),
         create,
       ),
       inPackage,
@@ -129,15 +147,15 @@ describe('ensureFunctionGroupFor — the default-package route', () => {
       undefined,
       setupWith(),
     );
-    expect(create).toHaveBeenCalledTimes(1);
+    assertCalledTimes(create, 1);
   });
 
   it('fails when the read cannot find out, and creates nothing', async () => {
-    const create = jest.fn(async () => ok());
-    await expect(
+    const create = mockFn(async () => ok());
+    await assertRejects(
       ensureFunctionGroupFor(
         clientWith(
-          jest.fn(async () => refused('not authorized', 403)),
+          mockFn(async () => refused('not authorized', 403)),
           create,
         ),
         inPackage,
@@ -146,17 +164,18 @@ describe('ensureFunctionGroupFor — the default-package route', () => {
         undefined,
         setupWith(),
       ),
-    ).rejects.toThrow(/Cannot verify function group ZFG/);
-    expect(create).not.toHaveBeenCalled();
+      /Cannot verify function group ZFG/,
+    );
+    assertNotCalled(create);
   });
 
   it('fails on a refused create, although a read afterwards finds the group', async () => {
-    const read = jest
-      .fn()
-      .mockResolvedValueOnce(refused('not found', 404))
-      .mockResolvedValue(ok('<group/>'));
-    const create = jest.fn(async () => refused('no suitable component', 409));
-    await expect(
+    const read = resolves(
+      resolvesOnce(mockFn(), refused('not found', 404)),
+      ok('<group/>'),
+    );
+    const create = mockFn(async () => refused('no suitable component', 409));
+    await assertRejects(
       ensureFunctionGroupFor(
         clientWith(read, create),
         inPackage,
@@ -165,16 +184,17 @@ describe('ensureFunctionGroupFor — the default-package route', () => {
         undefined,
         setupWith(),
       ),
-    ).rejects.toThrow(/create function group ZFG.*no suitable component/);
-    expect(read).toHaveBeenCalledTimes(1);
+      /create function group ZFG.*no suitable component/,
+    );
+    assertCalledTimes(read, 1);
   });
 
   it('fails on a create that throws', async () => {
-    await expect(
+    await assertRejects(
       ensureFunctionGroupFor(
         clientWith(
-          jest.fn(async () => refused('not found', 404)),
-          jest.fn(async () => {
+          mockFn(async () => refused('not found', 404)),
+          mockFn(async () => {
             throw new Error('ECONNRESET');
           }),
         ),
@@ -184,20 +204,21 @@ describe('ensureFunctionGroupFor — the default-package route', () => {
         undefined,
         setupWith(),
       ),
-    ).rejects.toThrow('ECONNRESET');
+      'ECONNRESET',
+    );
   });
 
   it('never runs the shared setup', async () => {
     const setup = setupWith();
     await ensureFunctionGroupFor(
-      clientWith(jest.fn(async () => ok('<group/>'))),
+      clientWith(mockFn(async () => ok('<group/>'))),
       inPackage,
       LABEL,
       'd',
       undefined,
       setup,
     );
-    expect(setup.ensureSharedPackage).not.toHaveBeenCalled();
+    assertNotCalled(setup.ensureSharedPackage);
   });
 });
 
@@ -207,7 +228,7 @@ describe('ensureFunctionGroupFor — an exception document inside a 200', () => 
     '<exc:exception xmlns:exc="http://www.sap.com/abapxml/types/communicationframework"><type id="ExceptionResourceNoAccess"/><message lang="EN">No authorization</message></exc:exception>';
   /** A member answering the exception document, honouring its analyse. */
   const honouring = () =>
-    jest.fn(async (...args: unknown[]) => {
+    mockFn(async (...args: unknown[]) => {
       const options = args[1] as
         | { analyse?: (v: unknown, w: unknown) => unknown }
         | undefined;
@@ -220,8 +241,8 @@ describe('ensureFunctionGroupFor — an exception document inside a 200', () => 
     });
 
   it('fails a lookup answered with one, and creates nothing', async () => {
-    const create = jest.fn(async () => ok());
-    await expect(
+    const create = mockFn(async () => ok());
+    await assertRejects(
       ensureFunctionGroupFor(
         clientWith(honouring(), create),
         inPackage,
@@ -230,15 +251,16 @@ describe('ensureFunctionGroupFor — an exception document inside a 200', () => 
         undefined,
         setupWith(),
       ),
-    ).rejects.toThrow(/Cannot verify function group ZFG.*No authorization/);
-    expect(create).not.toHaveBeenCalled();
+      /Cannot verify function group ZFG.*No authorization/,
+    );
+    assertNotCalled(create);
   });
 
   it('fails a create answered with one', async () => {
-    await expect(
+    await assertRejects(
       ensureFunctionGroupFor(
         clientWith(
-          jest.fn(async () => refused('not found', 404)),
+          mockFn(async () => refused('not found', 404)),
           honouring(),
         ),
         inPackage,
@@ -247,6 +269,7 @@ describe('ensureFunctionGroupFor — an exception document inside a 200', () => 
         undefined,
         setupWith(),
       ),
-    ).rejects.toThrow(/create function group ZFG.*No authorization/);
+      /create function group ZFG.*No authorization/,
+    );
   });
 });

@@ -12,8 +12,10 @@
  *   DEBUG_ADT_TESTS=true npm test -- src/__tests__/integration/runtime/debugger/BatchEndpointScope.test.ts
  */
 
+import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { describe } from 'node:test';
 import type {
   IAbapConnection,
   ISessionLifecycleAware,
@@ -25,7 +27,14 @@ import {
   buildDebuggerBatchPayload,
   executeBatchRequest,
 } from '../../../../runtime/debugger/abap';
+import {
+  assertCompare,
+  assertContains,
+  assertLength,
+} from '../../../helpers/assertions';
 import { gateOn } from '../../../helpers/caseGate';
+import { after, before } from '../../../helpers/liveHooks';
+import { sourceDirOf } from '../../../helpers/packagePaths';
 import {
   createTestConnection,
   releaseTestConnection,
@@ -47,7 +56,8 @@ import {
 const { getTimeout } = require('../../../helpers/test-helper');
 
 const envPath =
-  process.env.MCP_ENV_PATH || path.resolve(__dirname, '../../../../../.env');
+  process.env.MCP_ENV_PATH ||
+  path.resolve(sourceDirOf(__dirname), '../../../../../.env');
 if (fs.existsSync(envPath)) {
   dotenv.config({ path: envPath, quiet: true });
 }
@@ -58,7 +68,7 @@ const testsLogger: ILogger = createTestsLogger();
 describe('Debugger Batch Endpoint Scope', () => {
   let connection: IAbapConnection & ISessionLifecycleAware;
 
-  beforeAll(async () => {
+  before(async () => {
     try {
       connection = await createTestConnection(connectionLogger);
     } catch (error) {
@@ -68,7 +78,7 @@ describe('Debugger Batch Endpoint Scope', () => {
     }
   });
 
-  afterAll(async () => {
+  after(async () => {
     if (connection) {
       await releaseTestConnection(connection);
     }
@@ -131,18 +141,19 @@ describe('Debugger Batch Endpoint Scope', () => {
         // endpoint routes inner requests outside the debugger too. So the
         // batch must answer, its one part must be a 200, and that part must be
         // the discovery document — a refusal anywhere fails the test.
-        expect(response.status).toBeGreaterThanOrEqual(200);
-        expect(response.status).toBeLessThan(300);
+        assertCompare(response.status, '>=', 200);
+        assertCompare(response.status, '<', 300);
         const parts = parseBatchResponse(response);
-        expect(parts).toHaveLength(1);
+        assertLength(parts, 1);
         const [discovery] = parts;
         logTestStep(`inner response status: ${discovery.status}`, testsLogger);
-        expect(discovery.status).toBe(200);
+        assert.equal(discovery.status, 200);
         const discoveryDocument = String(discovery.data ?? '');
-        expect(
+        assert.equal(
           discoveryDocument.includes('app:service') ||
             discoveryDocument.includes('atomsvc'),
-        ).toBe(true);
+          true,
+        );
 
         logTestSuccess(testsLogger, testName);
       } catch (error: any) {
@@ -161,7 +172,6 @@ describe('Debugger Batch Endpoint Scope', () => {
         logTestEnd(testsLogger, testName);
       }
     },
-    getTimeout('test'),
   );
 
   gateOn(() => true)(
@@ -230,8 +240,8 @@ describe('Debugger Batch Endpoint Scope', () => {
 
         // Both inner requests must be answered 200 with their own object:
         // a refused part, a missing part or an unrelated body fails the test.
-        expect(response.status).toBeGreaterThanOrEqual(200);
-        expect(response.status).toBeLessThan(300);
+        assertCompare(response.status, '>=', 200);
+        assertCompare(response.status, '<', 300);
         const parts = parseBatchResponse(response);
         logTestStep(`multipart parts count: ${parts.length}`, testsLogger);
         if (process.env.DEBUG_ADT_TESTS === 'true') {
@@ -241,14 +251,16 @@ describe('Debugger Batch Endpoint Scope', () => {
             );
           }
         }
-        expect(parts).toHaveLength(2);
+        assertLength(parts, 2);
         const [classPart, programPart] = parts;
-        expect(classPart.status).toBe(200);
-        expect(programPart.status).toBe(200);
-        expect(String(classPart.data ?? '').toUpperCase()).toContain(
+        assert.equal(classPart.status, 200);
+        assert.equal(programPart.status, 200);
+        assertContains(
+          String(classPart.data ?? '').toUpperCase(),
           'CL_ABAP_TYPEDESCR',
         );
-        expect(String(programPart.data ?? '').toUpperCase()).toContain(
+        assertContains(
+          String(programPart.data ?? '').toUpperCase(),
           'SAPMHTTP',
         );
 
@@ -269,6 +281,5 @@ describe('Debugger Batch Endpoint Scope', () => {
         logTestEnd(testsLogger, testName);
       }
     },
-    getTimeout('test'),
   );
 });

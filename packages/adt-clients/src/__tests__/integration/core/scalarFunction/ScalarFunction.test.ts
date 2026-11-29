@@ -15,9 +15,11 @@
  * Run: npm test -- --testPathPatterns=scalarFunction/ScalarFunction
  */
 
+import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { describe } from 'node:test';
 import {
   analyseActivation,
   analyseDeletion,
@@ -41,8 +43,10 @@ import {
   releasing,
 } from '../../../helpers/contract';
 import { judged } from '../../../helpers/judged';
+import { before } from '../../../helpers/liveHooks';
 import { expectLockReleased } from '../../../helpers/lockReleased';
 import { removeLeftover } from '../../../helpers/objectPresence';
+import { sourceDirOf } from '../../../helpers/packagePaths';
 import {
   readRootDescription,
   replaceRootDescription,
@@ -73,7 +77,8 @@ const {
 } = require('../../../helpers/test-helper');
 
 const envPath =
-  process.env.MCP_ENV_PATH || path.resolve(__dirname, '../../../../.env');
+  process.env.MCP_ENV_PATH ||
+  path.resolve(sourceDirOf(__dirname), '../../../../.env');
 if (fs.existsSync(envPath)) {
   dotenv.config({ path: envPath, quiet: true });
 }
@@ -87,7 +92,7 @@ describe('ScalarFunction (DSFD/SCF) integration', () => {
   let client: AdtClient;
   let isCloudSystem = false;
 
-  beforeAll(async () => {
+  before(async () => {
     try {
       connection = await createTestConnection(connectionLogger);
       isCloudSystem = await isCloudEnvironment(connection);
@@ -274,7 +279,7 @@ describe('ScalarFunction (DSFD/SCF) integration', () => {
               }),
               'readState',
             );
-            expect(typeof readState).toBe('string');
+            assert.equal(typeof readState, 'string');
 
             // ── 4b) Metadata update: the whole document, its description changed ──
             const description = `MCP metadata ${randomBytes(4).toString('hex')}`;
@@ -334,7 +339,7 @@ describe('ScalarFunction (DSFD/SCF) integration', () => {
               ),
               'readMetadata scalar function (after metadata update)',
             );
-            expect(readRootDescription(String(after))).toBe(description);
+            assert.equal(readRootDescription(String(after)), description);
           } else {
             // ── 3b) Metadata-only validation: read the inactive object back ──
             const readState = expectResult(
@@ -343,7 +348,7 @@ describe('ScalarFunction (DSFD/SCF) integration', () => {
               }),
               'readState',
             );
-            expect(typeof readState).toBe('string');
+            assert.equal(typeof readState, 'string');
           }
 
           // ── 5) Delete ──
@@ -360,7 +365,7 @@ describe('ScalarFunction (DSFD/SCF) integration', () => {
             ),
             'deleteState',
           );
-          expect(deleteState).toBeDefined();
+          assert.notEqual(deleteState, undefined);
 
           logTestSuccess(testsLogger, TEST_LABEL);
         } catch (error) {
@@ -384,7 +389,6 @@ describe('ScalarFunction (DSFD/SCF) integration', () => {
           logTestEnd(testsLogger, TEST_LABEL);
         }
       },
-      getTimeout('test'),
     );
   });
 

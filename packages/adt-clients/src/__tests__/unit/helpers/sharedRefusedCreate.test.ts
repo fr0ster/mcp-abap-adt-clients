@@ -1,8 +1,11 @@
+import assert from 'node:assert/strict';
+import { beforeEach, describe, it } from 'node:test';
 import type {
   IAbapConnection,
   IAdtWireResponse,
 } from '@mcp-abap-adt/interfaces-adt-connection';
 import { AdtClient } from '../../../clients/AdtClient';
+import { assertCompare, assertRejects } from '../../helpers/assertions';
 
 const {
   ensureSharedDependency,
@@ -74,41 +77,46 @@ describe('a refused shared create', () => {
 
   it('is reported with what SAP said, and no read is made to forgive it', async () => {
     const { connection: conn, calls } = connection(false);
-    await expect(
+    await assertRejects(
       ensureSharedDependency(
         new AdtClient(conn, logger),
         'classes',
         NAME,
         logger,
       ),
-    ).rejects.toThrow(/409.*No suitable software component is modifiable/);
+      /409.*No suitable software component is modifiable/,
+    );
     const post = calls.findIndex((c) => c.startsWith('POST '));
-    expect(post).toBeGreaterThanOrEqual(0);
-    expect(calls.slice(post + 1).some((c) => c.startsWith('GET '))).toBe(false);
+    assertCompare(post, '>=', 0);
+    assert.equal(
+      calls.slice(post + 1).some((c) => c.startsWith('GET ')),
+      false,
+    );
   });
 
   it('fails even when the object is there afterwards', async () => {
     const { connection: conn } = connection(true);
-    await expect(
+    await assertRejects(
       ensureSharedDependency(
         new AdtClient(conn, logger),
         'classes',
         NAME,
         logger,
       ),
-    ).rejects.toThrow(/409.*No suitable software component is modifiable/);
+      /409.*No suitable software component is modifiable/,
+    );
   });
 
   it('is not cached as verified: the next call asks again', async () => {
     const { connection: conn, calls } = connection(true);
     const client = new AdtClient(conn, logger);
-    await expect(
+    await assertRejects(
       ensureSharedDependency(client, 'classes', NAME, logger),
-    ).rejects.toThrow();
+    );
     const before = calls.length;
     await ensureSharedDependency(client, 'classes', NAME, logger).catch(
       () => undefined,
     );
-    expect(calls.length).toBeGreaterThan(before);
+    assertCompare(calls.length, '>', before);
   });
 });

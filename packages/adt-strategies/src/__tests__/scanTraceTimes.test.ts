@@ -1,3 +1,5 @@
+import { describe, it } from 'node:test';
+import { assertEqual } from '../../../adt-clients/src/__tests__/helpers/assertions';
 import { leapSecondParts, subMilliDigits, traceIdIn } from '../scan';
 import { differences, inputSets } from './differential';
 
@@ -51,9 +53,10 @@ describe('traceIdIn answers what ID_IN_URI answered', () => {
   });
   for (const [name, inputs] of Object.entries(sets))
     it(`on the ${name} inputs`, () => {
-      expect(
+      assertEqual(
         differences(inputs(), (s) => ID_IN_URI.exec(s)?.[1], traceIdIn),
-      ).toEqual([]);
+        [],
+      );
     });
   it('on every range neighbour', () => {
     const inputs = RANGE_EDGES.flatMap((c) => [
@@ -61,9 +64,10 @@ describe('traceIdIn answers what ID_IN_URI answered', () => {
       `abaptraces/${c}${ID16}`,
       `abaptraces/${c.repeat(16)}`,
     ]);
-    expect(
+    assertEqual(
       differences(inputs, (s) => ID_IN_URI.exec(s)?.[1], traceIdIn),
-    ).toEqual([]);
+      [],
+    );
   });
 });
 
@@ -84,9 +88,10 @@ describe('subMilliDigits answers what SUB_MILLI answered', () => {
   });
   for (const [name, inputs] of Object.entries(sets))
     it(`on the ${name} inputs`, () => {
-      expect(
+      assertEqual(
         differences(inputs(), (s) => SUB_MILLI.exec(s)?.[1], subMilliDigits),
-      ).toEqual([]);
+        [],
+      );
     });
 });
 
@@ -148,6 +153,6 @@ describe('leapSecondParts answers what LEAP_SECOND answered', () => {
   });
   for (const [name, inputs] of Object.entries(sets))
     it(`on the ${name} inputs`, () => {
-      expect(differences(inputs(), oracle, leapSecondParts)).toEqual([]);
+      assertEqual(differences(inputs(), oracle, leapSecondParts), []);
     });
 });

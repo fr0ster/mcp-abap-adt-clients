@@ -6,6 +6,8 @@
  * text, the thrown message and the document stay behind.
  */
 
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import { AuthRefusedError } from '@mcp-abap-adt/connection';
 import {
   ABAPGIT_ERROR_MESSAGES,
@@ -20,6 +22,14 @@ import type {
   AbapGitValuesOf,
 } from '../../../../clients/abapGit/types';
 import { abapGitDocuments } from '../../../../clients/abapGit/types';
+import {
+  assertEqual,
+  assertLength,
+  assertMatchObject,
+  assertNoProperty,
+  assertNotContains,
+} from '../../../helpers/assertions';
+import { each } from '../../../helpers/eachTitle';
 import {
   CANARIES,
   CREDENTIALS,
@@ -249,7 +259,10 @@ function recorded() {
 }
 
 describe('the facts exchange, per new form', () => {
-  it.each(NEW_FORMS.map(([slot, , call]) => [slot, call] as const))(
+  each(
+    it,
+    NEW_FORMS.map(([slot, , call]) => [slot, call] as const),
+  )(
     '%s: an answered failure reaches the analyser as facts alone',
     async (slot, call) => {
       const { read, analysed, results, analyse } = recorded();
@@ -263,14 +276,14 @@ describe('the facts exchange, per new form', () => {
         getError(): IAbapGitStructuredError;
       };
 
-      expect(read).toEqual([]);
-      expect(analysed).toHaveLength(1);
-      expect(holdsCanary(analysed)).toEqual([]);
-      expect(JSON.stringify(analysed)).not.toContain(CANARIES.password);
-      expect(answer.ok).toBe(false);
+      assertEqual(read, []);
+      assertLength(analysed, 1);
+      assertEqual(holdsCanary(analysed), []);
+      assertNotContains(JSON.stringify(analysed), CANARIES.password);
+      assert.equal(answer.ok, false);
       const error = answer.getError();
-      expect(error.response).toBeUndefined();
-      expect(error.facts).toEqual({
+      assert.equal(error.response, undefined);
+      assertEqual(error.facts, {
         status: 500,
         messageClass: 'ABAPGIT_MSG',
         messageNumber: '017',
@@ -278,16 +291,20 @@ describe('the facts exchange, per new form', () => {
         // not read, and the verdict is SAP's own refusal.
         gitHttpStatus: slot === 'checked' ? 401 : undefined,
       });
-      expect(error.message).toBe(
+      assert.equal(
+        error.message,
         slot === 'checked'
           ? ABAPGIT_ERROR_MESSAGES.gitHostRefused
           : ABAPGIT_ERROR_MESSAGES.refusedWithMessage,
       );
-      expect(error.request?.path).not.toContain('?');
+      assertNotContains(error.request?.path, '?');
     },
   );
 
-  it.each(NEW_FORMS.map(([slot, , call]) => [slot, call] as const))(
+  each(
+    it,
+    NEW_FORMS.map(([slot, , call]) => [slot, call] as const),
+  )(
     '%s: a thrown failure is reduced before the analyser, its message and response dropped',
     async (_slot, call) => {
       const { analysed, results, analyse } = recorded();
@@ -303,18 +320,18 @@ describe('the facts exchange, per new form', () => {
         getError(): IAbapGitStructuredError;
       };
 
-      expect(holdsCanary(analysed)).toEqual([]);
-      expect(JSON.stringify(analysed)).not.toContain(CANARIES.password);
-      expect(answer.ok).toBe(false);
+      assertEqual(holdsCanary(analysed), []);
+      assertNotContains(JSON.stringify(analysed), CANARIES.password);
+      assert.equal(answer.ok, false);
       const error = answer.getError();
-      expect(Object.keys(error).sort()).toEqual([
+      assertEqual(Object.keys(error).sort(), [
         'facts',
         'message',
         'origin',
         'request',
       ]);
-      expect(error.message).toBe(ABAPGIT_ERROR_MESSAGES.refusedWithMessage);
-      expect(error.facts).toEqual({
+      assert.equal(error.message, ABAPGIT_ERROR_MESSAGES.refusedWithMessage);
+      assertEqual(error.facts, {
         status: 500,
         messageClass: 'ABAPGIT_MSG',
         messageNumber: '017',
@@ -323,7 +340,8 @@ describe('the facts exchange, per new form', () => {
     },
   );
 
-  it.each(
+  each(
+    it,
     NEW_FORMS.map(([slot, document, call]) => [slot, document, call] as const),
   )(
     '%s: a success reaches the reader as its facts, nothing of the document else',
@@ -336,28 +354,28 @@ describe('the facts exchange, per new form', () => {
 
       const answer = (await call(git, analyse)) as { ok: boolean };
 
-      expect(answer.ok).toBe(true);
-      expect(read).toHaveLength(1);
-      expect(analysed).toEqual([[ADT_NO_FAILURE, read[0]]]);
+      assert.equal(answer.ok, true);
+      assertLength(read, 1);
+      assertEqual(analysed, [[ADT_NO_FAILURE, read[0]]]);
       // The file is the repository's own content and passes as data.
       if (slot !== 'file' && slot !== 'status')
-        expect(holdsCanary(read)).toEqual([]);
-      expect(Object.keys(read[0] as object).sort()).toEqual([
-        'facts',
-        'status',
-      ]);
+        assertEqual(holdsCanary(read), []);
+      assertEqual(Object.keys(read[0] as object).sort(), ['facts', 'status']);
     },
   );
 
-  it.each(NEW_FORMS.map(([slot, , call]) => [slot, call] as const))(
+  each(
+    it,
+    NEW_FORMS.map(([slot, , call]) => [slot, call] as const),
+  )(
     '%s: sends timeout 0, noLog, noResend and stateless',
     async (_slot, call) => {
       const connection = new ScriptedConnection();
 
       await call(gitClient(connection));
 
-      expect(connection.sent).toHaveLength(1);
-      expect(connection.sent[0]).toMatchObject({
+      assertLength(connection.sent, 1);
+      assertMatchObject(connection.sent[0], {
         timeout: 0,
         noLog: true,
         noResend: true,
@@ -366,7 +384,8 @@ describe('the facts exchange, per new form', () => {
     },
   );
 
-  it.each(
+  each(
+    it,
     NEW_FORMS.map(([slot, document, call]) => [slot, document, call] as const),
   )(
     '%s: the default log output holds no canary, on success and on a throw',
@@ -377,8 +396,8 @@ describe('the facts exchange, per new form', () => {
       await call(gitClient(new ScriptedConnection(thrownFailure), logger));
       await call(gitClient(new ScriptedConnection(answeredFailure), logger));
 
-      expect(holdsCanary(lines)).toEqual([]);
-      expect(lines.join('\n')).not.toContain(CANARIES.password);
+      assertEqual(holdsCanary(lines), []);
+      assertNotContains(lines.join('\n'), CANARIES.password);
     },
   );
 
@@ -393,13 +412,14 @@ describe('the facts exchange, per new form', () => {
     );
 
     if (answer.ok) throw new Error('expected a failure');
-    expect(answer.getError().facts).toEqual({
+    assertEqual(answer.getError().facts, {
       status: 500,
       messageClass: undefined,
       messageNumber: undefined,
       gitHttpStatus: 403,
     });
-    expect(answer.getError().message).toBe(
+    assert.equal(
+      answer.getError().message,
       ABAPGIT_ERROR_MESSAGES.gitHostRefused,
     );
   });
@@ -412,7 +432,7 @@ describe('the facts exchange, per new form', () => {
     const answer = await gitClient(connection).getStaging({ key: '000001' });
 
     if (answer.ok) throw new Error('expected a failure');
-    expect(answer.getError()).toEqual({
+    assertEqual(answer.getError(), {
       origin: 'connection',
       message: ABAPGIT_ERROR_MESSAGES.noResponse,
       facts: { status: 0 },
@@ -431,10 +451,11 @@ describe('the facts exchange, per new form', () => {
     const answer = await gitClient(connection).getStaging({ key: '000001' });
 
     if (answer.ok) throw new Error('expected a failure');
-    expect(answer.getError().message).toBe(
+    assert.equal(
+      answer.getError().message,
       ABAPGIT_ERROR_MESSAGES.unreadableAnswer,
     );
-    expect(holdsCanary(answer.getError())).toEqual([]);
+    assertEqual(holdsCanary(answer.getError()), []);
   });
 
   it('the request an error describes is the method and the path, without the query', async () => {
@@ -447,7 +468,7 @@ describe('the facts exchange, per new form', () => {
     });
 
     if (answer.ok) throw new Error('expected a failure');
-    expect(answer.getError().request).toEqual({
+    assertEqual(answer.getError().request, {
       method: 'GET',
       path: '/sap/bc/adt/abapgit/repos/000001/files',
     });
@@ -458,12 +479,13 @@ describe('the facts exchange, per new form', () => {
 
     await gitClient(connection).unlink({ repositoryId: '000001' });
 
-    expect(connection.sent[0]).not.toHaveProperty('noLog');
-    expect(connection.sent[0]).not.toHaveProperty('noResend');
-    expect(connection.sent[0]).not.toHaveProperty('stateless');
+    assertNoProperty(connection.sent[0], 'noLog');
+    assertNoProperty(connection.sent[0], 'noResend');
+    assertNoProperty(connection.sent[0], 'stateless');
   });
 
-  it.each(
+  each(
+    it,
     NEW_FORMS.flatMap(([slot, , call]) =>
       [400, 401].map((status) => [slot, status, call] as const),
     ),
@@ -496,18 +518,18 @@ describe('the facts exchange, per new form', () => {
         getError(): IAbapGitStructuredError;
       };
 
-      expect(answer.ok).toBe(false);
+      assert.equal(answer.ok, false);
       const error = answer.getError();
-      expect(Object.keys(error).sort()).toEqual([
+      assertEqual(Object.keys(error).sort(), [
         'facts',
         'message',
         'origin',
         'request',
       ]);
-      expect(error.message).toBe(ABAPGIT_ERROR_MESSAGES.noResponse);
-      expect(error.facts).toEqual({ status: 0 });
-      expect(holdsCanary(error)).toEqual([]);
-      expect(JSON.stringify(error)).not.toContain(CANARIES.password);
+      assert.equal(error.message, ABAPGIT_ERROR_MESSAGES.noResponse);
+      assertEqual(error.facts, { status: 0 });
+      assertEqual(holdsCanary(error), []);
+      assertNotContains(JSON.stringify(error), CANARIES.password);
     },
   );
 });

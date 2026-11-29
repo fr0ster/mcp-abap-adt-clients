@@ -13,11 +13,20 @@
  *   defined exactly when `readActivationRefusal` without a list answers "could
  *   not be decided".
  */
+
+import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { describe, it } from 'node:test';
 import type { IAdtWireResponse } from '@mcp-abap-adt/interfaces-adt-connection';
 import { XMLParser, XMLValidator } from 'fast-xml-parser';
+import {
+  assertCompare,
+  assertEqual,
+} from '../../../adt-clients/src/__tests__/helpers/assertions';
+import { each } from '../../../adt-clients/src/__tests__/helpers/eachTitle';
 import { readActivationRefusal, readUnstatedActivation } from '../index';
+import { CORPUS } from './paths';
 
 // ---- adt-clients 48.0.0's reading (src/utils/activationReading.ts), as it was ----
 const parser = new XMLParser({
@@ -125,7 +134,7 @@ function oldUnstatedOutcome(
 
 // ---- end of the copy ----
 
-const ANSWERS = join(__dirname, '../../../adt-clients/corpus/adt/answers');
+const ANSWERS = join(CORPUS, 'answers');
 const recorded = readdirSync(ANSWERS)
   .filter((f) => /^activat/.test(f) && f.endsWith('.json'))
   .sort()
@@ -188,15 +197,15 @@ const edges: [string, IAdtWireResponse][] = [
 
 describe('readUnstatedActivation', () => {
   it("answers what adt-clients 48.0.0's reading answered, on every recorded activation answer and the edges", () => {
-    expect(recorded.length).toBeGreaterThan(5);
+    assertCompare(recorded.length, '>', 5);
     for (const [name, answer] of [...recorded, ...edges])
-      expect([name, readUnstatedActivation(answer)]).toEqual([
-        name,
-        oldUnstatedOutcome(answer),
-      ]);
+      assertEqual(
+        [name, readUnstatedActivation(answer)],
+        [name, oldUnstatedOutcome(answer)],
+      );
   });
 
-  it.each([
+  each(it, [
     ['silent', 'silent'],
     ['one warning', 'unstated'],
     ['executed', undefined],
@@ -214,7 +223,7 @@ describe('readUnstatedActivation', () => {
   ])('%s: %s', (name, expected) => {
     const edge = edges.find(([n]) => n === name);
     if (!edge) throw new Error(`no edge ${name}`);
-    expect(readUnstatedActivation(edge[1])).toBe(expected);
+    assert.equal(readUnstatedActivation(edge[1]), expected);
   });
 
   it('is defined exactly when the reading without a list could not decide', () => {
@@ -225,10 +234,10 @@ describe('readUnstatedActivation', () => {
         refusal?.message.includes(
           "without the list of inactive objects the activation's outcome could not be decided",
         ) === true;
-      expect([name, readUnstatedActivation(answer) !== undefined]).toEqual([
-        name,
-        undecided,
-      ]);
+      assertEqual(
+        [name, readUnstatedActivation(answer) !== undefined],
+        [name, undecided],
+      );
     }
   });
 });

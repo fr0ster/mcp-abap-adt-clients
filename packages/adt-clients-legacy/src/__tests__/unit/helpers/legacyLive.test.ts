@@ -1,3 +1,22 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import {
+  assertContains,
+  assertEqual,
+  assertInstanceOf,
+  assertNotContains,
+  assertRejects,
+} from '../../../../../adt-clients/src/__tests__/helpers/assertions';
+import { mockAdtHeaders } from '../../../../../adt-clients/src/__tests__/helpers/moduleMocks/adtHeaders';
+
+// The modules the code under test must see replaced, before it loads.
+mockAdtHeaders(
+  {
+    integrationHeadersOf: () => ({ accept: 'x/test', contentType: 'x/test' }),
+  },
+  { keepReal: true },
+);
+
 import type { IAdtResponse } from '@mcp-abap-adt/interfaces-adt';
 import {
   type LegacyDeletable,
@@ -9,15 +28,6 @@ import {
 
 // The stubs below are no handler class `integrationHeadersOf` knows; the pair
 // is not this test's subject, so any pair does.
-jest.mock(
-  '../../../../../adt-clients/src/__tests__/helpers/adtHeaders',
-  () => ({
-    ...jest.requireActual(
-      '../../../../../adt-clients/src/__tests__/helpers/adtHeaders',
-    ),
-    integrationHeadersOf: () => ({ accept: 'x/test', contentType: 'x/test' }),
-  }),
-);
 
 const ok = <T>(value: T): IAdtResponse<T> => ({
   ok: true,
@@ -71,18 +81,18 @@ describe('legacy live helpers', () => {
     const { handler: h } = handler({
       unlock: async () => fail('still locked'),
     });
-    await expect(
+    await assertRejects(
       withLock(h, {}, 'class ZX', async () => ok('done')),
-    ).rejects.toThrow('unlock class ZX failed [connection]: still locked');
+      'unlock class ZX failed [connection]: still locked',
+    );
   });
 
   it('withLock names what the body answered when the unlock failed too', async () => {
     const { handler: h } = handler({
       unlock: async () => fail('still locked'),
     });
-    await expect(
+    await assertRejects(
       withLock(h, {}, 'class ZX', async () => fail('delete refused')),
-    ).rejects.toThrow(
       /still locked.*the call under the lock answered \[connection\]: delete refused/,
     );
   });
@@ -97,19 +107,18 @@ describe('legacy live helpers', () => {
     const thrown = await withLock(h, {}, 'class ZX', async () => {
       throw bodyError;
     }).catch((e: unknown) => e);
-    expect(thrown).toBe(bodyError);
-    expect(bodyError.message).toContain('write failed');
-    expect(bodyError.message).toContain('unlock class ZX threw: wire down');
+    assert.equal(thrown, bodyError);
+    assertContains(bodyError.message, 'write failed');
+    assertContains(bodyError.message, 'unlock class ZX threw: wire down');
   });
 
   it('requireAbsent fails on an existing object and deletes nothing', async () => {
     const { calls, handler: h } = handler({ present: true });
-    await expect(
+    await assertRejects(
       requireAbsent('legacy_deletes', [object('ZX', h)]),
-    ).rejects.toThrow(
       'legacy_740/legacy_deletes: class ZX already exists; name one that does not',
     );
-    expect(calls).toEqual(['read']);
+    assertEqual(calls, ['read']);
   });
 
   it('removeCreated attempts every object and names every one left behind', async () => {
@@ -125,16 +134,16 @@ describe('legacy live helpers', () => {
       object('ZD', fourth.handler),
     ]).catch((e: unknown) => e as Error);
 
-    expect(first.calls).toEqual(['read', 'lock', 'delete', 'unlock']);
-    expect(second.calls).toEqual(['read']);
-    expect(third.calls).toEqual(['read', 'lock', 'delete', 'unlock']);
-    expect(fourth.calls).toEqual(['read', 'lock', 'delete', 'unlock']);
-    expect(thrown).toBeInstanceOf(Error);
+    assertEqual(first.calls, ['read', 'lock', 'delete', 'unlock']);
+    assertEqual(second.calls, ['read']);
+    assertEqual(third.calls, ['read', 'lock', 'delete', 'unlock']);
+    assertEqual(fourth.calls, ['read', 'lock', 'delete', 'unlock']);
+    assertInstanceOf(thrown, Error);
     const message = (thrown as Error).message;
-    expect(message).toContain('cleanup left 2 object(s) behind');
-    expect(message).toContain('class ZA: delete class ZA failed');
-    expect(message).toContain('class ZD: unlock class ZD failed');
-    expect(message).not.toContain('class ZB');
-    expect(message).not.toContain('class ZC');
+    assertContains(message, 'cleanup left 2 object(s) behind');
+    assertContains(message, 'class ZA: delete class ZA failed');
+    assertContains(message, 'class ZD: unlock class ZD failed');
+    assertNotContains(message, 'class ZB');
+    assertNotContains(message, 'class ZC');
   });
 });

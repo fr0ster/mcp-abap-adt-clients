@@ -4,6 +4,8 @@
  * to poll. The fixtures are the root package's `classTestRunner.test.ts`'s.
  */
 
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import {
   ClassTestRunner,
   classTestRunnerDocuments,
@@ -14,9 +16,16 @@ import type {
   IAdtWireResponse,
 } from '@mcp-abap-adt/interfaces-adt-connection';
 import {
+  assertContains,
+  assertEqual,
+  assertInstanceOf,
+  assertLength,
+} from '../../../../../adt-clients/src/__tests__/helpers/assertions';
+import {
   expectFailure,
   expectResult,
 } from '../../../../../adt-clients/src/__tests__/helpers/contract';
+import { each } from '../../../../../adt-clients/src/__tests__/helpers/eachTitle';
 import { createLibraryLogger } from '../../../../../adt-clients/src/__tests__/helpers/testLogger';
 import { AdtExecutorLegacy } from '../../../clients/AdtExecutorLegacy';
 import { ClassTestRunnerLegacy } from '../../../executors/class/ClassTestRunnerLegacy';
@@ -85,7 +94,8 @@ describe('ClassTestRunner — running', () => {
   it('the legacy executor hands out the legacy one', () => {
     const { conn } = makeConn();
 
-    expect(new AdtExecutorLegacy(conn).getClassTestRunner()).toBeInstanceOf(
+    assertInstanceOf(
+      new AdtExecutorLegacy(conn).getClassTestRunner(),
       ClassTestRunnerLegacy,
     );
   });
@@ -109,11 +119,11 @@ describe('ClassTestRunnerLegacy', () => {
       logger: createLibraryLogger(),
       results: classTestRunnerDocuments,
     }).runSync(target, options);
-    expect(calls).toHaveLength(1);
+    assertLength(calls, 1);
     return calls[0].data;
   }
 
-  it.each([
+  each(it, [
     ['run', 'read by run'],
     ['runSync', 'read by result'],
   ] as const)(
@@ -125,22 +135,23 @@ describe('ClassTestRunnerLegacy', () => {
         results: marked,
       });
 
-      expect(expectResult(await runner[member]('ZCL_TESTS'), member)).toBe(
+      assert.equal(
+        expectResult(await runner[member]('ZCL_TESTS'), member),
         readBy,
       );
-      expect(calls).toHaveLength(1);
-      expect(calls[0].method).toBe('POST');
-      expect(calls[0].url).toBe('/sap/bc/adt/abapunit/testruns');
-      expect(calls[0].headers).toEqual({
+      assertLength(calls, 1);
+      assert.equal(calls[0].method, 'POST');
+      assert.equal(calls[0].url, '/sap/bc/adt/abapunit/testruns');
+      assertEqual(calls[0].headers, {
         'Content-Type': 'application/xml',
         Accept: 'application/xml',
       });
-      expect(calls[0].data).toBe(SYNC_BODY);
-      expect(calls[0].data).toBe(await modernBody('ZCL_TESTS'));
+      assert.equal(calls[0].data, SYNC_BODY);
+      assert.equal(calls[0].data, await modernBody('ZCL_TESTS'));
     },
   );
 
-  it.each(['run', 'runSync'] as const)(
+  each(it, ['run', 'runSync'] as const)(
     "%s: a caller's scope, risk levels and durations reach the body",
     async (member) => {
       const options = {
@@ -158,16 +169,19 @@ describe('ClassTestRunnerLegacy', () => {
       await runner[member]('ZCL_TESTS', options);
 
       const body = String(calls[0].data);
-      expect(body).toContain(
+      assertContains(
+        body,
         '<testDeterminationStrategy sameProgram="false" assignedTests="true" appendAssignedTestsPreview="true"/>',
       );
-      expect(body).toContain(
+      assertContains(
+        body,
         '<testRiskLevels harmless="true" dangerous="false" critical="true"/>',
       );
-      expect(body).toContain(
+      assertContains(
+        body,
         '<testDurations short="true" medium="true" long="false"/>',
       );
-      expect(calls[0].data).toBe(await modernBody('ZCL_TESTS', options));
+      assert.equal(calls[0].data, await modernBody('ZCL_TESTS', options));
     },
   );
 
@@ -183,11 +197,11 @@ describe('ClassTestRunnerLegacy', () => {
       { containerClass: 'ZCL_TESTS', testClass: 'LTCL_B' },
     ]);
 
-    expect(calls).toHaveLength(1);
-    expect(calls[0].url).toBe('/sap/bc/adt/abapunit/testruns');
+    assertLength(calls, 1);
+    assert.equal(calls[0].url, '/sap/bc/adt/abapunit/testruns');
     const body = String(calls[0].data);
-    expect(body.match(/objectReference /g)).toHaveLength(1);
-    expect(body).toContain('/sap/bc/adt/oo/classes/zcl_tests');
+    assertLength(body.match(/objectReference /g), 1);
+    assertContains(body, '/sap/bc/adt/oo/classes/zcl_tests');
   });
 
   it('refuses to poll or fetch without a request: the POST answered the result', async () => {
@@ -201,6 +215,6 @@ describe('ClassTestRunnerLegacy', () => {
     expectFailure(await runner.getStatus(), 'no run to poll');
     // @ts-expect-error -- 7.40 does not serve this operation; the refusal is for a caller outside the type system
     expectFailure(await runner.getResult(), 'no result to fetch');
-    expect(calls).toHaveLength(0);
+    assertLength(calls, 0);
   });
 });

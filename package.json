@@ -18,18 +18,19 @@
     "lint": "biome check --write packages/adt-clients/src packages/adt-clients-legacy/src packages/adt-strategies packages/adt-code-analyzer/src packages/adt-code-analyzer/tools tools",
     "lint:check": "biome check packages/adt-clients/src packages/adt-clients-legacy/src packages/adt-strategies packages/adt-code-analyzer/src packages/adt-code-analyzer/tools tools && npm run check:docs --workspaces --if-present",
     "format": "biome format --write packages/adt-clients/src packages/adt-clients-legacy/src packages/adt-strategies packages/adt-code-analyzer/src packages/adt-code-analyzer/tools tools",
-    "test:check": "npm run test:check --workspace @mcp-abap-adt/adt-clients --workspace @mcp-abap-adt/adt-clients-legacy --workspace @mcp-abap-adt/adt-code-analyzer",
+    "test:check": "npm run test:check --workspace @mcp-abap-adt/adt-clients --workspace @mcp-abap-adt/adt-clients-legacy --workspace @mcp-abap-adt/adt-strategies --workspace @mcp-abap-adt/adt-code-analyzer",
     "test": "npm run test:unit --workspace @mcp-abap-adt/adt-clients && npm run test --workspace @mcp-abap-adt/adt-clients-legacy && npm run test --workspace @mcp-abap-adt/adt-strategies && npm run test --workspace @mcp-abap-adt/adt-code-analyzer",
     "check": "npm run build && npm run test:check && npm run lint:check && npm run check:rules && npm run test && npm run check:packed && npm run check:publish && npm run check:publish:root",
-    "check:rules": "node tools/test-sourceRules.js && node tools/test-compare-emit.js",
+    "check:rules": "node tools/test-sourceRules.js && node tools/test-compare-emit.js && node tools/node-test-inventory/test-inventory.js && node tools/test-check-packed.js && node tools/test-noJest.js && node tools/noJest.js && node tools/test-noJestInDocs.js",
     "check:packed": "node tools/check-packed.js",
+    "test:inventory": "node tools/node-test-inventory/check.js",
     "check:publish": "node tools/test-publish-changed.js",
     "check:publish:root": "node tools/test-publish-root.js",
     "release:publish": "node tools/publish-changed.js",
     "prepare": "husky"
   },
   "engines": {
-    "node": ">=18.0.0"
+    "node": ">=22"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.4.4",
@@ -40,8 +41,5 @@
     "deepmerge": "4.1.1",
     "glob": "^14.0.2",
     "minimatch": "^11.0.1"
-  },
-  "allowScripts": {
-    "@parcel/watcher": false
   }
 }

@@ -31,6 +31,8 @@
  * npm run test:live -- integration/legacy/cycles/UtilsReaders
  */
 
+import assert from 'node:assert/strict';
+import { it } from 'node:test';
 import {
   analyseActivation,
   analyseDeletion,
@@ -39,10 +41,18 @@ import {
 import type { IProgramConfig } from '@mcp-abap-adt/interfaces-adt';
 import { integrationHeadersOf } from '../../../../../../adt-clients/src/__tests__/helpers/adtHeaders';
 import {
+  assertContains,
+  assertEqual,
+} from '../../../../../../adt-clients/src/__tests__/helpers/assertions';
+import {
   expectFailure,
   expectResult,
 } from '../../../../../../adt-clients/src/__tests__/helpers/contract';
 import { judged } from '../../../../../../adt-clients/src/__tests__/helpers/judged';
+import {
+  after,
+  before,
+} from '../../../../../../adt-clients/src/__tests__/helpers/liveHooks';
 import {
   cycleObject,
   expectSent,
@@ -101,11 +111,11 @@ describeLegacyRfc('Legacy 7.40 SP04 over RFC — utils readers', () => {
   withLegacyCase(CASE, (params) => {
     let session: LegacySession | undefined;
 
-    beforeAll(async () => {
+    before(async () => {
       session = await openLegacySession();
-    }, 120000);
+    });
 
-    afterAll(async () => {
+    after(async () => {
       await closeLegacySession(session);
     });
 
@@ -186,8 +196,8 @@ describeLegacyRfc('Legacy 7.40 SP04 over RFC — utils readers', () => {
         const [searched] = expectSent(recorder, mark, [
           ['GET /sap/bc/adt/repository/informationsystem/search', 200],
         ]);
-        expect(queryOf(searched, 'query')).toBe(name);
-        expect(String(found).toLowerCase()).toContain(`"${uri}"`);
+        assert.equal(queryOf(searched, 'query'), name);
+        assertContains(String(found).toLowerCase(), `"${uri}"`);
 
         mark = at();
         const structure = expectResult(
@@ -200,8 +210,8 @@ describeLegacyRfc('Legacy 7.40 SP04 over RFC — utils readers', () => {
         const [structured] = expectSent(recorder, mark, [
           ['GET /sap/bc/adt/repository/objectstructure', 200],
         ]);
-        expect(queryOf(structured, 'objectname')).toBe(name);
-        expect(String(structure)).toContain('objectstructure');
+        assert.equal(queryOf(structured, 'objectname'), name);
+        assertContains(String(structure), 'objectstructure');
 
         mark = at();
         const node = expectResult(
@@ -219,7 +229,7 @@ describeLegacyRfc('Legacy 7.40 SP04 over RFC — utils readers', () => {
           ['POST /sap/bc/adt/repository/nodestructure', 200],
         ]);
         const programsNode = nodeIdOf(String(node), 'PROG/P');
-        expect(programsNode).not.toBe('');
+        assert.notEqual(programsNode, '');
 
         mark = at();
         const programs = expectResult(
@@ -234,10 +244,8 @@ describeLegacyRfc('Legacy 7.40 SP04 over RFC — utils readers', () => {
         const [expanded] = expectSent(recorder, mark, [
           ['POST /sap/bc/adt/repository/nodestructure', 200],
         ]);
-        expect(queryOf(expanded, 'node_id')).toBe(programsNode);
-        expect(String(programs)).toContain(
-          `<OBJECT_NAME>${name}</OBJECT_NAME>`,
-        );
+        assert.equal(queryOf(expanded, 'node_id'), programsNode);
+        assertContains(String(programs), `<OBJECT_NAME>${name}</OBJECT_NAME>`);
 
         mark = at();
         const catalogue = String(
@@ -249,13 +257,14 @@ describeLegacyRfc('Legacy 7.40 SP04 over RFC — utils readers', () => {
         // B2 s10-discovery: 200; the collections: rfc-discovery.txt.
         expectSent(recorder, mark, [['GET /sap/bc/adt/discovery', 200]]);
         for (const collection of COLLECTIONS)
-          expect([
-            collection,
-            catalogue.includes(`href="${collection}"`),
-          ]).toEqual([collection, true]);
+          assertEqual(
+            [collection, catalogue.includes(`href="${collection}"`)],
+            [collection, true],
+          );
         // No background activation runs on 7.40: the group activation is
         // activateObjects (fr0ster/mcp-abap-adt#351).
-        expect(catalogue.includes('href="/sap/bc/adt/activation/runs"')).toBe(
+        assert.equal(
+          catalogue.includes('href="/sap/bc/adt/activation/runs"'),
           false,
         );
 
@@ -278,7 +287,7 @@ describeLegacyRfc('Legacy 7.40 SP04 over RFC — utils readers', () => {
           [`POST ${uri} UNLOCK`, 200],
         ]);
 
-        expect(await inactive()).toBe(true);
+        assert.equal(await inactive(), true);
 
         mark = at();
         const refused = expectFailure(
@@ -289,7 +298,7 @@ describeLegacyRfc('Legacy 7.40 SP04 over RFC — utils readers', () => {
           'activateObjectsGroup',
         );
         // Refused before any request: /activation/runs is not offered.
-        expect(refused.message).toContain('activateObjects(');
+        assertContains(refused.message, 'activateObjects(');
         expectSent(recorder, mark, []);
 
         mark = at();
@@ -304,12 +313,13 @@ describeLegacyRfc('Legacy 7.40 SP04 over RFC — utils readers', () => {
         const [activated] = expectSent(recorder, mark, [
           ['POST /sap/bc/adt/activation', 200],
         ]);
-        expect(queryOf(activated, 'preauditRequested')).toBe('false');
-        expect(String(activated?.data).toLowerCase()).toContain(
+        assert.equal(queryOf(activated, 'preauditRequested'), 'false');
+        assertContains(
+          String(activated?.data).toLowerCase(),
           `adtcore:uri="${uri}"`,
         );
 
-        expect(await inactive()).toBe(false);
+        assert.equal(await inactive(), false);
 
         mark = at();
         expectResult(await prog.lock(), 'lock for delete');
@@ -329,7 +339,7 @@ describeLegacyRfc('Legacy 7.40 SP04 over RFC — utils readers', () => {
           [`DELETE ${uri}`, 200],
           [`POST ${uri} UNLOCK`, 200],
         ]);
-        expect(queryOf(deleted, 'lockHandle') === handle).toBe(true);
+        assert.equal(queryOf(deleted, 'lockHandle') === handle, true);
 
         mark = at();
         const gone = expectFailure(
@@ -339,9 +349,9 @@ describeLegacyRfc('Legacy 7.40 SP04 over RFC — utils readers', () => {
           'read after delete',
         );
         // B4 p9-read404.
-        expect(gone.response?.status).toBe(404);
+        assert.equal(gone.response?.status, 404);
         expectSent(recorder, mark, [[`GET ${uri}`, 404]]);
       });
-    }, 900000);
+    });
   });
 });

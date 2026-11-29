@@ -36,6 +36,8 @@
  * npm run test:live -- integration/legacy/cycles/FunctionGroupCycle
  */
 
+import assert from 'node:assert/strict';
+import { it } from 'node:test';
 import { functionModuleDocuments } from '@mcp-abap-adt/adt-clients';
 import {
   analyseActivation,
@@ -51,10 +53,18 @@ import type {
 } from '@mcp-abap-adt/interfaces-adt';
 import { integrationHeadersOf } from '../../../../../../adt-clients/src/__tests__/helpers/adtHeaders';
 import {
+  assertCompare,
+  assertContains,
+} from '../../../../../../adt-clients/src/__tests__/helpers/assertions';
+import {
   expectFailure,
   expectResult,
 } from '../../../../../../adt-clients/src/__tests__/helpers/contract';
 import { judged } from '../../../../../../adt-clients/src/__tests__/helpers/judged';
+import {
+  after,
+  before,
+} from '../../../../../../adt-clients/src/__tests__/helpers/liveHooks';
 import {
   cycleObject,
   expectSent,
@@ -96,11 +106,11 @@ describeLegacyRfc(
     withLegacyCase(CASE, (params) => {
       let session: LegacySession | undefined;
 
-      beforeAll(async () => {
+      before(async () => {
         session = await openLegacySession();
-      }, 120000);
+      });
 
-      afterAll(async () => {
+      after(async () => {
         await closeLegacySession(session);
       });
 
@@ -225,9 +235,7 @@ describeLegacyRfc(
           // Measured 2026-10-29 (task-fugr740): 200 text/plain, the main
           // program SAPL<group> with its INCLUDE lines.
           expectSent(recorder, mark, [[`GET ${groupUri}/source/main`, 200]]);
-          expect(heldSource.toUpperCase()).toContain(
-            `INCLUDE L${groupName}TOP`,
-          );
+          assertContains(heldSource.toUpperCase(), `INCLUDE L${groupName}TOP`);
           const written = `${SOURCE_MARKER}\n${heldSource}`;
 
           mark = at();
@@ -250,7 +258,7 @@ describeLegacyRfc(
             [`PUT ${groupUri}/source/main`, 200],
             [`POST ${groupUri} UNLOCK`, 200],
           ]);
-          expect(queryOf(sourcePut, 'lockHandle') === sourceHandle).toBe(true);
+          assert.equal(queryOf(sourcePut, 'lockHandle') === sourceHandle, true);
 
           mark = at();
           expectResult(
@@ -276,10 +284,10 @@ describeLegacyRfc(
           const [sourceGet] = expectSent(recorder, mark, [
             [`GET ${groupUri}/source/main`, 200],
           ]);
-          expect(queryOf(sourceGet, 'version')).toBe('active');
+          assert.equal(queryOf(sourceGet, 'version'), 'active');
           // The active source is what was written: the marker line first, the
           // rest as it was held.
-          expect(comparable(readBack)).toBe(comparable(written));
+          assert.equal(comparable(readBack), comparable(written));
 
           // --- the module ---
           mark = at();
@@ -331,7 +339,7 @@ describeLegacyRfc(
           const [put] = expectSent(recorder, mark, [
             [`PUT ${moduleUri}/source/main`, 200],
           ]);
-          expect(queryOf(put, 'lockHandle') === module.handle()).toBe(true);
+          assert.equal(queryOf(put, 'lockHandle') === module.handle(), true);
 
           mark = at();
           expectResult(await module.unlock(), 'unlock module');
@@ -360,8 +368,8 @@ describeLegacyRfc(
           const [get] = expectSent(recorder, mark, [
             [`GET ${moduleUri}/source/main`, 200],
           ]);
-          expect(queryOf(get, 'version')).toBe('active');
-          expect(String(read)).toContain('lv_legacy_cycle = 1.');
+          assert.equal(queryOf(get, 'version'), 'active');
+          assertContains(String(read), 'lv_legacy_cycle = 1.');
 
           mark = at();
           const metadata = expectResult(
@@ -373,7 +381,7 @@ describeLegacyRfc(
           // Measured on a module this run wrote: 200, T6-20261027 (B2 s3-fm-meta
           // read a system module).
           expectSent(recorder, mark, [[`GET ${moduleUri}`, 200]]);
-          expect(String(metadata).toUpperCase()).toContain(`"${moduleName}"`);
+          assertContains(String(metadata).toUpperCase(), `"${moduleName}"`);
 
           mark = at();
           expectResult(
@@ -401,9 +409,9 @@ describeLegacyRfc(
           expectSent(recorder, mark, [
             [`GET ${moduleUri}/source/main/versions`, 200],
           ]);
-          expect(versions.length).toBeGreaterThan(0);
+          assertCompare(versions.length, '>', 0);
           const contentUri = versions[0]?.contentUri ?? '';
-          expect(contentUri).toContain(`${moduleUri}/source/main/versions/`);
+          assertContains(contentUri, `${moduleUri}/source/main/versions/`);
 
           mark = at();
           const versionSource = expectResult(
@@ -416,7 +424,7 @@ describeLegacyRfc(
           expectSent(recorder, mark, [
             [`GET ${contentUri.split('?')[0]}`, 200],
           ]);
-          expect(String(versionSource)).toContain('lv_legacy_cycle');
+          assertContains(String(versionSource), 'lv_legacy_cycle');
 
           mark = at();
           expectResult(
@@ -447,7 +455,8 @@ describeLegacyRfc(
             [`DELETE ${moduleUri}`, 200],
             [`POST ${moduleUri} UNLOCK`, 200],
           ]);
-          expect(queryOf(moduleDeleted, 'lockHandle') === moduleHandle).toBe(
+          assert.equal(
+            queryOf(moduleDeleted, 'lockHandle') === moduleHandle,
             true,
           );
 
@@ -459,7 +468,7 @@ describeLegacyRfc(
             'read module after delete',
           );
           // B4 r2-f9-read404.
-          expect(moduleGone.response?.status).toBe(404);
+          assert.equal(moduleGone.response?.status, 404);
           expectSent(recorder, mark, [[`GET ${moduleUri}`, 404]]);
 
           // --- the group, removed ---
@@ -481,7 +490,8 @@ describeLegacyRfc(
             [`DELETE ${groupUri}`, 200],
             [`POST ${groupUri} UNLOCK`, 200],
           ]);
-          expect(queryOf(groupDeleted, 'lockHandle') === groupHandle).toBe(
+          assert.equal(
+            queryOf(groupDeleted, 'lockHandle') === groupHandle,
             true,
           );
 
@@ -493,10 +503,10 @@ describeLegacyRfc(
             'read group after delete',
           );
           // B4 r2-g9-read404.
-          expect(groupGone.response?.status).toBe(404);
+          assert.equal(groupGone.response?.status, 404);
           expectSent(recorder, mark, [[`GET ${groupUri}`, 404]]);
         });
-      }, 900000);
+      });
     });
   },
 );

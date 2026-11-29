@@ -1,9 +1,12 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import type {
   IAbapConnection,
   IAdtWireResponse,
 } from '@mcp-abap-adt/interfaces-adt-connection';
 import { create } from '../../../../core/scalarFunctionImplementation/create';
 import { headersFor } from '../../../helpers/adtHeaders';
+import { assertContains } from '../../../helpers/assertions';
 
 function mockConn(cap: {
   url?: string;
@@ -45,20 +48,23 @@ describe('scalarFunctionImplementation create', () => {
         responsible: 'DEVELOPER',
       },
     );
-    expect(cap.url).toBe('/sap/bc/adt/ddic/dsfi');
-    expect(cap.headers?.['Content-Type']).toBe(
+    assert.equal(cap.url, '/sap/bc/adt/ddic/dsfi');
+    assert.equal(
+      cap.headers?.['Content-Type'],
       'application/vnd.sap.adt.blues.v2+xml',
     );
-    expect(cap.data).toContain('adtcore:type="DSFI/SFI"');
-    expect(cap.data).toContain('adtcore:name="ZOK_TEST_FUNC_SQL"');
-    expect(cap.data).toContain('<adtcore:packageRef adtcore:name="ZOK_TEST"/>');
-    expect(cap.data).toContain(
+    assertContains(cap.data, 'adtcore:type="DSFI/SFI"');
+    assertContains(cap.data, 'adtcore:name="ZOK_TEST_FUNC_SQL"');
+    assertContains(cap.data, '<adtcore:packageRef adtcore:name="ZOK_TEST"/>');
+    assertContains(
+      cap.data,
       '<adtcore:content adtcore:encoding="base64" adtcore:type="application/vnd.sap.adt.serverdriven.content.v1+json">',
     );
     // decode the base64 content
     const m = cap.data?.match(/serverdriven\.content\.v1\+json">([^<]+)</);
     const json = Buffer.from(m![1], 'base64').toString('utf-8');
-    expect(json).toBe(
+    assert.equal(
+      json,
       '{"scalarFunctionName":"ZOK_TEST_FUNC","engineValue":"sqlEngine"}',
     );
   });
@@ -77,9 +83,10 @@ describe('scalarFunctionImplementation create', () => {
         transport_request: 'TRLK9 1',
       },
     );
-    expect(cap.url).toBe('/sap/bc/adt/ddic/dsfi?corrNr=TRLK9%201');
+    assert.equal(cap.url, '/sap/bc/adt/ddic/dsfi?corrNr=TRLK9%201');
     const m = cap.data?.match(/serverdriven\.content\.v1\+json">([^<]+)</);
-    expect(Buffer.from(m![1], 'base64').toString('utf-8')).toBe(
+    assert.equal(
+      Buffer.from(m![1], 'base64').toString('utf-8'),
       '{"scalarFunctionName":"ZF","engineValue":"amdpEngine"}',
     );
   });

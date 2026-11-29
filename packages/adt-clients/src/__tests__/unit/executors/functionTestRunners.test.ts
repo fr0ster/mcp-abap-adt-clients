@@ -3,6 +3,8 @@
  * `/abapunit/runs` as a class's, naming the object as `FUGR` or `FUNC`.
  */
 
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import type {
   IAbapConnection,
   IAdtWireResponse,
@@ -11,6 +13,12 @@ import { AdtExecutor } from '../../../clients/AdtExecutor';
 import { abapUnitRunnerDocuments } from '../../../executors/abapUnitRunner';
 import { FunctionGroupTestRunner } from '../../../executors/functionGroup';
 import { FunctionModuleTestRunner } from '../../../executors/functionModule';
+import {
+  assertContains,
+  assertInstanceOf,
+  assertLength,
+} from '../../helpers/assertions';
+import { each } from '../../helpers/eachTitle';
 import { createLibraryLogger } from '../../helpers/testLogger';
 
 type Call = { url: string; method: string; data?: unknown };
@@ -34,7 +42,7 @@ function makeConn() {
   return { conn, calls };
 }
 
-describe.each([
+each(describe, [
   ['FunctionGroupTestRunner', FunctionGroupTestRunner, 'z_group', 'FUGR'],
   ['FunctionModuleTestRunner', FunctionModuleTestRunner, 'z_module', 'FUNC'],
 ] as const)('%s', (_label, Runner, name, type) => {
@@ -49,10 +57,11 @@ describe.each([
     });
     await runner.run(name);
 
-    expect(calls).toHaveLength(1);
-    expect(calls[0].method).toBe('POST');
-    expect(calls[0].url).toBe('/sap/bc/adt/abapunit/runs');
-    expect(String(calls[0].data)).toContain(
+    assertLength(calls, 1);
+    assert.equal(calls[0].method, 'POST');
+    assert.equal(calls[0].url, '/sap/bc/adt/abapunit/runs');
+    assertContains(
+      String(calls[0].data),
       `<osl:object name="${name.toUpperCase()}" type="${type}"/>`,
     );
   });
@@ -62,10 +71,12 @@ describe('the executors hand them out', () => {
   it('modern', () => {
     const { conn } = makeConn();
 
-    expect(new AdtExecutor(conn).getFunctionGroupTestRunner()).toBeInstanceOf(
+    assertInstanceOf(
+      new AdtExecutor(conn).getFunctionGroupTestRunner(),
       FunctionGroupTestRunner,
     );
-    expect(new AdtExecutor(conn).getFunctionModuleTestRunner()).toBeInstanceOf(
+    assertInstanceOf(
+      new AdtExecutor(conn).getFunctionModuleTestRunner(),
       FunctionModuleTestRunner,
     );
   });

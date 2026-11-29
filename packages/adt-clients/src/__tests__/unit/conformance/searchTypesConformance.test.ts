@@ -16,12 +16,16 @@
  * pass, and for each rule one change that makes that rule, and only it, fail.
  */
 
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import {
   ADT_SEARCH_TYPES_BASIS_740,
   ADT_SEARCH_TYPES_CLOUD,
   ADT_SEARCH_TYPES_ONPREM,
   type AdtApiTable,
 } from '@mcp-abap-adt/interfaces-adt';
+import { assertEqual, assertThrows } from '../../helpers/assertions';
+import { each } from '../../helpers/eachTitle';
 import {
   RELEASES,
   type RecordedRelease,
@@ -57,7 +61,7 @@ const RECORDED: readonly RecordedRelease[] = [
   'basis-740',
 ];
 
-describe.each(RECORDED)(
+each(describe, RECORDED)(
   '%s: the search type table against the recorded answers',
   (release) => {
     it('reports exactly the recorded divergences', () => {
@@ -66,7 +70,8 @@ describe.each(RECORDED)(
         typeTableOf(release),
         recordedSearchTypes(release),
       );
-      expect(conflicts).toEqual(
+      assertEqual(
+        conflicts,
         SEARCH_TYPE_DIVERGENCES[release].map(({ rule, name, detail }) => ({
           rule,
           name,
@@ -80,19 +85,20 @@ describe.each(RECORDED)(
 describe('what each release recorded', () => {
   it('S/4HANA 2025 lists 385 names in 386 items, HOTA a code and a group', () => {
     const { listed } = recordedSearchTypes('s4-2025');
-    expect(listed?.size).toBe(385);
-    expect(listed?.get('HOTA')).toEqual({ type: 'HOTA/HDI', group: true });
-    expect(listed?.get('STRU')).toEqual({ type: 'TABL/DS', group: false });
+    assert.equal(listed?.size, 385);
+    assertEqual(listed?.get('HOTA'), { type: 'HOTA/HDI', group: true });
+    assertEqual(listed?.get('STRU'), { type: 'TABL/DS', group: false });
   });
 
   it('ABAP cloud lists 372 names in 373 items', () => {
-    expect(recordedSearchTypes('abap-cloud').listed?.size).toBe(372);
+    assert.equal(recordedSearchTypes('abap-cloud').listed?.size, 372);
   });
 
   it('7.40 answers no list, and a search per name', () => {
     const { listed, searches } = recordedSearchTypes('basis-740');
-    expect(listed).toBeUndefined();
-    expect([...searches.keys()].sort()).toEqual(
+    assert.equal(listed, undefined);
+    assertEqual(
+      [...searches.keys()].sort(),
       [
         ...Object.keys(ADT_SEARCH_TYPES_BASIS_740),
         'STRU',
@@ -111,18 +117,19 @@ describe('a deliberate break fails the check against the recorded answers', () =
     const answers = recordedSearchTypes('s4-2025');
     const listed = new Map(answers.listed);
     listed.delete('DEVC');
-    expect(
+    assertEqual(
       checkSearchTypes(ADT_SEARCH_TYPES_ONPREM, typeTableOf('s4-2025'), {
         ...answers,
         listed,
       }),
-    ).toEqual([
-      {
-        rule: 'unlisted',
-        name: 'DEVC',
-        detail: 'DEVC is no name of the recorded list',
-      },
-    ]);
+      [
+        {
+          rule: 'unlisted',
+          name: 'DEVC',
+          detail: 'DEVC is no name of the recorded list',
+        },
+      ],
+    );
   });
 
   it('a table entry with another code: type alone', () => {
@@ -131,19 +138,20 @@ describe('a deliberate break fails the check against the recorded answers', () =
       ...rest,
       STRU: { type: 'TABL/DT', evidence: 'search-types-s4-2025--objecttypes' },
     };
-    expect(
+    assertEqual(
       checkSearchTypes(
         table,
         typeTableOf('s4-2025'),
         recordedSearchTypes('s4-2025'),
       ),
-    ).toEqual([
-      {
-        rule: 'type',
-        name: 'STRU',
-        detail: 'the table says type TABL/DT, the list type TABL/DS',
-      },
-    ]);
+      [
+        {
+          rule: 'type',
+          name: 'STRU',
+          detail: 'the table says type TABL/DT, the list type TABL/DS',
+        },
+      ],
+    );
   });
 });
 
@@ -207,23 +215,25 @@ const only = (conflicts: ISearchTypeConflict[]) =>
 
 describe('the check bites: the fixtures pass', () => {
   it('a listed table that equals its list', () => {
-    expect(
+    assertEqual(
       checkSearchTypes(
         FIXTURE_LISTED_TABLE,
         FIXTURE_TYPES,
         FIXTURE_LISTED_ANSWERS,
       ),
-    ).toEqual([]);
+      [],
+    );
   });
 
   it('a measured table whose name answered a hit, and an alias that answered none', () => {
-    expect(
+    assertEqual(
       checkSearchTypes(
         FIXTURE_MEASURED_TABLE,
         FIXTURE_TYPES,
         FIXTURE_MEASURED_ANSWERS,
       ),
-    ).toEqual([]);
+      [],
+    );
   });
 });
 
@@ -231,31 +241,33 @@ describe('the check bites: each rule, alone', () => {
   it('unlisted: a table name the list lacks', () => {
     const listed = new Map(FIXTURE_LIST);
     listed.delete('STRU');
-    expect(
+    assertEqual(
       only(
         checkSearchTypes(FIXTURE_LISTED_TABLE, FIXTURE_TYPES, {
           ...FIXTURE_LISTED_ANSWERS,
           listed,
         }),
       ),
-    ).toEqual(['unlisted STRU']);
+      ['unlisted STRU'],
+    );
   });
 
   it('unentered: a list name the table lacks', () => {
     const listed = new Map(FIXTURE_LIST);
     listed.set('DTAB', { type: 'TABL/DT', group: false });
-    expect(
+    assertEqual(
       only(
         checkSearchTypes(FIXTURE_LISTED_TABLE, FIXTURE_TYPES, {
           ...FIXTURE_LISTED_ANSWERS,
           listed,
         }),
       ),
-    ).toEqual(['unentered DTAB']);
+      ['unentered DTAB'],
+    );
   });
 
   it('type: a code other than the list says', () => {
-    expect(
+    assertEqual(
       only(
         checkSearchTypes(
           {
@@ -266,11 +278,12 @@ describe('the check bites: each rule, alone', () => {
           FIXTURE_LISTED_ANSWERS,
         ),
       ),
-    ).toEqual(['type STRU']);
+      ['type STRU'],
+    );
   });
 
   it('type: a group entered as no group', () => {
-    expect(
+    assertEqual(
       only(
         checkSearchTypes(
           {
@@ -281,25 +294,27 @@ describe('the check bites: each rule, alone', () => {
           FIXTURE_LISTED_ANSWERS,
         ),
       ),
-    ).toEqual(['type HOTA']);
+      ['type HOTA'],
+    );
   });
 
   it('type: a name twice in the list, entered as its code alone', () => {
     const listed = new Map(FIXTURE_LIST);
     listed.set('CLAS', { type: 'CLAS/OC', group: true });
-    expect(
+    assertEqual(
       only(
         checkSearchTypes(FIXTURE_LISTED_TABLE, FIXTURE_TYPES, {
           ...FIXTURE_LISTED_ANSWERS,
           listed,
         }),
       ),
-    ).toEqual(['type CLAS']);
+      ['type CLAS'],
+    );
   });
 
   it('main: a code whose main type is no search name', () => {
     const { CLAS: _clas, ...table } = FIXTURE_MEASURED_TABLE;
-    expect(
+    assertEqual(
       only(
         checkSearchTypes(
           {
@@ -316,27 +331,29 @@ describe('the check bites: each rule, alone', () => {
           },
         ),
       ),
-    ).toEqual(['main CLAS/OC']);
+      ['main CLAS/OC'],
+    );
   });
 
   it('evidence: an evidence name no recorded case carries', () => {
-    expect(
+    assertEqual(
       only(
         checkSearchTypes(FIXTURE_LISTED_TABLE, FIXTURE_TYPES, {
           ...FIXTURE_LISTED_ANSWERS,
           evidence: new Set(['search-types-fixture--01-objecttypes']),
         }),
       ),
-    ).toEqual([
-      'evidence ABAP_TEST_COCKPIT',
-      'evidence CLAS',
-      'evidence HOTA',
-      'evidence STRU',
-    ]);
+      [
+        'evidence ABAP_TEST_COCKPIT',
+        'evidence CLAS',
+        'evidence HOTA',
+        'evidence STRU',
+      ],
+    );
   });
 
   it('no-hits: a measured name whose recorded search answered none', () => {
-    expect(
+    assertEqual(
       only(
         checkSearchTypes(FIXTURE_MEASURED_TABLE, FIXTURE_TYPES, {
           ...FIXTURE_MEASURED_ANSWERS,
@@ -346,11 +363,12 @@ describe('the check bites: each rule, alone', () => {
           ]),
         }),
       ),
-    ).toEqual(['no-hits CLAS']);
+      ['no-hits CLAS'],
+    );
   });
 
   it('answered: a measured name whose hits carry another code than the table says', () => {
-    expect(
+    assertEqual(
       checkSearchTypes(FIXTURE_MEASURED_TABLE, FIXTURE_TYPES, {
         ...FIXTURE_MEASURED_ANSWERS,
         searches: new Map<string, readonly string[]>([
@@ -358,13 +376,14 @@ describe('the check bites: each rule, alone', () => {
           ['STRU', []],
         ]),
       }).map(({ rule, name, detail }) => `${rule} ${name}: ${detail}`),
-    ).toEqual([
-      'answered CLAS: the recorded search for CLAS answered PROG/P, the table says CLAS/OC',
-    ]);
+      [
+        'answered CLAS: the recorded search for CLAS answered PROG/P, the table says CLAS/OC',
+      ],
+    );
   });
 
   it('answered: a hit of one more code than the table says', () => {
-    expect(
+    assertEqual(
       only(
         checkSearchTypes(FIXTURE_MEASURED_TABLE, FIXTURE_TYPES, {
           ...FIXTURE_MEASURED_ANSWERS,
@@ -374,22 +393,24 @@ describe('the check bites: each rule, alone', () => {
           ]),
         }),
       ),
-    ).toEqual(['answered CLAS']);
+      ['answered CLAS'],
+    );
   });
 
   it('no-hits: a measured name with no recorded search', () => {
-    expect(
+    assertEqual(
       only(
         checkSearchTypes(FIXTURE_MEASURED_TABLE, FIXTURE_TYPES, {
           ...FIXTURE_MEASURED_ANSWERS,
           searches: new Map<string, readonly string[]>([['STRU', []]]),
         }),
       ),
-    ).toEqual(['no-hits CLAS']);
+      ['no-hits CLAS'],
+    );
   });
 
   it('hits-unentered: a recorded name the table lacks that answered a hit', () => {
-    expect(
+    assertEqual(
       only(
         checkSearchTypes(FIXTURE_MEASURED_TABLE, FIXTURE_TYPES, {
           ...FIXTURE_MEASURED_ANSWERS,
@@ -399,7 +420,8 @@ describe('the check bites: each rule, alone', () => {
           ]),
         }),
       ),
-    ).toEqual(['hits-unentered STRU']);
+      ['hits-unentered STRU'],
+    );
   });
 });
 
@@ -411,7 +433,7 @@ describe('the readers refuse what is not the recorded shape', () => {
     `<nameditem:namedItem><nameditem:name>${name}</nameditem:name><nameditem:data>${data}</nameditem:data></nameditem:namedItem>`;
 
   it('reads a name twice as the union of its items', () => {
-    expect(
+    assertEqual(
       readObjectTypesList(
         list(
           item('HOTA', 'type:HOTA/HDI;usedBy:quick_search') +
@@ -419,11 +441,12 @@ describe('the readers refuse what is not the recorded shape', () => {
           2,
         ),
       ),
-    ).toEqual(new Map([['HOTA', { type: 'HOTA/HDI', group: true }]]));
+      new Map([['HOTA', { type: 'HOTA/HDI', group: true }]]),
+    );
   });
 
   it('leaves out an item not used by the quick search', () => {
-    expect(
+    assertEqual(
       readObjectTypesList(
         list(
           item('CLAS', 'type:CLAS/OC;usedBy:quick_search') +
@@ -431,43 +454,50 @@ describe('the readers refuse what is not the recorded shape', () => {
           2,
         ),
       ),
-    ).toEqual(new Map([['CLAS', { type: 'CLAS/OC', group: false }]]));
+      new Map([['CLAS', { type: 'CLAS/OC', group: false }]]),
+    );
   });
 
   it('an item count other than totalItemCount', () => {
-    expect(() =>
-      readObjectTypesList(list(item('CLAS', 'type:CLAS/OC'), 2)),
-    ).toThrow('object types list: 1 items, totalItemCount 2');
+    assertThrows(
+      () => readObjectTypesList(list(item('CLAS', 'type:CLAS/OC'), 2)),
+      'object types list: 1 items, totalItemCount 2',
+    );
   });
 
   it('an item without a type', () => {
-    expect(() =>
-      readObjectTypesList(list(item('CLAS', 'usedBy:quick_search'), 1)),
-    ).toThrow('object types list: CLAS has no type');
+    assertThrows(
+      () => readObjectTypesList(list(item('CLAS', 'usedBy:quick_search'), 1)),
+      'object types list: CLAS has no type',
+    );
   });
 
   it('a name twice with two codes', () => {
-    expect(() =>
-      readObjectTypesList(
-        list(
-          item('CLAS', 'type:CLAS/OC;usedBy:quick_search') +
-            item('CLAS', 'type:CLAS/OCX;usedBy:quick_search'),
-          2,
+    assertThrows(
+      () =>
+        readObjectTypesList(
+          list(
+            item('CLAS', 'type:CLAS/OC;usedBy:quick_search') +
+              item('CLAS', 'type:CLAS/OCX;usedBy:quick_search'),
+            2,
+          ),
         ),
-      ),
-    ).toThrow('object types list: CLAS twice, as CLAS/OC and CLAS/OCX');
+      'object types list: CLAS twice, as CLAS/OC and CLAS/OCX',
+    );
   });
 
   it("a quick search answer reads each object reference's code", () => {
-    expect(
+    assertEqual(
       quickSearchHits(
         '<?xml version="1.0" encoding="utf-8"?><adtcore:objectReferences xmlns:adtcore="http://www.sap.com/adt/core">' +
           '<adtcore:objectReference adtcore:type="CLAS/OC" adtcore:name="A"/>' +
           '<adtcore:objectReference adtcore:type="CLAS/OC" adtcore:name="B"/>' +
           '</adtcore:objectReferences>',
       ),
-    ).toEqual(['CLAS/OC', 'CLAS/OC']);
-    expect(() => quickSearchHits('<x/>')).toThrow(
+      ['CLAS/OC', 'CLAS/OC'],
+    );
+    assertThrows(
+      () => quickSearchHits('<x/>'),
       'quick search: not one objectReferences',
     );
   });

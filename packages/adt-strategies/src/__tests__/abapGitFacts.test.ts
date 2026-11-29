@@ -1,3 +1,13 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import {
+  assertEqual,
+  assertInstanceOf,
+  assertLength,
+  assertNotContains,
+  assertThrows,
+} from '../../../adt-clients/src/__tests__/helpers/assertions';
+import { each } from '../../../adt-clients/src/__tests__/helpers/eachTitle';
 import { abapGitErrorFacts, abapGitFacts } from '../results/abapGitFacts';
 import {
   answer,
@@ -25,7 +35,7 @@ const canaryValues = Object.values(CANARIES);
 
 function holdsNoCanary(value: unknown): void {
   const text = JSON.stringify(value);
-  for (const canary of canaryValues) expect(text).not.toContain(canary);
+  for (const canary of canaryValues) assertNotContains(text, canary);
 }
 
 function keysOf(value: object): string[] {
@@ -49,10 +59,10 @@ const BRANCH_KEYS = ['isHead', 'name', 'sha1', 'type'];
 describe('abapGitFacts — the kept fields per route', () => {
   it('R1 reposFacts: key, package, url, branchName, runStatus, statusText, appLogKey', () => {
     const reduced = abapGitFacts.reposFacts(answer(cloudRepos('E', 'LOG0001')));
-    expect(keysOf(reduced)).toEqual(['facts', 'status']);
-    expect(reduced.status).toBe(200);
-    expect(keysOf(reduced.facts)).toEqual(['repos']);
-    expect(reduced.facts.repos).toEqual([
+    assertEqual(keysOf(reduced), ['facts', 'status']);
+    assert.equal(reduced.status, 200);
+    assertEqual(keysOf(reduced.facts), ['repos']);
+    assertEqual(reduced.facts.repos, [
       {
         key: '000001',
         package: 'ZPKG_CLOUD',
@@ -64,7 +74,7 @@ describe('abapGitFacts — the kept fields per route', () => {
       },
     ]);
     for (const repo of reduced.facts.repos)
-      expect(keysOf(repo)).toEqual([
+      assertEqual(keysOf(repo), [
         'appLogKey',
         'branchName',
         'key',
@@ -77,12 +87,12 @@ describe('abapGitFacts — the kept fields per route', () => {
 
   it('R1 onprem: the run state is absent, not blank', () => {
     const [repo] = abapGitFacts.reposFacts(answer(onpremRepos)).facts.repos;
-    expect(repo?.runStatus).toBeUndefined();
-    expect(repo?.statusText).toBeUndefined();
-    expect(repo?.appLogKey).toBeUndefined();
+    assert.equal(repo?.runStatus, undefined);
+    assert.equal(repo?.statusText, undefined);
+    assert.equal(repo?.appLogKey, undefined);
   });
 
-  it.each([
+  each(it, [
     ['linkedFacts', 200],
     ['repoPulled', 200],
     ['runLog', 200],
@@ -90,12 +100,12 @@ describe('abapGitFacts — the kept fields per route', () => {
     '%s: objects of type, name, package, status, messageType',
     (route, status) => {
       const reduced = abapGitFacts[route](answer(objectResults, status));
-      expect(reduced.status).toBe(status);
-      expect(keysOf(reduced.facts)).toEqual(['objects']);
-      expect(reduced.facts.objects).toHaveLength(2);
+      assert.equal(reduced.status, status);
+      assertEqual(keysOf(reduced.facts), ['objects']);
+      assertLength(reduced.facts.objects, 2);
       for (const object of reduced.facts.objects)
-        expect(keysOf(object)).toEqual(OBJECT_KEYS);
-      expect(reduced.facts.objects[0]).toEqual({
+        assertEqual(keysOf(object), OBJECT_KEYS);
+      assertEqual(reduced.facts.objects[0], {
         type: 'CLAS',
         name: 'ZCL_DEMO',
         package: 'ZPKG',
@@ -107,14 +117,15 @@ describe('abapGitFacts — the kept fields per route', () => {
   );
 
   it('R4 onprem answers an empty document; cloud a 202 with no body', () => {
-    expect(
+    assertEqual(
       abapGitFacts.repoPulled(
         answer(
           '<abapObjects:abapObjects xmlns:abapObjects="http://www.sap.com/adt/abapgit/abapObjects"/>',
         ),
       ),
-    ).toEqual({ status: 200, facts: { objects: [] } });
-    expect(abapGitFacts.repoPulled(answer('', 202))).toEqual({
+      { status: 200, facts: { objects: [] } },
+    );
+    assertEqual(abapGitFacts.repoPulled(answer('', 202)), {
       status: 202,
       facts: { objects: [] },
     });
@@ -122,7 +133,7 @@ describe('abapGitFacts — the kept fields per route', () => {
 
   it('R6 modifiedObjects: uri, type, name, packageName, action', () => {
     const reduced = abapGitFacts.modifiedObjects(answer(modifiedObjects));
-    expect(keysOf(reduced.facts)).toEqual([
+    assertEqual(keysOf(reduced.facts), [
       'overwriteObjects',
       'packageWarningObjects',
     ]);
@@ -130,21 +141,21 @@ describe('abapGitFacts — the kept fields per route', () => {
       ...reduced.facts.overwriteObjects,
       ...reduced.facts.packageWarningObjects,
     ])
-      expect(keysOf(object)).toEqual(MODIFIED_KEYS);
-    expect(reduced.facts.overwriteObjects[0]).toEqual({
+      assertEqual(keysOf(object), MODIFIED_KEYS);
+    assertEqual(reduced.facts.overwriteObjects[0], {
       uri: '/sap/bc/adt/oo/classes/zcl_demo',
       type: 'CLAS/OC',
       name: 'ZCL_DEMO',
       packageName: 'ZPKG',
       action: 2,
     });
-    expect(reduced.facts.packageWarningObjects[0]?.action).toBe(3);
+    assert.equal(reduced.facts.packageWarningObjects[0]?.action, 3);
     holdsNoCanary(reduced);
   });
 
   it('R9 staging: the three lists with their files, author and committer', () => {
     const reduced = abapGitFacts.staging(answer(staging));
-    expect(keysOf(reduced.facts)).toEqual([
+    assertEqual(keysOf(reduced.facts), [
       'author',
       'committer',
       'ignored',
@@ -156,12 +167,12 @@ describe('abapGitFacts — the kept fields per route', () => {
       ...reduced.facts.staged,
       ...reduced.facts.ignored,
     ];
-    expect(objects).toHaveLength(2);
+    assertLength(objects, 2);
     for (const object of objects) {
-      expect(keysOf(object)).toEqual(STAGED_KEYS);
-      for (const file of object.files) expect(keysOf(file)).toEqual(FILE_KEYS);
+      assertEqual(keysOf(object), STAGED_KEYS);
+      for (const file of object.files) assertEqual(keysOf(file), FILE_KEYS);
     }
-    expect(reduced.facts.unstaged[0]?.files).toEqual([
+    assertEqual(reduced.facts.unstaged[0]?.files, [
       {
         name: 'zcl_demo.clas.abap',
         path: '/src/',
@@ -175,18 +186,18 @@ describe('abapGitFacts — the kept fields per route', () => {
         remoteState: 'D',
       },
     ]);
-    expect(reduced.facts.author).toEqual({
+    assertEqual(reduced.facts.author, {
       name: 'Ada Author',
       email: 'ada@example.invalid',
     });
-    expect(reduced.facts.committer).toEqual({
+    assertEqual(reduced.facts.committer, {
       name: 'Carl Committer',
       email: 'carl@example.invalid',
     });
     holdsNoCanary(reduced);
   });
 
-  it.each([
+  each(it, [
     ['sha1', 'onprem'],
     ['sha', 'cloud'],
   ] as const)(
@@ -195,11 +206,11 @@ describe('abapGitFacts — the kept fields per route', () => {
       const reduced = abapGitFacts.externalRepoFacts(
         answer(externalRepo(hash)),
       );
-      expect(keysOf(reduced.facts)).toEqual(['accessMode', 'branches']);
-      expect(reduced.facts.accessMode).toBe('PRIVATE');
+      assertEqual(keysOf(reduced.facts), ['accessMode', 'branches']);
+      assert.equal(reduced.facts.accessMode, 'PRIVATE');
       for (const branch of reduced.facts.branches)
-        expect(keysOf(branch)).toEqual(BRANCH_KEYS);
-      expect(reduced.facts.branches).toEqual([
+        assertEqual(keysOf(branch), BRANCH_KEYS);
+      assertEqual(reduced.facts.branches, [
         {
           sha1: '0123456789abcdef0123456789abcdef01234567',
           name: 'refs/heads/main',
@@ -221,11 +232,12 @@ describe('abapGitFacts — the kept fields per route', () => {
     const reduced = abapGitFacts.branchInfo(
       answer(externalRepo('sha', { folderLogic: true })),
     );
-    expect(keysOf(reduced.facts)).toEqual(['accessMode', 'branches']);
+    assertEqual(keysOf(reduced.facts), ['accessMode', 'branches']);
     for (const branch of reduced.facts.branches)
-      expect(keysOf(branch)).toEqual([...BRANCH_KEYS, 'folderLogic'].sort());
-    expect(reduced.facts.branches[0]?.folderLogic).toBe('FULL');
-    expect(reduced.facts.branches[0]?.sha1).toBe(
+      assertEqual(keysOf(branch), [...BRANCH_KEYS, 'folderLogic'].sort());
+    assert.equal(reduced.facts.branches[0]?.folderLogic, 'FULL');
+    assert.equal(
+      reduced.facts.branches[0]?.sha1,
       '0123456789abcdef0123456789abcdef01234567',
     );
     holdsNoCanary(reduced);
@@ -236,7 +248,7 @@ describe('abapGitFacts — the kept fields per route', () => {
       filename: 'zcl_demo.clas.abap',
       version: 'remote',
     });
-    expect(reduced).toEqual({
+    assertEqual(reduced, {
       status: 200,
       facts: {
         filename: 'zcl_demo.clas.abap',
@@ -247,19 +259,19 @@ describe('abapGitFacts — the kept fields per route', () => {
   });
 
   it('R7 status: the fixed text SAP answers', () => {
-    expect(abapGitFacts.status(answer('DEMO STATUS'))).toEqual({
+    assertEqual(abapGitFacts.status(answer('DEMO STATUS')), {
       status: 200,
       facts: { text: 'DEMO STATUS' },
     });
   });
 
-  it.each(['pushed', 'checked', 'switched', 'repoPulledInDialog'] as const)(
+  each(it, ['pushed', 'checked', 'switched', 'repoPulledInDialog'] as const)(
     '%s: the status alone, whatever the body says',
     (route) => {
       const reduced = abapGitFacts[route](
         answer(`a body holding ${CANARIES.token}`, 202),
       );
-      expect(reduced).toEqual({ status: 202, facts: {} });
+      assertEqual(reduced, { status: 202, facts: {} });
     },
   );
 
@@ -269,7 +281,10 @@ describe('abapGitFacts — the kept fields per route', () => {
       `refs/heads/${CANARIES.user}`,
     );
     const reduced = abapGitFacts.externalRepoFacts(answer(document));
-    expect(reduced.facts.branches[1]?.name).toBe(`refs/heads/${CANARIES.user}`);
+    assert.equal(
+      reduced.facts.branches[1]?.name,
+      `refs/heads/${CANARIES.user}`,
+    );
   });
 
   it('an answer that is not the route’s document is unreadable, in fixed words', () => {
@@ -287,8 +302,9 @@ describe('abapGitFacts — the kept fields per route', () => {
       } catch (error) {
         thrown = error;
       }
-      expect(thrown).toBeInstanceOf(Error);
-      expect((thrown as Error).message).toBe(
+      assertInstanceOf(thrown, Error);
+      assert.equal(
+        (thrown as Error).message,
         'The answer to the abapGit request could not be read.',
       );
       holdsNoCanary({
@@ -300,24 +316,26 @@ describe('abapGitFacts — the kept fields per route', () => {
   });
 
   it('a non-integer action is unreadable', () => {
-    expect(() =>
-      abapGitFacts.modifiedObjects(
-        answer(modifiedObjects.replace('action="2"', 'action="2x"')),
-      ),
-    ).toThrow('The answer to the abapGit request could not be read.');
+    assertThrows(
+      () =>
+        abapGitFacts.modifiedObjects(
+          answer(modifiedObjects.replace('action="2"', 'action="2x"')),
+        ),
+      'The answer to the abapGit request could not be read.',
+    );
   });
 });
 
 describe('abapGitErrorFacts', () => {
   it('keeps the status and the T100 key, nothing of the texts', () => {
     const facts = abapGitErrorFacts(answer(exception(), 500));
-    expect(facts).toEqual({
+    assertEqual(facts, {
       status: 500,
       messageClass: 'ABAPGIT_MSG',
       messageNumber: '017',
       gitHttpStatus: undefined,
     });
-    expect(keysOf(facts)).toEqual([
+    assertEqual(keysOf(facts), [
       'gitHttpStatus',
       'messageClass',
       'messageNumber',
@@ -331,18 +349,19 @@ describe('abapGitErrorFacts', () => {
       answer(exception({ httpStatus: '401' }), 500),
       'checked',
     );
-    expect(facts.gitHttpStatus).toBe(401);
-    expect(facts.messageNumber).toBe('017');
+    assert.equal(facts.gitHttpStatus, 401);
+    assert.equal(facts.messageNumber, '017');
     holdsNoCanary(facts);
   });
 
   it('a non-integer `http_status` is not a fact', () => {
-    expect(
+    assert.equal(
       abapGitErrorFacts(
         answer(exception({ httpStatus: '40x' }), 500),
         'checked',
       ).gitHttpStatus,
-    ).toBeUndefined();
+      undefined,
+    );
   });
 
   it('no T100 key, or no exception document: the status alone', () => {
@@ -354,7 +373,7 @@ describe('abapGitErrorFacts', () => {
       '',
     ]) {
       const facts = abapGitErrorFacts(answer(data, 409));
-      expect(facts).toEqual({
+      assertEqual(facts, {
         status: 409,
         messageClass: undefined,
         messageNumber: undefined,

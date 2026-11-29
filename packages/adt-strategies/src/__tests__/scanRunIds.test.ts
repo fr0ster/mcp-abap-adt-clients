@@ -1,3 +1,5 @@
+import { describe, it } from 'node:test';
+import { assertEqual } from '../../../adt-clients/src/__tests__/helpers/assertions';
 import { runIdAfter } from '../scan';
 import { differences, inputSets } from './differential';
 
@@ -40,22 +42,24 @@ const sets = inputSets({
 describe('runIdAfter answers what /\\/runs\\/([^/]+)/ answered', () => {
   for (const [name, inputs] of Object.entries(sets)) {
     it(`on the ${name} inputs`, () => {
-      expect(
+      assertEqual(
         differences(
           inputs(),
           (s) => RUNS.exec(s)?.[1],
           (s) => runIdAfter(s, '/runs/'),
         ),
-      ).toEqual([]);
+        [],
+      );
     });
     it(`on the ${name} inputs, after /activation/runs/`, () => {
-      expect(
+      assertEqual(
         differences(
           inputs(),
           (s) => ACTIVATION_RUNS.exec(s)?.[1],
           (s) => runIdAfter(s, '/activation/runs/'),
         ),
-      ).toEqual([]);
+        [],
+      );
     });
   }
 });

@@ -6,38 +6,60 @@
  * not read passes as done: an update that wrote nothing, an unlock that left
  * the handle held, a read that read nothing.
  */
-let mockConfig: unknown;
 
-jest.mock('../../helpers/test-helper', () => ({
-  ...jest.requireActual('../../helpers/test-helper'),
-  loadTestConfig: () => mockConfig,
-  getEnvironmentConfig: () =>
-    (mockConfig as { environment: unknown }).environment,
-  getSessionConfig: () =>
-    (mockConfig as { session_config: unknown }).session_config,
-  ensurePackageConfig: () => ({ success: true }),
-}));
+import assert from 'node:assert/strict';
+import type { Mock } from 'node:test';
+import { after, beforeEach, describe, mock, it as nodeIt } from 'node:test';
+import {
+  assertCalledTimes,
+  assertContains,
+  assertNotCalled,
+  assertNotContains,
+  assertRejects,
+} from '../../helpers/assertions';
+import { callsOf, implement, mockFn, resetMock } from '../../helpers/mockFn';
+import { mockAdtHeaders } from '../../helpers/moduleMocks/adtHeaders';
+import { mockLockReleased } from '../../helpers/moduleMocks/lockReleased';
+import { mockTestHelper } from '../../helpers/moduleMocks/testHelper';
 
-// The headers each member sends are recorded per real handler class; this
-// fake is none of them, and what it is sent is not what is under test.
-jest.mock('../../helpers/adtHeaders', () => ({
+// The modules the code under test must see replaced, before it loads.
+mockTestHelper(
+  {
+    loadTestConfig: () => mockConfig,
+    getEnvironmentConfig: () =>
+      (mockConfig as { environment: unknown }).environment,
+    getSessionConfig: () =>
+      (mockConfig as { session_config: unknown }).session_config,
+    ensurePackageConfig: () => ({ success: true }),
+  },
+  { keepReal: true },
+);
+mockAdtHeaders({
   integrationHeadersOf: () => ({
     accept: 'text/plain',
     contentType: 'text/plain',
   }),
-}));
+});
+mockLockReleased(
+  {
+    expectLockReleased: () => mockVerifyLockReleased(),
+  },
+  { keepReal: true },
+);
+
+let mockConfig: unknown;
+
+// The headers each member sends are recorded per real handler class; this
+// fake is none of them, and what it is sent is not what is under test.
 
 // The second-session check opens a real session; here it is the step under
 // test, so it answers what each test tells it to.
-const mockVerifyLockReleased = jest.fn(async () => {});
-jest.mock('../../helpers/lockReleased', () => ({
-  ...jest.requireActual('../../helpers/lockReleased'),
-  expectLockReleased: () => mockVerifyLockReleased(),
-}));
+const mockVerifyLockReleased = mockFn(async () => {});
 
 import type { IAdtFailure } from '@mcp-abap-adt/interfaces-adt';
 import type { ILogger } from '@mcp-abap-adt/interfaces-utils';
 import { BaseTester } from '../../helpers/BaseTester';
+import { withProgressSink } from '../../helpers/testProgressLogger';
 
 type Answer = { ok: boolean };
 const ok = (value: unknown = ''): Answer =>
@@ -53,9 +75,11 @@ const refused = (message: string, status?: number): Answer =>
   }) as Answer;
 
 /** A handler whose every member answers ok unless the test says otherwise. */
-function fakeHandler(overrides: Record<string, jest.Mock> = {}) {
+function fakeHandler(
+  overrides: Record<string, Mock<(...args: any[]) => any>> = {},
+) {
   const answer = (value?: unknown) =>
-    jest.fn(async (..._args: unknown[]) => ok(value));
+    mockFn(async (..._args: unknown[]) => ok(value));
   return {
     validate: answer(''),
     create: answer(),
@@ -101,76 +125,93 @@ const configured = (verifyLockReleased: boolean) => ({
   session_config: { cleanup_session_after_test: false },
 });
 
+/**
+ * Each case runs with BaseTester's progress lines going nowhere: the
+ * process's stdout carries node:test's report to the runner, and a line
+ * written there breaks it (measured on Node 22). A case that reads the lines
+ * installs its own sink inside this one.
+ */
+const it = (name: string, fn: () => unknown): void => {
+  nodeIt(name, async () => {
+    await withProgressSink(() => {}, fn);
+  });
+};
+
 beforeEach(() => {
   mockConfig = configured(false);
-  mockVerifyLockReleased.mockReset();
-  mockVerifyLockReleased.mockImplementation(async () => {});
+  resetMock(mockVerifyLockReleased);
+  implement(mockVerifyLockReleased, async () => {});
 });
 
-afterAll(() => {});
+after(() => {});
 
 describe('BaseTester flowTest reads every step answer', () => {
   it('runs every step when each answers ok', async () => {
     const handler = fakeHandler();
     await testerOver(handler).flowTest(config, {}, { updateConfig });
-    expect(handler.update).toHaveBeenCalledTimes(1);
-    expect(handler.unlock).toHaveBeenCalledTimes(1);
-    expect(handler.activate).toHaveBeenCalledTimes(1);
-    expect(handler.delete).toHaveBeenCalledTimes(1);
+    assertCalledTimes(handler.update, 1);
+    assertCalledTimes(handler.unlock, 1);
+    assertCalledTimes(handler.activate, 1);
+    assertCalledTimes(handler.delete, 1);
   });
 
   it('fails at a refused update, with its reason, and activates nothing', async () => {
     const handler = fakeHandler({
-      update: jest.fn(async () => refused('source is locked by ZOTHER')),
+      update: mockFn(async () => refused('source is locked by ZOTHER')),
     });
-    await expect(
+    await assertRejects(
       testerOver(handler).flowTest(config, {}, { updateConfig }),
-    ).rejects.toThrow('update failed [refusal]: source is locked by ZOTHER');
-    expect(handler.unlock).toHaveBeenCalledTimes(1);
-    expect(handler.activate).not.toHaveBeenCalled();
+      'update failed [refusal]: source is locked by ZOTHER',
+    );
+    assertCalledTimes(handler.unlock, 1);
+    assertNotCalled(handler.activate);
   });
 
   it('fails at a refused unlock after an update that worked', async () => {
     const handler = fakeHandler({
-      unlock: jest.fn(async () => refused('handle unknown')),
+      unlock: mockFn(async () => refused('handle unknown')),
     });
-    await expect(
+    await assertRejects(
       testerOver(handler).flowTest(config, {}, { updateConfig }),
-    ).rejects.toThrow('unlock after update failed');
-    expect(handler.activate).not.toHaveBeenCalled();
+      'unlock after update failed',
+    );
+    assertNotCalled(handler.activate);
   });
 
   it('keeps a refused update the failure when the unlock is refused too', async () => {
     const handler = fakeHandler({
-      update: jest.fn(async () => refused('the write was refused')),
-      unlock: jest.fn(async () => refused('handle unknown')),
+      update: mockFn(async () => refused('the write was refused')),
+      unlock: mockFn(async () => refused('handle unknown')),
     });
-    await expect(
+    await assertRejects(
       testerOver(handler).flowTest(config, {}, { updateConfig }),
-    ).rejects.toThrow('update failed [refusal]: the write was refused');
+      'update failed [refusal]: the write was refused',
+    );
   });
 
   it('fails at a refused validation — 404 included — and creates nothing', async () => {
     const handler = fakeHandler({
-      validate: jest.fn(async () => refused('no validation resource', 404)),
+      validate: mockFn(async () => refused('no validation resource', 404)),
     });
-    await expect(
+    await assertRejects(
       testerOver(handler).flowTest(config, {}, { updateConfig }),
-    ).rejects.toThrow('validate failed [refusal]: no validation resource');
-    expect(handler.create).not.toHaveBeenCalled();
+      'validate failed [refusal]: no validation resource',
+    );
+    assertNotCalled(handler.create);
   });
 
   it('fails at a refused readMetadata step', async () => {
     const handler = fakeHandler({
-      readMetadata: jest.fn(async () => refused('no document')),
+      readMetadata: mockFn(async () => refused('no document')),
     });
-    await expect(
+    await assertRejects(
       testerOver(handler).flowTest(
         config,
         {},
         { updateConfig, readMetadata: true },
       ),
-    ).rejects.toThrow('readMetadata failed [refusal]: no document');
+      'readMetadata failed [refusal]: no document',
+    );
   });
 });
 
@@ -209,31 +250,32 @@ describe('a failing step logs its error text', () => {
   });
 
   async function runAndCapture(
-    overrides: Record<string, jest.Mock>,
+    overrides: Record<string, Mock<(...args: any[]) => any>>,
     logger?: ILogger,
   ): Promise<{
     thrown: string;
     logged: string;
   }> {
     const lines: string[] = [];
-    const write = jest
-      .spyOn(process.stdout, 'write')
-      .mockImplementation((chunk: string | Uint8Array) => {
-        lines.push(String(chunk));
-        return true;
-      });
     let thrown = '';
-    try {
-      await testerOver(fakeHandler(overrides), logger).flowTest(
-        config,
-        {},
-        { updateConfig },
-      );
-    } catch (error) {
-      thrown = error instanceof Error ? error.message : String(error);
-    } finally {
-      write.mockRestore();
-    }
+    // What BaseTester logs, read through the progress sink: the process's
+    // stdout carries node:test's report and is not replaced.
+    await withProgressSink(
+      (text) => {
+        lines.push(text);
+      },
+      async () => {
+        try {
+          await testerOver(fakeHandler(overrides), logger).flowTest(
+            config,
+            {},
+            { updateConfig },
+          );
+        } catch (error) {
+          thrown = error instanceof Error ? error.message : String(error);
+        }
+      },
+    );
     return { thrown, logged: lines.join('') };
   }
 
@@ -246,45 +288,45 @@ describe('a failing step logs its error text', () => {
 
   it("logs SAP's status, message key and short text with the step", async () => {
     const { thrown, logged } = await runAndCapture({
-      update: jest.fn(async () => failedOnTheWire(EXCEPTION)),
+      update: mockFn(async () => failedOnTheWire(EXCEPTION)),
     });
     const step = logged
       .split('\n')
       .find((line) => line.includes('✗ update FAILED'));
-    expect(step).toBeDefined();
+    assert.notEqual(step, undefined);
     for (const part of [
       ...SAP_ANSWER,
       '/sap/bc/adt/oo/interfaces/zthing/source/main',
     ]) {
-      expect(step).toContain(part);
-      expect(thrown).toContain(part);
+      assertContains(step, part);
+      assertContains(thrown, part);
     }
   });
 
   it('never logs the request query, where the lock handle travels', async () => {
     const { thrown, logged } = await runAndCapture({
-      update: jest.fn(async () => failedOnTheWire(EXCEPTION)),
+      update: mockFn(async () => failedOnTheWire(EXCEPTION)),
     });
-    expect(logged).not.toContain('SECRET01');
-    expect(thrown).not.toContain('SECRET01');
+    assertNotContains(logged, 'SECRET01');
+    assertNotContains(thrown, 'SECRET01');
   });
 
   it("fails a refused unlock with SAP's answer, never its lock handle", async () => {
     const { thrown, logged } = await runAndCapture({
-      unlock: jest.fn(async () =>
+      unlock: mockFn(async () =>
         failedOnTheWire(EXCEPTION, { method: 'POST', url: UNLOCK_URL }),
       ),
     });
     const step = logged.split('\n').find((line) => line.includes('FAILED'));
-    expect(step).toBeDefined();
-    expect(thrown).toContain('unlock after update failed');
+    assert.notEqual(step, undefined);
+    assertContains(thrown, 'unlock after update failed');
     for (const part of [...SAP_ANSWER, '/sap/bc/adt/oo/interfaces/zthing']) {
-      expect(step).toContain(part);
-      expect(thrown).toContain(part);
+      assertContains(step, part);
+      assertContains(thrown, part);
     }
-    expect(logged).not.toContain('SECRET01');
-    expect(thrown).not.toContain('SECRET01');
-    expect(thrown).not.toContain('_action=UNLOCK');
+    assertNotContains(logged, 'SECRET01');
+    assertNotContains(thrown, 'SECRET01');
+    assertNotContains(thrown, '_action=UNLOCK');
   });
 
   it("logs a refused unlock beside a failed update with SAP's answer, never its lock handle", async () => {
@@ -299,23 +341,23 @@ describe('a failing step logs its error text', () => {
     };
     const { thrown } = await runAndCapture(
       {
-        update: jest.fn(async () => refused('the write was refused')),
-        unlock: jest.fn(async () =>
+        update: mockFn(async () => refused('the write was refused')),
+        unlock: mockFn(async () =>
           failedOnTheWire(EXCEPTION, { method: 'POST', url: UNLOCK_URL }),
         ),
       },
       logger,
     );
-    expect(thrown).toContain('update failed [refusal]: the write was refused');
+    assertContains(thrown, 'update failed [refusal]: the write was refused');
     const line = warned.find((message) =>
       message.includes('unlock after update failed'),
     );
-    expect(line).toBeDefined();
+    assert.notEqual(line, undefined);
     for (const part of [...SAP_ANSWER, '/sap/bc/adt/oo/interfaces/zthing']) {
-      expect(line).toContain(part);
+      assertContains(line, part);
     }
-    expect(warned.join('\n')).not.toContain('SECRET01');
-    expect(line).not.toContain('_action=UNLOCK');
+    assertNotContains(warned.join('\n'), 'SECRET01');
+    assertNotContains(line, '_action=UNLOCK');
   });
 
   describe("a failed update stays the step's error; what failed after it is added", () => {
@@ -329,91 +371,94 @@ describe('a failing step logs its error text', () => {
 
     it("keeps the update's SAP answer first when the lock-release check fails after an UNLOCK that answered ok", async () => {
       mockConfig = configured(true);
-      mockVerifyLockReleased.mockImplementation(async () => {
+      implement(mockVerifyLockReleased, async () => {
         throw new Error(VERIFICATION);
       });
       const { thrown, logged } = await runAndCapture({
-        update: jest.fn(async () => failedOnTheWire(EXCEPTION)),
+        update: mockFn(async () => failedOnTheWire(EXCEPTION)),
       });
-      expect(mockVerifyLockReleased).toHaveBeenCalledTimes(1);
-      expect(headline(thrown).startsWith(UPDATE_SAID)).toBe(true);
+      assertCalledTimes(mockVerifyLockReleased, 1);
+      assert.equal(headline(thrown).startsWith(UPDATE_SAID), true);
       for (const part of [...SAP_ANSWER, VERIFICATION]) {
-        expect(thrown).toContain(part);
+        assertContains(thrown, part);
       }
       const step = logged
         .split('\n')
         .find((line) => line.includes('✗ update FAILED'));
-      expect(step).toBeDefined();
-      expect(step).toContain(SAP_ANSWER[3]);
-      expect(step).toContain(VERIFICATION);
-      expect(thrown).not.toContain('SECRET01');
-      expect(logged).not.toContain('SECRET01');
+      assert.notEqual(step, undefined);
+      assertContains(step, SAP_ANSWER[3]);
+      assertContains(step, VERIFICATION);
+      assertNotContains(thrown, 'SECRET01');
+      assertNotContains(logged, 'SECRET01');
     });
 
     it("adds a refused UNLOCK to the update's refusal, never its lock handle", async () => {
       const { thrown } = await runAndCapture({
-        update: jest.fn(async () => refused('the write was refused')),
-        unlock: jest.fn(async () =>
+        update: mockFn(async () => refused('the write was refused')),
+        unlock: mockFn(async () =>
           failedOnTheWire(EXCEPTION, { method: 'POST', url: UNLOCK_URL }),
         ),
       });
-      expect(
+      assert.equal(
         headline(thrown).startsWith(
           'update failed [refusal]: the write was refused',
         ),
-      ).toBe(true);
-      expect(thrown).toContain('unlock after update failed');
-      expect(thrown).toContain(SAP_ANSWER[3]);
-      expect(thrown).not.toContain('SECRET01');
+        true,
+      );
+      assertContains(thrown, 'unlock after update failed');
+      assertContains(thrown, SAP_ANSWER[3]);
+      assertNotContains(thrown, 'SECRET01');
     });
 
     it('keeps a thrown update the error when the UNLOCK after it throws too', async () => {
       const { thrown } = await runAndCapture({
-        update: jest.fn(async () => {
+        update: mockFn(async () => {
           throw new Error('socket hang up during the write');
         }),
-        unlock: jest.fn(async () => {
+        unlock: mockFn(async () => {
           throw new Error('socket hang up during the unlock');
         }),
       });
-      expect(
+      assert.equal(
         headline(thrown).startsWith('socket hang up during the write'),
-      ).toBe(true);
-      expect(thrown).toContain('socket hang up during the unlock');
+        true,
+      );
+      assertContains(thrown, 'socket hang up during the unlock');
     });
 
     it('keeps a thrown update the error when the lock-release check fails after it', async () => {
       mockConfig = configured(true);
-      mockVerifyLockReleased.mockImplementation(async () => {
+      implement(mockVerifyLockReleased, async () => {
         throw new Error(VERIFICATION);
       });
       const { thrown } = await runAndCapture({
-        update: jest.fn(async () => {
+        update: mockFn(async () => {
           throw new Error('socket hang up during the write');
         }),
       });
-      expect(mockVerifyLockReleased).toHaveBeenCalledTimes(1);
-      expect(
+      assertCalledTimes(mockVerifyLockReleased, 1);
+      assert.equal(
         headline(thrown).startsWith('socket hang up during the write'),
-      ).toBe(true);
-      expect(thrown).toContain(VERIFICATION);
+        true,
+      );
+      assertContains(thrown, VERIFICATION);
     });
   });
 
   it("fails a refused cleanup delete with SAP's answer, never the request query", async () => {
     const { thrown } = await runAndCapture({
-      delete: jest.fn(async () =>
+      delete: mockFn(async () =>
         failedOnTheWire(EXCEPTION, {
           method: 'DELETE',
           url: '/sap/bc/adt/oo/interfaces/zthing?lockHandle=SECRET01',
         }),
       ),
     });
-    expect(thrown).toContain('cleanup failed');
+    assertContains(thrown, 'cleanup failed');
     for (const part of [...SAP_ANSWER, '/sap/bc/adt/oo/interfaces/zthing']) {
-      expect(thrown).toContain(part);
+      assertContains(thrown, part);
     }
-    expect(thrown).not.toContain('SECRET01');
+    assertNotContains(thrown, 'SECRET01');
   });
 
   it("replaces every echo of the step's own lock handle in SAP's text, keeping SAP's reason", async () => {
@@ -429,7 +474,7 @@ describe('a failing step logs its error text', () => {
       '<entry key="T100KEY-NO">026</entry>' +
       '<entry key="T100KEY-V3">SEC RET01</entry></properties></exc:exception>';
     const { thrown, logged } = await runAndCapture({
-      update: jest.fn(async () =>
+      update: mockFn(async () =>
         failedOnTheWire(NOT_LOCKED, {
           method: 'PUT',
           url: '/sap/bc/adt/oo/interfaces/zthing/source/main?lockHandle=SEC%20RET01&corrNr=X',
@@ -438,68 +483,73 @@ describe('a failing step logs its error text', () => {
     });
     const reason =
       'SADT_RESOURCE/026 Resource INTF ZTHING is not locked (invalid lock handle: <lock handle>, sent <lock handle>)';
-    expect(thrown).toContain(reason);
-    expect(logged).toContain(reason);
-    expect(thrown).not.toContain('RET01');
-    expect(logged).not.toContain('RET01');
+    assertContains(thrown, reason);
+    assertContains(logged, reason);
+    assertNotContains(thrown, 'RET01');
+    assertNotContains(logged, 'RET01');
   });
 
   it('names a body that is not an ADT document by its length only', async () => {
     const { thrown } = await runAndCapture({
-      update: jest.fn(async () => failedOnTheWire('<html>gateway down</html>')),
+      update: mockFn(async () => failedOnTheWire('<html>gateway down</html>')),
     });
-    expect(thrown).toContain('HTTP 500');
-    expect(thrown).toContain('25 characters, not an ADT document');
-    expect(thrown).not.toContain('gateway down');
+    assertContains(thrown, 'HTTP 500');
+    assertContains(thrown, '25 characters, not an ADT document');
+    assertNotContains(thrown, 'gateway down');
   });
 });
 
 describe('BaseTester modifyFlowTest reads every step answer', () => {
   it('fails at a refused update and activates nothing', async () => {
     const handler = fakeHandler({
-      update: jest.fn(async () => refused('include not writable')),
+      update: mockFn(async () => refused('include not writable')),
     });
-    await expect(
+    await assertRejects(
       testerOver(handler).modifyFlowTest(config, {}, { updateConfig }),
-    ).rejects.toThrow('update failed [refusal]: include not writable');
-    expect(handler.activate).not.toHaveBeenCalled();
+      'update failed [refusal]: include not writable',
+    );
+    assertNotCalled(handler.activate);
   });
 
   it('fails at a refused read, and updates nothing', async () => {
     const handler = fakeHandler({
-      read: jest.fn(async () => refused('include not found')),
+      read: mockFn(async () => refused('include not found')),
     });
-    await expect(
+    await assertRejects(
       testerOver(handler).modifyFlowTest(config, {}, { updateConfig }),
-    ).rejects.toThrow('read initial failed [refusal]: include not found');
-    expect(handler.update).not.toHaveBeenCalled();
+      'read initial failed [refusal]: include not found',
+    );
+    assertNotCalled(handler.update);
   });
 
   it('fails at a refused activation', async () => {
     const handler = fakeHandler({
-      activate: jest.fn(async () => refused('syntax error in line 3')),
+      activate: mockFn(async () => refused('syntax error in line 3')),
     });
-    await expect(
+    await assertRejects(
       testerOver(handler).modifyFlowTest(config, {}, { updateConfig }),
-    ).rejects.toThrow('activate failed [refusal]: syntax error in line 3');
+      'activate failed [refusal]: syntax error in line 3',
+    );
   });
 });
 
 describe('BaseTester readTest reads the readMetadata answer', () => {
   it('fails at a refused readMetadata', async () => {
     const handler = fakeHandler({
-      readMetadata: jest.fn(async () => refused('not authorised', 403)),
+      readMetadata: mockFn(async () => refused('not authorised', 403)),
     });
-    await expect(testerOver(handler).readTest(config)).rejects.toThrow(
+    await assertRejects(
+      testerOver(handler).readTest(config),
       'readMetadata failed [refusal]: not authorised',
     );
   });
 
   it('passes over a 406 only where the case allows it', async () => {
     const handler = fakeHandler({
-      readMetadata: jest.fn(async () => refused('Not Acceptable', 406)),
+      readMetadata: mockFn(async () => refused('Not Acceptable', 406)),
     });
-    await expect(testerOver(handler).readTest(config)).rejects.toThrow(
+    await assertRejects(
+      testerOver(handler).readTest(config),
       'readMetadata failed',
     );
     mockConfig = {
@@ -516,26 +566,27 @@ describe('BaseTester readTest reads the readMetadata answer', () => {
     };
     const allowing = testerOver(handler);
     await allowing.beforeEach()();
-    await expect(allowing.readTest(config)).resolves.toBe('source');
+    assert.equal(await allowing.readTest(config), 'source');
   });
 });
 
 describe('BaseTester flowTest reads what it is answered beside the steps', () => {
   it('fails on a validation that answers an error table inside a 200', async () => {
     const handler = fakeHandler({
-      validate: jest.fn(async () =>
+      validate: mockFn(async () =>
         ok(
           '<adtcore:messageTable><adtcore:message adtcore:type="E" adtcore:text="Name ZTHING is taken"/></adtcore:messageTable>',
         ),
       ),
     });
-    await expect(
+    await assertRejects(
       testerOver(handler).flowTest(config, {}, { updateConfig }),
-    ).rejects.toThrow('Validation failed with errors: Name ZTHING is taken');
-    expect(handler.create).not.toHaveBeenCalled();
+      'Validation failed with errors: Name ZTHING is taken',
+    );
+    assertNotCalled(handler.create);
   });
 
-  function testerWithProperties(makeAdtRequest: jest.Mock) {
+  function testerWithProperties(makeAdtRequest: Mock<(...args: any[]) => any>) {
     const handler = fakeHandler();
     const tester = new BaseTester<{ programName: string }>(
       handler as never,
@@ -560,41 +611,42 @@ describe('BaseTester flowTest reads what it is answered beside the steps', () =>
   const program = { programName: 'ZTHING' };
 
   it('reads the object properties after create, and passes on an answer', async () => {
-    const request = jest.fn(async () => ({ status: 200, data: '<props/>' }));
+    const request = mockFn(async () => ({ status: 200, data: '<props/>' }));
     const { tester, handler } = testerWithProperties(request);
     await tester.flowTest(program as never, {}, { updateConfig: program });
-    expect(request).toHaveBeenCalledTimes(1);
-    expect(handler.update).toHaveBeenCalledTimes(1);
+    assertCalledTimes(request, 1);
+    assertCalledTimes(handler.update, 1);
   });
 
   it('fails when the object properties read answers a non-2xx', async () => {
-    const request = jest.fn(async () => ({ status: 500, data: 'dump' }));
+    const request = mockFn(async () => ({ status: 500, data: 'dump' }));
     const { tester, handler } = testerWithProperties(request);
-    await expect(
+    await assertRejects(
       tester.flowTest(program as never, {}, { updateConfig: program }),
-    ).rejects.toThrow(/object properties answered HTTP 500/);
-    expect(handler.update).not.toHaveBeenCalled();
+      /object properties answered HTTP 500/,
+    );
+    assertNotCalled(handler.update);
   });
 
   it('fails when the object properties read throws', async () => {
-    const request = jest.fn(async () => {
+    const request = mockFn(async () => {
       throw new Error('Request failed with status code 403');
     });
     const { tester, handler } = testerWithProperties(request);
-    await expect(
+    await assertRejects(
       tester.flowTest(program as never, {}, { updateConfig: program }),
-    ).rejects.toThrow('Request failed with status code 403');
-    expect(handler.update).not.toHaveBeenCalled();
+      'Request failed with status code 403',
+    );
+    assertNotCalled(handler.update);
   });
 
   it('names a failed cleanup inside the failure of the flow it followed', async () => {
     const handler = fakeHandler({
-      update: jest.fn(async () => refused('the write was refused')),
-      delete: jest.fn(async () => refused('delete refused: locked')),
+      update: mockFn(async () => refused('the write was refused')),
+      delete: mockFn(async () => refused('delete refused: locked')),
     });
-    await expect(
+    await assertRejects(
       testerOver(handler).flowTest(config, {}, { updateConfig }),
-    ).rejects.toThrow(
       /update failed \[refusal\]: the write was refused.*cleanup after it failed too.*delete refused: locked/,
     );
   });
@@ -605,72 +657,78 @@ describe('BaseTester asks the library to judge what answers inside a 200', () =>
     const { ADT_NO_FAILURE } = require('@mcp-abap-adt/interfaces-adt');
     const handler = fakeHandler();
     await testerOver(handler).flowTest(config, {}, { updateConfig });
-    const judgeOf = (member: jest.Mock) =>
-      (member.mock.calls[0] as unknown[])[1] as {
+    const judgeOf = (member: Mock<(...args: any[]) => any>) =>
+      (callsOf(member)[0] as unknown[])[1] as {
         analyse: (v: unknown, w: unknown) => unknown;
       };
-    const refuses = (member: jest.Mock, data: string) =>
+    const refuses = (member: Mock<(...args: any[]) => any>, data: string) =>
       judgeOf(member).analyse(ADT_NO_FAILURE, { status: 200, data }) !==
       ADT_NO_FAILURE;
     const EXC =
       '<exc:exception xmlns:exc="http://www.sap.com/abapxml/types/communicationframework"><type id="ExceptionResourceNoAccess"/><message lang="EN">No authorization</message></exc:exception>';
     for (const member of [handler.validate, handler.activate, handler.delete]) {
-      expect(refuses(member, EXC)).toBe(true);
+      assert.equal(refuses(member, EXC), true);
     }
-    expect(
+    assert.equal(
       refuses(
         handler.validate,
         '<asx:abap xmlns:asx="http://www.sap.com/abapxml"><asx:values><DATA><SEVERITY>ERROR</SEVERITY><SHORT_TEXT>taken</SHORT_TEXT></DATA></asx:values></asx:abap>',
       ),
-    ).toBe(true);
-    expect(
+      true,
+    );
+    assert.equal(
       refuses(
         handler.activate,
         '<chkl:messages xmlns:chkl="http://www.sap.com/abapxml/checklist"><chkl:properties checkExecuted="true" activationExecuted="false" generationExecuted="false"/><msg type="W" objDescr="Class ZX"><shortText><txt>Object is locked in another session</txt></shortText></msg></chkl:messages>',
       ),
-    ).toBe(true);
-    expect(
+      true,
+    );
+    assert.equal(
       refuses(
         handler.delete,
         '<del:deletionResult xmlns:del="http://www.sap.com/adt/deletion" xmlns:adtcore="http://www.sap.com/adt/core"><del:object del:isDeleted="false" adtcore:name="ZX"><del:message del:type="E"><del:text>no</del:text></del:message></del:object></del:deletionResult>',
       ),
-    ).toBe(true);
+      true,
+    );
   });
 
   it('fails on a validation 200 carrying the SEVERITY ERROR envelope', async () => {
     const handler = fakeHandler({
-      validate: jest.fn(async () =>
+      validate: mockFn(async () =>
         ok(
           '<asx:abap xmlns:asx="http://www.sap.com/abapxml"><asx:values><DATA><SEVERITY>ERROR</SEVERITY><SHORT_TEXT>ZTHING already exists</SHORT_TEXT></DATA></asx:values></asx:abap>',
         ),
       ),
     });
-    await expect(
+    await assertRejects(
       testerOver(handler).flowTest(config, {}, { updateConfig }),
-    ).rejects.toThrow('Validation failed with errors: ZTHING already exists');
-    expect(handler.create).not.toHaveBeenCalled();
+      'Validation failed with errors: ZTHING already exists',
+    );
+    assertNotCalled(handler.create);
   });
 
   it('fails on a validation 200 whose error sits nested under another prefix', async () => {
     const handler = fakeHandler({
-      validate: jest.fn(async () =>
+      validate: mockFn(async () =>
         ok(
           '<v:errorTable xmlns:v="x"><v:message v:type="E" v:text="Name is reserved"/></v:errorTable>',
         ),
       ),
     });
-    await expect(
+    await assertRejects(
       testerOver(handler).flowTest(config, {}, { updateConfig }),
-    ).rejects.toThrow('Name is reserved');
-    expect(handler.create).not.toHaveBeenCalled();
+      'Name is reserved',
+    );
+    assertNotCalled(handler.create);
   });
 
   it('fails on an activation refused as ok=false', async () => {
     const handler = fakeHandler({
-      activate: jest.fn(async () => refused('activationExecuted="false"')),
+      activate: mockFn(async () => refused('activationExecuted="false"')),
     });
-    await expect(
+    await assertRejects(
       testerOver(handler).flowTest(config, {}, { updateConfig }),
-    ).rejects.toThrow(/activationExecuted="false"/);
+      /activationExecuted="false"/,
+    );
   });
 });

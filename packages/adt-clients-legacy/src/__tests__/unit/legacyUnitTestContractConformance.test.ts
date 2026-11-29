@@ -6,6 +6,9 @@
  * A compile-time assertion. If it type-checks, it passes; the runtime body
  * only exists so jest reports the file.
  */
+
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import type { AdtExecutorLegacy } from '../../clients/AdtExecutorLegacy';
 import type { ClassTestRunnerLegacy } from '../../executors/class/ClassTestRunnerLegacy';
 
@@ -16,6 +19,6 @@ const handsOutLegacyRunner: (
 describe('ABAP Unit contract conformance', () => {
   it('the legacy executor hands out the legacy class runner', () => {
     // The assertion above is the test; reaching here means it compiled.
-    expect(typeof handsOutLegacyRunner).toBe('function');
+    assert.equal(typeof handsOutLegacyRunner, 'function');
   });
 });

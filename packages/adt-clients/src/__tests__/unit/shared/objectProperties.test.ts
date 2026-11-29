@@ -4,17 +4,21 @@
  * the measured result type as `Accept`.
  */
 
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import type { ILogger } from '@mcp-abap-adt/interfaces-utils';
 import { AdtUtils } from '../../../core/shared/AdtUtils';
 import { utilDocuments } from '../../../core/shared/utilResultSet';
+import { assertContains, assertLength } from '../../helpers/assertions';
+import { mockFn } from '../../helpers/mockFn';
 
 const logger = {
-  log: jest.fn(),
-  info: jest.fn(),
-  error: jest.fn(),
-  warn: jest.fn(),
-  debug: jest.fn(),
+  log: mockFn(),
+  info: mockFn(),
+  error: mockFn(),
+  warn: mockFn(),
+  debug: mockFn(),
 } as unknown as ILogger;
 
 interface ISentRequest {
@@ -26,8 +30,8 @@ interface ISentRequest {
 const recording = () => {
   const requests: ISentRequest[] = [];
   const connection = {
-    setSessionType: jest.fn(),
-    makeAdtRequest: jest.fn(async (request: ISentRequest) => {
+    setSessionType: mockFn(),
+    makeAdtRequest: mockFn(async (request: ISentRequest) => {
       requests.push(request);
       return {
         status: 200,
@@ -49,21 +53,24 @@ describe('AdtUtils.getObjectProperties', () => {
 
     const answer = await utils.getObjectProperties(SE38);
 
-    expect(requests).toHaveLength(1);
+    assertLength(requests, 1);
     const [request] = requests;
-    expect(request.method).toBe('GET');
-    expect(request.url).toBe(
+    assert.equal(request.method, 'GET');
+    assert.equal(
+      request.url,
       `/sap/bc/adt/repository/informationsystem/objectproperties/values?uri=${encodeURIComponent(SE38)}`,
     );
-    expect(request.url).toContain(
+    assertContains(
+      request.url,
       '?uri=%2Fsap%2Fbc%2Fadt%2Fvit%2Fwb%2Fobject_type%2Ftrant%2Fobject_name%2FSE38',
     );
-    expect(request.headers?.Accept).toBe(
+    assert.equal(
+      request.headers?.Accept,
       'application/vnd.sap.adt.repository.objproperties.result.v1+xml',
     );
-    expect(answer.ok).toBe(true);
+    assert.equal(answer.ok, true);
     if (answer.ok) {
-      expect(answer.getResult().value).toBe('<opr:objectProperties/>');
+      assert.equal(answer.getResult().value, '<opr:objectProperties/>');
     }
   });
 
@@ -73,7 +80,8 @@ describe('AdtUtils.getObjectProperties', () => {
 
     await utils.getObjectProperties('/sap/bc/adt/x?a=1&b=/c d');
 
-    expect(requests[0].url).toBe(
+    assert.equal(
+      requests[0].url,
       '/sap/bc/adt/repository/informationsystem/objectproperties/values?uri=%2Fsap%2Fbc%2Fadt%2Fx%3Fa%3D1%26b%3D%2Fc%20d',
     );
   });

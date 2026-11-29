@@ -17,6 +17,7 @@
 
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { afterEach, beforeEach, describe } from 'node:test';
 import {
   analyseActivation,
   analyseDeletion,
@@ -35,7 +36,9 @@ import { BaseTester } from '../../../helpers/BaseTester';
 import { gate } from '../../../helpers/caseGate';
 import { expectResult } from '../../../helpers/contract';
 import { judged } from '../../../helpers/judged';
+import { after, before } from '../../../helpers/liveHooks';
 import { presenceOf } from '../../../helpers/objectPresence';
+import { sourceDirOf } from '../../../helpers/packagePaths';
 import {
   createTestAdtClient,
   createTestConnection,
@@ -61,7 +64,8 @@ const {
 } = require('../../../helpers/test-helper');
 
 const envPath =
-  process.env.MCP_ENV_PATH || path.resolve(__dirname, '../../../../.env');
+  process.env.MCP_ENV_PATH ||
+  path.resolve(sourceDirOf(__dirname), '../../../../.env');
 if (fs.existsSync(envPath)) {
   dotenv.config({ path: envPath, quiet: true });
 }
@@ -151,7 +155,7 @@ describe('Class local includes (using BaseTester)', () => {
     { created: boolean; className: string | null }
   >();
 
-  beforeAll(async () => {
+  before(async () => {
     try {
       connection = await createTestConnection(connectionLogger);
       isCloudSystem = await isCloudEnvironment(connection);
@@ -292,7 +296,7 @@ describe('Class local includes (using BaseTester)', () => {
     }
   });
 
-  afterAll(async () => {
+  after(async () => {
     if (definitionsTester) {
       await definitionsTester.afterAll()();
       return;
@@ -365,7 +369,6 @@ describe('Class local includes (using BaseTester)', () => {
           readMetadata: true,
         });
       },
-      getTimeout('test'),
     );
   });
 
@@ -432,7 +435,6 @@ describe('Class local includes (using BaseTester)', () => {
           readMetadata: true,
         });
       },
-      getTimeout('test'),
     );
   });
 
@@ -499,7 +501,6 @@ describe('Class local includes (using BaseTester)', () => {
           readMetadata: true,
         });
       },
-      getTimeout('test'),
     );
   });
 
@@ -586,7 +587,6 @@ describe('Class local includes (using BaseTester)', () => {
           readMetadata: true,
         });
       },
-      getTimeout('test'),
     );
   });
 });

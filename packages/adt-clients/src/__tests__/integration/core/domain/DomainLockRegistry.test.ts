@@ -17,8 +17,10 @@
  * Run: npm test -- --testPathPatterns=domain/DomainLockRegistry
  */
 
+import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { describe } from 'node:test';
 import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import type { ILogger } from '@mcp-abap-adt/interfaces-utils';
@@ -26,12 +28,15 @@ import * as dotenv from 'dotenv';
 import type { AdtClient } from '../../../../clients/AdtClient';
 import type { IDomainConfig } from '../../../../core/domain';
 import { isCloudEnvironment } from '../../../../utils/systemInfo';
+import { assertCompare, assertEqual } from '../../../helpers/assertions';
 import { gate } from '../../../helpers/caseGate';
 import { expectResult } from '../../../helpers/contract';
+import { after, before } from '../../../helpers/liveHooks';
 import {
   deleteDomain,
   recreateActiveDomain,
 } from '../../../helpers/lockTargets';
+import { sourceDirOf } from '../../../helpers/packagePaths';
 import {
   createTestAdtClient,
   createTestConnection,
@@ -55,7 +60,8 @@ import {
 const { getTimeout } = require('../../../helpers/test-helper');
 
 const envPath =
-  process.env.MCP_ENV_PATH || path.resolve(__dirname, '../../../../.env');
+  process.env.MCP_ENV_PATH ||
+  path.resolve(sourceDirOf(__dirname), '../../../../.env');
 if (fs.existsSync(envPath)) {
   dotenv.config({ path: envPath, quiet: true });
 }
@@ -74,7 +80,7 @@ describe('Domain lock registry (using AdtClient)', () => {
   let domainType: { datatype?: string; length?: number; decimals?: number } =
     {};
 
-  beforeAll(async () => {
+  before(async () => {
     try {
       const sapConfig = getConfig();
       connection = await createTestConnection(connectionLogger);
@@ -148,12 +154,12 @@ describe('Domain lock registry (using AdtClient)', () => {
           await domain.lock(config, { analyse: analyseException }),
           'lockHandle',
         );
-        expect(typeof lockHandle).toBe('string');
-        expect(lockHandle.length).toBeGreaterThan(0);
+        assert.equal(typeof lockHandle, 'string');
+        assertCompare(lockHandle.length, '>', 0);
 
         // Last-resort cleanup releases the abandoned lock; SAP must accept it.
         const failures = await client.unlockAll();
-        expect(failures).toEqual([]);
+        assertEqual(failures, []);
 
         logTestSuccess(testsLogger, TEST_NAME);
       } catch (error) {
@@ -163,14 +169,13 @@ describe('Domain lock registry (using AdtClient)', () => {
         logTestEnd(testsLogger, TEST_NAME);
       }
     },
-    getTimeout('test'),
   );
 
   // A failed cleanup fails the suite: the leftover is what this used to be.
-  afterAll(async () => {
+  after(async () => {
     if (!client || !config) return;
     // A lock the test left held blocks the delete rather than enabling it.
     await client.unlockAll();
     await deleteDomain(client, config);
-  }, 300000);
+  });
 });

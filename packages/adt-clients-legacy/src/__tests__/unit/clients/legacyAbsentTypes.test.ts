@@ -8,24 +8,38 @@
  * returned a handler.
  */
 
+import assert from 'node:assert/strict';
+import { beforeEach, describe, it } from 'node:test';
 import { AdtClient } from '@mcp-abap-adt/adt-clients';
 import { AdtObjectErrorCodes } from '@mcp-abap-adt/interfaces-adt';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import type { ILogger } from '@mcp-abap-adt/interfaces-utils';
+import {
+  assertCompare,
+  assertContains,
+  assertEqual,
+  assertNotCalled,
+  assertNotContains,
+} from '../../../../../adt-clients/src/__tests__/helpers/assertions';
+import { each } from '../../../../../adt-clients/src/__tests__/helpers/eachTitle';
+import {
+  clearMock,
+  mockFn,
+} from '../../../../../adt-clients/src/__tests__/helpers/mockFn';
 import { AdtClientLegacy } from '../../../clients/AdtClientLegacy';
 import { PRIVATE_HELPERS } from '../../helpers/absentHandlers';
 
 const logger = {
-  log: jest.fn(),
-  info: jest.fn(),
-  error: jest.fn(),
-  warn: jest.fn(),
-  debug: jest.fn(),
+  log: mockFn(),
+  info: mockFn(),
+  error: mockFn(),
+  warn: mockFn(),
+  debug: mockFn(),
 } as unknown as ILogger;
 
-const makeAdtRequest = jest.fn();
+const makeAdtRequest = mockFn();
 const connection = {
-  setSessionType: jest.fn(),
+  setSessionType: mockFn(),
   isConnected: () => true,
   makeAdtRequest,
 } as unknown as IAbapConnection;
@@ -110,61 +124,66 @@ describe('AdtClientLegacy: object types absent on legacy', () => {
   const legacy = new AdtClientLegacy(connection, logger);
   const modern = new AdtClient(connection, logger);
 
-  beforeEach(() => makeAdtRequest.mockClear());
+  beforeEach(() => clearMock(makeAdtRequest));
 
-  it.each(absent)('%s is handed out rather than thrown', (getter) => {
-    expect(() => handlerOf(legacy, getter)).not.toThrow();
+  each(it, absent)('%s is handed out rather than thrown', (getter) => {
+    assert.doesNotThrow(() => handlerOf(legacy, getter));
   });
 
-  it.each(absent)("%s carries the modern handler's objectType", (getter) => {
+  each(it, absent)("%s carries the modern handler's objectType", (getter) => {
     const legacyType = (handlerOf(legacy, getter) as { objectType?: unknown })
       .objectType;
-    expect(typeof legacyType).toBe('string');
-    expect(legacyType).toBe(
+    assert.equal(typeof legacyType, 'string');
+    assert.equal(
+      legacyType,
       (handlerOf(modern, getter) as { objectType?: unknown }).objectType,
     );
   });
 
-  it.each(absent)('%s offers every member the modern handler has', (getter) => {
-    expect(membersOf(handlerOf(legacy, getter))).toEqual(
-      membersOf(handlerOf(modern, getter)),
-    );
-  });
+  each(it, absent)(
+    '%s offers every member the modern handler has',
+    (getter) => {
+      assertEqual(
+        membersOf(handlerOf(legacy, getter)),
+        membersOf(handlerOf(modern, getter)),
+      );
+    },
+  );
 
-  it.each(absent)(
+  each(it, absent)(
     '%s answers a refusal from every member, without a request',
     async (getter) => {
       const handler = handlerOf(legacy, getter);
       // The public operations: the private helpers stay the modern ones (C5).
       const members = membersOf(handler).filter((m) => !PRIVATE_HELPERS.has(m));
-      expect(members.length).toBeGreaterThan(0);
+      assertCompare(members.length, '>', 0);
 
       for (const member of members) {
         const answer = (await handler[member]({})) as {
           ok: boolean;
           getError: () => { origin: string; code: string; message: string };
         };
-        expect(answer.ok).toBe(false);
+        assert.equal(answer.ok, false);
         const error = answer.getError();
-        expect(error.origin).toBe('refusal');
-        expect(error.code).toBe(AdtObjectErrorCodes.UNSUPPORTED_OPERATION);
-        expect(error.message).toContain('/sap/bc/adt/');
-        expect(error.message).toContain('7.40 SP04');
-        expect(error.message).not.toContain('SAP_BASIS 7.40)');
+        assert.equal(error.origin, 'refusal');
+        assert.equal(error.code, AdtObjectErrorCodes.UNSUPPORTED_OPERATION);
+        assertContains(error.message, '/sap/bc/adt/');
+        assertContains(error.message, '7.40 SP04');
+        assertNotContains(error.message, 'SAP_BASIS 7.40)');
         // The message says which kind of evidence the refusal rests on: a
         // measurement, or only the family's absence from discovery.
         if (measuredNotServed.has(getter)) {
-          expect(error.message).toContain('measured not to serve');
-          expect(error.message).not.toContain('discovery');
+          assertContains(error.message, 'measured not to serve');
+          assertNotContains(error.message, 'discovery');
         } else {
-          expect(error.message).toContain('absent from the discovery');
-          expect(error.message).toContain('not measured');
-          expect(error.message).not.toContain('measured not to serve');
+          assertContains(error.message, 'absent from the discovery');
+          assertContains(error.message, 'not measured');
+          assertNotContains(error.message, 'measured not to serve');
         }
         const endpoint = endpointOf[getter];
-        if (endpoint) expect(error.message).toContain(endpoint);
+        if (endpoint) assertContains(error.message, endpoint);
       }
-      expect(makeAdtRequest).not.toHaveBeenCalled();
+      assertNotCalled(makeAdtRequest);
     },
   );
 });

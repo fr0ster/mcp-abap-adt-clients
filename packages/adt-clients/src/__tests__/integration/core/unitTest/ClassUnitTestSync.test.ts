@@ -15,6 +15,7 @@
 
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { describe } from 'node:test';
 import {
   analyseActivation,
   analyseDeletion,
@@ -37,11 +38,14 @@ import {
   runToCompletion,
 } from '../../../helpers/abapUnitRun';
 import { integrationHeadersOf } from '../../../helpers/adtHeaders';
+import { assertEqual } from '../../../helpers/assertions';
 import { configuredCase, gate } from '../../../helpers/caseGate';
 import { withCleanup } from '../../../helpers/cleanupSteps';
 import { expectResult, releasing } from '../../../helpers/contract';
 import { judged } from '../../../helpers/judged';
+import { after, before } from '../../../helpers/liveHooks';
 import { presenceOf } from '../../../helpers/objectPresence';
+import { sourceDirOf } from '../../../helpers/packagePaths';
 import {
   createTestAdtClient,
   createTestConnection,
@@ -68,7 +72,8 @@ const {
 } = require('../../../helpers/test-helper');
 
 const envPath =
-  process.env.MCP_ENV_PATH || path.resolve(__dirname, '../../../../.env');
+  process.env.MCP_ENV_PATH ||
+  path.resolve(sourceDirOf(__dirname), '../../../../.env');
 if (fs.existsSync(envPath)) {
   dotenv.config({ path: envPath, quiet: true });
 }
@@ -118,7 +123,7 @@ describe('ABAP Unit on a class: run (async) and runSync (sync)', () => {
   let client: AdtClient;
   let isCloudSystem = false;
 
-  beforeAll(async () => {
+  before(async () => {
     try {
       connection = await createTestConnection(connectionLogger);
       isCloudSystem = await isCloudEnvironment(connection);
@@ -137,7 +142,7 @@ describe('ABAP Unit on a class: run (async) and runSync (sync)', () => {
     }
   });
 
-  afterAll(async () => {
+  after(async () => {
     if (connection) {
       await releaseTestConnection(connection);
     }
@@ -277,7 +282,7 @@ describe('ABAP Unit on a class: run (async) and runSync (sync)', () => {
             const asyncMs = Date.now() - asyncStarted;
             const asyncReading = readRunResult(asyncRun.result);
             // The reparse keeps what the run reported, at every scope.
-            expect(asyncReading.alerts).toEqual(asyncRun.alerts);
+            assertEqual(asyncReading.alerts, asyncRun.alerts);
 
             logTestStep('runSync (synchronous)', testsLogger);
             const syncStarted = Date.now();
@@ -314,10 +319,10 @@ describe('ABAP Unit on a class: run (async) and runSync (sync)', () => {
               ].sort(),
               failed: [testCase.params.failing_method],
             };
-            expect(asyncReading.methods).toEqual(expected.methods);
-            expect(asyncReading.failed).toEqual(expected.failed);
-            expect(asyncReading.alerts).toEqual(['failedAssertion']);
-            expect(syncReading).toEqual(asyncReading);
+            assertEqual(asyncReading.methods, expected.methods);
+            assertEqual(asyncReading.failed, expected.failed);
+            assertEqual(asyncReading.alerts, ['failedAssertion']);
+            assertEqual(syncReading, asyncReading);
 
             // The options are sent, not dropped: the tests are RISK LEVEL
             // HARMLESS, so a run that excludes harmless runs none of them — on
@@ -347,10 +352,10 @@ describe('ABAP Unit on a class: run (async) and runSync (sync)', () => {
             // None ran, and the run itself raised no failure: an empty method
             // list beside a run- or class-level failure is a run that failed,
             // not one that excluded everything.
-            expect(asyncFiltered.methods).toEqual([]);
-            expect(asyncFiltered.failures).toEqual([]);
-            expect(syncFiltered.methods).toEqual([]);
-            expect(syncFiltered.failures).toEqual([]);
+            assertEqual(asyncFiltered.methods, []);
+            assertEqual(asyncFiltered.failures, []);
+            assertEqual(syncFiltered.methods, []);
+            assertEqual(syncFiltered.failures, []);
           },
           async (steps) => {
             await steps.run('delete (cleanup)', async () => {
@@ -368,7 +373,7 @@ describe('ABAP Unit on a class: run (async) and runSync (sync)', () => {
                 }),
                 `class ${className}`,
               );
-              expect(after).toEqual({ present: false });
+              assertEqual(after, { present: false });
             });
           },
         );
@@ -377,6 +382,5 @@ describe('ABAP Unit on a class: run (async) and runSync (sync)', () => {
         logTestEnd(testsLogger, TITLE);
       }
     },
-    getTimeout('test'),
   );
 });

@@ -4,7 +4,11 @@
  * shape measured on premise (2026-11-02) — `adtcore:objectReferences`, one
  * reference per program — with the names replaced.
  */
+
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import { AdtClientOnPrem } from '../../../clients/AdtClientVariants';
+import { assertEqual, assertLength } from '../../helpers/assertions';
 import { CriticalSectionConnection } from '../../helpers/recordingConnection';
 
 const ONE_PROGRAM =
@@ -22,13 +26,14 @@ describe('include readMainPrograms', () => {
       await new AdtClientOnPrem(connection)
         .getInclude()
         .readMainPrograms({ includeName: name });
-      expect(connection.sent).toHaveLength(1);
+      assertLength(connection.sent, 1);
       const [request] = connection.sent;
-      expect(request?.method).toBe('GET');
-      expect(request?.url).toBe(
+      assert.equal(request?.method, 'GET');
+      assert.equal(
+        request?.url,
         `/sap/bc/adt/programs/includes/${encoded}/mainprograms`,
       );
-      expect(request?.headers).toEqual({
+      assertEqual(request?.headers, {
         Accept: 'application/vnd.sap.adt.programs.includes.mainprograms+xml',
       });
     });
@@ -44,8 +49,8 @@ describe('include readMainPrograms', () => {
       )
         .getInclude()
         .readMainPrograms({ includeName: 'ZMAIN_PROG_FRM' });
-      expect(answer.ok).toBe(true);
-      if (answer.ok) expect(answer.getResult().value).toBe(body);
+      assert.equal(answer.ok, true);
+      if (answer.ok) assert.equal(answer.getResult().value, body);
     });
   }
 });

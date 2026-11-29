@@ -27,6 +27,7 @@ import type { ISapRfcLogon } from '@mcp-abap-adt/interfaces-auth-sap';
 import type { ILogger } from '@mcp-abap-adt/interfaces-utils';
 import { AdtClient } from '../../clients/AdtClient';
 import { getSystemInformation } from '../../utils/systemInfo';
+import { rememberApplicationServer } from './appServerRouting';
 import { failureOf } from './contract';
 import {
   RFC_ADDRESS_KEYS,
@@ -543,6 +544,10 @@ export async function createTestConnection(
   // nothing.
   const shared = sessionToJoin(options);
   if (shared) connection.adoptSession(shared);
+
+  // Which application server answers it: the lock-release check routes its
+  // second session to the server of the answer just before it (the UNLOCK's).
+  rememberApplicationServer(connection);
 
   // Still connect(): adopting the cookies does not make the connection
   // usable — `isConnected()` is what the connector checks before it sends

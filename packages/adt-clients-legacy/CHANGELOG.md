@@ -17,7 +17,17 @@ released as 0.13.0 on `@mcp-abap-adt/adt-clients` `^49.0.0`).
   the type system every member is refused with no request (not measured, not
   advertised).
 
+### Tests
+
+- **The tests run on node:test** (fr0ster/mcp-abap-adt-clients#317), Jest and
+  its configuration gone, as adt-clients': every test file in a process of its
+  own through `tools/run-tests.mjs`; nothing in the published package changes.
+
 ### Changed (breaking)
+
+- **Node 22 or later: `engines.node` is `>=22`** (was `>=18.0.0`), as
+  adt-clients 49.0.0: Node 18 and 20 are no longer supported
+  (fr0ster/mcp-abap-adt-clients#317).
 
 - **`AdtFunctionGroupLegacy.activate` sends the activation alone**, through
   `answering`: after a silent checklist it no longer reads the inactive list

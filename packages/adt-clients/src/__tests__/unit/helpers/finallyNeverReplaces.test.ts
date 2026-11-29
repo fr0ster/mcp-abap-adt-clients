@@ -14,10 +14,13 @@
 
 import { readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
+import { describe, it } from 'node:test';
 import * as ts from 'typescript';
+import { assertCompare, assertEqual } from '../../helpers/assertions';
+import { sourceDirOf } from '../../helpers/packagePaths';
 import { filesUnder } from '../judgedScan';
 
-const ROOT = join(__dirname, '../../../..');
+const ROOT = join(sourceDirOf(__dirname), '../../../..');
 const SCOPES = ['src/__tests__/integration', 'src/__tests__/helpers'];
 
 /** Calls that fail the test by throwing. */
@@ -75,14 +78,14 @@ describe('a finally block never throws over the error in flight', () => {
       ts.forEachChild(node, visit);
     };
     visit(fixture);
-    expect(found).toEqual(['1: expectResult(await u(), "unlock")']);
+    assertEqual(found, ['1: expectResult(await u(), "unlock")']);
   });
 
   it('holds in every integration suite and test helper', () => {
     const files = SCOPES.flatMap((scope) =>
       filesUnder(join(ROOT, scope), /\.(ts|js)$/),
     );
-    expect(files.length).toBeGreaterThan(0);
-    expect(files.flatMap(findingsIn)).toEqual([]);
+    assertCompare(files.length, '>', 0);
+    assertEqual(files.flatMap(findingsIn), []);
   });
 });

@@ -1,7 +1,10 @@
 /**
- * Jest globalSetup — SAP connection preflight check.
+ * The live run's global setup — SAP connection preflight check (spec §5).
  *
- * Validates SAP connectivity once before any test file runs.
+ * Runs in the test runner's own process (tools/node-test/runner.mjs), before
+ * any test file starts, with the run's selection: the source paths of the
+ * files the run selected. Validates SAP connectivity once before any test
+ * file runs.
  * If SAP_URL is configured but unreachable — fails the entire suite immediately
  * with a clear error instead of letting 24+ test files silently skip.
  */
@@ -31,34 +34,25 @@ const PREFLIGHT_TIMEOUT_MS = Number(
   process.env.SAP_PREFLIGHT_TIMEOUT_MS ?? 30000,
 );
 
-interface JestGlobalConfig {
-  testPathPatterns?: { patterns?: string[] };
-  testNamePattern?: string;
-}
-
 /**
- * Whether this run selected unit tests only.
+ * Whether this run selected unit tests only: every selected file is under
+ * `src/__tests__/unit/`.
  *
  * The preflight exists so an integration run fails once and clearly instead of
  * 24+ files skipping silently. A unit run needs no SAP at all, and making it
- * depend on one is how `npx jest src/__tests__/unit` came to abort — or, where
- * the configured host merely accepts a socket and says nothing, sit there.
+ * depend on one is how a unit run came to abort — or, where the configured
+ * host merely accepts a socket and says nothing, sit there.
  *
- * Read from the config jest HANDS us, not from `process.argv`. The first attempt
- * sniffed argv and got this wrong in a way worth remembering: `npx jest -t "some
- * name"` passes no path at all, so argv held no pattern, the check concluded
- * "not a unit run", and the preflight ran anyway. Filtering one unit test by
- * name is an ordinary thing to do, and it waited on SAP to do it.
- *
- * With no path pattern the selection genuinely spans every file, integration
- * included, so the preflight is right to run — but it must then say so before it
- * waits, which is what the caller sees below.
+ * Read from the selection the runner hands over (the files it will run), not
+ * from `process.argv` and not from a name filter: `--test-name-pattern`
+ * narrows tests inside the selected files, which still need what those files
+ * need. An empty selection is not unit-only: it selects nothing the runner
+ * would start, and the preflight says so before it waits.
  */
-function unitOnlyRun(globalConfig?: JestGlobalConfig): boolean {
-  const patterns = globalConfig?.testPathPatterns?.patterns ?? [];
+export function unitOnlyRun(selection: readonly string[]): boolean {
   return (
-    patterns.length > 0 &&
-    patterns.every((p) => /(^|[/\\])unit([/\\]|$)/.test(p))
+    selection.length > 0 &&
+    selection.every((p) => p.startsWith('src/__tests__/unit/'))
   );
 }
 
@@ -137,7 +131,7 @@ function say(message: string): void {
   console.log(message);
 }
 
-export default async function globalSetup(globalConfig?: JestGlobalConfig) {
+export default async function globalSetup(selection: readonly string[] = []) {
   loadTestEnv();
 
   // No system named (no SAP_URL, no RFC address) → skip preflight; tests
@@ -149,11 +143,11 @@ export default async function globalSetup(globalConfig?: JestGlobalConfig) {
 
   // And whatever a previous run wrote to the wire log. Once per run, here,
   // because this is the only code that runs once: `withWireLog` is reached by
-  // every connection in every test file, and jest recycles the worker between
-  // files, so "once per process" there is once per file and each one wipes the
-  // last. Measured both ways — appending kept six runs in one file and made a
-  // count of the current run wrong; truncating per process left 2 connections
-  // where the run had 69.
+  // every connection in every test file, and every file has a process of its
+  // own (a worker recycled per file under Jest), so "once per process" there is
+  // once per file and each one wipes the last. Measured both ways — appending
+  // kept six runs in one file and made a count of the current run wrong;
+  // truncating per process left 2 connections where the run had 69.
   if (process.env.WIRE_LOG) {
     try {
       fs.writeFileSync(process.env.WIRE_LOG, '');
@@ -174,7 +168,7 @@ export default async function globalSetup(globalConfig?: JestGlobalConfig) {
     return;
   }
 
-  if (unitOnlyRun(globalConfig)) {
+  if (unitOnlyRun(selection)) {
     say('[globalSetup] unit-only run — skipping SAP preflight');
     return;
   }

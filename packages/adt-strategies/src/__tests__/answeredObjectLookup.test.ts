@@ -1,8 +1,14 @@
+import { describe, it } from 'node:test';
 import {
   ADT_TYPES_BASIS_740,
   ADT_TYPES_CLOUD,
   ADT_TYPES_ONPREM,
 } from '@mcp-abap-adt/interfaces-adt';
+import {
+  assertCompare,
+  assertEqual,
+} from '../../../adt-clients/src/__tests__/helpers/assertions';
+import { each } from '../../../adt-clients/src/__tests__/helpers/eachTitle';
 import { answeredObject } from '../results/answeredObject';
 
 /**
@@ -33,10 +39,10 @@ describe('answeredObject reads every text as before', () => {
     '__proto__',
     'hasOwnProperty',
   ];
-  it.each(texts)('%j', (text) => {
-    expect(answeredObject(text)).toEqual(oldAnsweredObject(text));
+  each(it, texts)('%j', (text) => {
+    assertEqual(answeredObject(text), oldAnsweredObject(text));
   });
   it('knows every code the tables name', () => {
-    expect(OLD_CODES.size).toBeGreaterThan(20);
+    assertCompare(OLD_CODES.size, '>', 20);
   });
 });

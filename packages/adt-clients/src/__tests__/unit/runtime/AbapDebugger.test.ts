@@ -1,5 +1,8 @@
+import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import type { Mock } from 'node:test';
+import { describe, it } from 'node:test';
 import { analyseDebuggeeEnd } from '@mcp-abap-adt/adt-strategies';
 import type {
   IAdtError,
@@ -18,6 +21,18 @@ import {
   readListenerConflict,
 } from '../../../runtime/debugger/abap';
 import { headersOf } from '../../helpers/adtHeaders';
+import {
+  assertContains,
+  assertEqual,
+  assertLength,
+  assertMatch,
+  assertMatchObject,
+  assertNotCalled,
+  assertNotContains,
+} from '../../helpers/assertions';
+import { each } from '../../helpers/eachTitle';
+import { callsOf, mockFn, rejects, resolves } from '../../helpers/mockFn';
+import { sourceDirOf } from '../../helpers/packagePaths';
 
 /**
  * Each member sends the request the measured sequence sends
@@ -38,20 +53,22 @@ describe('AbapDebugger', () => {
     options: IAbapDebuggerOptions = {},
   ) {
     const connection = {
-      makeAdtRequest: jest.fn().mockResolvedValue(answer),
+      makeAdtRequest: resolves(mockFn(), answer),
     } as unknown as IAbapConnection;
     const debugger_ = new AbapDebugger(connection, {
       logger: {
-        info: jest.fn(),
-        error: jest.fn(),
-        warn: jest.fn(),
-        debug: jest.fn(),
+        info: mockFn(),
+        error: mockFn(),
+        warn: mockFn(),
+        debug: mockFn(),
       } as never,
       results: abapDebuggerDocuments,
       ...options,
     });
     const sent = () =>
-      (connection.makeAdtRequest as jest.Mock).mock.calls[0][0] as {
+      callsOf(
+        connection.makeAdtRequest as Mock<(...args: any[]) => any>,
+      )[0][0] as {
         url: string;
         method: string;
         data?: string;
@@ -71,10 +88,12 @@ describe('AbapDebugger', () => {
       ],
       { headers: headersOf(debugger_, 'setBreakpoints') },
     );
-    expect(sent().data).toContain(
+    assertContains(
+      sent().data,
       '<breakpoint kind="line" adtcore:uri="/x/source/main#start=3" condition="lv_i &gt; 2"/>',
     );
-    expect(sent().data).toContain(
+    assertContains(
+      sent().data,
       '<breakpoint kind="exception" exceptionClass="CX_X"/>',
     );
   });
@@ -98,10 +117,10 @@ describe('AbapDebugger', () => {
       { headers: headersOf(debugger_, 'setBreakpoints') },
     );
     const body = sent().data as string;
-    expect(body).toContain('clientId="a&lt;1&gt;"');
-    expect(body).toContain('clientId="b&quot;2"');
-    expect(body).toContain('clientId="c&amp;3"');
-    expect(body).toContain('clientId="d4"');
+    assertContains(body, 'clientId="a&lt;1&gt;"');
+    assertContains(body, 'clientId="b&quot;2"');
+    assertContains(body, 'clientId="c&amp;3"');
+    assertContains(body, 'clientId="d4"');
   });
 
   it('clientId is sent through syncBreakpoints as well', async () => {
@@ -116,7 +135,8 @@ describe('AbapDebugger', () => {
       },
       { headers: headersOf(debugger_, 'syncBreakpoints') },
     );
-    expect(sent().data).toContain(
+    assertContains(
+      sent().data,
       '<breakpoint kind="exception" exceptionClass="CX_X" clientId="k1"/>',
     );
   });
@@ -126,7 +146,7 @@ describe('AbapDebugger', () => {
     // clientId on placed and refused rows alike and answers the refused first.
     const recorded = fs.readFileSync(
       path.join(
-        __dirname,
+        sourceDirOf(__dirname),
         '../../fixtures/debugger/breakpoints-answer-client-id.xml',
       ),
       'utf8',
@@ -137,20 +157,20 @@ describe('AbapDebugger', () => {
       [{ kind: 'line', uri: '/x/source/main#start=5', clientId: 'client-1' }],
       { headers: headersOf(debugger_, 'setBreakpoints') },
     );
-    expect(answer.ok).toBe(true);
+    assert.equal(answer.ok, true);
     if (!answer.ok) return;
     const rows = [
       ...String(answer.getResult().value).matchAll(/<breakpoint\b[^>]*>/g),
     ].map((m) => m[0]);
-    expect(rows).toHaveLength(5);
-    expect(rows.map((r) => /clientId="([^"]*)"/.exec(r)?.[1])).toEqual([
-      'client-3',
-      'client-4',
-      'client-1',
-      'client-2',
-      'client-5',
-    ]);
-    expect(rows.filter((r) => r.includes('errorMessage'))).toHaveLength(2);
+    assertLength(rows, 5);
+    assertEqual(
+      rows.map((r) => /clientId="([^"]*)"/.exec(r)?.[1]),
+      ['client-3', 'client-4', 'client-1', 'client-2', 'client-5'],
+    );
+    assertLength(
+      rows.filter((r) => r.includes('errorMessage')),
+      2,
+    );
   });
 
   it('no clientId attribute when none is set', async () => {
@@ -160,7 +180,7 @@ describe('AbapDebugger', () => {
       [{ kind: 'line', uri: '/x/source/main#start=3' }],
       { headers: headersOf(debugger_, 'setBreakpoints') },
     );
-    expect(sent().data).not.toContain('clientId');
+    assertNotContains(sent().data, 'clientId');
   });
 
   it('a condition smuggled onto another kind by a cast is refused before the wire', async () => {
@@ -173,11 +193,11 @@ describe('AbapDebugger', () => {
     const answer = await debugger_.setBreakpoints(identity, [smuggled], {
       headers: headersOf(debugger_, 'setBreakpoints'),
     });
-    expect(answer.ok).toBe(false);
+    assert.equal(answer.ok, false);
     if (!answer.ok) {
-      expect(answer.getError().message).toMatch(/condition/);
+      assertMatch(answer.getError().message, /condition/);
     }
-    expect(connection.makeAdtRequest).not.toHaveBeenCalled();
+    assertNotCalled(connection.makeAdtRequest);
   });
 
   it('a condition smuggled through syncBreakpoints is refused before the wire', async () => {
@@ -195,11 +215,11 @@ describe('AbapDebugger', () => {
       },
       { headers: headersOf(debugger_, 'syncBreakpoints') },
     );
-    expect(answer.ok).toBe(false);
+    assert.equal(answer.ok, false);
     if (!answer.ok) {
-      expect(answer.getError().message).toMatch(/condition/);
+      assertMatch(answer.getError().message, /condition/);
     }
-    expect(connection.makeAdtRequest).not.toHaveBeenCalled();
+    assertNotCalled(connection.makeAdtRequest);
   });
 
   it('syncBreakpoints full replaces the set; an empty set clears it', async () => {
@@ -212,10 +232,10 @@ describe('AbapDebugger', () => {
       },
       { headers: headersOf(debugger_, 'syncBreakpoints') },
     );
-    expect(sent().url).toBe('/sap/bc/adt/debugger/breakpoints');
-    expect(sent().method).toBe('POST');
-    expect(sent().data).toContain('<syncScope mode="full"/>');
-    expect(sent().data).not.toContain('<breakpoint ');
+    assert.equal(sent().url, '/sap/bc/adt/debugger/breakpoints');
+    assert.equal(sent().method, 'POST');
+    assertContains(sent().data, '<syncScope mode="full"/>');
+    assertNotContains(sent().data, '<breakpoint ');
   });
 
   it('syncBreakpoints partial names each object', async () => {
@@ -237,7 +257,8 @@ describe('AbapDebugger', () => {
       },
       { headers: headersOf(debugger_, 'syncBreakpoints') },
     );
-    expect(sent().data).toContain(
+    assertContains(
+      sent().data,
       '<syncScope mode="partial"><adtcore:objectReference adtcore:uri="/sap/bc/adt/oo/classes/zcl_a"/><adtcore:objectReference adtcore:uri="/sap/bc/adt/oo/classes/zcl_b"/></syncScope>',
     );
   });
@@ -249,8 +270,8 @@ describe('AbapDebugger', () => {
       [{ kind: 'statement', statement: 'RAISE' }],
       { headers: headersOf(debugger_, 'setBreakpoints') },
     );
-    expect(sent().data).toContain('terminalId="T&quot;&amp;1"');
-    expect(sent().data).toContain('ideId="I&lt;&quot;2"');
+    assertContains(sent().data, 'terminalId="T&quot;&amp;1"');
+    assertContains(sent().data, 'ideId="I&lt;&quot;2"');
   });
 
   it('setBreakpoints posts the user-mode set without a syncScope', async () => {
@@ -270,25 +291,30 @@ describe('AbapDebugger', () => {
     );
 
     const request = sent();
-    expect(request.url).toBe('/sap/bc/adt/debugger/breakpoints');
-    expect(request.method).toBe('POST');
-    expect(request.data).toContain(
+    assert.equal(request.url, '/sap/bc/adt/debugger/breakpoints');
+    assert.equal(request.method, 'POST');
+    assertContains(
+      request.data,
       'debuggingMode="user" scope="external" requestUser="SAPUSER01" terminalId="EC80D3662BADB8CD21C70406E0E96D4C" ideId="7194D729E68FDAF6E185C7E5124CC900"',
     );
-    expect(request.data).toContain(
+    assertContains(
+      request.data,
       '<breakpoint kind="line" adtcore:uri="/sap/bc/adt/oo/classes/zcl_probe/source/main#start=16"/>',
     );
-    expect(request.data).toContain(
+    assertContains(
+      request.data,
       '<breakpoint kind="exception" exceptionClass="CX_SY_ZERODIVIDE"/>',
     );
-    expect(request.data).toContain(
+    assertContains(
+      request.data,
       '<breakpoint kind="statement" statement="RAISE"/>',
     );
-    expect(request.data).toContain(
+    assertContains(
+      request.data,
       '<breakpoint kind="message" msgId="00" msgNo="001" msgTy="E"/>',
     );
-    expect(request.data).not.toContain('syncScope');
-    expect(request.data).not.toContain('validationOnly');
+    assertNotContains(request.data, 'syncScope');
+    assertNotContains(request.data, 'validationOnly');
   });
 
   it('setBreakpoints with validationOnly marks every breakpoint', async () => {
@@ -298,7 +324,8 @@ describe('AbapDebugger', () => {
       [{ kind: 'exception', exceptionClass: 'CX_SY_ZERODIVIDE' }],
       { headers: headersOf(debugger_, 'setBreakpoints'), validationOnly: true },
     );
-    expect(sent().data).toContain(
+    assertContains(
+      sent().data,
       'exceptionClass="CX_SY_ZERODIVIDE" validationOnly="true"/>',
     );
   });
@@ -306,7 +333,7 @@ describe('AbapDebugger', () => {
   it('deleteBreakpoint encodes the id and carries the external scope', async () => {
     const { debugger_, sent } = setup();
     await debugger_.deleteBreakpoint(identity, 'KIND=5.EXCEPTION_CLASS=CX_X');
-    expect(sent()).toMatchObject({
+    assertMatchObject(sent(), {
       method: 'DELETE',
       url: `/sap/bc/adt/debugger/breakpoints/KIND%3D5.EXCEPTION_CLASS%3DCX_X?scope=external&${identityQuery}`,
     });
@@ -315,7 +342,7 @@ describe('AbapDebugger', () => {
   it('listen posts the long poll and waits a minute longer than the server holds', async () => {
     const { debugger_, sent } = setup(undefined, { onConflict: 'takeOver' });
     await debugger_.listen(identity, { holdSeconds: 30 });
-    expect(sent()).toMatchObject({
+    assertMatchObject(sent(), {
       method: 'POST',
       url: `/sap/bc/adt/debugger/listeners?${identityQuery}&timeout=30`,
       timeout: 90_000,
@@ -325,7 +352,8 @@ describe('AbapDebugger', () => {
   it('by default listen refuses to displace another listener, as Eclipse does', async () => {
     const { debugger_, sent } = setup();
     await debugger_.listen(identity, { holdSeconds: 30 });
-    expect(sent().url).toBe(
+    assert.equal(
+      sent().url,
       `/sap/bc/adt/debugger/listeners?${identityQuery}&timeout=30&checkConflict=true&isNotifiedOnConflict=true`,
     );
   });
@@ -333,14 +361,14 @@ describe('AbapDebugger', () => {
   it('constructed with takeOver, listen sends no conflict parameters', async () => {
     const { debugger_, sent } = setup(undefined, { onConflict: 'takeOver' });
     await debugger_.listen(identity);
-    expect(sent().url).not.toContain('checkConflict');
-    expect(sent().url).not.toContain('isNotifiedOnConflict');
+    assertNotContains(sent().url, 'checkConflict');
+    assertNotContains(sent().url, 'isNotifiedOnConflict');
   });
 
   it('stopListener deletes the listener', async () => {
     const { debugger_, sent } = setup();
     await debugger_.stopListener(identity);
-    expect(sent()).toMatchObject({
+    assertMatchObject(sent(), {
       method: 'DELETE',
       url: `/sap/bc/adt/debugger/listeners?${identityQuery}`,
     });
@@ -349,7 +377,7 @@ describe('AbapDebugger', () => {
   it('attach goes through the dispatcher with the debuggee id', async () => {
     const { debugger_, sent } = setup();
     await debugger_.attach(identity, '0CC47A1E68C11FE1B0F9C08CD46015CB');
-    expect(sent()).toMatchObject({
+    assertMatchObject(sent(), {
       method: 'POST',
       url: '/sap/bc/adt/debugger?method=attach&debuggeeId=0CC47A1E68C11FE1B0F9C08CD46015CB&debuggingMode=user&requestUser=SAPUSER01&dynproDebugging=true',
     });
@@ -364,10 +392,11 @@ describe('AbapDebugger', () => {
   it('a terminal identity keys the listener on its ids and sends no requestUser', async () => {
     const { debugger_, sent } = setup();
     await debugger_.listen(terminal);
-    expect(sent().url).toContain(
+    assertContains(
+      sent().url,
       'debuggingMode=terminal&terminalId=EC80D3662BADB8CD21C70406E0E96D4C&ideId=7194D729E68FDAF6E185C7E5124CC900',
     );
-    expect(sent().url).not.toContain('requestUser');
+    assertNotContains(sent().url, 'requestUser');
   });
 
   it('a terminal identity arms breakpoints without requestUser', async () => {
@@ -382,16 +411,18 @@ describe('AbapDebugger', () => {
       ],
       { headers: headersOf(debugger_, 'setBreakpoints') },
     );
-    expect(sent().data).toContain(
+    assertContains(
+      sent().data,
       'debuggingMode="terminal" scope="external" terminalId="EC80D3662BADB8CD21C70406E0E96D4C" ideId="7194D729E68FDAF6E185C7E5124CC900"',
     );
-    expect(sent().data).not.toContain('requestUser');
+    assertNotContains(sent().data, 'requestUser');
   });
 
   it('deleting a terminal-mode breakpoint sends requestUser empty, as the server requires it', async () => {
     const { debugger_, sent } = setup();
     await debugger_.deleteBreakpoint(terminal, 'KIND=0.SOURCETYPE=ABAP');
-    expect(sent().url).toBe(
+    assert.equal(
+      sent().url,
       '/sap/bc/adt/debugger/breakpoints/KIND%3D0.SOURCETYPE%3DABAP?scope=external&debuggingMode=terminal&requestUser=&terminalId=EC80D3662BADB8CD21C70406E0E96D4C&ideId=7194D729E68FDAF6E185C7E5124CC900',
     );
   });
@@ -399,12 +430,14 @@ describe('AbapDebugger', () => {
   it('attach sends the mode, and requestUser only in user mode', async () => {
     const user = setup();
     await user.debugger_.attach(identity, 'DBG1');
-    expect(user.sent().url).toBe(
+    assert.equal(
+      user.sent().url,
       '/sap/bc/adt/debugger?method=attach&debuggeeId=DBG1&debuggingMode=user&requestUser=SAPUSER01&dynproDebugging=true',
     );
     const term = setup();
     await term.debugger_.attach(terminal, 'DBG1');
-    expect(term.sent().url).toBe(
+    assert.equal(
+      term.sent().url,
       '/sap/bc/adt/debugger?method=attach&debuggeeId=DBG1&debuggingMode=terminal&dynproDebugging=true',
     );
   });
@@ -418,17 +451,17 @@ describe('AbapDebugger', () => {
         server: 'appserver-a1b2c',
       },
     );
-    expect(routed.sent().headers?.saplb).toBe('appserver-a1b2c');
+    assert.equal(routed.sent().headers?.saplb, 'appserver-a1b2c');
 
     const plain = setup();
     await plain.debugger_.attach(identity, '0CC47A1E68C11FE1B0F9C08CD46015CB');
-    expect(plain.sent().headers?.saplb).toBeUndefined();
+    assert.equal(plain.sent().headers?.saplb, undefined);
   });
 
   it('getStack reads the stack with semantic URIs', async () => {
     const { debugger_, sent } = setup();
     await debugger_.getStack();
-    expect(sent()).toMatchObject({
+    assertMatchObject(sent(), {
       method: 'GET',
       url: '/sap/bc/adt/debugger/stack?emode=_&semanticURIs=true',
     });
@@ -440,11 +473,13 @@ describe('AbapDebugger', () => {
       headers: headersOf(debugger_, 'getChildVariables'),
     });
     const request = sent();
-    expect(request.url).toBe('/sap/bc/adt/debugger?method=getChildVariables');
-    expect(request.headers?.['Content-Type']).toContain(
+    assert.equal(request.url, '/sap/bc/adt/debugger?method=getChildVariables');
+    assertContains(
+      request.headers?.['Content-Type'],
       'dataname=com.sap.adt.debugger.ChildVariables',
     );
-    expect(request.data).toContain(
+    assertContains(
+      request.data,
       '<STPDA_ADT_VARIABLE_HIERARCHY><PARENT_ID>@ROOT</PARENT_ID></STPDA_ADT_VARIABLE_HIERARCHY>',
     );
   });
@@ -455,11 +490,13 @@ describe('AbapDebugger', () => {
       headers: headersOf(debugger_, 'getVariables'),
     });
     const request = sent();
-    expect(request.url).toBe('/sap/bc/adt/debugger?method=getVariables');
-    expect(request.headers?.['Content-Type']).toContain(
+    assert.equal(request.url, '/sap/bc/adt/debugger?method=getVariables');
+    assertContains(
+      request.headers?.['Content-Type'],
       'dataname=com.sap.adt.debugger.Variables',
     );
-    expect(request.data).toContain(
+    assertContains(
+      request.data,
       '<STPDA_ADT_VARIABLE><ID>LT_ITEMS[3]-MATNR</ID></STPDA_ADT_VARIABLE>',
     );
   });
@@ -467,7 +504,7 @@ describe('AbapDebugger', () => {
   it('step posts the step method alone', async () => {
     const { debugger_, sent } = setup();
     await debugger_.step('stepOver');
-    expect(sent()).toMatchObject({
+    assertMatchObject(sent(), {
       method: 'POST',
       url: '/sap/bc/adt/debugger?method=stepOver',
     });
@@ -480,7 +517,7 @@ describe('AbapDebugger', () => {
         method,
         '/sap/bc/adt/oo/classes/zcl_probe/source/main#start=18',
       );
-      expect(sent()).toMatchObject({
+      assertMatchObject(sent(), {
         method: 'POST',
         url: `/sap/bc/adt/debugger?method=${method}&uri=%2Fsap%2Fbc%2Fadt%2Foo%2Fclasses%2Fzcl_probe%2Fsource%2Fmain%23start%3D18`,
       });
@@ -490,20 +527,22 @@ describe('AbapDebugger', () => {
   it('setStackPosition, setVariableValue and terminateDebuggee use the dispatcher', async () => {
     const position = setup();
     await position.debugger_.setStackPosition(2);
-    expect(position.sent().url).toBe(
+    assert.equal(
+      position.sent().url,
       '/sap/bc/adt/debugger?method=setStackPosition&position=2',
     );
 
     const value = setup();
     await value.debugger_.setVariableValue('LV_TOTAL', '7');
-    expect(value.sent()).toMatchObject({
+    assertMatchObject(value.sent(), {
       url: '/sap/bc/adt/debugger?method=setVariableValue&variableName=LV_TOTAL',
       data: '7',
     });
 
     const terminate = setup();
     await terminate.debugger_.terminateDebuggee();
-    expect(terminate.sent().url).toBe(
+    assert.equal(
+      terminate.sent().url,
       '/sap/bc/adt/debugger?method=terminateDebuggee',
     );
   });
@@ -511,10 +550,11 @@ describe('AbapDebugger', () => {
   it('detachDebugger posts the method, with the debuggee id only when given, encoded once', async () => {
     const bare = setup();
     await bare.debugger_.detachDebugger();
-    expect(bare.sent().url).toBe('/sap/bc/adt/debugger?method=detachDebugger');
+    assert.equal(bare.sent().url, '/sap/bc/adt/debugger?method=detachDebugger');
     const byId = setup();
     await byId.debugger_.detachDebugger({ debuggeeId: 'A&B=C/D' });
-    expect(byId.sent().url).toBe(
+    assert.equal(
+      byId.sent().url,
       '/sap/bc/adt/debugger?method=detachDebugger&debuggeeId=A%26B%3DC%2FD',
     );
   });
@@ -522,7 +562,7 @@ describe('AbapDebugger', () => {
   it('terminateDebugger posts the method alone', async () => {
     const { debugger_, sent } = setup();
     await debugger_.terminateDebugger();
-    expect(sent()).toMatchObject({
+    assertMatchObject(sent(), {
       url: '/sap/bc/adt/debugger?method=terminateDebugger',
       method: 'POST',
     });
@@ -533,21 +573,21 @@ describe('AbapDebugger', () => {
     await create.debugger_.createWatchpoint('LV_TOTAL', {
       condition: 'LV_TOTAL > 3',
     });
-    expect(create.sent()).toMatchObject({
+    assertMatchObject(create.sent(), {
       method: 'POST',
       url: '/sap/bc/adt/debugger/watchpoints?variableName=LV_TOTAL&condition=LV_TOTAL+%3E+3',
     });
 
     const list = setup();
     await list.debugger_.listWatchpoints();
-    expect(list.sent()).toMatchObject({
+    assertMatchObject(list.sent(), {
       method: 'GET',
       url: '/sap/bc/adt/debugger/watchpoints',
     });
 
     const remove = setup();
     await remove.debugger_.deleteWatchpoint('3');
-    expect(remove.sent()).toMatchObject({
+    assertMatchObject(remove.sent(), {
       method: 'DELETE',
       url: '/sap/bc/adt/debugger/watchpoints/3',
     });
@@ -556,7 +596,7 @@ describe('AbapDebugger', () => {
   it('getMemorySizes asks for the memory sizes in their own type', async () => {
     const { debugger_, sent } = setup();
     await debugger_.getMemorySizes();
-    expect(sent()).toMatchObject({
+    assertMatchObject(sent(), {
       url: '/sap/bc/adt/debugger/memorysizes?includeAbap=true',
       method: 'GET',
       headers: {
@@ -572,11 +612,11 @@ describe('AbapDebugger', () => {
       data: '<snapshot/>',
     });
     const answer = await debugger_.createMemorySnapshot();
-    expect(sent()).toMatchObject({
+    assertMatchObject(sent(), {
       url: '/sap/bc/adt/debugger/actions?action=memorySnapshot',
       method: 'POST',
     });
-    expect(answer.ok && answer.getResult().value).toBe('<snapshot/>');
+    assert.equal(answer.ok && answer.getResult().value, '<snapshot/>');
   });
 
   it('settings left out are sent empty, so the server keeps them; the conditional ones are left out', async () => {
@@ -585,12 +625,13 @@ describe('AbapDebugger', () => {
       {},
       { headers: headersOf(debugger_, 'setDebuggerSettings') },
     );
-    expect(sent().url).toBe('/sap/bc/adt/debugger?method=setDebuggerSettings');
-    expect(sent().headers).toMatchObject({
+    assert.equal(sent().url, '/sap/bc/adt/debugger?method=setDebuggerSettings');
+    assertMatchObject(sent().headers, {
       'Content-Type': 'application/xml',
       Accept: 'application/xml',
     });
-    expect(sent().data).toContain(
+    assertContains(
+      sent().data,
       '<dbg:settings xmlns:dbg="http://www.sap.com/adt/debugger" systemDebugging="" createExceptionObject="" backgroundRFC="" sharedObjectDebugging=""/>',
     );
   });
@@ -606,7 +647,8 @@ describe('AbapDebugger', () => {
       },
       { headers: headersOf(debugger_, 'setDebuggerSettings') },
     );
-    expect(sent().data).toContain(
+    assertContains(
+      sent().data,
       'systemDebugging="true" createExceptionObject="false" backgroundRFC="" sharedObjectDebugging="" updateDebugging="true" showDataAging="false"',
     );
   });
@@ -623,7 +665,8 @@ describe('AbapDebugger', () => {
       },
       { headers: headersOf(debugger_, 'setDebuggerSettings') },
     );
-    expect(answer.ok && answer.getResult().value).toBe(
+    assert.equal(
+      answer.ok && answer.getResult().value,
       '<dbg:settings systemDebugging="true"/>',
     );
   });
@@ -631,11 +674,11 @@ describe('AbapDebugger', () => {
   it('answers the document by default and nothing for a delete', async () => {
     const stack = setup({ status: 200, data: '<dbg:stack/>', headers: {} });
     const answer = await stack.debugger_.getStack();
-    expect(answer.ok && answer.getResult().value).toBe('<dbg:stack/>');
+    assert.equal(answer.ok && answer.getResult().value, '<dbg:stack/>');
 
     const deleted = setup();
     const done = await deleted.debugger_.stopListener(identity);
-    expect(done.ok).toBe(true);
+    assert.equal(done.ok, true);
   });
 
   it('a debuggee that ended comes back as a failure carrying the answer', async () => {
@@ -645,7 +688,8 @@ describe('AbapDebugger', () => {
       data: '<exc:exception><type id="AdiFailed"/><properties><entry key="com.sap.adt.communicationFramework.subType">debuggeeEnded</entry></properties></exc:exception>',
     };
     const connection = {
-      makeAdtRequest: jest.fn().mockRejectedValue(
+      makeAdtRequest: rejects(
+        mockFn(),
         Object.assign(new Error('Request failed with status code 500'), {
           response: ended,
         }),
@@ -657,17 +701,16 @@ describe('AbapDebugger', () => {
     });
 
     const answer = await debugger_.step('stepContinue');
-    expect(answer.ok).toBe(false);
+    assert.equal(answer.ok, false);
     if (!answer.ok) {
-      expect(String(answer.getError().response?.data)).toContain(
-        'debuggeeEnded',
-      );
+      assertContains(String(answer.getError().response?.data), 'debuggeeEnded');
     }
   });
 
   it('the same end, read by analyseDebuggeeEnd, is the step having worked', async () => {
     const connection = {
-      makeAdtRequest: jest.fn().mockRejectedValue(
+      makeAdtRequest: rejects(
+        mockFn(),
         Object.assign(new Error('Request failed with status code 500'), {
           response: {
             status: 500,
@@ -685,9 +728,9 @@ describe('AbapDebugger', () => {
     const answer = await debugger_.step('stepContinue', {
       analyse: analyseDebuggeeEnd,
     });
-    expect(answer.ok).toBe(true);
+    assert.equal(answer.ok, true);
     if (answer.ok) {
-      expect(String(answer.getResult().value)).toContain('debuggeeEnded');
+      assertContains(String(answer.getResult().value), 'debuggeeEnded');
     }
   });
 
@@ -699,33 +742,40 @@ describe('AbapDebugger', () => {
       ],
       'b1',
     );
-    expect(payload.body).toBe(
+    assert.equal(
+      payload.body,
       '--b1\r\nContent-Type: application/http\r\ncontent-transfer-encoding: binary\r\n\r\nGET /sap/bc/adt/discovery HTTP/1.1\r\nAccept:application/atomsvc+xml\r\n\r\n' +
         '--b1\r\nContent-Type: application/http\r\ncontent-transfer-encoding: binary\r\n\r\n' +
         '\r\n--b1--\r\n',
     );
     const connection = {
-      makeAdtRequest: jest
-        .fn()
-        .mockResolvedValue({ status: 200, data: '', headers: {} }),
+      makeAdtRequest: resolves(mockFn(), {
+        status: 200,
+        data: '',
+        headers: {},
+      }),
     } as unknown as IAbapConnection;
     await executeBatchRequest(connection, payload);
-    expect(
-      (connection.makeAdtRequest as jest.Mock).mock.calls[0][0],
-    ).toMatchObject({
-      url: '/sap/bc/adt/debugger/batch',
-      method: 'POST',
-      data: payload.body,
-      headers: {
-        'Content-Type': 'multipart/mixed; boundary=b1',
-        Accept: 'multipart/mixed',
+    assertMatchObject(
+      callsOf(connection.makeAdtRequest as Mock<(...args: any[]) => any>)[0][0],
+      {
+        url: '/sap/bc/adt/debugger/batch',
+        method: 'POST',
+        data: payload.body,
+        headers: {
+          'Content-Type': 'multipart/mixed; boundary=b1',
+          Accept: 'multipart/mixed',
+        },
       },
-    });
+    );
   });
 
   describe('checkListener and readListenerConflict', () => {
     const conflictBody = fs.readFileSync(
-      path.join(__dirname, '../../fixtures/debugger/listener-conflict-409.xml'),
+      path.join(
+        sourceDirOf(__dirname),
+        '../../fixtures/debugger/listener-conflict-409.xml',
+      ),
       'utf8',
     );
     const errorWith = (status: number | undefined, data: unknown) =>
@@ -740,21 +790,22 @@ describe('AbapDebugger', () => {
     it('checkListener asks without starting a listener', async () => {
       const { debugger_, sent } = setup();
       await debugger_.checkListener(identity);
-      expect(sent().method).toBe('GET');
-      expect(sent().url).toBe(
+      assert.equal(sent().method, 'GET');
+      assert.equal(
+        sent().url,
         `/sap/bc/adt/debugger/listeners?${identityQuery}&checkConflict=true`,
       );
     });
 
     it('readListenerConflict reads who holds the listener from a 409', () => {
-      expect(readListenerConflict(errorWith(409, conflictBody))).toEqual({
+      assertEqual(readListenerConflict(errorWith(409, conflictBody)), {
         conflictText:
           'Another session (user SAPUSER02) exists with global debugging scope for user SAPUSER02',
         ideUser: 'SAPUSER02',
       });
     });
 
-    it.each([
+    each(it, [
       ['no response', errorWith(undefined, undefined)],
       ['an empty body', errorWith(409, '')],
       ['a malformed body', errorWith(409, '<exc:exception><properties>')],
@@ -767,7 +818,7 @@ describe('AbapDebugger', () => {
         ),
       ],
     ])('readListenerConflict answers undefined for %s', (_label, error) => {
-      expect(readListenerConflict(error)).toBeUndefined();
+      assert.equal(readListenerConflict(error), undefined);
     });
   });
 });

@@ -13,12 +13,6 @@ Tests for individual operations (create, read, update, delete, lock, unlock, act
 - Use other functions for setup/verification
 - Example: `integration/class/create.test.ts` tests only `createClass()`, uses `getClass()` to verify
 
-### 📁 `e2e/` - End-to-End Tests (Complete Workflows)  
-Tests for complete workflows from start to finish.
-- Slower execution (10-15s per workflow)
-- Test entire scenarios
-- Example: `e2e/class.workflow.test.ts` tests create → update → lock → check → activate → unlock → delete
-
 ### 📁 `helpers/` - Shared Test Utilities
 Common helpers used across all tests:
 - `sessionConfig.ts` - Load configuration from `.env` and the test configuration (`test-config.yaml.template` + `test-config.overlay.yaml`)
@@ -100,57 +94,52 @@ This ensures:
 
 ## Running Tests
 
+Every path is a source path, relative to `src/__tests__` (or from `src/`): a
+file or a directory that exists. There are no patterns —
+[RUNNING_TESTS.md](../../docs/development/RUNNING_TESTS.md) has the entry points
+and the path rule.
+
 ### Run all tests
 ```bash
 npm test
 ```
 
-### Run specific integration test
+### Run one directory or one file
 ```bash
-npm test -- integration/class
-npm test -- integration/view
+npm test -- integration/core/class
+npm test -- integration/core/functionGroup/FunctionGroup.test.ts
+```
+
+### Run the unit tests alone (no SAP system)
+```bash
+npm run test:unit
+npm run test:unit -- unit/core
 ```
 
 ### Run with debug logging
 ```bash
 # Connection layer debug (HTTP, CSRF, cookies)
-DEBUG_TESTS=true npm test -- integration/class
+DEBUG_CONNECTORS=true npm test -- integration/core/class
 
 # ADT operations debug (test steps, create/lock/update/activate)
-DEBUG_ADT_TESTS=true npm test -- integration/view
+DEBUG_ADT_TESTS=true npm test -- integration/core/class
 ```
 
-### Run specific unit test
+### One test by name
 ```bash
-npm test -- functionGroup/create.test
-npm test -- functionModule/validate.test
-```
-
-### Run integration workflow test
-```bash
-npm test -- functionModule.workflow.test
-```
-
-### Run all Function Module unit tests
-```bash
-npm test -- functionModule
-```
-
-### Run all Function Group unit tests
-```bash
-npm test -- functionGroup
+npm test -- --test-name-pattern "full workflow" integration/core/class
 ```
 
 ## Debug Logging
 
 Tests support two levels of debug logging:
 
-- **`DEBUG_TESTS=true`** - Connection layer debug (shows HTTP requests, CSRF tokens, cookies, session management)
+- **`DEBUG_CONNECTORS=true`** - Connection layer debug (shows HTTP requests, CSRF tokens, cookies, session management)
 - **`DEBUG_ADT_TESTS=true`** - ADT operations debug (shows test workflow steps like validate → create → lock → update → activate → delete)
 
 Both can be used together for maximum verbosity:
 ```bash
-DEBUG_TESTS=true DEBUG_ADT_TESTS=true npm test -- integration/view
+DEBUG_CONNECTORS=true DEBUG_ADT_TESTS=true npm test -- integration/core/class
 ```
 
 ## Test Dependencies

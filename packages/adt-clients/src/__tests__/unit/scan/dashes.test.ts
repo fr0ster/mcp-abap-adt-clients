@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto';
+import { describe, it } from 'node:test';
+import { assertEqual } from '../../helpers/assertions';
 import { differences, inputSets } from '../../helpers/differential';
 
 /**
@@ -14,12 +16,13 @@ describe("replaceAll('-', '') answers what replace(/-/g, '') answered", () => {
   });
   for (const [name, inputs] of Object.entries(sets))
     it(`on the ${name} inputs`, () => {
-      expect(
+      assertEqual(
         differences(
           inputs(),
           (s) => s.replace(/-/g, ''),
           (s) => s.replaceAll('-', ''),
         ),
-      ).toEqual([]);
+        [],
+      );
     });
 });

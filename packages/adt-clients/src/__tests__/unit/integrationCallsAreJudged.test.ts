@@ -40,13 +40,22 @@
 
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { describe, it } from 'node:test';
+import {
+  assertEqual,
+  assertLength,
+  assertMatch,
+  stringMatching,
+} from '../helpers/assertions';
+import { each } from '../helpers/eachTitle';
+import { sourceDirOf } from '../helpers/packagePaths';
 import {
   filesUnder,
   jsFindings as jsFindingsUnder,
   typedFindings as typedFindingsUnder,
 } from './judgedScan';
 
-const ROOT = join(__dirname, '../../..');
+const ROOT = join(sourceDirOf(__dirname), '../../..');
 const SCOPES = ['src/__tests__/integration', 'src/__tests__/helpers'];
 
 /** `<file>:<member>:<first 60 characters of the call>` → why it is allowed. */
@@ -106,12 +115,15 @@ describe('integration suites and helpers judge every adt-clients call', () => {
   );
 
   it('passes an analyse strategy, the exception document read first', () => {
-    expect(unallowed).toEqual([]);
+    assertEqual(unallowed, []);
   });
 
   it('keeps no allow-list entry that matches no call', () => {
     const keys = new Set(findings.map((finding) => finding.split(' — ')[0]));
-    expect([...ALLOWED.keys()].filter((key) => !keys.has(key))).toEqual([]);
+    assertEqual(
+      [...ALLOWED.keys()].filter((key) => !keys.has(key)),
+      [],
+    );
   });
 });
 
@@ -357,7 +369,7 @@ export async function f(g: AdtAbapGitClient) {
   const of = (name: string) =>
     findings.filter((finding) => finding.includes(`/${name}:`));
 
-  it.each([
+  each(it, [
     ['__guardHandler.ts', 2, /drops its analyse/],
     ['__guardRunner.ts', 2, /drops its analyse/],
     ['__guardClient.ts', 1, /drops its analyse/],
@@ -380,20 +392,20 @@ export async function f(g: AdtAbapGitClient) {
     ['__guardExported.ts', 1, /is exported/],
     ['__guardAbapGitFactsLookalike.ts', 1, /cannot resolve/],
   ])('refuses %s', (name, count, why) => {
-    expect(of(name)).toHaveLength(count);
-    for (const finding of of(name)) expect(finding).toMatch(why);
+    assertLength(of(name), count);
+    for (const finding of of(name)) assertMatch(finding, why);
   });
 
   it('passes the judged forms: aliases, shorthand, variables, destructured and computed members, spreads that keep the judge', () => {
-    expect(of('__guardJudged.ts')).toEqual([]);
+    assertEqual(of('__guardJudged.ts'), []);
   });
 
   it('passes a const options object nothing changes: read, copied, passed to the member', () => {
-    expect(of('__guardCleanConst.ts')).toEqual([]);
+    assertEqual(of('__guardCleanConst.ts'), []);
   });
 
   it("passes an abapGit new form judged by helpers/abapGitFacts.ts's analyseAbapGitFacts, and no lookalike", () => {
-    expect(of('__guardAbapGitFacts.ts')).toEqual([]);
+    assertEqual(of('__guardAbapGitFacts.ts'), []);
   });
 });
 
@@ -437,25 +449,23 @@ async function f(client) {
     findings.filter((finding) => finding.includes(`/${name}:`));
 
   it('refuses a spread in the options', () => {
-    expect(of('__guardSpread.js')).toEqual([
-      expect.stringMatching(/a spread in options/),
+    assertEqual(of('__guardSpread.js'), [
+      stringMatching(/a spread in options/),
     ]);
   });
 
   it('refuses a judge renamed on import', () => {
-    expect(of('__guardRenamed.js')).toEqual([
-      expect.stringMatching(/renamed on import/),
-    ]);
+    assertEqual(of('__guardRenamed.js'), [stringMatching(/renamed on import/)]);
   });
 
   it('refuses an uncomposed judge and a missing one', () => {
-    expect(of('__guardWrongJudge.js')).toEqual([
-      expect.stringMatching(/analyseDeletion is neither/),
-      expect.stringMatching(/no options|cannot read/),
+    assertEqual(of('__guardWrongJudge.js'), [
+      stringMatching(/analyseDeletion is neither/),
+      stringMatching(/no options|cannot read/),
     ]);
   });
 
   it('passes analyseException and judged(analyseX)', () => {
-    expect(of('__guardJudged.js')).toEqual([]);
+    assertEqual(of('__guardJudged.js'), []);
   });
 });

@@ -1,9 +1,12 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import type {
   IAbapConnection,
   IAdtWireResponse,
 } from '@mcp-abap-adt/interfaces-adt-connection';
 import { create } from '../../../../core/appendStructure/create';
 import { headersFor } from '../../../helpers/adtHeaders';
+import { assertContains } from '../../../helpers/assertions';
 
 function mockConn(capture: {
   url?: string;
@@ -41,16 +44,19 @@ describe('appendStructure create', () => {
       masterSystem: 'SID',
       responsible: 'DEVELOPER',
     });
-    expect(cap.url).toBe('/sap/bc/adt/ddic/structures');
-    expect(cap.headers?.['Content-Type']).toBe(
+    assert.equal(cap.url, '/sap/bc/adt/ddic/structures');
+    assert.equal(
+      cap.headers?.['Content-Type'],
       'application/vnd.sap.adt.structures.v2+xml',
     );
-    expect(cap.data).toContain('adtcore:type="TABL/DS"');
-    expect(cap.data).toContain('adtcore:name="ZAC_S_APPEND"');
-    expect(cap.data).toContain(
+    assertContains(cap.data, 'adtcore:type="TABL/DS"');
+    assertContains(cap.data, 'adtcore:name="ZAC_S_APPEND"');
+    assertContains(
+      cap.data,
       '<adtcore:adtProperty adtcore:key="base_structure">ZAC_SHR_APPSTRU</adtcore:adtProperty>',
     );
-    expect(cap.data).toContain(
+    assertContains(
+      cap.data,
       '<adtcore:packageRef adtcore:name="ZAC_SHR_PKG"/>',
     );
   });
@@ -67,7 +73,8 @@ describe('appendStructure create', () => {
         description: 'Test',
       },
     );
-    expect(cap.data).toContain(
+    assertContains(
+      cap.data,
       '<adtcore:adtProperty adtcore:key="base_structure">ZAC_SHR_APPTABL</adtcore:adtProperty>',
     );
   });

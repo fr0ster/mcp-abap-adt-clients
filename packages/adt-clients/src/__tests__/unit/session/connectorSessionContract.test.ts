@@ -24,6 +24,8 @@
  *   ../../node_modules/.bin/jest src/__tests__/unit/session
  */
 
+import assert from 'node:assert/strict';
+import { afterEach, beforeEach, describe, it } from 'node:test';
 import { BasicAuthProvider } from '@mcp-abap-adt/auth-providers';
 import {
   AdtOnPremConnector,
@@ -35,6 +37,13 @@ import type {
 } from '@mcp-abap-adt/interfaces-adt-connection';
 import { ADT_SESSION_ERROR } from '@mcp-abap-adt/interfaces-adt-connection';
 import type { ISapHttpConfig } from '@mcp-abap-adt/interfaces-auth-sap';
+import {
+  assertCompare,
+  assertLength,
+  assertMatch,
+  assertMatchObject,
+  rejectionOf,
+} from '../../helpers/assertions';
 import { type AdtStub, startAdtStub } from './adtStubServer';
 
 // These tests talk to a local stub and finish in well under a second. The suite
@@ -42,7 +51,6 @@ import { type AdtStub, startAdtStub } from './adtStubServer';
 // stuck here reads as a hang rather than a failure, with no test named and no
 // stack. A tight ceiling turns that into an ordinary timeout that says which
 // test and where.
-jest.setTimeout(20_000);
 
 const configFor = (baseUrl: string): ISapHttpConfig => ({
   url: baseUrl,
@@ -121,8 +129,8 @@ describe('connector session contract (real @mcp-abap-adt/connection)', () => {
     });
 
     const lock = stub.matching('_action=LOCK');
-    expect(lock).toHaveLength(1);
-    expect(lock[0].stateful).toBe(true);
+    assertLength(lock, 1);
+    assert.equal(lock[0].stateful, true);
   });
 
   /**
@@ -154,11 +162,11 @@ describe('connector session contract (real @mcp-abap-adt/connection)', () => {
     const csrfFetches = stub
       .matching('/discovery')
       .filter((r) => r.headers['x-csrf-token'] === 'fetch');
-    expect(csrfFetches.length).toBeGreaterThan(0);
+    assertCompare(csrfFetches.length, '>', 0);
 
     for (const fetch of csrfFetches) {
-      expect(fetch.headers['sap-adt-connection-id']).toBe(conn.getSessionId());
-      expect(fetch.stateful).toBe(false); // intended, see above
+      assert.equal(fetch.headers['sap-adt-connection-id'], conn.getSessionId());
+      assert.equal(fetch.stateful, false); // intended, see above
     }
   });
 
@@ -183,9 +191,9 @@ describe('connector session contract (real @mcp-abap-adt/connection)', () => {
     const ids = stub.requests
       .map((r) => r.headers['sap-adt-connection-id'])
       .filter(Boolean);
-    expect(ids.length).toBeGreaterThan(1);
-    expect(new Set(ids).size).toBe(1);
-    expect(ids[0]).toBe(conn.getSessionId());
+    assertCompare(ids.length, '>', 1);
+    assert.equal(new Set(ids).size, 1);
+    assert.equal(ids[0], conn.getSessionId());
 
     // One instance is one SAP session (connection 16): after disconnect() the
     // instance is spent and connect() is refused before anything is sent. A
@@ -193,10 +201,10 @@ describe('connector session contract (real @mcp-abap-adt/connection)', () => {
     // one, under the same conversation id.
     await conn.disconnect();
     const sent = stub.requests.length;
-    await expect(conn.connect()).rejects.toMatchObject({
+    assertMatchObject(await rejectionOf(conn.connect()), {
       code: ADT_SESSION_ERROR.NOT_CONNECTED,
     });
-    expect(stub.requests).toHaveLength(sent);
+    assertLength(stub.requests, sent);
   });
 
   /**
@@ -222,11 +230,12 @@ describe('connector session contract (real @mcp-abap-adt/connection)', () => {
     });
 
     const locked = stub.matching('_action=LOCK')[0];
-    expect(locked.headers['sap-adt-connection-id']).toMatch(
+    assertMatch(
+      locked.headers['sap-adt-connection-id'],
       /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/,
     );
     // Eclipse form for comparison: 32 hex chars, no dashes.
-    expect(locked.headers['sap-adt-request-id']).toMatch(/^[0-9a-f]{32}$/);
+    assertMatch(locked.headers['sap-adt-request-id'], /^[0-9a-f]{32}$/);
   });
 
   /**
@@ -258,29 +267,32 @@ describe('connector session contract (real @mcp-abap-adt/connection)', () => {
 
     // No connect(): refused, and — the part that matters — nothing is sent. An
     // error after the LOCK landed would still have left a lock on the server.
-    await expect(conn.makeAdtRequest(lock)).rejects.toMatchObject({
+    assertMatchObject(await rejectionOf(conn.makeAdtRequest(lock)), {
       code: ADT_SESSION_ERROR.NOT_CONNECTED,
     });
-    expect(stub.sessionsOpened()).toBe(0);
-    expect(stub.requests).toHaveLength(0);
+    assert.equal(stub.sessionsOpened(), 0);
+    assertLength(stub.requests, 0);
 
     await conn.connect();
     await conn.makeAdtRequest(lock);
-    expect(stub.sessionsOpened()).toBe(1);
+    assert.equal(stub.sessionsOpened(), 1);
 
     await conn.disconnect();
 
     // A teardown now stops the connector. Previously this quietly opened a
     // second session and told the caller nothing.
-    await expect(
-      conn.makeAdtRequest({
-        url: '/sap/bc/adt/ddic/domains/zstub/source/main?lockHandle=LH-1',
-        method: 'PUT',
-        timeout: 5000,
-        data: 'x',
-      }),
-    ).rejects.toMatchObject({ code: ADT_SESSION_ERROR.NOT_CONNECTED });
-    expect(stub.sessionsOpened()).toBe(1);
+    assertMatchObject(
+      await rejectionOf(
+        conn.makeAdtRequest({
+          url: '/sap/bc/adt/ddic/domains/zstub/source/main?lockHandle=LH-1',
+          method: 'PUT',
+          timeout: 5000,
+          data: 'x',
+        }),
+      ),
+      { code: ADT_SESSION_ERROR.NOT_CONNECTED },
+    );
+    assert.equal(stub.sessionsOpened(), 1);
   });
 
   it('keeps the mid-window recovery fetch after a 403 inside the conversation', async () => {
@@ -312,11 +324,12 @@ describe('connector session contract (real @mcp-abap-adt/connection)', () => {
     const recoveryFetches = duringRecovery.filter(
       (r) => r.headers['x-csrf-token'] === 'fetch',
     );
-    expect(recoveryFetches.length).toBeGreaterThan(0);
-    expect(
+    assertCompare(recoveryFetches.length, '>', 0);
+    assert.equal(
       recoveryFetches.every(
         (r) => r.headers['sap-adt-connection-id'] === conn.getSessionId(),
       ),
-    ).toBe(true);
+      true,
+    );
   });
 });

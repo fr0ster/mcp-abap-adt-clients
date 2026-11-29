@@ -6,8 +6,11 @@
  * that uses it is `messageClassMessageCriticalSection.test.ts`.
  */
 
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import { withCallTimeout } from '../../../utils/callTimeout';
 import { beginCriticalSection } from '../../../utils/criticalSection';
+import { assertEqual, rejectionOf } from '../../helpers/assertions';
 import {
   CriticalSectionConnection,
   RecordingConnection,
@@ -29,8 +32,8 @@ describe('beginCriticalSection', () => {
       end();
     }
 
-    expect(connection.events).toEqual(['begin', 'PUT /sap/bc/adt/x', 'end']);
-    expect(answer.data).toBe('BODY');
+    assertEqual(connection.events, ['begin', 'PUT /sap/bc/adt/x', 'end']);
+    assert.equal(answer.data, 'BODY');
   });
 
   it('closes when the body throws', async () => {
@@ -51,8 +54,8 @@ describe('beginCriticalSection', () => {
       }
     };
 
-    await expect(run()).rejects.toBe(failure);
-    expect(connection.events).toEqual(['begin', 'PUT /sap/bc/adt/x', 'end']);
+    assert.equal(await rejectionOf(run()), failure);
+    assertEqual(connection.events, ['begin', 'PUT /sap/bc/adt/x', 'end']);
   });
 
   it('closes once however often its closer is called', () => {
@@ -62,7 +65,7 @@ describe('beginCriticalSection', () => {
     end();
     end();
 
-    expect(connection.events).toEqual(['begin', 'end']);
+    assertEqual(connection.events, ['begin', 'end']);
   });
 
   it('does nothing on a connection without a critical section, and the request still goes', async () => {
@@ -76,7 +79,10 @@ describe('beginCriticalSection', () => {
     });
     end();
 
-    expect(connection.sent.map((r) => r.url)).toEqual(['/sap/bc/adt/x']);
+    assertEqual(
+      connection.sent.map((r) => r.url),
+      ['/sap/bc/adt/x'],
+    );
   });
 
   it('finds the section through a call-timeout wrapper, as a member passes it', () => {
@@ -85,6 +91,6 @@ describe('beginCriticalSection', () => {
     const end = beginCriticalSection(withCallTimeout(connection, 1000));
     end();
 
-    expect(connection.events).toEqual(['begin', 'end']);
+    assertEqual(connection.events, ['begin', 'end']);
   });
 });

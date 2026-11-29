@@ -11,11 +11,18 @@
  * - the error strategy is the caller's: no member falls back from `analyse`
  *   to a reading of its own.
  */
+
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
+import { describe, it } from 'node:test';
 import * as ts from 'typescript';
+import {
+  assertCompare,
+  assertEqual,
+} from '../../../../adt-clients/src/__tests__/helpers/assertions';
+import { sourceDirOf } from '../../../../adt-clients/src/__tests__/helpers/packagePaths';
 
-const SRC = join(__dirname, '../..');
+const SRC = join(sourceDirOf(__dirname), '../..');
 
 function sourceFiles(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
@@ -132,7 +139,10 @@ describe('no deadline of the library', () => {
       const text = readFileSync(f, 'utf8');
       return text.includes('getTimeout(') || text.includes('SAP_TIMEOUT_');
     });
-    expect(offenders.map((f) => relative(SRC, f))).toEqual([]);
+    assertEqual(
+      offenders.map((f) => relative(SRC, f)),
+      [],
+    );
   });
 
   const all = files.map(requestDeadlines);
@@ -140,18 +150,21 @@ describe('no deadline of the library', () => {
 
   it('finds the requests it is checking', () => {
     // The legacy delete, the CTS reads and the synchronous unit run.
-    expect(deadlines.length).toBeGreaterThan(2);
+    assertCompare(deadlines.length, '>', 2);
   });
 
   it('every request literal states its timeout', () => {
-    expect(all.flatMap((r) => r.missing)).toEqual([]);
+    assertEqual(
+      all.flatMap((r) => r.missing),
+      [],
+    );
   });
 
   it('no request carries a literal deadline', () => {
     const offenders = deadlines
       .filter((d) => d.numbers.length > 0 && !d.hold)
       .map((d) => `${d.where} timeout: ${d.text}`);
-    expect(offenders).toEqual([]);
+    assertEqual(offenders, []);
   });
 });
 
@@ -160,6 +173,6 @@ describe("the error strategy is the caller's", () => {
     const offenders = sourceFiles(SRC).filter((f) =>
       /analyse\s*\?\?/.test(readFileSync(f, 'utf8')),
     );
-    expect(offenders).toEqual([]);
+    assertEqual(offenders, []);
   });
 });
