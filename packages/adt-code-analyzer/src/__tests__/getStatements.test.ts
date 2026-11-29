@@ -38,6 +38,19 @@ describe('opensGetHandler', () => {
     assert.equal(opens('GET lfa1 LATE FIELDS lifnr.', ['GET LFA1 LATE']), true);
     assert.equal(opens('GET lfa1 LATE FIELDS lifnr.', ['GET LFA1']), false);
   });
+  it('the spec’s list: GET SPFLI and GET SPFLI LATE named', () => {
+    const named = ['GET SPFLI', 'GET SPFLI LATE'];
+    assert.equal(opens('get  SPFLI .', named), true);
+    assert.equal(opens('GET spfli FIELDS carrid connid.', named), true);
+    assert.equal(opens('GET spfli LATE FIELDS carrid.', named), true);
+    assert.equal(opens('GET spfli LATE.', ['GET SPFLI']), false);
+    assert.equal(opens('GET sflight.', named), false);
+    assert.equal(opens('GET TIME STAMP FIELD ts.', named), false);
+  });
+  it('with GET TIME named, GET TIME. a start and GET TIME FIELD t. ordinary', () => {
+    assert.equal(opens('GET TIME.', ['GET TIME']), true);
+    assert.equal(opens('GET TIME FIELD t.', ['GET TIME']), false);
+  });
   it('a node the outline does not name is ordinary', () => {
     assert.equal(opens('GET pernr.', []), false);
     assert.equal(opens('GET pernr.', ['GET PERNR LATE']), false);
