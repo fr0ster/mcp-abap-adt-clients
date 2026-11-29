@@ -386,9 +386,19 @@ describe('never looser, the second review', () => {
     );
   });
 
-  it('a path keeps an empty segment: a. is not a', () => {
-    fails(() => assertHasProperty({ a: 1 }, 'a.'));
-    fails(() => assertNoProperty({ a: { '': 1 } }, 'a.', 1));
-    assertHasProperty({ a: { '': 1 } }, 'a.', 1);
-  });
+  // A path with an empty segment (a leading or trailing dot, `..`, an empty
+  // string, an empty `[]`) is refused: no reading of it can be looser.
+  for (const path of ['.a', '', 'a.', 'a..b', 'a[]']) {
+    it(`refuses the property path ${JSON.stringify(path)}`, () => {
+      const subject = { a: { '': 1, b: 1 }, '': { a: 1 } };
+      assert.throws(
+        () => assertHasProperty(subject, path),
+        /unsupported property path/,
+      );
+      assert.throws(
+        () => assertNoProperty(subject, path),
+        /unsupported property path/,
+      );
+    });
+  }
 });

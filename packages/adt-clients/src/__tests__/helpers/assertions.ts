@@ -693,32 +693,40 @@ export function assertNotMatch(
 // Properties
 
 /**
- * A path as Jest's `toHaveProperty` reads it: an array as given; a string
- * cut into its names at dots and brackets (`a[0].b` is `a`, `0`, `b`), an
- * empty name kept where a dot is followed by a dot or the end (`a.` is `a`
- * and `''`), as Jest's `pathAsArray`. Plain string code.
+ * A path as the property assertions read it: an array as given; a string cut
+ * into its names at dots and brackets (`a[0].b` is `a`, `0`, `b`). A string
+ * with an empty name anywhere — a leading or trailing dot, `..`, an empty
+ * string, an empty `[]` — is refused ("unsupported property path"): the test
+ * fails loudly rather than reading it some way that could be looser. Plain
+ * string code.
  */
 function pathOf(
   path: string | readonly (string | number)[],
 ): Array<string | number> {
   if (Array.isArray(path)) return [...path];
   const text = path as string;
-  const separator = (c: string | undefined) =>
-    c === '.' || c === '[' || c === ']';
+  const unsupported = (): never => {
+    throw new Error(`unsupported property path ${JSON.stringify(text)}`);
+  };
+  if (text === '') unsupported();
   const out: string[] = [];
-  let i = 0;
-  while (i < text.length) {
-    if (!separator(text[i])) {
-      let j = i;
-      while (j < text.length && !separator(text[j])) j += 1;
-      out.push(text.slice(i, j));
-      i = j;
-      continue;
+  let current = '';
+  // `.` and `[` end a name; `]` ends a bracket name. A name may be empty only
+  // where a bracket just closed (`a[0].b`: the `.` after `]`).
+  let afterBracket = false;
+  for (const c of text) {
+    if (c === '.' || c === '[' || c === ']') {
+      if (current === '' && !(afterBracket && c !== ']')) unsupported();
+      if (current !== '') out.push(current);
+      current = '';
+      afterBracket = c === ']';
+    } else {
+      current += c;
+      afterBracket = false;
     }
-    if (text[i] === '.' && (i + 1 === text.length || text[i + 1] === '.'))
-      out.push('');
-    i += 1;
   }
+  if (current === '' && !afterBracket) unsupported();
+  if (current !== '') out.push(current);
   return out;
 }
 
