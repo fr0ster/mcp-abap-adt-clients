@@ -194,6 +194,10 @@ export const EXPECTED: Readonly<Record<string, unknown>> = {
     'answers/read-outline-interface--01-objectstructure.body.xml': undefined,
     'answers/read-outline-local-class--01-objectstructure.body.xml': undefined,
     'answers/read-outline-program--01-objectstructure.body.xml': undefined,
+    'answers/read-outline-program-abap-cloud--01-objectstructure.body.xml':
+      undefined,
+    'answers/read-outline-include-abap-cloud--01-objectstructure.body.xml':
+      undefined,
     'answers/read-package-contents-structure--01-nodestructure.body.xml':
       undefined,
     'answers/read-table-metadata-structure--01-tables-zmcpshrrtabl.body.xml':
@@ -950,6 +954,10 @@ export const EXPECTED: Readonly<Record<string, unknown>> = {
     'answers/read-outline-interface--01-objectstructure.body.xml': undefined,
     'answers/read-outline-local-class--01-objectstructure.body.xml': undefined,
     'answers/read-outline-program--01-objectstructure.body.xml': undefined,
+    'answers/read-outline-program-abap-cloud--01-objectstructure.body.xml':
+      undefined,
+    'answers/read-outline-include-abap-cloud--01-objectstructure.body.xml':
+      undefined,
     'answers/read-package-contents-structure--01-nodestructure.body.xml':
       undefined,
     'answers/read-table-metadata-structure--01-tables-zmcpshrrtabl.body.xml':
@@ -1429,6 +1437,8 @@ export const EXPECTED: Readonly<Record<string, unknown>> = {
     'answers/read-outline-interface--01-objectstructure.body.xml': '',
     'answers/read-outline-local-class--01-objectstructure.body.xml': '',
     'answers/read-outline-program--01-objectstructure.body.xml': '',
+    'answers/read-outline-program-abap-cloud--01-objectstructure.body.xml': '',
+    'answers/read-outline-include-abap-cloud--01-objectstructure.body.xml': '',
     'answers/read-package-contents-structure--01-nodestructure.body.xml': '',
     'answers/read-table-metadata-structure--01-tables-zmcpshrrtabl.body.xml':
       '',
@@ -1979,6 +1989,10 @@ export const EXPECTED: Readonly<Record<string, unknown>> = {
     'answers/read-outline-local-class--01-objectstructure.body.xml':
       'systeminformation answered 200 with a body that is not a JSON object',
     'answers/read-outline-program--01-objectstructure.body.xml':
+      'systeminformation answered 200 with a body that is not a JSON object',
+    'answers/read-outline-program-abap-cloud--01-objectstructure.body.xml':
+      'systeminformation answered 200 with a body that is not a JSON object',
+    'answers/read-outline-include-abap-cloud--01-objectstructure.body.xml':
       'systeminformation answered 200 with a body that is not a JSON object',
     'answers/read-package-contents-structure--01-nodestructure.body.xml':
       'systeminformation answered 200 with a body that is not a JSON object',

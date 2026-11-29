@@ -1,0 +1,23 @@
+{
+  "case": "read-outline-program-abap-cloud",
+  "step": 1,
+  "stepTag": "objectstructure",
+  "capturedAt": "2026-11-29",
+  "note": "Recorded 2026-11-29 on ABAP cloud with scripts/adt-nc.ts, read only, a delivered object: programs are readable on the cloud (not creatable), and their outline answers as on premise; an include's outline answers its main program's. Only the content type of the answer's headers is kept; no host, user or system id.",
+  "request": {
+    "method": "GET",
+    "url": "/sap/bc/adt/programs/programs/demo_abap_objects_events/objectstructure",
+    "headers": {
+      "Accept": "application/vnd.sap.adt.objectstructure.v2+xml"
+    },
+    "body": null
+  },
+  "response": {
+    "status": 200,
+    "statusText": "OK",
+    "headers": {
+      "content-type": "application/vnd.sap.adt.objectstructure.v2+xml; charset=utf-8"
+    },
+    "bodyFile": "read-outline-program-abap-cloud--01-objectstructure.body.xml"
+  }
+}
