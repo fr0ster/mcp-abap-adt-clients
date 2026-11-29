@@ -24,6 +24,8 @@ import { TokenAuthProvider } from '@mcp-abap-adt/auth-providers';
 import { createConnection } from '@mcp-abap-adt/connection';
 import * as dotenv from 'dotenv';
 import { AdtCodeAnalyzer } from '../../AdtCodeAnalyzer';
+import { includeOf, parseInclude, readInclude, textOf } from '../../includes';
+import { decodeRef } from '../../ref';
 import { blockEndScanner } from '../../scanner';
 import type {
   Located,
@@ -32,8 +34,9 @@ import type {
   SourceOutline,
   Target,
 } from '../../types';
+import { assertBlock, handlerEndOf } from '../helpers/live';
 import { adtMembers } from '../helpers/recording';
-import { Watched } from '../helpers/watched';
+import { newRun, Watched } from '../helpers/watched';
 
 const envPath = process.env.ANALYZER_LIVE_ENV;
 const system = process.env.ANALYZER_LIVE_SYSTEM;
@@ -54,9 +57,11 @@ const PROGRAMS: readonly SourceObject[] = [
   { type: 'PROG/P', name: 'DEMO_ABAP_OBJECTS_EVENTS' },
   { type: 'PROG/P', name: 'RSA1H000' },
 ];
-const GROUPS: readonly SourceObject[] = [
-  { type: 'FUGR/F', name: 'SEWORKINGAREA' },
-  { type: 'FUGR/F', name: 'ZAC_SHR_FUGR' },
+const GROUPS: readonly { object: SourceObject; procedures: boolean }[] = [
+  // A delivered group with local classes, forms and modules.
+  { object: { type: 'FUGR/F', name: 'SEWORKINGAREA' }, procedures: true },
+  // The shared group: a function module only.
+  { object: { type: 'FUGR/F', name: 'ZAC_SHR_FUGR' }, procedures: false },
 ];
 
 describe('the analyzer on ABAP cloud, read only', { skip }, () => {
@@ -77,7 +82,7 @@ describe('the analyzer on ABAP cloud, read only', { skip }, () => {
     });
     await connection.connect();
     disconnect = () => connection.disconnect();
-    watched = new Watched(connection);
+    watched = new Watched(connection, newRun());
     analyzer = new AdtCodeAnalyzer({
       client: adtMembers,
       connection: watched,
@@ -91,18 +96,24 @@ describe('the analyzer on ABAP cloud, read only', { skip }, () => {
   });
 
   after(async () => {
-    if (watched !== undefined && process.env.ANALYZER_LIVE_TRACE !== undefined)
-      fs.writeFileSync(
-        process.env.ANALYZER_LIVE_TRACE,
-        JSON.stringify(watched.kept, null, 1),
-      );
-    if (process.env.ANALYZER_LIVE_RECORD !== undefined)
-      fs.writeFileSync(
-        process.env.ANALYZER_LIVE_RECORD,
-        `${JSON.stringify(record, null, 1)}\n`,
-      );
-    // Log off: the session ends here, whatever the run did.
-    await disconnect();
+    try {
+      if (
+        watched !== undefined &&
+        process.env.ANALYZER_LIVE_TRACE !== undefined
+      )
+        fs.writeFileSync(
+          process.env.ANALYZER_LIVE_TRACE,
+          JSON.stringify(watched.kept, null, 1),
+        );
+      if (process.env.ANALYZER_LIVE_RECORD !== undefined)
+        fs.writeFileSync(
+          process.env.ANALYZER_LIVE_RECORD,
+          `${JSON.stringify(record, null, 1)}\n`,
+        );
+    } finally {
+      // Log off: the session ends here, whatever the run or the record did.
+      await disconnect();
+    }
   });
 
   async function outlineOf(object: SourceObject): Promise<SourceOutline> {
@@ -172,6 +183,58 @@ describe('the analyzer on ABAP cloud, read only', { skip }, () => {
         );
   };
 
+  /** The line SAP's navigation answers for a link, with the source of the link's include as the body or without. */
+  async function navigatedLine(
+    link: string,
+    withBody: boolean,
+  ): Promise<{ include: string; line: number; text: string } | undefined> {
+    const members = adtMembers(watched);
+    let source: string | undefined;
+    if (withBody) {
+      const ref = parseInclude(includeOf(link));
+      if (ref === undefined) return undefined;
+      const read = await readInclude(members.sources, ref, 'active');
+      if (!read.ok) return undefined;
+      source = textOf(read.getResult().value).text;
+    }
+    const answer =
+      source === undefined
+        ? await members.navigation.getNavigationTarget(link)
+        : await members.navigation.getNavigationTarget(link, { source });
+    if (!answer.ok) return undefined;
+    const start = readNavigationTarget(answer.getResult().value);
+    if (start === undefined) return undefined;
+    const ref = parseInclude(includeOf(start.include));
+    if (ref === undefined) return undefined;
+    const read = await readInclude(members.sources, ref, 'active');
+    if (!read.ok) return undefined;
+    return {
+      include: includeOf(start.include),
+      line: start.start.line,
+      text: textOf(read.getResult().value).text,
+    };
+  }
+
+  /**
+   * SAP's start line for a program element's part: its link navigated
+   * (a local class with the body and without, the answer at its opener).
+   */
+  async function sapStartOf(
+    link: string,
+    opener: string,
+    local: boolean,
+  ): Promise<number | undefined> {
+    for (const withBody of local ? [true, false] : [false]) {
+      const answer = await navigatedLine(link, withBody);
+      if (answer === undefined) continue;
+      const line = (answer.text.split('\n')[answer.line - 1] ?? '')
+        .trim()
+        .toUpperCase();
+      if (line.startsWith(opener)) return answer.line;
+    }
+    return undefined;
+  }
+
   for (const object of CLASSES)
     it(`${object.name}: the outline, every block on SAP's positions, each method's interface`, async () => {
       const outline = await outlineOf(object);
@@ -203,6 +266,10 @@ describe('the analyzer on ABAP cloud, read only', { skip }, () => {
         (each) =>
           each.type === 'CLAS/OM' && each.address?.side === 'implementation',
       );
+      assert.ok(
+        method !== undefined,
+        `${object.name}: a method implementation in the outline`,
+      );
       if (method === undefined) return;
       const read = await analyzer.part(object, [{ ref: method.ref ?? '' }], {
         version: 'active',
@@ -217,8 +284,8 @@ describe('the analyzer on ABAP cloud, read only', { skip }, () => {
       assert.equal(part.value.lastLine, method.lines?.last);
     });
 
-  for (const object of GROUPS)
-    it(`${object.name}: every part, the interfaces, a local class's two sides, a method, a form and a module`, async () => {
+  for (const { object, procedures } of GROUPS)
+    it(`${object.name}: every part, the interfaces${procedures ? ", a local class's two sides, a method, a form and a module" : ''}`, async () => {
       const outline = await outlineOf(object);
       const targets = targetsOf(outline);
       report(
@@ -243,24 +310,57 @@ describe('the analyzer on ABAP cloud, read only', { skip }, () => {
       const module = outline.elements.find(
         (each) => each.type === 'FUGR/PM' && each.ref !== undefined,
       );
-      const asked: [string, Target][] = [];
+      if (!procedures) return;
+      assert.ok(
+        local !== undefined && owner !== undefined,
+        `${object.name}: a local method`,
+      );
+      assert.ok(form !== undefined, `${object.name}: a form`);
+      assert.ok(module !== undefined, `${object.name}: a module`);
+      const asked: [string, Target, string][] = [];
+      const linkOf = (type: string, name: string, side?: string) => {
+        const element = outline.elements.find(
+          (each) =>
+            each.type === type &&
+            each.name === name &&
+            (side === undefined || each.address?.side === side),
+        );
+        return (
+          element?.link ??
+          (element?.ref === undefined
+            ? ''
+            : (decodeRef(element.ref)?.link ?? ''))
+        );
+      };
       if (local !== undefined && owner !== undefined) {
         asked.push([
           'local class definition',
           { address: { type: 'FUGR/PL', name: owner, side: 'definition' } },
+          linkOf('FUGR/PL', owner, 'definition'),
         ]);
         asked.push([
           'local class implementation',
           { address: { type: 'FUGR/PL', name: owner, side: 'implementation' } },
+          linkOf('FUGR/PL', owner, 'implementation'),
         ]);
         asked.push([
           'local method',
           { address: { type: 'FUGR/PLM', name: local.name, scope: [owner] } },
+          local.link ?? '',
         ]);
       }
-      if (form !== undefined) asked.push(['form', { ref: form.ref ?? '' }]);
+      if (form !== undefined)
+        asked.push([
+          'form',
+          { ref: form.ref ?? '' },
+          linkOf('FUGR/PU', form.name),
+        ]);
       if (module !== undefined)
-        asked.push(['module', { ref: module.ref ?? '' }]);
+        asked.push([
+          'module',
+          { ref: module.ref ?? '' },
+          linkOf('FUGR/PM', module.name),
+        ]);
       const read = await analyzer.part(
         object,
         asked.map(([, target]) => target),
@@ -281,14 +381,25 @@ describe('the analyzer on ABAP cloud, read only', { skip }, () => {
         form: [`FORM ${form?.name.toUpperCase()}`, 'ENDFORM'],
         module: [`MODULE ${module?.name.toUpperCase()}`, 'ENDMODULE'],
       };
-      for (const [index, [kind]] of asked.entries()) {
+      for (const [index, [kind, , link]] of asked.entries()) {
         const part: Located<LocatedPart> | undefined = read.value[index];
         assert.equal(part?.kind, 'ok', `${kind}: ${JSON.stringify(part)}`);
         if (part?.kind !== 'ok') continue;
-        const { first, last } = keep(kind, object, part.value);
+        keep(kind, object, part.value);
         const [open, close] = opening[kind] ?? ['', ''];
-        assert.ok(first.startsWith(open), `${kind}: ${first}`);
-        assert.ok(last.startsWith(close), `${kind}: ${last}`);
+        const start = await sapStartOf(
+          link,
+          open,
+          kind.startsWith('local class'),
+        );
+        assert.ok(start !== undefined, `${kind}: SAP's start`);
+        assertBlock(
+          part.value,
+          start ?? 0,
+          open,
+          close,
+          `${object.name} ${kind}`,
+        );
       }
     });
 
@@ -321,6 +432,75 @@ describe('the analyzer on ABAP cloud, read only', { skip }, () => {
         );
       assert.deepEqual(navigatedEvents, []);
       if (parts.kind !== 'ok') return;
+      const blocks: Record<
+        string,
+        (name: string, side: string) => [string, string]
+      > = {
+        PL: (name, side) => [
+          `CLASS ${name} ${side === 'definition' ? 'DEFINITION' : 'IMPLEMENTATION'}`,
+          'ENDCLASS',
+        ],
+        PLM: (name) => [`METHOD ${name}`, 'ENDMETHOD'],
+        PU: (name) => [`FORM ${name}`, 'ENDFORM'],
+        PM: (name) => [`MODULE ${name}`, 'ENDMODULE'],
+        PN: (name) => [`INTERFACE ${name}`, 'ENDINTERFACE'],
+      };
+      for (const [index, part] of parts.value.entries()) {
+        assert.equal(
+          part.kind,
+          'ok',
+          `${object.name}: ${JSON.stringify(part).slice(0, 300)}`,
+        );
+        if (part.kind !== 'ok') continue;
+        const { address } = part.value;
+        const kind = address.type.slice(5);
+        if (kind === 'PE') {
+          const first = (
+            part.value.text.split('\n')[part.value.firstLine - 1] ?? ''
+          )
+            .trim()
+            .toUpperCase();
+          assert.ok(
+            first.startsWith(address.name.toUpperCase()),
+            `${address.name}: ${first}`,
+          );
+          assert.equal(
+            part.value.lastLine,
+            handlerEndOf(part.value.text, part.value.firstLine),
+            `${address.name} #${address.occurrence}: its end`,
+          );
+          continue;
+        }
+        const block = blocks[kind];
+        assert.ok(
+          block !== undefined,
+          `${object.name}: a kind of the table, ${kind}`,
+        );
+        if (block === undefined) continue;
+        const [open, close] = block(address.name.toUpperCase(), address.side);
+        const target = targets[index];
+        const link =
+          target !== undefined && 'ref' in target
+            ? (decodeRef(target.ref)?.link ?? '')
+            : (outline.elements.find(
+                (each) =>
+                  each.provisional !== undefined &&
+                  each.name === address.name &&
+                  each.scope.join('/') === address.scope.join('/'),
+              )?.link ?? '');
+        const start = await sapStartOf(link, open, kind === 'PL');
+        assert.ok(
+          start !== undefined,
+          `${object.name} ${address.name}: SAP's start`,
+        );
+        assertBlock(
+          part.value,
+          start ?? 0,
+          open,
+          close,
+          `${object.name} ${address.type} ${address.name}`,
+        );
+      }
       for (const part of parts.value)
         if (part.kind === 'ok') {
           const kind = part.value.address.type.slice(5);

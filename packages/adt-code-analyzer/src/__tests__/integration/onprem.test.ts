@@ -41,7 +41,7 @@ import type {
   Target,
 } from '../../types';
 import { adtMembers } from '../helpers/recording';
-import { Watched } from '../helpers/watched';
+import { newRun, Watched } from '../helpers/watched';
 
 const envPath = process.env.ANALYZER_LIVE_ENV;
 const system = process.env.ANALYZER_LIVE_SYSTEM;
@@ -92,7 +92,7 @@ describe('the analyzer on premise, read only', { skip }, () => {
     });
     await connection.connect();
     disconnect = () => connection.disconnect();
-    watched = new Watched(connection);
+    watched = new Watched(connection, newRun());
     analyzer = new AdtCodeAnalyzer({
       client: adtMembers,
       connection: watched,
@@ -106,10 +106,13 @@ describe('the analyzer on premise, read only', { skip }, () => {
   });
 
   after(async () => {
-    if (watched !== undefined)
-      fs.writeFileSync(TRACE, JSON.stringify(watched.kept, null, 1));
-    // Log off: the session ends here, whatever the run did.
-    await disconnect();
+    try {
+      if (watched !== undefined)
+        fs.writeFileSync(TRACE, JSON.stringify(watched.kept, null, 1));
+    } finally {
+      // Log off: the session ends here, whatever the run or the record did.
+      await disconnect();
+    }
   });
 
   async function outlineOf(object: SourceObject): Promise<SourceOutline> {
