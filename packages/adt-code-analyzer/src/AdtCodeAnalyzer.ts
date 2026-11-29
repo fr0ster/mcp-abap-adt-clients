@@ -159,7 +159,7 @@ export class AdtCodeAnalyzer {
     if (envelope.kind !== 'ok') return envelope;
     const resolutions = matches.map((match) => settle(match, session));
     // (5) one source GET per distinct include not yet read.
-    // A local class's definition: the body's answer, else the bare link's.
+    // A local class, either side: the body's answer, else the bare link's.
     const definitions = resolutions.flatMap((resolution) =>
       resolution.kind === 'ok' &&
       isLocalClassDefinition(resolution.value.address)
@@ -197,7 +197,7 @@ export class AdtCodeAnalyzer {
   private static definitionInclude(match: Match): string | undefined {
     if (match.kind !== 'element') return undefined;
     const kind = match.address.type.slice(5);
-    if (kind !== 'PL' || match.address.side !== 'definition') return undefined;
+    if (kind !== 'PL') return undefined;
     return match.address.include;
   }
 
@@ -334,8 +334,7 @@ export function navigationOf(
   if (!(address.type.startsWith('PROG/') || address.type.startsWith('FUGR/')))
     return undefined;
   const kind = address.type.slice(5);
-  if (kind === 'PL' && address.side === 'definition')
-    return firstRound(address, link);
+  if (kind === 'PL') return firstRound(address, link);
   if (
     kind === 'PU' ||
     kind === 'PM' ||
@@ -347,13 +346,13 @@ export function navigationOf(
   return undefined;
 }
 
-/** A local class's definition side (`PL`), located by {@link definitionStarts}. */
+/** A local class (`PL`), either side, located by {@link definitionStarts}. */
 function isLocalClassDefinition(address: FullAddress): boolean {
   const kind =
     address.type.startsWith('PROG/') || address.type.startsWith('FUGR/')
       ? address.type.slice(5)
       : undefined;
-  return kind === 'PL' && address.side === 'definition';
+  return kind === 'PL';
 }
 
 /** A function module's part: its whole source. */

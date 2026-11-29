@@ -1,13 +1,15 @@
 /**
- * A local class's definition start (the goal, owner's variant A, 2026-11-29):
- * navigate its link first with the include's source as the body, then, when
- * that answer's statement is not `CLASS <name> DEFINITION`, once more
- * without the body; the answer used is the one at `CLASS <name> DEFINITION`,
- * in the include SAP names. Measured on premise: in a one-include program the
- * body leads to the definition; where the definitions have an include of
- * their own (`SEWORKINGAREA`), the request without the body does. Neither
- * answering the definition is refused. At most two navigations, each in the
- * call's envelope of its round.
+ * A local class's start, on either side (the goal, owner's variant A,
+ * 2026-11-29): navigate its link first with the include's source as the
+ * body, then, when that answer's statement is not the side's
+ * (`CLASS <name> DEFINITION` or `CLASS <name> IMPLEMENTATION`), once more
+ * without the body; the answer used is the one at the side's statement, in
+ * the include SAP names. Measured on premise: in a one-include program the
+ * body leads to the definition and the bare link to the implementation;
+ * where the definitions have an include of their own (`SEWORKINGAREA`) the
+ * bare link leads to the definition and the body to the implementation in
+ * another include. Neither at the side's statement is refused. At most two
+ * navigations, each in the call's envelope of its round.
  */
 
 import { includeOf } from './includes';
@@ -23,7 +25,7 @@ export interface DefinitionStart {
 }
 
 /** Whether the statement at `start` in `text` is `CLASS <name> DEFINITION` (a block, not `DEFERRED`). */
-function isDefinitionAt(
+function isSideAt(
   text: string,
   start: SourcePoint,
   address: FullAddress,
@@ -36,7 +38,10 @@ function isDefinitionAt(
   const role = roleOf(statement);
   return (
     role.kind === 'opener' &&
-    role.block === 'CLASS_DEFINITION' &&
+    role.block ===
+      (address.side === 'definition'
+        ? 'CLASS_DEFINITION'
+        : 'CLASS_IMPLEMENTATION') &&
     role.name.toUpperCase() === address.name.toUpperCase()
   );
 }
@@ -65,7 +70,7 @@ export async function definitionStarts(
     const include = includeOf(answer.value.include);
     const text = await session.read(include);
     if (text.kind !== 'ok') return text;
-    return isDefinitionAt(text.value.text, answer.value.start, address)
+    return isSideAt(text.value.text, answer.value.start, address)
       ? { kind: 'ok', value: { include, start: answer.value.start } }
       : undefined;
   };

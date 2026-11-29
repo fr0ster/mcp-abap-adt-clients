@@ -141,9 +141,9 @@ describe('part: a program', () => {
       OUTLINE,
       SOURCE(PROGRAM),
       NAV(1, link(PROGRAM, 'PROG/PU', 'CALC')),
-      // The definition with its include's source as the body, the
-      // implementation without: two requests.
-      NAV(1, link(PROGRAM, 'PROG/PL', 'LCL')),
+      // A local class's link with its include's source as the body answers
+      // the definition, for both sides; the implementation then comes from
+      // the bare link, in round 2.
       NAV(1, link(PROGRAM, 'PROG/PL', 'LCL')),
       NAV(1, link(PROGRAM, 'PROG/PLM', padded('LCL', 'GO'))),
       NAV(1, link(PROGRAM, 'PROG/PN', 'LIF')),
@@ -152,6 +152,7 @@ describe('part: a program', () => {
         1,
         `${INCLUDE}?context=%2fsap%2fbc%2fadt%2fprograms%2fprograms%2fzprog#type=PROG%2FPU;name=INC_FORM`,
       ),
+      NAV(2, link(PROGRAM, 'PROG/PL', 'LCL')),
       SOURCE(INCLUDE),
     ]);
   });
@@ -977,6 +978,69 @@ describe('a local class’s definition: with the body first, then without (owner
         line: 1,
       },
       `${F01} 1-2 none`,
+    ]);
+  });
+});
+
+describe('a local class’s implementation: with the body first, then without (owner, variant A)', () => {
+  it('a one-include program: the body answers the definition, the bare link the implementation', async () => {
+    const { connection, analyzer } = world();
+    const result = await analyzer.part(
+      PROG,
+      [{ address: { type: 'PROG/PL', name: 'LCL', side: 'implementation' } }],
+      { version: 'active' },
+    );
+    assert.deepEqual(shape(result), [`${PROGRAM} 11-17 none`]);
+    assert.deepEqual(
+      connection.trace
+        .filter((each) => each.url.includes('PROG%2FPL;'))
+        .map((each) => [
+          each.envelope,
+          each.body === undefined ? 'bare' : 'body',
+        ]),
+      [
+        [1, 'body'],
+        [2, 'bare'],
+      ],
+    );
+  });
+  it('definitions in an include of their own: the body answers the implementation in …P01, one navigation', async () => {
+    const { connection, analyzer } = world();
+    const result = await analyzer.part(
+      FUGR,
+      [
+        {
+          address: { type: 'FUGR/PL', name: 'LCL_FG', side: 'implementation' },
+        },
+      ],
+      { version: 'active' },
+    );
+    assert.deepEqual(shape(result), [`${P01} 1-4 none`]);
+    assert.equal(
+      connection.trace.filter((each) => each.url.includes('FUGR%2FPL;')).length,
+      1,
+    );
+  });
+  it('neither answer at CLASS … IMPLEMENTATION: refused', async () => {
+    const { analyzer } = world({
+      moved: { 'FUGR/PL;name=LCL_FG': [D01, 1, 6] },
+    });
+    const result = await analyzer.part(
+      FUGR,
+      [
+        {
+          address: { type: 'FUGR/PL', name: 'LCL_FG', side: 'implementation' },
+        },
+      ],
+      { version: 'active' },
+    );
+    assert.deepEqual(shape(result), [
+      {
+        code: 'start_mismatch',
+        address: at(D01, 'FUGR/PL', 'LCL_FG', 'implementation'),
+        field: 'side',
+        line: 1,
+      },
     ]);
   });
 });
