@@ -28,7 +28,7 @@ or **Inference**.
   teardown runs whatever the outcome. Sibling packages are reached by name through a
   preloaded resolve hook built from one table. A fake-timer helper over `mock.timers` gives
   `advanceTimersByTimeAsync` and `getTimerCount`. Rejections and `toMatchObject` are
-  converted by helper contracts that keep Jest's meaning. No test captures
+  converted by helper contracts. No test captures
   `process.stdout` (Code).
 
 This spec follows auth-providers' layout (a runner per package), takes the live machinery's
@@ -395,7 +395,15 @@ the following:
 
 All assertions come from `node:assert/strict` or from `helpers/assertions.ts`. The helpers
 are mcp-abap-adt's contracts, copied with their tests and extended below. Each helper has a
-test with one case per clause, each case failing when its clause is broken.
+test with one case per clause, each case failing when its clause is broken. A helper's test
+states what the helper checks; matching Jest's matchers in their quirks is no goal (owner).
+
+**Precision.** Each converted assertion checks the same property as the Jest one it
+replaces, and is never looser. A helper may be stricter than Jest was (`deepStrictEqual`
+where Jest's `toEqual` ignored `undefined`-valued properties, say); a test that then fails
+is fixed, or reported to the owner, and the helper is not loosened. What the move keeps is
+coverage: every test, its status and its skip reason, compared per system with the Jest
+record (§7.2).
 
 | Jest | node:test |
 |---|---|
@@ -439,10 +447,8 @@ test with one case per clause, each case failing when its clause is broken.
 `instanceof` otherwise, as Jest), and `anything()` (not `null` or `undefined`). They are a
 branded class of this repository, never Jest's.
 
-**Equality is never loosened.** `toEqual` keeps Jest's looser meaning through
-`assertEqual`. A `toEqual` is not tightened to `deepStrictEqual` in the move, because that
-would change what the test proves. The convention "create the rejection expectation before
-the trigger" stays.
+**Equality is never loosened.** `toEqual` becomes `assertEqual`, which is at least as
+strict. The convention "create the rejection expectation before the trigger" stays.
 
 ### 6.3 Mock functions, spies and module replacements: three lifetimes
 
@@ -495,9 +501,8 @@ the trigger" stays.
   | `m.mock.calls` | `callsOf(m)`: each call's arguments |
   | `jest.Mock<F>` / `jest.SpyInstance` | `Mock<F>` from `node:test` |
 
-  Jest 30's exact `mockClear`, `mockReset` and once-queue semantics are pinned before the
-  first move: a characterisation test run under Jest (still installed then) records them,
-  and `helpers/mockFn.ts`' own test asserts the same table under node:test.
+  `helpers/mockFn.ts`' own test states `mockClear`, `mockReset` and the once-queue as the
+  helper implements them.
 
 ### 6.4 Module mocks
 

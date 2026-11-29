@@ -1,13 +1,11 @@
 /**
  * The assertions the moved tests use beside `node:assert/strict` (spec §6.2),
- * each keeping the meaning of the Jest matcher it replaces. Runner-neutral:
- * it imports only `node:assert` and `node:util`, and a failure is an
- * `AssertionError`, which Jest reports as a failure too.
+ * each checking the property the Jest matcher it replaces checked, never
+ * looser. Runner-neutral: it imports only `node:assert` and `node:util`, and
+ * a failure is an `AssertionError`, which Jest reports as a failure too.
  *
  * Each clause is proven by a case of its own in
- * `unit/helpers/assertions.test.ts`, and the equality, subset, throw,
- * property and closeness rules against Jest's own answers recorded in
- * `unit/helpers/__expected__/jestCharacterisation.ts`.
+ * `unit/helpers/assertions.test.ts`.
  *
  * A value a Jest matcher accepted untyped is `unknown` here, as Jest took it.
  */

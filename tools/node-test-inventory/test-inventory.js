@@ -110,6 +110,53 @@ check(
   },
 );
 
+check(
+  'the node:test reporter gives a helper-registered top-level test to the file that ran it, the first file of the run included',
+  () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'inventory-'));
+    try {
+      fs.writeFileSync(
+        path.join(dir, 'skip.js'),
+        "const { it } = require('node:test');\nexports.skipping = (reason) => (name) => it(name, { skip: reason });\n",
+      );
+      // The helper-only file runs first (node:test runs the files in name
+      // order) and enqueues every later file before its own test reports.
+      fs.writeFileSync(
+        path.join(dir, 'a.test.js'),
+        "require('./skip').skipping('case not enabled')('a1');\n",
+      );
+      for (const name of ['b', 'c']) {
+        fs.writeFileSync(
+          path.join(dir, `${name}.test.js`),
+          `const { it } = require('node:test');\nit('${name}1', () => {});\n`,
+        );
+      }
+      const out = path.join(dir, 'out.jsonl');
+      const run = spawnSync(
+        process.execPath,
+        [
+          '--test',
+          '--test-concurrency=1',
+          `--test-reporter=${path.join(__dirname, 'reporter.mjs')}`,
+          `--test-reporter-destination=${out}`,
+          path.join(dir, 'a.test.js'),
+          path.join(dir, 'b.test.js'),
+          path.join(dir, 'c.test.js'),
+        ],
+        { encoding: 'utf8', env: { ...process.env, NODE_OPTIONS: '' } },
+      );
+      assert.equal(run.status, 0, run.stderr);
+      assert.deepEqual(fromNodeLines(fs.readFileSync(out, 'utf8'), dir), {
+        'a.test.js': ['a1'],
+        'b.test.js': ['b1'],
+        'c.test.js': ['c1'],
+      });
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  },
+);
+
 const RECORDED = {
   unit: { 'a.test.ts': ['x', 'y'], 'b.test.ts': ['z'] },
   live: { 'c.test.ts': ['w'] },

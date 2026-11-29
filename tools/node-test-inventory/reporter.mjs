@@ -17,11 +17,20 @@ export default async function* inventory(source) {
   // node:test names the file a test was registered from: a helper such as
   // eachTitle's each() registers tests for the test file that called it.
   // Files run one at a time, so a test registered outside a test file belongs
-  // to the test file running.
+  // to the test file running: the one node:test dequeued last (it enqueues
+  // every later file before the first one's tests report, so an enqueue says
+  // nothing about which file runs).
   let current;
   for await (const event of source) {
     const { type, data } = event;
     if (!data || typeof data.file !== 'string') continue;
+    // The event of a file itself: named as the runner was given the file.
+    const fileRun =
+      data.nesting === 0 &&
+      (data.name === data.file || data.file.endsWith(`/${data.name}`));
+    if (type === 'test:dequeue' && fileRun && data.file.endsWith('.test.js'))
+      current = data.file;
+    if (type === 'test:enqueue' || type === 'test:dequeue') continue;
     if (data.file.endsWith('.test.js')) current = data.file;
     else if (current !== undefined) data.file = current;
     if (type === 'test:start') {

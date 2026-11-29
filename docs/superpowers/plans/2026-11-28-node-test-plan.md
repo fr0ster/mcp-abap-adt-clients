@@ -171,7 +171,7 @@ excludes them, from the commit that adds them on.
 - **Commits:** `test: the empty e2e directory and its references leave`; `test: the unused
   E2E debug scope leaves`.
 
-### Task 4. The shared helpers and their characterisation (spec §6)
+### Task 4. The shared helpers (spec §6)
 
 - **Files:** in `adt-clients/src/__tests__/helpers/`: `assertions.ts`, `mockFn.ts`
   (`mockFn()` and the member helpers), `eachTitle.ts` (`each(it, table)`, its overloads
@@ -181,19 +181,18 @@ excludes them, from the commit that adds them on.
 - **Tests first:**
   - every clause of every helper contract in spec §6.1–§6.6, one case each, `eachTitle`'s
     Jest formatting of `%s`, `%p`, `%i`, `%d` and `$key` included;
-  - the characterisation tests, run under Jest while Jest is installed and owned by Jest:
-    Jest's `toEqual`, `toMatchObject`, `toThrow`, `toHaveProperty`, `toBeCloseTo` and
-    `.each` titles on the cases each helper claims, recorded as data, and the helpers' tests
-    assert the same table under node:test. Jest 30's `mockClear` / `mockReset` / once-queue
-    table is recorded the same way;
   - that `t.mock.method` is restored at the end of a case, also when it is created in
     `beforeEach`, on Node 22 and 24;
   - the pin tests of each module mock (spec §6.4);
   - the progress sink restoring the default in its `finally`.
 - **Mutations:** each helper clause, and a module mock registered after the module under test
   loads.
-- **Commits:** one per helper, with its tests and ownership; `test: the characterisation
-  tables under Jest`; `test: the progress sink`.
+- **Commits:** one per helper, with its tests and ownership; `test: the progress sink`.
+- **Ruling (owner, during Task 8): no characterisation.** Matching Jest's matchers in their
+  quirks is no goal: the characterisation tables under Jest and their node:test twin leave,
+  and their tables are no expectation. Each converted assertion checks the same property and
+  is never looser; a stricter helper stays, and a test it fails is fixed or reported (spec
+  §6.2). Coverage is the per-system comparison with the Jest record.
 
 ### Task 5. The Jest-return guard, in its transitional form (spec §7.3)
 
@@ -306,8 +305,6 @@ mocks (the 17 files), fake timers (the two files), snapshots (the seven files).
     list;
   - the ownership lists, their guard and the two-partition scripts, removed, so every entry
     point runs the runner alone;
-  - the characterisation tests that ran under Jest, removed, since their tables stay as the
-    helpers' tests' data;
   - `tools/noJest.js` with every rule switched on for the tree.
 - **Tests first:** the guard's manifest, configuration, hook, `types` and `.snap` rules,
   switched on for the tree in a working copy. They fail on the tree before the removal and
