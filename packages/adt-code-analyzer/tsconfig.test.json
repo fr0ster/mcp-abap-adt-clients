@@ -1,0 +1,12 @@
+{
+  // The type check of the analyzer's tests: the build's options over all of
+  // src, tests included. `npm run test:check` runs it.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "rootDir": "src",
+    "composite": false
+  },
+  "include": ["src/**/*"],
+  "exclude": ["node_modules", "dist", ".test-build"]
+}

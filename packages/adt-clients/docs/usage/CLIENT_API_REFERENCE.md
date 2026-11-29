@@ -114,7 +114,7 @@ alone does not prove access.
 | `getProgram()` | `IAdtEnhancementHost` | `readEnhancementElements`, `readEnhancementOptions` | `enhancementElements`, `enhancementOptions` |
 | `getFunctionGroup()` | `IAdtEnhancementHost` | `readEnhancementElements`, `readEnhancementOptions` | `enhancementElements`, `enhancementOptions` |
 | `getInclude()` | `IAdtIncludeEnhancementHost` | `readEnhancementElements`, `readEnhancementOptions` | `enhancementElements`, `enhancementOptions` |
-| `getInclude()` (on premise) | `IAdtMainProgramsReadable` | `readMainPrograms` | `mainPrograms` |
+| `getInclude()` (on premise and ABAP cloud, the `PROG/I` rows of interfaces-adt 34.2.0) | `IAdtMainProgramsReadable` | `readMainPrograms` | `mainPrograms` |
 
 Each read is one GET: `{host}/source/main/enhancements/elements` lists existing
 implementations, while `{host}/enhancements/options` lists places that can be
@@ -2409,7 +2409,8 @@ if (answer.ok) {
 ### AdtUtils (Navigation target)
 
 `getNavigationTarget(uri, options?)` is one `POST /sap/bc/adt/navigation/target`
-with `uri` as the query value, encoded once, and no body; `options.filter` and
+with `uri` as the query value, encoded once, and no body unless `options.source`
+is given; `options.filter` and
 `options.fullname` (the discovery template's other parameters) are sent only
 when given, `options.accept` replaces the default `application/xml`. Given an
 outline's name fragment — `<include>/source/main#type=PROG%2FPU;name=…`, as
@@ -2417,6 +2418,16 @@ outline's name fragment — `<include>/source/main#type=PROG%2FPU;name=…`, as
 answers an `adtcore:objectReference` whose `uri` is `<include>#start=l,c`: the
 line of the element's statement and the column of its name (measured on
 premise and on ABAP cloud, 2026-11-28). The end is not given.
+
+`options.source` (interfaces-adt 34.1.0) is the source the navigation starts
+in: it is sent exactly as given as the body, `Content-Type: text/plain;
+charset=utf-8`, still one stateless request. SAP's handler reads the body as the
+editor's source and navigates from the cursor in it, so a local class's link,
+sent with the source of the include its link names, answers its
+`CLASS … DEFINITION` statement; without a body it answered its
+`CLASS … IMPLEMENTATION` where both share an include (measured on premise,
+2026-11-29). An event is not a target either way (ERRATA, "Navigation on an
+event").
 
 A function group's local method's definition link is refused (`400`,
 `uriMappingError`, EU/061) on ABAP cloud and on premise; a one-include

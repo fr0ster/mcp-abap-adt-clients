@@ -1,0 +1,61 @@
+{
+  "name": "@mcp-abap-adt/adt-code-analyzer",
+  "version": "0.1.0",
+  "description": "An ABAP object's source in parts: its outline, each element located in its one include, and each piece's interface, over @mcp-abap-adt/adt-clients' members",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE",
+    "COPYING"
+  ],
+  "scripts": {
+    "clean": "node -e \"const fs=require('fs');try{fs.rmSync('dist',{recursive:true,force:true})}catch{}\"",
+    "build": "npm run --silent clean && tsc -p tsconfig.json",
+    "test": "npm run --silent test:build && node tools/run-tests.mjs --entry unit",
+    "test:build": "node ../../tools/node-test/build.mjs",
+    "test:check": "tsc --noEmit --project tsconfig.test.json",
+    "prepack": "npm run --silent build"
+  },
+  "keywords": [
+    "abap",
+    "sap",
+    "adt",
+    "outline",
+    "source"
+  ],
+  "author": "Oleksii Kyslytsia <oleksij.kyslytsja@gmail.com>",
+  "license": "LGPL-3.0-only",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/fr0ster/mcp-abap-adt-clients.git",
+    "directory": "packages/adt-code-analyzer"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "@mcp-abap-adt/adt-clients": "^48.0.0",
+    "@mcp-abap-adt/adt-strategies": "^0.29.0",
+    "@mcp-abap-adt/interfaces-adt": "^34.2.0",
+    "@mcp-abap-adt/interfaces-adt-connection": "^5.3.0",
+    "@mcp-abap-adt/interfaces-utils": "^1.1.1"
+  },
+  "devDependencies": {
+    "@mcp-abap-adt/auth-providers": "^6.0.2",
+    "@mcp-abap-adt/connection": "^25.2.0",
+    "@types/node": "^25.3.3",
+    "dotenv": "^17.3.1",
+    "typescript": "^5.9.2"
+  }
+}

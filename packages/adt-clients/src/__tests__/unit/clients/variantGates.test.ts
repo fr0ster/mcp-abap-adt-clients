@@ -63,12 +63,11 @@ async function variantGates(
   // variant.
   // @ts-expect-error -- `include` lists no `check`
   onprem.getInclude().check;
-  // An include's main programs: on premise only (unmeasured on ABAP cloud), so
-  // not on the modern default either, which is what both modern tables serve.
+  // An include's main programs: both modern tables list `mainPrograms` since
+  // interfaces-adt 34.2.0 (its cloud `PROG/I` row), so the modern default
+  // serves it too.
   await onprem.getInclude().readMainPrograms({ includeName: 'ZGATE_INC' });
-  // @ts-expect-error -- ADT_TYPES_CLOUD's `PROG/I` lists no `mainPrograms`
   await cloud.getInclude().readMainPrograms({ includeName: 'ZGATE_INC' });
-  // @ts-expect-error -- `mainPrograms` is not on both modern tables
   await modern.getInclude().readMainPrograms({ includeName: 'ZGATE_INC' });
   // …and one the API lacks on one variant: 7.40's `ddl` lists no `versions`.
   await onprem.getDdl().getVersions({ ddlName: 'ZI_GATE' });

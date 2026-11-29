@@ -86,6 +86,16 @@ export const EXPECTED: Readonly<Record<string, unknown>> = {
     'answers/navigate-form-abap-cloud--01-target.body.xml': undefined,
     'answers/navigate-form-s4-2025--01-target.body.xml': undefined,
     'answers/navigate-local-class-abap-cloud--01-target.body.xml': undefined,
+    'answers/navigate-local-class-with-source-two-includes-abap-cloud--01-target.body.xml':
+      undefined,
+    'answers/navigate-local-class-without-source-two-includes-abap-cloud--01-target.body.xml':
+      undefined,
+    'answers/navigate-local-class-with-source-s4-2025--01-target.body.xml':
+      undefined,
+    'answers/navigate-local-class-with-source-two-includes-s4-2025--01-target.body.xml':
+      undefined,
+    'answers/navigate-local-class-without-source-s4-2025--01-target.body.xml':
+      undefined,
     'answers/navigate-local-method-definition-refused-abap-cloud--01-target.body.xml':
       {
         message: 'SAP refused the request: Object INVALIDATE not found',
@@ -184,6 +194,10 @@ export const EXPECTED: Readonly<Record<string, unknown>> = {
     'answers/read-outline-interface--01-objectstructure.body.xml': undefined,
     'answers/read-outline-local-class--01-objectstructure.body.xml': undefined,
     'answers/read-outline-program--01-objectstructure.body.xml': undefined,
+    'answers/read-outline-program-abap-cloud--01-objectstructure.body.xml':
+      undefined,
+    'answers/read-outline-include-abap-cloud--01-objectstructure.body.xml':
+      undefined,
     'answers/read-package-contents-structure--01-nodestructure.body.xml':
       undefined,
     'answers/read-table-metadata-structure--01-tables-zmcpshrrtabl.body.xml':
@@ -836,6 +850,16 @@ export const EXPECTED: Readonly<Record<string, unknown>> = {
     'answers/navigate-form-abap-cloud--01-target.body.xml': undefined,
     'answers/navigate-form-s4-2025--01-target.body.xml': undefined,
     'answers/navigate-local-class-abap-cloud--01-target.body.xml': undefined,
+    'answers/navigate-local-class-with-source-two-includes-abap-cloud--01-target.body.xml':
+      undefined,
+    'answers/navigate-local-class-without-source-two-includes-abap-cloud--01-target.body.xml':
+      undefined,
+    'answers/navigate-local-class-with-source-s4-2025--01-target.body.xml':
+      undefined,
+    'answers/navigate-local-class-with-source-two-includes-s4-2025--01-target.body.xml':
+      undefined,
+    'answers/navigate-local-class-without-source-s4-2025--01-target.body.xml':
+      undefined,
     'answers/navigate-local-method-definition-refused-abap-cloud--01-target.body.xml':
       undefined,
     'answers/navigate-local-method-definition-s4-2025--01-target.body.xml':
@@ -930,6 +954,10 @@ export const EXPECTED: Readonly<Record<string, unknown>> = {
     'answers/read-outline-interface--01-objectstructure.body.xml': undefined,
     'answers/read-outline-local-class--01-objectstructure.body.xml': undefined,
     'answers/read-outline-program--01-objectstructure.body.xml': undefined,
+    'answers/read-outline-program-abap-cloud--01-objectstructure.body.xml':
+      undefined,
+    'answers/read-outline-include-abap-cloud--01-objectstructure.body.xml':
+      undefined,
     'answers/read-package-contents-structure--01-nodestructure.body.xml':
       undefined,
     'answers/read-table-metadata-structure--01-tables-zmcpshrrtabl.body.xml':
@@ -1322,6 +1350,15 @@ export const EXPECTED: Readonly<Record<string, unknown>> = {
     'answers/navigate-form-abap-cloud--01-target.body.xml': '',
     'answers/navigate-form-s4-2025--01-target.body.xml': '',
     'answers/navigate-local-class-abap-cloud--01-target.body.xml': '',
+    'answers/navigate-local-class-with-source-two-includes-abap-cloud--01-target.body.xml':
+      '',
+    'answers/navigate-local-class-without-source-two-includes-abap-cloud--01-target.body.xml':
+      '',
+    'answers/navigate-local-class-with-source-s4-2025--01-target.body.xml': '',
+    'answers/navigate-local-class-with-source-two-includes-s4-2025--01-target.body.xml':
+      '',
+    'answers/navigate-local-class-without-source-s4-2025--01-target.body.xml':
+      '',
     'answers/navigate-local-method-definition-refused-abap-cloud--01-target.body.xml':
       '',
     'answers/navigate-local-method-definition-s4-2025--01-target.body.xml': '',
@@ -1400,6 +1437,8 @@ export const EXPECTED: Readonly<Record<string, unknown>> = {
     'answers/read-outline-interface--01-objectstructure.body.xml': '',
     'answers/read-outline-local-class--01-objectstructure.body.xml': '',
     'answers/read-outline-program--01-objectstructure.body.xml': '',
+    'answers/read-outline-program-abap-cloud--01-objectstructure.body.xml': '',
+    'answers/read-outline-include-abap-cloud--01-objectstructure.body.xml': '',
     'answers/read-package-contents-structure--01-nodestructure.body.xml': '',
     'answers/read-table-metadata-structure--01-tables-zmcpshrrtabl.body.xml':
       '',
@@ -1773,6 +1812,16 @@ export const EXPECTED: Readonly<Record<string, unknown>> = {
       'systeminformation answered 200 with a body that is not a JSON object',
     'answers/navigate-local-class-abap-cloud--01-target.body.xml':
       'systeminformation answered 200 with a body that is not a JSON object',
+    'answers/navigate-local-class-with-source-two-includes-abap-cloud--01-target.body.xml':
+      'systeminformation answered 200 with a body that is not a JSON object',
+    'answers/navigate-local-class-without-source-two-includes-abap-cloud--01-target.body.xml':
+      'systeminformation answered 200 with a body that is not a JSON object',
+    'answers/navigate-local-class-with-source-s4-2025--01-target.body.xml':
+      'systeminformation answered 200 with a body that is not a JSON object',
+    'answers/navigate-local-class-with-source-two-includes-s4-2025--01-target.body.xml':
+      'systeminformation answered 200 with a body that is not a JSON object',
+    'answers/navigate-local-class-without-source-s4-2025--01-target.body.xml':
+      'systeminformation answered 200 with a body that is not a JSON object',
     'answers/navigate-local-method-definition-refused-abap-cloud--01-target.body.xml':
       'systeminformation answered 200 with a body that is not a JSON object',
     'answers/navigate-local-method-definition-s4-2025--01-target.body.xml':
@@ -1940,6 +1989,10 @@ export const EXPECTED: Readonly<Record<string, unknown>> = {
     'answers/read-outline-local-class--01-objectstructure.body.xml':
       'systeminformation answered 200 with a body that is not a JSON object',
     'answers/read-outline-program--01-objectstructure.body.xml':
+      'systeminformation answered 200 with a body that is not a JSON object',
+    'answers/read-outline-program-abap-cloud--01-objectstructure.body.xml':
+      'systeminformation answered 200 with a body that is not a JSON object',
+    'answers/read-outline-include-abap-cloud--01-objectstructure.body.xml':
       'systeminformation answered 200 with a body that is not a JSON object',
     'answers/read-package-contents-structure--01-nodestructure.body.xml':
       'systeminformation answered 200 with a body that is not a JSON object',

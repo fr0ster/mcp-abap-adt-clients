@@ -33,7 +33,9 @@ decision 53). See [MIGRATION-49.md](docs/usage/MIGRATION-49.md).
 
 The support reads (fr0ster/mcp-abap-adt#404): the definitions of application
 log objects, application job catalogs and templates, and the ABAP keyword
-documentation. On `@mcp-abap-adt/interfaces-adt` ^34.0.0.
+documentation. On `@mcp-abap-adt/interfaces-adt` ^34.2.0.
+With it, ABAP cloud's `PROG/I` row lists `mainPrograms`: a cloud client's
+`getInclude().readMainPrograms` now compiles, as on premise.
 
 ### Added
 
@@ -69,6 +71,12 @@ documentation. On `@mcp-abap-adt/interfaces-adt` ^34.0.0.
   where a reference leads. `uri` is sent as the query value, encoded once; `filter`,
   `fullname` only when given; `application/xml` by default; no body; its answer through the
   `navigationTarget` slot (fr0ster/mcp-abap-adt#401).
+- **`getNavigationTarget(uri, { source })`** (interfaces-adt 34.1.0): the source the
+  navigation starts in, sent exactly as given as the `text/plain; charset=utf-8` body; still
+  one stateless request. Without `source`, no body and no `Content-Type`, as before. SAP's
+  handler reads the body as the editor's source: a local class's link with its include's
+  source answers its `CLASS … DEFINITION` (measured on premise, 2026-11-29; ERRATA,
+  "Navigation on an event…").
 - **`AdtUtils` implements `IAdtObjectOutlineReadable` and `IAdtNavigationTargetReadable`**
   (interfaces-adt 34.0.0): a consumer's contract composed from the atoms reaches both members.
 - Corpus: navigation answers recorded on ABAP cloud and on premise.

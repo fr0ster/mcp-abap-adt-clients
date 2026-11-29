@@ -1,0 +1,3 @@
+dist/
+.test-build/
+.test-build.tsconfig.json

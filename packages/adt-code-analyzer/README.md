@@ -1,0 +1,225 @@
+# @mcp-abap-adt/adt-code-analyzer
+
+An ABAP object's source read whole or in parts, over the members of
+[`@mcp-abap-adt/adt-clients`](https://www.npmjs.com/package/@mcp-abap-adt/adt-clients):
+the object's outline, each element located in its one include, and each
+piece's interface, without holding the whole object.
+
+It reads only: it summarises an object (the outline with each piece's
+interface) and reads separate parts. It has no write path.
+
+It is a composer above adt-clients' one-request members, not a member of
+any client: it builds no request and writes no ADT address. Every request it
+causes is a member's (`getObjectOutline`, `getNavigationTarget`, an include's
+source read), and the navigations of one call travel in one
+`/sap/bc/adt/communication/batch` envelope (adt-clients'
+`AdtBatchConnection`). No regular expression, no abaplint, no timer, no
+cache, no hash: what it answers is computed from what SAP answered to the
+call.
+
+The design is `docs/architecture/SOURCE_PARTS.md` of
+[mcp-abap-adt](https://github.com/fr0ster/mcp-abap-adt), whose lib calls this
+package through its own `CodeAnalyzer` contract; `AdtCodeAnalyzer`
+satisfies it structurally.
+
+## Use
+
+```ts
+import {
+  AdtClientOnPrem,
+  classDocuments,
+  functionGroupDocuments,
+  functionIncludeDocuments,
+  functionModuleDocuments,
+  includeDocuments,
+  interfaceDocuments,
+  programDocuments,
+  wireItself,
+} from '@mcp-abap-adt/adt-clients';
+import { readNavigationTarget, readObjectOutline } from '@mcp-abap-adt/adt-strategies';
+import {
+  AdtCodeAnalyzer,
+  type AnalyzerMembersFactory,
+  blockEndScanner,
+} from '@mcp-abap-adt/adt-code-analyzer';
+
+// The members the analyzer calls, over any connection it is given (the
+// plain one, or its envelope): the documents as they came for the outline
+// and the navigation, the wire answer itself (text and etag) for a source.
+const members: AnalyzerMembersFactory = (connection) => {
+  const client = new AdtClientOnPrem(connection, undefined, {});
+  return {
+    outline: client.getUtils(),
+    navigation: client.getUtils(),
+    sources: {
+      class: client.getClass({ ...classDocuments, source: wireItself }),
+      localTypes: client.getLocalTypes({ ...classDocuments, source: wireItself }),
+      localDefinitions: client.getLocalDefinitions({ ...classDocuments, source: wireItself }),
+      localMacros: client.getLocalMacros({ ...classDocuments, source: wireItself }),
+      localTestClass: client.getLocalTestClass({ ...classDocuments, source: wireItself }),
+      interface: client.getInterface({ ...interfaceDocuments, source: wireItself }),
+      program: client.getProgram({ ...programDocuments, source: wireItself }),
+      include: client.getInclude({ ...includeDocuments, source: wireItself }),
+      functionInclude: client.getFunctionInclude({ ...functionIncludeDocuments, source: wireItself }),
+      functionModule: client.getFunctionModule({ ...functionModuleDocuments, source: wireItself }),
+      functionGroup: client.getFunctionGroup({ ...functionGroupDocuments, source: wireItself }),
+    },
+  };
+};
+
+const analyzer = new AdtCodeAnalyzer({
+  client: members,
+  connection,
+  variant: 'onprem',
+  readings: { outline: readObjectOutline, navigation: readNavigationTarget },
+  scanner: blockEndScanner,
+});
+
+const object = { type: 'PROG/P', name: 'ZREPORT' } as const;
+const outline = await analyzer.outline(object, { version: 'active' });
+const parts = await analyzer.part(
+  object,
+  [
+    { address: { type: 'PROG/PU', name: 'CALC' } },
+    { address: { type: 'PROG/PE', name: 'START-OF-SELECTION', occurrence: 1 } },
+  ],
+  { version: 'active' },
+);
+```
+
+Every answer is a `Located<T>`: `{ kind: 'ok', value }`, the analyzer's own
+refusal `{ kind: 'refusal', refusal }`, or SAP's refusal of a member's
+request `{ kind: 'sap', error }`, unchanged. A call-level refusal is the
+outer `Located`; one target's or element's is its own inner `Located`,
+beside the others' answers. SAP refusing the envelope as a whole is the
+call's answer.
+
+## The calls
+
+| Call | Answers | Requests, in order |
+|---|---|---|
+| `outline(object, { version })` | SAP's document, its tree (`readObjectOutline`) and every element with its status: a part with its canonical `address` and `ref`; a local method `provisional`; an informational element with its `informational.reason` | `GET <object>/objectstructure`; a function group: its own, then its first listed include's; a function module: none |
+| `resolve(object, targets, { version, outline })` | each target made canonical, a local method's navigation answer kept as its `start` | one envelope with the short forms' provisional local methods and their siblings |
+| `part(object, targets, { version, outline? })` | each target located in its one include: the include's text and `etag`, the element's first and last line, whether it `shares` a line or a statement | the outline when a target needs it; the link include of a local class's definition (its navigation's body); **one** envelope with every navigation; one source `GET` per include not yet read; with `outline` given, no outline read |
+| `interfaces(object, elements, { version, outline })` | how each kept element is called: a form's or a module's opening statement, a local class's or interface's definition, a method's declaration; each text once | the link includes of the local classes needed; one envelope; one source `GET` per include not yet read |
+
+**One include holds a part.** What is read, navigated and located for an
+element is its address's include; a navigation answered in another include
+is refused (`start_mismatch` `include`), never followed. A local method's
+include is the one SAP's navigation names for its implementation, which
+the outline's link may not name (a function group's `…D01` link answered in
+`…P01`): the outline keeps it `provisional`, and `resolve`, `part` and
+`interfaces` make it canonical. Pass an outline back as `outline()`
+answered it: a provisional element's navigation link is kept for that very
+object.
+
+**An event is never navigated.** A handler is found by the scanner, by its
+statement, in the include the outline names, as the `occurrence`-th handler
+of that event there. A `GET <node>` is a handler only where the outline
+names it among the program's events (`GET PERNR`): its name is
+`GET <node>`, with `LATE` when present, without the `FIELDS` list; every
+other `GET` is ordinary.
+
+**The end is derived, always.** SAP's block end (a class's and an
+interface's positions) is only compared: another line is `end_mismatch`.
+
+## The seams
+
+- **The whole analyzer**: mcp-abap-adt's lib takes any object with these
+  calls (its `codeAnalyzer` option).
+- **The members** (`client`): any factory that builds the interfaces-adt
+  atoms over the connection it is given.
+- **The scanner** (`scanner`): any `BlockEndScanner`. A consumer replaces it
+  alone and keeps the rest:
+
+```ts
+import { type BlockEndScanner, blockEndScanner } from '@mcp-abap-adt/adt-code-analyzer';
+
+// Refuse every part of a generated include; locate everything else as shipped.
+const scanner: BlockEndScanner = {
+  ...blockEndScanner,
+  locate(text, start, address, sapEnd) {
+    if (text.startsWith('* GENERATED'))
+      return {
+        kind: 'refusal',
+        refusal: { code: 'unlexable', message: 'a generated include', include: address.include, line: 1 },
+      };
+    return blockEndScanner.locate(text, start, address, sapEnd);
+  },
+};
+```
+
+## The closed tables
+
+- **Parts** (design §4.5): a class's or an interface's element with a block
+  position, on the sides SAP positions; a form (`PU`), a dialog module
+  (`PM`), a local class (`PL`, both sides), a local method (`PLM`), a local
+  interface (`PN`), an event handler (`PE`, by occurrence), a function
+  module (`FUGR/FF`, its whole source). Everything else is informational: a
+  local interface method (`PNM`), a local class's event (`PLE`), data,
+  types, includes, the text pool, an abbreviated handler name (`...`).
+- **Blocks** (`src/scanner/blocks.ts`): `FORM`, `MODULE`, `FUNCTION`,
+  `METHOD`, `CLASS … DEFINITION` (not `DEFERRED`, `LOAD`, `LOCAL FRIENDS`),
+  `CLASS … IMPLEMENTATION` (holding `METHOD`s only), `INTERFACE` (not
+  `DEFERRED`, `LOAD`), each closed by its own terminator; macro bodies
+  skipped.
+- **Event statements** (`src/scanner/events.ts`): `LOAD-OF-PROGRAM`,
+  `INITIALIZATION`, `AT SELECTION-SCREEN …`, `START-OF-SELECTION`,
+  `END-OF-SELECTION`, `TOP-OF-PAGE …`, `END-OF-PAGE`, `AT LINE-SELECTION`,
+  `AT USER-COMMAND`, `AT PF<nn>`, and a `GET <node>` the outline names. A
+  handler ends before the next one or a `FORM`, `MODULE`, `FUNCTION` or
+  `CLASS … IMPLEMENTATION`.
+- **Class and interface codes** (`src/scanner/identity.ts`): `CLAS/OC` and
+  `CLAS/OCL` are `CLASS` blocks, `INTF/OI` an `INTERFACE` block; `CLAS/OM`,
+  `CLAS/OLD` and `INTF/IO` methods; any other positioned element a
+  declaration.
+- **Include shapes** (`src/includes.ts`): a class's `source/main` and
+  `includes/{implementations,definitions,macros,testclasses}`; an
+  interface's, a program's and a program include's `source/main`; a
+  function group's includes and modules, and its `source/main`.
+
+## The refusals
+
+Each refusal is `{ code, message, …payload }`, its words fixed plus the
+payload's values, never SAP's text:
+
+| Code | Payload |
+|---|---|
+| `not_found` | `target`, `dropped?` (a short form's candidates SAP refused) |
+| `ambiguous` | `target`, `matches` |
+| `not_readable` | `address` or `type`, `reason` (`informational` \| `abbreviated_name`) |
+| `duplicate_address` | `address` |
+| `event_count_mismatch` | `address`, `include`, `outline_count`, `found_count` |
+| `event_not_found` | `address`, `include` |
+| `ref_invalid` | `reason` (`undecodable` \| `foreign_include`) |
+| `start_mismatch` | `address`, `field` (`include` \| `type` \| `side` \| `name` \| `scope`), `line`, `answered_include?` |
+| `end_mismatch` | `address`, `sap_end_line`, `derived_end_line` |
+| `bad_nesting` | `address`, `line`, `statement` |
+| `unbalanced` | `address`, `line`, `terminator` |
+| `crosses_include` | `address`, `line` |
+| `no_end` | `address` |
+| `inside_macro` | `address`, `line` |
+| `unlexable` | `include`, `line` |
+| `include_unknown` | `include` |
+
+## A `ref`
+
+The outline's `ref` for an element is base64url of the UTF-8 JSON
+`{ v: 1, address, link, position?, handlers?, get_handlers? }`; a `part` by
+`ref` alone reads no outline. The model reads nothing inside one.
+
+## Tests
+
+The tests run on `node:test` through the repository's shared runner
+(`tools/node-test/runner.mjs`): `npm test` builds them into `.test-build/`
+and runs the `unit` entry (`tools/test-entries.json`). The call tests run
+over a recording connection with adt-clients' own members, the fixtures of
+`src/__tests__/fixtures/` (shapes measured on premise) and adt-clients'
+recorded corpus. The live test (`src/__tests__/integration/onprem.test.ts`)
+runs only on premise, named by its session file:
+
+```bash
+npm run test:build && node tools/run-tests.mjs --entry unit \
+  --env ANALYZER_LIVE_ENV=$HOME/.config/mcp-abap-adt/sessions/<system>.env \
+  --env ANALYZER_LIVE_SYSTEM=onprem src/__tests__/integration/onprem.test.ts
+```
