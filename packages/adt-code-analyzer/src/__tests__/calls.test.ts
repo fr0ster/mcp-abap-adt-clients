@@ -920,3 +920,63 @@ describe('review: standalone resolve refusals', () => {
     ]);
   });
 });
+
+describe('a local class’s definition: with the body first, then without (owner, variant A)', () => {
+  it('a one-include program: the body answers CLASS … DEFINITION, one navigation', async () => {
+    const { connection, analyzer } = world();
+    const result = await analyzer.part(
+      PROG,
+      [{ address: { type: 'PROG/PL', name: 'LCL', side: 'definition' } }],
+      { version: 'active' },
+    );
+    assert.deepEqual(shape(result), [`${PROGRAM} 5-10 none`]);
+    assert.deepEqual(
+      connection.lines().filter((each) => each.includes('POST')),
+      [NAV(1, link(PROGRAM, 'PROG/PL', 'LCL'))],
+    );
+  });
+  it('definitions in an include of their own (SEWORKINGAREA): the body answers the implementation, the bare link the definition', async () => {
+    const { connection, analyzer } = world();
+    const result = await analyzer.part(
+      FUGR,
+      [{ address: { type: 'FUGR/PL', name: 'LCL_FG', side: 'definition' } }],
+      { version: 'active' },
+    );
+    assert.deepEqual(shape(result), [`${D01} 1-4 none`]);
+    const navigations = connection.trace.filter((each) =>
+      each.url.includes('FUGR%2FPL;'),
+    );
+    assert.deepEqual(
+      navigations.map((each) => [
+        each.envelope,
+        each.body === undefined ? 'bare' : 'body',
+      ]),
+      [
+        [1, 'body'],
+        [2, 'bare'],
+      ],
+    );
+  });
+  it('neither answer at CLASS … DEFINITION: refused', async () => {
+    const { analyzer } = world({
+      moved: { 'FUGR/PL;name=LCL_FG': [P01, 1, 6] },
+    });
+    const result = await analyzer.part(
+      FUGR,
+      [
+        { address: { type: 'FUGR/PL', name: 'LCL_FG', side: 'definition' } },
+        { address: { type: 'FUGR/PU', name: 'FG_FORM' } },
+      ],
+      { version: 'active' },
+    );
+    assert.deepEqual(shape(result), [
+      {
+        code: 'start_mismatch',
+        address: at(D01, 'FUGR/PL', 'LCL_FG', 'definition'),
+        field: 'side',
+        line: 1,
+      },
+      `${F01} 1-2 none`,
+    ]);
+  });
+});

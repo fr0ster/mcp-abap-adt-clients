@@ -13,6 +13,7 @@
  * | event handler, function module, any other element | no entry, no request |
  */
 
+import { definitionStarts, firstRound } from './definition';
 import { includeOf } from './includes';
 import { addressKey, provisionalLinkOf } from './outline';
 import { decodeRef, encodeRef } from './ref';
@@ -184,7 +185,7 @@ export async function interfacesOf(
       ? undefined
       : session.queue(
           entry.kind === 'navigated' && entry.body
-            ? { link: entry.link, bodyOf: entry.address.include }
+            ? firstRound(entry.address, entry.link)
             : { link: entry.link },
         );
   const keys = new Map<string, string | undefined>();
@@ -207,7 +208,19 @@ export async function interfacesOf(
       end?: SourcePoint | undefined;
     }>
   >();
+  // A local class's definition: the body's answer, else the bare link's.
+  const definitions: { address: FullAddress; link: string }[] = [];
+  for (const { entry } of entries.values())
+    if (entry.kind === 'navigated' && entry.body)
+      definitions.push({ address: entry.address, link: entry.link });
+  const definitionAnswers = await definitionStarts(session, definitions);
+  if (definitionAnswers.kind !== 'ok') return definitionAnswers;
   for (const [key, { entry }] of entries) {
+    const definition = definitionAnswers.value.get(entry.address);
+    if (definition !== undefined) {
+      starts.set(key, definition);
+      continue;
+    }
     if (entry.kind === 'positioned') {
       starts.set(
         key,

@@ -52,6 +52,8 @@ export interface Refusals {
   source?: readonly string[];
   /** Answer a navigation at another place: name → `[include, line, column]`. */
   moved?: Readonly<Record<string, [string, number, number]>>;
+  /** Answer a navigation sent with a body at another place: name → `[include, line, column]`. */
+  movedWithBody?: Readonly<Record<string, [string, number, number]>>;
   /** Replace the program's outline. */
   programOutline?: string;
   /** Replace the function group include's outline. */
@@ -88,7 +90,7 @@ const NAVIGATIONS: Record<
   'PROG/PLM;name=LCL': { bare: [PROGRAM, 12, 9] },
   'FUGR/PU;name=FG_FORM': { bare: [F01, 1, 5] },
   'FUGR/PM;name=FG_MODULE': { bare: [I01, 1, 7] },
-  'FUGR/PL;name=LCL_FG': { bare: [D01, 1, 6], body: [D01, 1, 6] },
+  'FUGR/PL;name=LCL_FG': { bare: [D01, 1, 6], body: [P01, 1, 6] },
   'FUGR/PLM;name=LCL_FG': { bare: [P01, 2, 9] },
   'FUGR/PLM;name=LCL_TWO': { bare: [P01, 6, 9] },
 };
@@ -144,7 +146,11 @@ export function world(refusals: Refusals = {}) {
         if (!url.includes(`${type?.replace('/', '%2F')};${rest}`)) continue;
         if (refusals.navigation?.some((each) => name.endsWith(each)))
           return { status: 400, data: refusal('EU/061') };
-        const moved = refusals.moved?.[name];
+        const moved =
+          request.body !== undefined &&
+          refusals.movedWithBody?.[name] !== undefined
+            ? refusals.movedWithBody[name]
+            : refusals.moved?.[name];
         const [include, line, column] =
           moved ??
           (request.body !== undefined && place.body !== undefined

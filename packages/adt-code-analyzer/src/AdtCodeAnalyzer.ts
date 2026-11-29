@@ -6,6 +6,7 @@
  * `AdtBatchConnection` envelope per call; it never builds a request itself.
  */
 
+import { definitionStarts, firstRound } from './definition';
 import { includeOf } from './includes';
 import { interfacesOf } from './interfaces';
 import { splitLines } from './lexer/lexer';
@@ -158,9 +159,34 @@ export class AdtCodeAnalyzer {
     if (envelope.kind !== 'ok') return envelope;
     const resolutions = matches.map((match) => settle(match, session));
     // (5) one source GET per distinct include not yet read.
-    const plans = resolutions.map((resolution) =>
-      AdtCodeAnalyzer.startOf(resolution, session),
+    // A local class's definition: the body's answer, else the bare link's.
+    const definitions = resolutions.flatMap((resolution) =>
+      resolution.kind === 'ok' &&
+      isLocalClassDefinition(resolution.value.address)
+        ? [{ address: resolution.value.address, link: resolution.value.link }]
+        : [],
     );
+    const starts = await definitionStarts(session, definitions);
+    if (starts.kind !== 'ok') return starts;
+    const plans = resolutions.map((resolution): Located<Plan> => {
+      if (resolution.kind !== 'ok') return resolution;
+      const start = starts.value.get(resolution.value.address);
+      if (start === undefined)
+        return AdtCodeAnalyzer.startOf(resolution, session);
+      if (start.kind !== 'ok') return start;
+      return OK({
+        kind: 'located',
+        target: {
+          ...resolution.value,
+          address: {
+            ...resolution.value.address,
+            include: start.value.include,
+          },
+        },
+        include: start.value.include,
+        start: start.value.start,
+      });
+    });
     for (const plan of plans)
       if (plan.kind === 'ok' && !session.has(plan.value.include))
         await session.read(plan.value.include);
@@ -309,7 +335,7 @@ export function navigationOf(
     return undefined;
   const kind = address.type.slice(5);
   if (kind === 'PL' && address.side === 'definition')
-    return { link, bodyOf: address.include };
+    return firstRound(address, link);
   if (
     kind === 'PU' ||
     kind === 'PM' ||
@@ -319,6 +345,15 @@ export function navigationOf(
   )
     return { link };
   return undefined;
+}
+
+/** A local class's definition side (`PL`), located by {@link definitionStarts}. */
+function isLocalClassDefinition(address: FullAddress): boolean {
+  const kind =
+    address.type.startsWith('PROG/') || address.type.startsWith('FUGR/')
+      ? address.type.slice(5)
+      : undefined;
+  return kind === 'PL' && address.side === 'definition';
 }
 
 /** A function module's part: its whole source. */
