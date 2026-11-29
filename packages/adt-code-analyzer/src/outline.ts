@@ -38,6 +38,20 @@ export function provisionalLinkOf(element: OutlineElement): string | undefined {
   return provisionalLinks.get(element);
 }
 
+/**
+ * The address an informational element would have as a part: a duplicate's
+ * and an abbreviated handler's, so a full address names it exactly (every
+ * field, side and occurrence included) before it is refused.
+ */
+const intendedAddresses = new WeakMap<OutlineElement, FullAddress>();
+
+/** The address an informational element of an outline this analyzer answered would have. */
+export function intendedAddressOf(
+  element: OutlineElement,
+): FullAddress | undefined {
+  return intendedAddresses.get(element);
+}
+
 /** An element's type code, as SAP wrote it. */
 export function typeOf(element: IOutlineElement): string {
   return element.type ?? element.unknownType ?? '';
@@ -276,15 +290,27 @@ function programElements(
       continue;
     }
     if (kind === 'PE') {
-      if (element.name.includes('...')) {
-        elements.push(
-          informational(element, scope, include, 'abbreviated_name'),
-        );
-        continue;
-      }
       const key = handlerKey(element.name, include);
       const occurrence = (occurrences.get(key) ?? 0) + 1;
       occurrences.set(key, occurrence);
+      if (element.name.includes('...')) {
+        const abbreviated = informational(
+          element,
+          scope,
+          include,
+          'abbreviated_name',
+        );
+        intendedAddresses.set(abbreviated, {
+          include,
+          type,
+          name: element.name,
+          scope,
+          side: 'implementation',
+          occurrence,
+        });
+        elements.push(abbreviated);
+        continue;
+      }
       const address: FullAddress = {
         include,
         type,
@@ -355,7 +381,7 @@ function markDuplicates(elements: OutlineElement[]): OutlineElement[] {
   return elements.map((element) => {
     if (element.address === undefined) return element;
     if ((counts.get(addressKey(element.address)) ?? 0) < 2) return element;
-    return {
+    const duplicate: OutlineElement = {
       type: element.type,
       name: element.name,
       scope: element.scope,
@@ -364,6 +390,8 @@ function markDuplicates(elements: OutlineElement[]): OutlineElement[] {
       readable: false,
       informational: { reason: 'duplicate_address' },
     };
+    intendedAddresses.set(duplicate, element.address);
+    return duplicate;
   });
 }
 

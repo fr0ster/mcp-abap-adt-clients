@@ -20,9 +20,12 @@ import {
   CLASS_IMPLEMENTATIONS,
   CLASS_MAIN,
   D01,
+  E01,
   F01,
   GROUP,
+  groupEvents,
   INCLUDE,
+  identicalRuns,
   MODULE,
   P01,
   PROGRAM,
@@ -782,5 +785,138 @@ describe('part: no cap', () => {
       connection.trace.some((each) => each.envelope === 2),
       false,
     );
+  });
+});
+
+describe('review: identical provisional entries, a failed body read, the group’s GET handlers, informational fields', () => {
+  it('two identical provisional entries (one link): both duplicate_address', async () => {
+    const { analyzer } = world({ groupIncludeOutline: identicalRuns() });
+    const canonical = at(P01, 'FUGR/PLM', 'RUN', 'implementation', ['LCL_FG']);
+    const result = await analyzer.part(
+      FUGR,
+      [{ address: { type: 'FUGR/PLM', name: 'RUN' } }, { address: canonical }],
+      { version: 'active' },
+    );
+    assert.deepEqual(shape(result), [
+      { code: 'duplicate_address', address: canonical },
+      { code: 'duplicate_address', address: canonical },
+    ]);
+  });
+  it('a local class’s link include SAP refuses to read: that target gets SAP’s answer, nothing is navigated for it, the others answer', async () => {
+    const { connection, analyzer } = world({ source: [D01] });
+    const result = await analyzer.part(
+      FUGR,
+      [
+        { address: { type: 'FUGR/PL', name: 'LCL_FG', side: 'definition' } },
+        { address: { type: 'FUGR/PU', name: 'FG_FORM' } },
+      ],
+      { version: 'active' },
+    );
+    assert.deepEqual(shape(result), ['sap', `${F01} 1-2 none`]);
+    assert.equal(
+      connection.trace.some((each) => each.url.includes('FUGR%2FPL;')),
+      false,
+    );
+  });
+  it('a group’s GET handler named in its include’s outline ends the handler before it, by address and by ref alike', async () => {
+    const setup = world({ groupIncludeOutline: groupEvents() });
+    const outline = await setup.analyzer.outline(FUGR, { version: 'active' });
+    const start =
+      outline.kind === 'ok'
+        ? outline.value.elements.find(
+            (each) => each.name === 'START-OF-SELECTION',
+          )
+        : undefined;
+    const { analyzer } = world({ groupIncludeOutline: groupEvents() });
+    const byAddress = await analyzer.part(
+      FUGR,
+      [{ address: { type: 'FUGR/PE', name: 'START-OF-SELECTION' } }],
+      { version: 'active' },
+    );
+    const byRef = await analyzer.part(FUGR, [{ ref: start?.ref ?? '' }], {
+      version: 'active',
+    });
+    assert.deepEqual(shape(byAddress), [`${E01} 1-2 none`]);
+    assert.deepEqual(shape(byRef), [`${E01} 1-2 none`]);
+  });
+  it('a full address of an informational element with another occurrence: not_found', async () => {
+    const { analyzer } = world();
+    const other = at(
+      PROGRAM,
+      'PROG/PE',
+      'AT ... VALUE ... P_A',
+      'implementation',
+      [],
+      2,
+    );
+    const same = at(
+      PROGRAM,
+      'PROG/PE',
+      'AT ... VALUE ... P_A',
+      'implementation',
+      [],
+      1,
+    );
+    const result = await analyzer.part(
+      PROG,
+      [{ address: other }, { address: same }],
+      { version: 'active' },
+    );
+    assert.deepEqual(shape(result), [
+      { code: 'not_found', target: { address: other } },
+      { code: 'not_readable', address: same, reason: 'abbreviated_name' },
+    ]);
+  });
+});
+
+describe('review: standalone resolve refusals', () => {
+  it('an undecodable and a foreign ref, an informational match, a stale full address, two of one canonical address', async () => {
+    const outline = await (async () => {
+      const read = await world({
+        groupIncludeOutline: identicalRuns(),
+      }).analyzer.outline(FUGR, { version: 'active' });
+      if (read.kind !== 'ok') throw new Error('no outline');
+      return read.value;
+    })();
+    const { analyzer } = world({ groupIncludeOutline: identicalRuns() });
+    const foreign = Buffer.from(
+      JSON.stringify({
+        v: 1,
+        address: at(
+          '/sap/bc/adt/functions/groups/zother/includes/lzotherf01/source/main',
+          'FUGR/PU',
+          'X',
+          'implementation',
+        ),
+        link: 'x',
+      }),
+    ).toString('base64url');
+    const stale = at(D01, 'FUGR/PU', 'FG_FORM', 'implementation');
+    const result = await analyzer.resolve(
+      FUGR,
+      [
+        { ref: '***' },
+        { ref: foreign },
+        { address: { type: 'FUGR/I', name: 'LZFGTOP' } },
+        { address: stale },
+        { address: { type: 'FUGR/PLM', name: 'RUN' } },
+        { address: { type: 'FUGR/PU', name: 'FG_FORM' } },
+      ],
+      { version: 'active', outline },
+    );
+    const codes =
+      result.kind === 'ok'
+        ? result.value.map((each) =>
+            each.kind === 'refusal' ? each.refusal.code : each.kind,
+          )
+        : result.kind;
+    assert.deepEqual(codes, [
+      'ref_invalid',
+      'ref_invalid',
+      'not_readable',
+      'not_found',
+      'duplicate_address',
+      'ok',
+    ]);
   });
 });

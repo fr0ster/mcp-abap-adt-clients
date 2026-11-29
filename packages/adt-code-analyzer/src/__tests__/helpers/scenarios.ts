@@ -30,6 +30,7 @@ export const P01 = `${GROUP}/includes/lzfgp01/source/main`;
 export const F01 = `${GROUP}/includes/lzfgf01/source/main`;
 export const I01 = `${GROUP}/includes/lzfgi01/source/main`;
 export const MODULE = `${GROUP}/fmodules/z_fg_run/source/main`;
+export const E01 = `${GROUP}/includes/lzfge01/source/main`;
 export const CLASS = '/sap/bc/adt/oo/classes/zmcp_d1_276d_cl';
 export const CLASS_MAIN = `${CLASS}/source/main`;
 export const CLASS_DEFINITIONS = `${CLASS}/includes/definitions`;
@@ -51,6 +52,8 @@ export interface Refusals {
   source?: readonly string[];
   /** Answer a navigation at another place: name → `[include, line, column]`. */
   moved?: Readonly<Record<string, [string, number, number]>>;
+  /** Replace the program's outline. */
+  programOutline?: string;
   /** Replace the function group include's outline. */
   groupIncludeOutline?: string;
   /** Replace a source: include → text. */
@@ -65,6 +68,7 @@ const SOURCES: Record<string, string> = {
   [F01]: 'lzfgf01.abap.txt',
   [I01]: 'lzfgi01.abap.txt',
   [MODULE]: 'z_fg_run.abap.txt',
+  [E01]: 'lzfge01.abap.txt',
   [CLASS_MAIN]: 'zcl_main.abap.txt',
   [CLASS_DEFINITIONS]: 'zcl_definitions.abap.txt',
   [CLASS_IMPLEMENTATIONS]: 'zcl_implementations.abap.txt',
@@ -78,6 +82,7 @@ const NAVIGATIONS: Record<
   'PROG/PU;name=CALC': { bare: [PROGRAM, 23, 5] },
   'PROG/PU;name=INC_FORM': { bare: [INCLUDE, 1, 5] },
   'PROG/PM;name=USER_COMMAND': { bare: [PROGRAM, 32, 7] },
+  'PROG/PU;name=ODD': { bare: ['/sap/bc/adt/other/odd/source/main', 1, 5] },
   'PROG/PN;name=LIF': { bare: [PROGRAM, 2, 10] },
   'PROG/PL;name=LCL': { bare: [PROGRAM, 11, 6], body: [PROGRAM, 5, 6] },
   'PROG/PLM;name=LCL': { bare: [PROGRAM, 12, 9] },
@@ -96,7 +101,10 @@ export function world(refusals: Refusals = {}) {
     if (method === 'GET' && url.includes('/objectstructure')) {
       if (refusals.outline) return { status: 404, data: refusal('no outline') };
       if (url.startsWith('/sap/bc/adt/programs/programs/zprog/'))
-        return { status: 200, data: fixture('program-outline.xml') };
+        return {
+          status: 200,
+          data: refusals.programOutline ?? fixture('program-outline.xml'),
+        };
       if (url.startsWith(`${GROUP}/objectstructure`))
         return { status: 200, data: fixture('group-outline.xml') };
       if (url.startsWith('/sap/bc/adt/programs/includes/lzfgtop/'))
@@ -171,5 +179,26 @@ export function twoRuns(): string {
   return fixture('group-include-outline.xml').replace(
     '<abapsource:objectStructureElement adtcore:name="FG_FORM"',
     `<abapsource:objectStructureElement adtcore:name="LCL_FG" include="LZFGD02" adtcore:type="FUGR/PL"><atom:link rel="http://www.sap.com/adt/relations/source/definitionIdentifier" href="${GROUP}/includes/lzfgd02/source/main#type=FUGR%2FPL;name=LCL_FG"/><abapsource:objectStructureElement adtcore:name="RUN" clif_name="LCL_FG" adtcore:type="FUGR/PLM"><atom:link rel="http://www.sap.com/adt/relations/source/implementationIdentifier" href="${GROUP}/includes/lzfgd02/source/main#type=FUGR%2FPLM;name=LCL_FG%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20RUN"/></abapsource:objectStructureElement></abapsource:objectStructureElement>\n  <abapsource:objectStructureElement adtcore:name="FG_FORM"`,
+  );
+}
+
+/** The group include's outline with RUN of LCL_FG listed twice, identically (one link). */
+export function identicalRuns(): string {
+  const outline = fixture('group-include-outline.xml');
+  const start = outline.indexOf(
+    '    <abapsource:objectStructureElement adtcore:name="RUN"',
+  );
+  const end =
+    outline.indexOf('</abapsource:objectStructureElement>', start) +
+    '</abapsource:objectStructureElement>'.length;
+  const run = outline.slice(start, end);
+  return `${outline.slice(0, end)}\n${run}${outline.slice(end)}`;
+}
+
+/** The group include's outline with event handlers in an include `…E01`, `GET PERNR` among them. */
+export function groupEvents(): string {
+  return fixture('group-include-outline.xml').replace(
+    '<abapsource:objectStructureElement adtcore:name="FG_FORM"',
+    `<abapsource:objectStructureElement adtcore:name="START-OF-SELECTION" adtcore:type="FUGR/PE"><atom:link rel="http://www.sap.com/adt/relations/source/definitionIdentifier" href="${E01}#type=FUGR%2FPE;name=START-OF-SELECTION"/></abapsource:objectStructureElement>\n  <abapsource:objectStructureElement adtcore:name="GET PERNR" adtcore:type="FUGR/PE"><atom:link rel="http://www.sap.com/adt/relations/source/definitionIdentifier" href="${E01}#type=FUGR%2FPE;name=GET%20PERNR"/></abapsource:objectStructureElement>\n  <abapsource:objectStructureElement adtcore:name="FG_FORM"`,
   );
 }

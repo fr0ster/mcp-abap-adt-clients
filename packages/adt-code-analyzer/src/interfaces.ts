@@ -17,7 +17,7 @@ import { includeOf } from './includes';
 import { addressKey, provisionalLinkOf } from './outline';
 import { decodeRef, encodeRef } from './ref';
 import { refuse } from './refusals';
-import { siblings } from './resolution';
+import { type Sibling, siblings } from './resolution';
 import { CallSession } from './session';
 import type {
   AdtCodeAnalyzerOptions,
@@ -189,10 +189,7 @@ export async function interfacesOf(
         );
   const keys = new Map<string, string | undefined>();
   for (const [key, { entry }] of entries) keys.set(key, navigationKey(entry));
-  const methodSiblings = new Map<
-    OutlineElement,
-    { address: FullAddress; link: string }[]
-  >();
+  const methodSiblings = new Map<OutlineElement, Sibling[]>();
   for (const { element } of asked) {
     if (element.provisional === undefined) continue;
     const found = siblings(outline, element.provisional);
@@ -323,7 +320,7 @@ function interfaceOf(
 function addressOf(
   element: OutlineElement,
   session: CallSession,
-  methodSiblings: readonly { address: FullAddress; link: string }[] | undefined,
+  methodSiblings: readonly Sibling[] | undefined,
 ): Located<{ address: FullAddress; ref: string }> | undefined {
   if (element.address !== undefined && element.ref !== undefined)
     return OK({ address: element.address, ref: element.ref });
@@ -339,7 +336,7 @@ function addressOf(
   const address = canonical(provisional, own);
   if (address === undefined) return undefined;
   const shared = (methodSiblings ?? []).filter((sibling) => {
-    if (sibling.link === link) return false;
+    if (sibling.element === element) return false;
     const other = canonical(
       sibling.address,
       session.navigation(session.queue({ link: sibling.link })),

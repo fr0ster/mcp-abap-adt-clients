@@ -20,6 +20,7 @@ import {
   CLASS_MAIN,
   D01,
   INCLUDE,
+  identicalRuns,
   P01,
   PROGRAM,
   type Refusals,
@@ -332,6 +333,140 @@ describe('interfaces: duplicates and moves', () => {
         .some((each) => each.includes('zother/source/main?version')),
       false,
     );
+  });
+});
+
+describe('review: interfaces refusals through the call', () => {
+  const calc = {
+    include: PROGRAM,
+    type: 'PROG/PU',
+    name: 'CALC',
+    scope: [],
+    side: 'implementation' as const,
+  };
+  const lcl = {
+    include: PROGRAM,
+    type: 'PROG/PL',
+    name: 'LCL',
+    scope: [],
+    side: 'definition' as const,
+  };
+  const lif = {
+    include: PROGRAM,
+    type: 'PROG/PN',
+    name: 'LIF',
+    scope: [],
+    side: 'definition' as const,
+  };
+  const base = fixture('zprog.abap.txt');
+  it('bad_nesting, unbalanced, no_end and inside_macro of a definition', async () => {
+    const nested = await ask(PROG, (outline) => kept(outline, 'LIF'), {
+      texts: {
+        [PROGRAM]: base.replace('  METHODS do.', '  METHODS do.\nFORM inner.'),
+      },
+    });
+    assert.deepEqual(entries(nested.answer), [
+      [0, { code: 'bad_nesting', address: lif, line: 4, statement: 'FORM' }],
+    ]);
+    const unbalanced = await ask(PROG, (outline) => kept(outline, 'LIF'), {
+      texts: {
+        [PROGRAM]: base.replace('  METHODS do.', '  METHODS do.\nENDFORM.'),
+      },
+    });
+    assert.deepEqual(entries(unbalanced.answer), [
+      [0, { code: 'unbalanced', address: lif, line: 4, terminator: 'ENDFORM' }],
+    ]);
+    const open = await ask(PROG, (outline) => kept(outline, 'LCL'), {
+      texts: {
+        [PROGRAM]: base.replace(
+          '    EVENTS clicked.\nENDCLASS.',
+          '    EVENTS clicked.',
+        ),
+      },
+    });
+    assert.deepEqual(entries(open.answer)[0], [
+      0,
+      { code: 'bad_nesting', address: lcl, line: 10, statement: 'CLASS' },
+    ]);
+    const macro = await ask(PROG, (outline) => kept(outline, 'CALC'), {
+      moved: { 'PROG/PU;name=CALC': [PROGRAM, 24, 5] },
+      texts: {
+        [PROGRAM]: base
+          .replace('\nFORM calc USING', '\nDEFINE m.\nFORM calc USING')
+          .replace(
+            "  cv = 'x.y'.\nENDFORM.",
+            "  cv = 'x.y'.\nENDFORM.\nEND-OF-DEFINITION.",
+          ),
+      },
+    });
+    assert.deepEqual(entries(macro.answer), [
+      [0, { code: 'inside_macro', address: calc, line: 24 }],
+    ]);
+  });
+  it('no_end of a local interface left open at the include end', async () => {
+    const { answer } = await ask(PROG, (outline) => kept(outline, 'LIF'), {
+      texts: { [PROGRAM]: 'REPORT zprog.\nINTERFACE lif.\n  METHODS do.\n' },
+    });
+    assert.deepEqual(entries(answer), [[0, { code: 'no_end', address: lif }]]);
+  });
+  it('end_mismatch of a class method’s declaration', async () => {
+    const { answer } = await ask(
+      CLAS,
+      (outline) => kept(outline, 'PRIV').slice(0, 1),
+      {
+        texts: {
+          [CLASS_MAIN]: fixture('zcl_main.abap.txt').replace(
+            '    METHODS priv IMPORTING iv TYPE i.',
+            '    METHODS priv\n      IMPORTING iv TYPE i.',
+          ),
+        },
+      },
+    );
+    assert.deepEqual(entries(answer), [
+      [
+        0,
+        {
+          code: 'end_mismatch',
+          address: {
+            include: CLASS_MAIN,
+            type: 'CLAS/OM',
+            name: 'PRIV',
+            scope: ['ZMCP_D1_276D_CL'],
+            side: 'definition',
+          },
+          sap_end_line: 6,
+          derived_end_line: 7,
+        },
+      ],
+    ]);
+  });
+  it('include_unknown: a form whose include has no shape this analyzer reads', async () => {
+    const odd = '/sap/bc/adt/other/odd/source/main';
+    const programOutline = fixture('program-outline.xml').replace(
+      '<abapsource:objectStructureElement adtcore:name="USER_COMMAND"',
+      `<abapsource:objectStructureElement adtcore:name="ODD" adtcore:type="PROG/PU"><atom:link rel="http://www.sap.com/adt/relations/source/definitionIdentifier" href="${odd}#type=PROG%2FPU;name=ODD"/></abapsource:objectStructureElement>\n  <abapsource:objectStructureElement adtcore:name="USER_COMMAND"`,
+    );
+    const { answer } = await ask(
+      PROG,
+      (outline) => kept(outline, 'ODD', 'CALC'),
+      { programOutline },
+    );
+    assert.deepEqual(entries(answer)[1], [
+      1,
+      { code: 'include_unknown', include: odd },
+    ]);
+    assert.equal(entries(answer)[0]?.[1], 'statement');
+  });
+  it('two identical provisional entries: both duplicate_address', async () => {
+    const { answer, elements } = await ask(
+      FUGR,
+      (outline) => kept(outline, 'RUN'),
+      { groupIncludeOutline: identicalRuns() },
+    );
+    assert.deepEqual(named(answer, elements), [
+      ['RUN', 0, 'duplicate_address'],
+      ['RUN', 0, 'duplicate_address'],
+    ]);
   });
 });
 

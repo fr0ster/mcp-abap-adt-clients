@@ -8,7 +8,12 @@
  */
 
 import { canHold } from './includes';
-import { addressKey, isPartKind, provisionalLinkOf } from './outline';
+import {
+  addressKey,
+  intendedAddressOf,
+  isPartKind,
+  provisionalLinkOf,
+} from './outline';
 import { decodeRef, type RefContent } from './ref';
 import { refuse } from './refusals';
 import { programKind } from './scanner/identity';
@@ -41,7 +46,14 @@ export interface ProvisionalMatch {
   /** Parts a short form matched beside the provisional candidates. */
   parts: readonly ElementMatch[];
   /** Every provisional element navigated: the candidates and their siblings. */
-  candidates: readonly { address: FullAddress; link: string }[];
+  candidates: readonly Sibling[];
+}
+
+/** A provisional element of the outline: itself, its address, its navigation link. */
+export interface Sibling {
+  element: OutlineElement | undefined;
+  address: FullAddress;
+  link: string;
 }
 
 export type Match = ElementMatch | ProvisionalMatch | AnalyzerRefusal;
@@ -81,7 +93,7 @@ function provisionalLink(element: OutlineElement): string | undefined {
 
 /** The provisional elements of one type, name, scope and side. */
 export function siblings(outline: SourceOutline, of: FullAddress) {
-  const found: { address: FullAddress; link: string }[] = [];
+  const found: Sibling[] = [];
   for (const element of outline.elements) {
     const provisional = element.provisional;
     const link = provisionalLink(element);
@@ -92,7 +104,7 @@ export function siblings(outline: SourceOutline, of: FullAddress) {
       sameScope(provisional.scope, of.scope) &&
       provisional.side === of.side
     )
-      found.push({ address: provisional, link });
+      found.push({ element, address: provisional, link });
   }
   return found;
 }
@@ -140,14 +152,10 @@ function matchFull(
       element.address !== undefined && addressKey(element.address) === key,
   );
   if (part !== undefined) return elementMatch(target, part);
-  const informational = outline.elements.find(
-    (element) =>
-      !element.readable &&
-      upper(element.type) === upper(address.type) &&
-      upper(element.name) === upper(address.name) &&
-      sameScope(element.scope, address.scope) &&
-      element.include === address.include,
-  );
+  const informational = outline.elements.find((element) => {
+    const intended = element.readable ? undefined : intendedAddressOf(element);
+    return intended !== undefined && addressKey(intended) === key;
+  });
   if (informational !== undefined)
     return informationalRefusal(informational, address);
   return refuse.notFound(target);
@@ -219,14 +227,15 @@ function matchShort(
       parts.map((part) => part.address),
     );
   }
-  const seen = new Set<string>();
-  const candidates: { address: FullAddress; link: string }[] = [];
+  // Each provisional element once, by itself: two identical entries are two
+  // candidates, so one canonical address shared is seen.
+  const seen = new Set<OutlineElement>();
+  const candidates: Sibling[] = [];
   for (const element of provisionals) {
     if (element.provisional === undefined) continue;
     for (const sibling of siblings(outline, element.provisional)) {
-      const key = `${addressKey(sibling.address)} ${sibling.link}`;
-      if (seen.has(key)) continue;
-      seen.add(key);
+      if (sibling.element === undefined || seen.has(sibling.element)) continue;
+      seen.add(sibling.element);
       candidates.push(sibling);
     }
   }
@@ -265,7 +274,7 @@ export function matchTarget(
         target,
         wanted: address,
         parts: [],
-        candidates: [{ address, link: content.link }],
+        candidates: [{ element: undefined, address, link: content.link }],
       };
     return { kind: 'element', target, address, content };
   }
