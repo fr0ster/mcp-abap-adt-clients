@@ -17,6 +17,8 @@
  * here — a wrong path segment is.
  */
 
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import type {
   IAbapConnection,
   IAdtWireResponse,
@@ -47,6 +49,9 @@ import { activateTransformation } from '../../../core/transformation/activation'
 import type { AdtAddressableCode } from '../../../endpoints/codes';
 import { buildObjectUri } from '../../../utils/activationUtils';
 import { headersFor } from '../../helpers/adtHeaders';
+import { assertThrows } from '../../helpers/assertions';
+import { each } from '../../helpers/eachTitle';
+import { mockFn } from '../../helpers/mockFn';
 
 /** The `adtcore:uri` the family's own activation puts on the wire. */
 async function sentUri(
@@ -54,7 +59,7 @@ async function sentUri(
 ): Promise<string> {
   let body = '';
   const connection = {
-    makeAdtRequest: jest.fn(async (req: { data?: unknown }) => {
+    makeAdtRequest: mockFn(async (req: { data?: unknown }) => {
       body = String(req.data ?? '');
       return {
         data: '',
@@ -353,9 +358,10 @@ const rows: Row[] = [
 ];
 
 describe('buildObjectUri matches each family’s own activation address', () => {
-  it.each(rows)('%s', async (type, name, parent, activate) => {
+  each(it, rows)('%s', async (type, name, parent, activate) => {
     const own = await sentUri(activate);
-    expect(buildObjectUri(name, type, parent).toLowerCase()).toBe(
+    assert.equal(
+      buildObjectUri(name, type, parent).toLowerCase(),
       own.toLowerCase(),
     );
   });
@@ -369,23 +375,26 @@ describe('buildObjectUri matches each family’s own activation address', () => 
  */
 describe('a type that cannot be addressed without more', () => {
   it('a bare ENHO or ENHS is no code of the tables', () => {
-    // @ts-expect-error -- ENHO names no subtype, and the tables list none bare
-    expect(() => buildObjectUri('ZENH_X', 'ENHO')).toThrow(
+    assertThrows(
+      // @ts-expect-error -- ENHO names no subtype, and the tables list none bare
+      () => buildObjectUri('ZENH_X', 'ENHO'),
       /No ADT address is known/,
     );
-    // @ts-expect-error -- ENHS names no subtype, and the tables list none bare
-    expect(() => buildObjectUri('ZENH_X', 'ENHS')).toThrow(
+    assertThrows(
+      // @ts-expect-error -- ENHS names no subtype, and the tables list none bare
+      () => buildObjectUri('ZENH_X', 'ENHS'),
       /No ADT address is known/,
     );
   });
 
   it('a function include without its group does not compile, and is refused', () => {
     // @ts-expect-error -- FUGR/I is addressed under its group
-    expect(() => buildObjectUri('LZFG_XTOP', 'FUGR/I')).toThrow(/parent/);
+    assertThrows(() => buildObjectUri('LZFG_XTOP', 'FUGR/I'), /parent/);
     // Typed only as a code of the tables, the parent is optional — and refused.
     const typedAsAnyCode = (code: AdtAddressableCode): AdtAddressableCode =>
       code;
-    expect(() => buildObjectUri('LZFG_XTOP', typedAsAnyCode('FUGR/I'))).toThrow(
+    assertThrows(
+      () => buildObjectUri('LZFG_XTOP', typedAsAnyCode('FUGR/I')),
       /parent/,
     );
   });

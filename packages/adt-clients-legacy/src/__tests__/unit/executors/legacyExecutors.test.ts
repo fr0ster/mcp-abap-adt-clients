@@ -4,6 +4,8 @@
  * executor's, request for request.
  */
 
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import {
   ClassExecutor,
   classExecutorDocuments,
@@ -17,7 +19,20 @@ import {
 } from '@mcp-abap-adt/interfaces-adt';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import { headersOf } from '../../../../../adt-clients/src/__tests__/helpers/adtHeaders';
+import {
+  assertContains,
+  assertEqual,
+  assertInstanceOf,
+  assertLength,
+  assertNotCalled,
+  assertNotContains,
+} from '../../../../../adt-clients/src/__tests__/helpers/assertions';
 import { expectFailure } from '../../../../../adt-clients/src/__tests__/helpers/contract';
+import { each } from '../../../../../adt-clients/src/__tests__/helpers/eachTitle';
+import {
+  callsOf,
+  mockFn,
+} from '../../../../../adt-clients/src/__tests__/helpers/mockFn';
 import { AdtExecutorLegacy } from '../../../clients/AdtExecutorLegacy';
 import { ClassExecutorLegacy } from '../../../executors/class/ClassExecutorLegacy';
 import { ProgramExecutorLegacy } from '../../../executors/program/ProgramExecutorLegacy';
@@ -25,7 +40,7 @@ import { ProgramExecutorLegacy } from '../../../executors/program/ProgramExecuto
 type Request = Record<string, unknown>;
 
 function connection() {
-  const makeAdtRequest = jest.fn(async (_request: Request) => ({
+  const makeAdtRequest = mockFn(async (_request: Request) => ({
     status: 200,
     statusText: 'OK',
     headers: { location: '/sap/bc/adt/runtime/traces/abaptraces/parameters/P' },
@@ -52,11 +67,11 @@ describe('legacy executors', () => {
   it('the legacy executor hands out the legacy class and program executors', () => {
     const { conn } = connection();
     const executor = new AdtExecutorLegacy(conn);
-    expect(executor.getClassExecutor()).toBeInstanceOf(ClassExecutorLegacy);
-    expect(executor.getProgramExecutor()).toBeInstanceOf(ProgramExecutorLegacy);
+    assertInstanceOf(executor.getClassExecutor(), ClassExecutorLegacy);
+    assertInstanceOf(executor.getProgramExecutor(), ProgramExecutorLegacy);
   });
 
-  describe.each([
+  each(describe, [
     [
       'class',
       (c: IAbapConnection): Executor =>
@@ -80,7 +95,7 @@ describe('legacy executors', () => {
   ] as const)(
     '%s',
     (_name, legacy, modern, target, runEndpoint, runEvidence) => {
-      it.each([
+      each(it, [
         ['run', runEndpoint, runEvidence],
         ['runWithProfiler', runEndpoint, runEvidence],
         [
@@ -110,21 +125,21 @@ describe('legacy executors', () => {
 
           const error = expectFailure(await executor[member](...args), member);
 
-          expect(error.origin).toBe('refusal');
-          expect(error.code).toBe(AdtObjectErrorCodes.UNSUPPORTED_OPERATION);
-          expect(error.message).toContain(member);
-          expect(error.message).toContain(endpoint);
+          assert.equal(error.origin, 'refusal');
+          assert.equal(error.code, AdtObjectErrorCodes.UNSUPPORTED_OPERATION);
+          assertContains(error.message, member);
+          assertContains(error.message, endpoint);
           // A measured absence says so; an unmeasured one says only what
           // discovery shows, and that no run has measured it.
           if (evidence === 'measured') {
-            expect(error.message).toContain('has no');
-            expect(error.message).not.toContain('not measured');
+            assertContains(error.message, 'has no');
+            assertNotContains(error.message, 'not measured');
           } else {
-            expect(error.message).toContain('does not advertise');
-            expect(error.message).toContain('not measured');
-            expect(error.message).not.toContain('has no');
+            assertContains(error.message, 'does not advertise');
+            assertContains(error.message, 'not measured');
+            assertNotContains(error.message, 'has no');
           }
-          expect(requests).not.toHaveBeenCalled();
+          assertNotCalled(requests);
         },
       );
 
@@ -137,13 +152,13 @@ describe('legacy executors', () => {
           await executor.scheduleTrace({
             headers: headersOf(executor, 'scheduleTrace'),
           });
-          return requests.mock.calls.map(([request]) => request);
+          return callsOf(requests).map(([request]) => request);
         };
 
         const sent = await calls(legacy);
 
-        expect(sent).toHaveLength(3);
-        expect(sent).toEqual(await calls(modern));
+        assertLength(sent, 3);
+        assertEqual(sent, await calls(modern));
       });
     },
   );

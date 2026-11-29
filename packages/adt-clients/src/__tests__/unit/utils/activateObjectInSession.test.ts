@@ -1,6 +1,10 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import { activateObjectInSession } from '../../../utils/activationUtils';
 import { TEST_HEADERS } from '../../helpers/adtHeaders';
+import { assertContains } from '../../helpers/assertions';
+import { mockFn, resolves } from '../../helpers/mockFn';
 
 /**
  * The writer hands the answer over. It does not judge it.
@@ -21,7 +25,7 @@ describe('activateObjectInSession hands the answer on, whatever it says', () => 
 
   function connectionReturning(data: string): IAbapConnection {
     return {
-      makeAdtRequest: jest.fn().mockResolvedValue({ status: 200, data }),
+      makeAdtRequest: resolves(mockFn(), { status: 200, data }),
     } as unknown as IAbapConnection;
   }
 
@@ -64,7 +68,7 @@ describe('activateObjectInSession hands the answer on, whatever it says', () => 
       OBJECT_NAME,
       true,
     );
-    expect(res.status).toBe(200);
+    assert.equal(res.status, 200);
   });
 
   it('returns the refusal document rather than throwing it away', async () => {
@@ -80,8 +84,8 @@ describe('activateObjectInSession hands the answer on, whatever it says', () => 
 
     // Whole, including the sentence a caller acts on. A throw here would leave
     // `analyse` with nothing to read and the message with nowhere to go.
-    expect(res.status).toBe(200);
-    expect(String(res.data)).toContain('locked by user OTHERUSER');
+    assert.equal(res.status, 200);
+    assertContains(String(res.data), 'locked by user OTHERUSER');
   });
 
   it('resolves when activationExecuted="true"', async () => {
@@ -93,7 +97,7 @@ describe('activateObjectInSession hands the answer on, whatever it says', () => 
       OBJECT_NAME,
       true,
     );
-    expect(res.status).toBe(200);
+    assert.equal(res.status, 200);
   });
 
   it('resolves on an empty success body (no failure signal)', async () => {
@@ -105,7 +109,7 @@ describe('activateObjectInSession hands the answer on, whatever it says', () => 
       OBJECT_NAME,
       true,
     );
-    expect(res.status).toBe(200);
+    assert.equal(res.status, 200);
   });
 
   it('resolves on an unrecognized body (never infers failure)', async () => {
@@ -117,6 +121,6 @@ describe('activateObjectInSession hands the answer on, whatever it says', () => 
       OBJECT_NAME,
       true,
     );
-    expect(res.status).toBe(200);
+    assert.equal(res.status, 200);
   });
 });

@@ -1,5 +1,8 @@
+import { describe, it } from 'node:test';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import { AdtBatchConnection } from '../../../batch';
+import { assertMatchObject, rejectionOf } from '../../helpers/assertions';
+import { mockFn } from '../../helpers/mockFn';
 
 /**
  * C1 of #304, equivalence: a batch member gets its own part, as it is — the
@@ -10,7 +13,7 @@ import { AdtBatchConnection } from '../../../batch';
 describe('a batch member gets its part', () => {
   it('resolves each queued request with its own part', async () => {
     const connection = {
-      makeAdtRequest: jest.fn(async () => ({
+      makeAdtRequest: mockFn(async () => ({
         status: 202,
         statusText: 'Accepted',
         headers: { 'content-type': 'multipart/mixed; boundary="b"' },
@@ -19,8 +22,8 @@ describe('a batch member gets its part', () => {
           '--b\r\nContent-Type: application/http\r\n\r\nHTTP/1.1 404 Not Found\r\nContent-Type: text/plain\r\n\r\nnone\r\n' +
           '--b--\r\n',
       })),
-      setSessionType: jest.fn(),
-      connect: jest.fn(),
+      setSessionType: mockFn(),
+      connect: mockFn(),
       getBaseUrl: async () => 'https://example.test',
       getSessionId: () => 'session',
     } satisfies IAbapConnection;
@@ -38,11 +41,12 @@ describe('a batch member gets its part', () => {
       timeout: 0,
     });
     // A part SAP refused rejects, its own part attached as `response`.
-    const refused = expect(second).rejects.toMatchObject({
-      response: { status: 404, data: 'none' },
-    });
+    const refused = (async () =>
+      assertMatchObject(await rejectionOf(second), {
+        response: { status: 404, data: 'none' },
+      }))();
     await batch.execute();
-    expect(await first).toMatchObject({
+    assertMatchObject(await first, {
       status: 200,
       data: '<first/>',
       headers: { 'content-type': 'application/xml' },

@@ -1,9 +1,12 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import { deleteFunctionInclude } from '../../../core/functionInclude/delete';
 import { headersFor } from '../../helpers/adtHeaders';
+import { mockFn } from '../../helpers/mockFn';
 
 function connReturning(xml: string): IAbapConnection {
-  const makeAdtRequest = jest.fn(async () => ({ status: 200, data: xml }));
+  const makeAdtRequest = mockFn(async () => ({ status: 200, data: xml }));
   return { makeAdtRequest } as unknown as IAbapConnection;
 }
 
@@ -35,7 +38,7 @@ describe('deleteFunctionInclude', () => {
     // The document, not `{ success: true, include_name: 'LZG_C01' }` — prose
     // this library wrote about a call it had not read, handed to a caller in
     // place of what SAP said.
-    expect(res.data).toBe(OK_XML);
+    assert.equal(res.data, OK_XML);
   });
 
   it('does the same on the real success shape (isDeleted="true" + type="S" empty message)', async () => {
@@ -49,7 +52,7 @@ describe('deleteFunctionInclude', () => {
       },
     );
 
-    expect(res.data).toBe(OK_XML_WITH_S_MESSAGE);
+    assert.equal(res.data, OK_XML_WITH_S_MESSAGE);
   });
 
   // Until 23.0.0 the two cases below threw: the wire function parsed
@@ -67,8 +70,8 @@ describe('deleteFunctionInclude', () => {
       },
     );
 
-    expect(res.status).toBe(200);
-    expect(res.data).toBe(REFUSED_XML);
+    assert.equal(res.status, 200);
+    assert.equal(res.data, REFUSED_XML);
   });
 
   it('hands back an empty body as it came', async () => {
@@ -82,6 +85,6 @@ describe('deleteFunctionInclude', () => {
       },
     );
 
-    expect(res.data).toBe('');
+    assert.equal(res.data, '');
   });
 });

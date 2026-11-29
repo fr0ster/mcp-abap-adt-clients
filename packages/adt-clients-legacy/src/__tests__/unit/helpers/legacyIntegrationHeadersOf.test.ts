@@ -6,7 +6,10 @@
  * `integrationHeadersOf.test.ts` holds for its own. The handler walk is that
  * file's.
  */
+
+import assert from 'node:assert/strict';
 import { join } from 'node:path';
+import { describe, it } from 'node:test';
 import {
   AdtClass,
   AdtClient,
@@ -17,6 +20,17 @@ import {
   integrationHeadersOf,
   TEST_HEADERS,
 } from '../../../../../adt-clients/src/__tests__/helpers/adtHeaders';
+import {
+  assertCompare,
+  assertEqual,
+  assertInstanceOf,
+  assertThrows,
+} from '../../../../../adt-clients/src/__tests__/helpers/assertions';
+import {
+  mockFn,
+  returns,
+} from '../../../../../adt-clients/src/__tests__/helpers/mockFn';
+import { sourceDirOf } from '../../../../../adt-clients/src/__tests__/helpers/packagePaths';
 import { resolverOffenders } from '../../../../../adt-clients/src/__tests__/unit/helpers/resolverScan';
 import { AdtClientLegacy } from '../../../clients/AdtClientLegacy';
 import { AdtExecutorLegacy } from '../../../clients/AdtExecutorLegacy';
@@ -63,8 +77,8 @@ function connection(): IAbapConnection & { sent: number } {
       conn.sent++;
       return { status: 200, data: '' };
     },
-    setSessionType: jest.fn(),
-    getSessionId: jest.fn().mockReturnValue('session'),
+    setSessionType: mockFn(),
+    getSessionId: returns(mockFn(), 'session'),
   };
   return conn as unknown as IAbapConnection & { sent: number };
 }
@@ -113,35 +127,37 @@ describe('integrationHeadersOf', () => {
       sent.push(options.headers);
     };
     // An objectType the legacy client does not refuse.
-    expect(() =>
-      integrationHeadersOf({ objectType: 'Class', create: send }, 'create'),
-    ).toThrow('Object.create');
+    assertThrows(
+      () =>
+        integrationHeadersOf({ objectType: 'Class', create: send }, 'create'),
+      'Object.create',
+    );
     // A refused type's name and keys, but a member that sends.
     // @ts-expect-error -- 7.40 does not serve domain; the refusal is for a caller outside the type system
     const real = new AdtClientLegacy(connection(), logger).getDomain();
     const forged: Record<string, unknown> = { ...real, create: send };
-    expect(() => integrationHeadersOf(forged, 'create')).toThrow(
-      'Object.create',
-    );
+    assertThrows(() => integrationHeadersOf(forged, 'create'), 'Object.create');
     // A class that only borrows a legacy refusal's name.
     class AdtPackageLegacy {
       async create(_config: unknown, options: { headers: unknown }) {
         sent.push(options.headers);
       }
     }
-    expect(() =>
-      integrationHeadersOf(new AdtPackageLegacy(), 'create'),
-    ).toThrow('AdtPackageLegacy.create');
+    assertThrows(
+      () => integrationHeadersOf(new AdtPackageLegacy(), 'create'),
+      'AdtPackageLegacy.create',
+    );
     // The real ones still pass.
-    expect(integrationHeadersOf(real, 'create')).toBe(TEST_HEADERS);
-    expect(
+    assert.equal(integrationHeadersOf(real, 'create'), TEST_HEADERS);
+    assert.equal(
       integrationHeadersOf(
         // @ts-expect-error -- 7.40 does not serve package; the refusal is for a caller outside the type system
         new AdtClientLegacy(connection(), logger).getPackage(),
         'create',
       ),
-    ).toBe(TEST_HEADERS);
-    expect(sent).toEqual([]);
+      TEST_HEADERS,
+    );
+    assertEqual(sent, []);
   });
 
   it('resolves every header member of every legacy handler, or proves it sends nothing', async () => {
@@ -150,7 +166,7 @@ describe('integrationHeadersOf', () => {
     const legacy = handlersOf(new AdtClientLegacy(conn, logger)).flatMap(
       ({ factory, handler }) => headerMembers(`${factory}()`, handler),
     );
-    expect(legacy.length).toBeGreaterThan(150);
+    assertCompare(legacy.length, '>', 150);
     const sentWithTestHeaders: string[] = [];
     let refusals = 0;
     for (const [label, handler, member] of legacy) {
@@ -167,8 +183,8 @@ describe('integrationHeadersOf', () => {
     }
     // The absent types and the legacy package, request and data-preview
     // refusals: each was called, and none sent a request.
-    expect(refusals).toBeGreaterThan(50);
-    expect(sentWithTestHeaders).toEqual([]);
+    assertCompare(refusals, '>', 50);
+    assertEqual(sentWithTestHeaders, []);
   });
 
   /**
@@ -224,16 +240,16 @@ describe('integrationHeadersOf', () => {
           (member) => `${(implementation as { name?: string }).name}.${member}`,
         ),
     );
-    expect(fromHelper.length).toBeGreaterThan(30);
-    expect([...fromHelper].sort()).toEqual([...fromInventory].sort());
+    assertCompare(fromHelper.length, '>', 30);
+    assertEqual([...fromHelper].sort(), [...fromInventory].sort());
   });
 
   it('hands out the inherited stateless class update on a legacy client', () => {
     const cls = new AdtClientLegacy(connection(), logger, {
       contentTypes: new AdtContentTypesBase(false),
     }).getClass();
-    expect(cls.update).toBe(AdtClass.prototype.update);
-    expect(integrationHeadersOf(cls, 'update')).toEqual({
+    assert.equal(cls.update, AdtClass.prototype.update);
+    assertEqual(integrationHeadersOf(cls, 'update'), {
       accept: 'text/plain',
       contentType: 'text/plain',
     });
@@ -244,48 +260,51 @@ describe('integrationHeadersOf', () => {
       connection(),
       logger,
     ).getFunctionInclude();
-    expect(include).toBeInstanceOf(AdtFunctionIncludeLegacy);
+    assertInstanceOf(include, AdtFunctionIncludeLegacy);
     const v1 = 'application/vnd.sap.adt.functions.fincludes+xml';
-    expect(integrationHeadersOf(include, 'create')).toEqual({
+    assertEqual(integrationHeadersOf(include, 'create'), {
       accept: v1,
       contentType: v1,
     });
     // The modern client keeps v2.
-    expect(
+    assert.equal(
       integrationHeadersOf(
         new AdtClient(connection(), logger).getFunctionInclude(),
         'create',
       ).contentType,
-    ).toBe('application/vnd.sap.adt.functions.fincludes.v2+xml');
+      'application/vnd.sap.adt.functions.fincludes.v2+xml',
+    );
   });
 
   it('records the measured unversioned pair for the include create on a legacy client', () => {
     const include = new AdtClientLegacy(connection(), logger).getInclude();
-    expect(include).toBeInstanceOf(AdtIncludeLegacy);
+    assertInstanceOf(include, AdtIncludeLegacy);
     const unversioned = 'application/vnd.sap.adt.programs.includes+xml';
-    expect(integrationHeadersOf(include, 'create')).toEqual({
+    assertEqual(integrationHeadersOf(include, 'create'), {
       accept: unversioned,
       contentType: unversioned,
     });
     // The modern client keeps v2.
-    expect(
+    assert.equal(
       integrationHeadersOf(
         new AdtClient(connection(), logger).getInclude(),
         'create',
       ).contentType,
-    ).toBe('application/vnd.sap.adt.programs.includes.v2+xml');
+      'application/vnd.sap.adt.programs.includes.v2+xml',
+    );
   });
 
   it('is the only resolver in the legacy tests that reach SAP', () => {
-    expect(
+    assertEqual(
       resolverOffenders(
-        join(__dirname, '..', '..'),
+        join(sourceDirOf(__dirname), '..', '..'),
         join(
-          __dirname,
+          sourceDirOf(__dirname),
           '../../../../../adt-clients/src/__tests__/helpers',
           'adtHeaders',
         ),
       ),
-    ).toEqual([]);
+      [],
+    );
   });
 });

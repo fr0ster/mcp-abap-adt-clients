@@ -10,19 +10,26 @@
  * No SAP, no HTTP:
  *   ../../node_modules/.bin/jest src/__tests__/unit/session
  */
+
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import {
   ADT_SESSION_ERROR,
   type IAbapConnection,
   type IAdtWireResponse,
 } from '@mcp-abap-adt/interfaces-adt-connection';
 import { AdtClient } from '../../../clients/AdtClient';
+import {
+  assertCompare,
+  assertEqual,
+  assertThrows,
+} from '../../helpers/assertions';
 
 // These tests talk to a local stub and finish in well under a second. The suite
 // default is 15 minutes, meant for integration runs — long enough that anything
 // stuck here reads as a hang rather than a failure, with no test named and no
 // stack. A tight ceiling turns that into an ordinary timeout that says which
 // test and where.
-jest.setTimeout(20_000);
 
 /** The five methods of IAbapConnection, and nothing else. */
 function baseConnection(): IAbapConnection {
@@ -54,11 +61,12 @@ function sessionAware(connected: boolean): IAbapConnection {
 describe('AdtClient connect guard', () => {
   it('refuses a handler when the connection reports not connected', () => {
     const client = new AdtClient(sessionAware(false), undefined);
-    expect(() => client.getClass()).toThrow(/connect\(\)/i);
+    assertThrows(() => client.getClass(), /connect\(\)/i);
     try {
       client.getClass();
     } catch (error) {
-      expect((error as { code?: string }).code).toBe(
+      assert.equal(
+        (error as { code?: string }).code,
         ADT_SESSION_ERROR.NOT_CONNECTED,
       );
     }
@@ -66,7 +74,7 @@ describe('AdtClient connect guard', () => {
 
   it('hands out a handler once it reports connected', () => {
     const client = new AdtClient(sessionAware(true), undefined);
-    expect(client.getClass()).toBeDefined();
+    assert.notEqual(client.getClass(), undefined);
   });
 
   // The check must not become a requirement to implement the atom. An RFC
@@ -74,7 +82,7 @@ describe('AdtClient connect guard', () => {
   // its silence would break a transport for a capability it does not have.
   it('does not block a connection that cannot answer the question', () => {
     const client = new AdtClient(baseConnection(), undefined);
-    expect(client.getClass()).toBeDefined();
+    assert.notEqual(client.getClass(), undefined);
   });
 
   // A connection carrying isConnected() and nothing else IS asked, because the
@@ -88,7 +96,7 @@ describe('AdtClient connect guard', () => {
       isConnected: () => false,
     } as IAbapConnection;
     const client = new AdtClient(partial, undefined);
-    expect(() => client.getClass()).toThrow(/connect\(\)/i);
+    assertThrows(() => client.getClass(), /connect\(\)/i);
   });
 
   /**
@@ -107,7 +115,7 @@ describe('AdtClient connect guard', () => {
 
     // A floor, so that a refactor renaming the factories into oblivion cannot
     // turn this into a test that asserts nothing.
-    expect(factories.length).toBeGreaterThanOrEqual(35);
+    assertCompare(factories.length, '>=', 35);
 
     const unguarded: string[] = [];
     for (const name of factories) {
@@ -121,6 +129,6 @@ describe('AdtClient connect guard', () => {
       }
       if (code !== ADT_SESSION_ERROR.NOT_CONNECTED) unguarded.push(name);
     }
-    expect(unguarded).toEqual([]);
+    assertEqual(unguarded, []);
   });
 });

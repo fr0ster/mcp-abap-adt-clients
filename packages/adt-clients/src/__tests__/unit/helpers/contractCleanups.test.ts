@@ -3,7 +3,18 @@
  * test, and a refusal after a failed body is added to that failure instead of
  * being dropped or replacing it.
  */
+
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import type { IAdtFailure, IAdtResponse } from '@mcp-abap-adt/interfaces-adt';
+import {
+  assertCalledTimes,
+  assertContains,
+  assertMatch,
+  assertNotContains,
+  assertRejects,
+  assertThrows,
+} from '../../helpers/assertions';
 import {
   cleanupRefusal,
   expectResult,
@@ -12,6 +23,7 @@ import {
   releasing,
   saysAbsent,
 } from '../../helpers/contract';
+import { mockFn } from '../../helpers/mockFn';
 import { expectRemovedOrAbsent } from '../../helpers/objectPresence';
 
 const ok = (value: unknown = ''): IAdtResponse<unknown> =>
@@ -28,25 +40,24 @@ const refused = (message: string, status?: number): IAdtResponse<unknown> =>
 
 describe('releasing', () => {
   it('answers the body when both answered ok', async () => {
-    const release = jest.fn(async () => ok());
-    await expect(releasing(async () => 42, release, 'unlock')).resolves.toBe(
-      42,
-    );
-    expect(release).toHaveBeenCalledTimes(1);
+    const release = mockFn(async () => ok());
+    assert.equal(await releasing(async () => 42, release, 'unlock'), 42);
+    assertCalledTimes(release, 1);
   });
 
   it('fails on a refused release after a body that worked', async () => {
-    await expect(
+    await assertRejects(
       releasing(
         async () => 42,
         async () => refused('handle unknown'),
         'unlock',
       ),
-    ).rejects.toThrow('unlock failed [refusal]: handle unknown');
+      'unlock failed [refusal]: handle unknown',
+    );
   });
 
   it('fails on a release that throws', async () => {
-    await expect(
+    await assertRejects(
       releasing(
         async () => 42,
         async () => {
@@ -54,12 +65,13 @@ describe('releasing', () => {
         },
         'unlock',
       ),
-    ).rejects.toThrow('unlock threw: socket closed');
+      'unlock threw: socket closed',
+    );
   });
 
   it('keeps the body failure first and adds the refused release to it', async () => {
-    const release = jest.fn(async () => refused('handle unknown'));
-    await expect(
+    const release = mockFn(async () => refused('handle unknown'));
+    await assertRejects(
       releasing(
         async () => {
           throw new Error('update failed');
@@ -67,15 +79,14 @@ describe('releasing', () => {
         release,
         'unlock',
       ),
-    ).rejects.toThrow(
       'update failed; then unlock failed [refusal]: handle unknown',
     );
-    expect(release).toHaveBeenCalledTimes(1);
+    assertCalledTimes(release, 1);
   });
 
   it('releases after a failed body that released fine, and rethrows it as it was', async () => {
-    const release = jest.fn(async () => ok());
-    await expect(
+    const release = mockFn(async () => ok());
+    await assertRejects(
       releasing(
         async () => {
           throw new Error('update failed');
@@ -83,8 +94,9 @@ describe('releasing', () => {
         release,
         'unlock',
       ),
-    ).rejects.toThrow(/^update failed$/);
-    expect(release).toHaveBeenCalledTimes(1);
+      /^update failed$/,
+    );
+    assertCalledTimes(release, 1);
   });
 });
 
@@ -142,40 +154,47 @@ describe('a write and its unlock both refused under releasing', () => {
       (error: unknown) => error,
     );
     if (!(thrown instanceof Error)) throw new Error('releasing did not fail');
-    expect(thrown.message).toMatch(
-      /^write the patched class failed \[refusal\]/,
-    );
-    expect(thrown.message).toContain(
+    assertMatch(thrown.message, /^write the patched class failed \[refusal\]/);
+    assertContains(
+      thrown.message,
       'SAP: SMSG_W/017 Write refused for <lock handle>',
     );
-    expect(thrown.message).toContain(
+    assertContains(
+      thrown.message,
       '; then unlock class after the description patch failed [refusal]',
     );
-    expect(thrown.message).toContain('SAP: SMSG_U/023 Unlock refused');
-    expect(thrown.message).not.toContain('SECRET');
+    assertContains(thrown.message, 'SAP: SMSG_U/023 Unlock refused');
+    assertNotContains(thrown.message, 'SECRET');
   });
 });
 
 describe('cleanupRefusal, noteCleanupRefusal and raiseAfterCleanup', () => {
   it('answers nothing for a removal, and for an object already absent', async () => {
-    await expect(cleanupRefusal(async () => ok(), 'delete')).resolves.toBe('');
-    await expect(
-      cleanupRefusal(async () => refused('gone', 404), 'delete'),
-    ).resolves.toBe('');
-    await expect(
-      cleanupRefusal(async () => refused('ZX does not exist'), 'delete'),
-    ).resolves.toBe('');
+    assert.equal(await cleanupRefusal(async () => ok(), 'delete'), '');
+    assert.equal(
+      await cleanupRefusal(async () => refused('gone', 404), 'delete'),
+      '',
+    );
+    assert.equal(
+      await cleanupRefusal(async () => refused('ZX does not exist'), 'delete'),
+      '',
+    );
   });
 
   it('answers what any other refusal or throw said', async () => {
-    await expect(
-      cleanupRefusal(async () => refused('locked by ZOTHER', 403), 'delete X'),
-    ).resolves.toBe('delete X failed [refusal]: locked by ZOTHER; HTTP 403');
-    await expect(
-      cleanupRefusal(async () => {
+    assert.equal(
+      await cleanupRefusal(
+        async () => refused('locked by ZOTHER', 403),
+        'delete X',
+      ),
+      'delete X failed [refusal]: locked by ZOTHER; HTTP 403',
+    );
+    assert.equal(
+      await cleanupRefusal(async () => {
         throw new Error('socket closed');
       }, 'delete X'),
-    ).resolves.toBe('delete X threw: socket closed');
+      'delete X threw: socket closed',
+    );
   });
 
   it('adds a refused cleanup to the failure in flight', async () => {
@@ -185,21 +204,24 @@ describe('cleanupRefusal, noteCleanupRefusal and raiseAfterCleanup', () => {
       async () => refused('locked'),
       'delete X',
     );
-    expect(failure.message).toBe(
+    assert.equal(
+      failure.message,
       'assertion failed; then delete X failed [refusal]: locked',
     );
   });
 
   it('fails a passing body on its refused cleanups, and leaves a clean one alone', () => {
-    expect(() => raiseAfterCleanup(undefined, ['', 'delete X failed'])).toThrow(
+    assertThrows(
+      () => raiseAfterCleanup(undefined, ['', 'delete X failed']),
       'cleanup failed: delete X failed',
     );
-    expect(() => raiseAfterCleanup(undefined, ['', ''])).not.toThrow();
+    assert.doesNotThrow(() => raiseAfterCleanup(undefined, ['', '']));
   });
 
   it('rethrows a failed body with its refused cleanups added', () => {
     const error = new Error('assertion failed');
-    expect(() => raiseAfterCleanup({ error }, ['delete X failed'])).toThrow(
+    assertThrows(
+      () => raiseAfterCleanup({ error }, ['delete X failed']),
       'assertion failed; then delete X failed',
     );
   });
@@ -207,24 +229,26 @@ describe('cleanupRefusal, noteCleanupRefusal and raiseAfterCleanup', () => {
 
 describe('expectRemovedOrAbsent', () => {
   it('reads a removal and an absence apart', () => {
-    expect(expectRemovedOrAbsent(ok(), 'delete X')).toBe('removed');
-    expect(expectRemovedOrAbsent(refused('gone', 404), 'delete X')).toBe(
+    assert.equal(expectRemovedOrAbsent(ok(), 'delete X'), 'removed');
+    assert.equal(
+      expectRemovedOrAbsent(refused('gone', 404), 'delete X'),
       'absent',
     );
   });
 
   it('fails on any other refusal, naming it', () => {
-    expect(() =>
-      expectRemovedOrAbsent(refused('locked by ZOTHER', 403), 'delete X'),
-    ).toThrow('delete X failed [refusal]: locked by ZOTHER');
+    assertThrows(
+      () => expectRemovedOrAbsent(refused('locked by ZOTHER', 403), 'delete X'),
+      'delete X failed [refusal]: locked by ZOTHER',
+    );
   });
 
   it('calls absence what a 404 or "does not exist" says, and nothing else', () => {
     const errorOf = (answer: IAdtResponse<unknown>) =>
       (answer as unknown as { getError(): never }).getError();
-    expect(saysAbsent(errorOf(refused('x', 404)))).toBe(true);
-    expect(saysAbsent(errorOf(refused('ZX does not exist')))).toBe(true);
-    expect(saysAbsent(errorOf(refused('x', 500)))).toBe(false);
+    assert.equal(saysAbsent(errorOf(refused('x', 404))), true);
+    assert.equal(saysAbsent(errorOf(refused('ZX does not exist'))), true);
+    assert.equal(saysAbsent(errorOf(refused('x', 500))), false);
   });
 });
 
@@ -239,21 +263,21 @@ describe('a delete that answered 200 is read for its verdict', () => {
   );
 
   it('cleanupRefusal answers isDeleted="false" inside a 200 as a refusal', async () => {
-    await expect(
-      cleanupRefusal(async () => refusedInside, 'delete ZX'),
-    ).resolves.toMatch(/delete ZX refused inside a 200: .*ZX/);
+    assertMatch(
+      await cleanupRefusal(async () => refusedInside, 'delete ZX'),
+      /delete ZX refused inside a 200: .*ZX/,
+    );
   });
 
   it('cleanupRefusal answers a deleted document as no refusal', async () => {
-    await expect(
-      cleanupRefusal(async () => deleted, 'delete ZX'),
-    ).resolves.toBe('');
+    assert.equal(await cleanupRefusal(async () => deleted, 'delete ZX'), '');
   });
 
   it('expectRemovedOrAbsent fails isDeleted="false" inside a 200', () => {
-    expect(() => expectRemovedOrAbsent(refusedInside, 'delete ZX')).toThrow(
+    assertThrows(
+      () => expectRemovedOrAbsent(refusedInside, 'delete ZX'),
       /refused inside a 200/,
     );
-    expect(expectRemovedOrAbsent(deleted, 'delete ZX')).toBe('removed');
+    assert.equal(expectRemovedOrAbsent(deleted, 'delete ZX'), 'removed');
   });
 });

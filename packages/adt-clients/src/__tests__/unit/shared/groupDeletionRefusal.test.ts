@@ -14,6 +14,8 @@
  * with two objects in it.
  */
 
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import { analyseDeletion } from '@mcp-abap-adt/adt-strategies';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import type { ILogger } from '@mcp-abap-adt/interfaces-utils';
@@ -21,6 +23,8 @@ import { AdtUtils } from '../../../core/shared/AdtUtils';
 import type { IAdtGroupReference } from '../../../core/shared/codeSets';
 import { utilDocuments } from '../../../core/shared/utilResultSet';
 import { headersOf } from '../../helpers/adtHeaders';
+import { assertContains, assertNotContains } from '../../helpers/assertions';
+import { mockFn } from '../../helpers/mockFn';
 
 /** What ADT answers when the objects were not deleted. */
 const NOT_DELETED =
@@ -48,18 +52,18 @@ const NOT_DELETABLE =
   '</del:object></del:checkResponse>';
 
 const logger = {
-  log: jest.fn(),
-  info: jest.fn(),
-  error: jest.fn(),
-  warn: jest.fn(),
-  debug: jest.fn(),
+  log: mockFn(),
+  info: mockFn(),
+  error: mockFn(),
+  warn: mockFn(),
+  debug: mockFn(),
 } as unknown as ILogger;
 
 const answering = (data: string): IAbapConnection =>
   ({
-    setSessionType: jest.fn(),
+    setSessionType: mockFn(),
     isConnected: () => true,
-    makeAdtRequest: jest.fn(async () => ({
+    makeAdtRequest: mockFn(async () => ({
       status: 200,
       statusText: 'OK',
       data,
@@ -84,9 +88,9 @@ describe('deleteObjectsGroup', () => {
 
     // The library reads no verdict into a 200: the document is the answer, and
     // `isDeleted="false"` is in it for whoever reads it.
-    expect(response.ok).toBe(true);
+    assert.equal(response.ok, true);
     if (!response.ok) throw new Error('expected the document');
-    expect(response.getResult().value).toContain('isDeleted="false"');
+    assertContains(response.getResult().value, 'isDeleted="false"');
   });
 
   it('answers a failure through analyseDeletion when the objects were not deleted', async () => {
@@ -100,20 +104,21 @@ describe('deleteObjectsGroup', () => {
       analyse: analyseDeletion,
     });
 
-    expect(response.ok).toBe(false);
+    assert.equal(response.ok, false);
     if (response.ok) throw new Error('expected a failure');
 
     const failure = response.getError();
     if (!('messages' in failure))
       throw new Error('expected the deletion failure');
-    expect(failure.origin).toBe('refusal');
+    assert.equal(failure.origin, 'refusal');
     // The name of what refused, and the server's own sentence in the messages.
-    expect(failure.message).toContain('ZADT_BLD_PKG03');
-    expect(failure.messages.map((m) => m.text).join(' ')).toContain(
+    assertContains(failure.message, 'ZADT_BLD_PKG03');
+    assertContains(
+      failure.messages.map((m) => m.text).join(' '),
       'Package contains 2 objects',
     );
     // The answer it came on stays attached.
-    expect(failure.response?.data).toBe(NOT_DELETED);
+    assert.equal(failure.response?.data, NOT_DELETED);
   });
 
   it('answers a result when they were', async () => {
@@ -131,7 +136,7 @@ describe('deleteObjectsGroup', () => {
       },
     );
 
-    expect(response.ok).toBe(true);
+    assert.equal(response.ok, true);
   });
 });
 
@@ -149,11 +154,8 @@ describe('checkDeletionGroup', () => {
     // The distinction this file exists for. "No, because it contains 2 objects"
     // is what a caller runs the check to find out; making it a failure would put
     // the answer they wanted on the error path.
-    expect(response.ok).toBe(true);
-    if (!response.ok) {
-      throw new Error(`expected a result: ${response.getError().message}`);
-    }
-    expect(response.getResult().value).toContain('isDeletable="false"');
+    assert.equal(response.ok, true, 'expected a result');
+    assertContains(response.getResult().value, 'isDeletable="false"');
   });
 });
 
@@ -161,9 +163,9 @@ describe('the package URI the group operations ask about', () => {
   it('is /packages/, not the type code', async () => {
     const sent: string[] = [];
     const connection = {
-      setSessionType: jest.fn(),
+      setSessionType: mockFn(),
       isConnected: () => true,
-      makeAdtRequest: jest.fn(async (request: { data?: unknown }) => {
+      makeAdtRequest: mockFn(async (request: { data?: unknown }) => {
         sent.push(String(request.data ?? ''));
         return { status: 200, statusText: 'OK', data: DELETED, headers: {} };
       }),
@@ -183,7 +185,7 @@ describe('the package URI the group operations ask about', () => {
     // type code, producing `/sap/bc/adt/devc/k/…`. ADT answers that address with
     // "No URI-Mapping defined for URI" — inside a 200, where nothing was reading
     // it.
-    expect(sent[0]).toContain('/sap/bc/adt/packages/zadt_bld_pkg03');
-    expect(sent[0]).not.toContain('/devc/k/');
+    assertContains(sent[0], '/sap/bc/adt/packages/zadt_bld_pkg03');
+    assertNotContains(sent[0], '/devc/k/');
   });
 });

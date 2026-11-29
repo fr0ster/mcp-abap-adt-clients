@@ -4,23 +4,29 @@
  * encoded it first sent `%252fnsp%252fzenh` — `/NSP/` encoded twice.
  */
 
+import type { Mock } from 'node:test';
+import { describe, it } from 'node:test';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import { activateEnhancement } from '../../../../core/enhancement/activation';
 import { lockEnhancement } from '../../../../core/enhancement/lock';
 import { getEnhancementMetadata } from '../../../../core/enhancement/read';
 import { unlockEnhancement } from '../../../../core/enhancement/unlock';
 import { headersFor } from '../../../helpers/adtHeaders';
+import { assertContains, assertNotContains } from '../../../helpers/assertions';
+import { callsOf, mockFn, resolves } from '../../../helpers/mockFn';
 
 function connection() {
   return {
-    setSessionType: jest.fn(),
-    makeAdtRequest: jest.fn().mockResolvedValue({ status: 200, data: '' }),
+    setSessionType: mockFn(),
+    makeAdtRequest: resolves(mockFn(), { status: 200, data: '' }),
   } as unknown as IAbapConnection;
 }
 const urlOf = (c: IAbapConnection): string =>
-  (c.makeAdtRequest as jest.Mock).mock.calls[0][0].url;
+  callsOf(c.makeAdtRequest as Mock<(...args: any[]) => any>)[0][0].url;
 const bodyOf = (c: IAbapConnection): string =>
-  String((c.makeAdtRequest as jest.Mock).mock.calls[0][0].data ?? '');
+  String(
+    callsOf(c.makeAdtRequest as Mock<(...args: any[]) => any>)[0][0].data ?? '',
+  );
 
 const ONCE = '/sap/bc/adt/enhancements/enhoxhb/%2Fnsp%2Fzenh';
 
@@ -28,17 +34,17 @@ describe('a namespaced enhancement is encoded once', () => {
   it('lock', async () => {
     const c = connection();
     await lockEnhancement(c, 'enhoxhb', '/NSP/ZENH');
-    expect(urlOf(c)).toContain(ONCE);
+    assertContains(urlOf(c), ONCE);
   });
   it('unlock', async () => {
     const c = connection();
     await unlockEnhancement(c, 'enhoxhb', '/NSP/ZENH', 'LH');
-    expect(urlOf(c)).toContain(ONCE);
+    assertContains(urlOf(c), ONCE);
   });
   it('read', async () => {
     const c = connection();
     await getEnhancementMetadata(c, 'enhoxhb', '/NSP/ZENH');
-    expect(urlOf(c)).toContain(ONCE);
+    assertContains(urlOf(c), ONCE);
   });
   it('activation names it once in the object reference', async () => {
     const c = connection();
@@ -49,7 +55,7 @@ describe('a namespaced enhancement is encoded once', () => {
       '/NSP/ZENH',
       true,
     );
-    expect(bodyOf(c)).toContain(ONCE);
-    expect(bodyOf(c)).not.toContain('%252');
+    assertContains(bodyOf(c), ONCE);
+    assertNotContains(bodyOf(c), '%252');
   });
 });

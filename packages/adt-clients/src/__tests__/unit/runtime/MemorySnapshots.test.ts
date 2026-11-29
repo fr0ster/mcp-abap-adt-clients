@@ -1,22 +1,31 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import {
   MemorySnapshots,
   memorySnapshotsDocuments,
 } from '../../../runtime/memory/MemorySnapshots';
+import {
+  assertCalledWith,
+  assertContains,
+  objectContaining,
+  stringContaining,
+} from '../../helpers/assertions';
+import { mockFn, rejects, resolves } from '../../helpers/mockFn';
 
 describe('MemorySnapshots', () => {
   function createConnectionMock() {
     return {
-      makeAdtRequest: jest.fn().mockResolvedValue({ status: 200, data: '' }),
+      makeAdtRequest: resolves(mockFn(), { status: 200, data: '' }),
     } as unknown as IAbapConnection;
   }
 
   function createLogger() {
     return {
-      log: jest.fn(),
-      error: jest.fn(),
-      warn: jest.fn(),
-      debug: jest.fn(),
+      log: mockFn(),
+      error: mockFn(),
+      warn: mockFn(),
+      debug: mockFn(),
     } as any;
   }
 
@@ -29,8 +38,9 @@ describe('MemorySnapshots', () => {
 
     await snapshots.list();
 
-    expect(connection.makeAdtRequest).toHaveBeenCalledWith(
-      expect.objectContaining({
+    assertCalledWith(
+      connection.makeAdtRequest,
+      objectContaining({
         url: '/sap/bc/adt/runtime/memory/snapshots',
         method: 'GET',
       }),
@@ -46,9 +56,10 @@ describe('MemorySnapshots', () => {
 
     await snapshots.list({ user: 'DEVELOPER', originalUser: 'ORIG_USER' });
 
-    expect(connection.makeAdtRequest).toHaveBeenCalledWith(
-      expect.objectContaining({
-        url: expect.stringContaining('user=DEVELOPER'),
+    assertCalledWith(
+      connection.makeAdtRequest,
+      objectContaining({
+        url: stringContaining('user=DEVELOPER'),
         method: 'GET',
       }),
     );
@@ -63,8 +74,9 @@ describe('MemorySnapshots', () => {
 
     await snapshots.getById('snap123');
 
-    expect(connection.makeAdtRequest).toHaveBeenCalledWith(
-      expect.objectContaining({
+    assertCalledWith(
+      connection.makeAdtRequest,
+      objectContaining({
         url: '/sap/bc/adt/runtime/memory/snapshots/snap123',
         method: 'GET',
       }),
@@ -80,8 +92,9 @@ describe('MemorySnapshots', () => {
 
     await snapshots.getOverview('snap123');
 
-    expect(connection.makeAdtRequest).toHaveBeenCalledWith(
-      expect.objectContaining({
+    assertCalledWith(
+      connection.makeAdtRequest,
+      objectContaining({
         url: '/sap/bc/adt/runtime/memory/snapshots/snap123/overview',
         method: 'GET',
       }),
@@ -97,8 +110,9 @@ describe('MemorySnapshots', () => {
 
     await snapshots.getRankingList('snap123', { maxNumberOfObjects: 5 });
 
-    expect(connection.makeAdtRequest).toHaveBeenCalledWith(
-      expect.objectContaining({
+    assertCalledWith(
+      connection.makeAdtRequest,
+      objectContaining({
         url: '/sap/bc/adt/runtime/memory/snapshots/snap123/rankinglist?maxNumberOfObjects=5',
         method: 'GET',
       }),
@@ -114,11 +128,10 @@ describe('MemorySnapshots', () => {
 
     await snapshots.getDeltaOverview('SNAP1', 'SNAP2');
 
-    expect(connection.makeAdtRequest).toHaveBeenCalledWith(
-      expect.objectContaining({
-        url: expect.stringContaining(
-          '/sap/bc/adt/runtime/memory/snapdelta/overview',
-        ),
+    assertCalledWith(
+      connection.makeAdtRequest,
+      objectContaining({
+        url: stringContaining('/sap/bc/adt/runtime/memory/snapdelta/overview'),
         method: 'GET',
       }),
     );
@@ -126,7 +139,8 @@ describe('MemorySnapshots', () => {
 
   it('a snapshot that does not exist comes back as a failure carrying the answer', async () => {
     const connection = {
-      makeAdtRequest: jest.fn().mockRejectedValue(
+      makeAdtRequest: rejects(
+        mockFn(),
         Object.assign(new Error('Request failed with status code 404'), {
           response: {
             status: 404,
@@ -139,9 +153,10 @@ describe('MemorySnapshots', () => {
     const answer = await new MemorySnapshots(connection, {
       results: memorySnapshotsDocuments,
     }).getById('MISSING');
-    expect(answer.ok).toBe(false);
+    assert.equal(answer.ok, false);
     if (!answer.ok) {
-      expect(String(answer.getError().response?.data)).toContain(
+      assertContains(
+        String(answer.getError().response?.data),
         'ExceptionMemoryAnalysisNotFound',
       );
     }
@@ -149,7 +164,7 @@ describe('MemorySnapshots', () => {
 
   it('answers the document as it arrived by default', async () => {
     const connection = {
-      makeAdtRequest: jest.fn().mockResolvedValue({
+      makeAdtRequest: resolves(mockFn(), {
         status: 200,
         headers: {},
         data: '<mi:overview/>',
@@ -158,6 +173,6 @@ describe('MemorySnapshots', () => {
     const answer = await new MemorySnapshots(connection, {
       results: memorySnapshotsDocuments,
     }).getOverview('S');
-    expect(answer.ok && answer.getResult().value).toBe('<mi:overview/>');
+    assert.equal(answer.ok && answer.getResult().value, '<mi:overview/>');
   });
 });

@@ -8,25 +8,34 @@
  * This file imports neither `legacyRegistrations` nor `legacyTestConfig`, so
  * what it finds registered is the setup's.
  */
+
+import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
+import { describe, it } from 'node:test';
 import { functionIncludeDocuments } from '@mcp-abap-adt/adt-clients';
 import { integrationHeadersOf } from '../../../../adt-clients/src/__tests__/helpers/adtHeaders';
+import {
+  assertCompare,
+  assertEqual,
+} from '../../../../adt-clients/src/__tests__/helpers/assertions';
+import { each } from '../../../../adt-clients/src/__tests__/helpers/eachTitle';
+import { sourceDirOf } from '../../../../adt-clients/src/__tests__/helpers/packagePaths';
 import { RecordingConnection } from '../../../../adt-clients/src/__tests__/helpers/recordingConnection';
 import { AdtFunctionIncludeLegacy } from '../../core/functionInclude/AdtFunctionIncludeLegacy';
 
-const PACKAGE = path.resolve(__dirname, '../../..');
+const PACKAGE = path.resolve(sourceDirOf(__dirname), '../../..');
 const SETUP = '<rootDir>/src/__tests__/helpers/legacySetup.ts';
 
 describe('the Jest setup', () => {
-  it.each(['jest.unit.config.js', 'jest.live.config.js'])(
+  each(it, ['jest.unit.config.js', 'jest.live.config.js'])(
     '%s loads legacySetup before every file',
     (config) => {
       const { setupFiles } = require(path.join(PACKAGE, config)) as {
         setupFiles?: string[];
       };
-      expect(setupFiles).toEqual([SETUP]);
+      assertEqual(setupFiles, [SETUP]);
     },
   );
 
@@ -35,7 +44,7 @@ describe('the Jest setup', () => {
       results: functionIncludeDocuments,
     });
     const v1 = 'application/vnd.sap.adt.functions.fincludes+xml';
-    expect(integrationHeadersOf(include, 'create')).toEqual({
+    assertEqual(integrationHeadersOf(include, 'create'), {
       accept: v1,
       contentType: v1,
     });
@@ -52,10 +61,14 @@ describe('the Jest setup', () => {
         path.join(helpers, 'test-config.yaml.template'),
         path.join(directory, 'test-config.yaml.template'),
       );
-      const { loadTestConfig } = require(path.join(helpers, 'test-helper'));
+      // The harness instance the suite runs with (its compiled twin under
+      // node:test), whose registrations the setup made.
+      const {
+        loadTestConfig,
+      } = require('../../../../adt-clients/src/__tests__/helpers/test-helper');
       const config = loadTestConfig(directory);
-      expect(config.legacy_env.runner).toBe('abap_unit');
-      expect(config.legacy_740.test_cases.length).toBeGreaterThan(0);
+      assert.equal(config.legacy_env.runner, 'abap_unit');
+      assertCompare(config.legacy_740.test_cases.length, '>', 0);
     } finally {
       fs.rmSync(directory, { recursive: true, force: true });
     }

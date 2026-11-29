@@ -20,14 +20,22 @@
  * request would still return the caller's type and still compile.
  */
 
+import assert from 'node:assert/strict';
 // The source path, not the package: the reading is new in adt-strategies and
 // the package's built entry point does not carry it until it is released.
+import { describe, it } from 'node:test';
 import { utilSearchHits } from '@mcp-abap-adt/adt-strategies';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import type { ILogger } from '@mcp-abap-adt/interfaces-utils';
 import { AdtUtils } from '../../../core/shared/AdtUtils';
 import { utilDocuments } from '../../../core/shared/utilResultSet';
+import {
+  assertEqual,
+  assertLength,
+  objectContaining,
+} from '../../helpers/assertions';
 import { expectResult } from '../../helpers/contract';
+import { mockFn } from '../../helpers/mockFn';
 
 const SEARCH_XML =
   '<?xml version="1.0" encoding="utf-8"?>' +
@@ -44,23 +52,21 @@ interface Sent {
 function createConnection() {
   const sent: Sent[] = [];
   const connection = {
-    setSessionType: jest.fn(),
-    makeAdtRequest: jest.fn(
-      async (request: { url: string; method: string }) => {
-        sent.push({ url: String(request.url), method: String(request.method) });
-        return { status: 200, statusText: 'OK', data: SEARCH_XML, headers: {} };
-      },
-    ),
+    setSessionType: mockFn(),
+    makeAdtRequest: mockFn(async (request: { url: string; method: string }) => {
+      sent.push({ url: String(request.url), method: String(request.method) });
+      return { status: 200, statusText: 'OK', data: SEARCH_XML, headers: {} };
+    }),
   } as unknown as IAbapConnection;
   return { connection, sent };
 }
 
 const logger = {
-  log: jest.fn(),
-  info: jest.fn(),
-  error: jest.fn(),
-  warn: jest.fn(),
-  debug: jest.fn(),
+  log: mockFn(),
+  info: mockFn(),
+  error: mockFn(),
+  warn: mockFn(),
+  debug: mockFn(),
 } as unknown as ILogger;
 
 describe('AdtUtils.search — one endpoint, the reading injected once', () => {
@@ -85,8 +91,8 @@ describe('AdtUtils.search — one endpoint, the reading injected once', () => {
     );
 
     // Untouched: the document the server sent, not a parse of it re-emitted.
-    expect(seen).toEqual([SEARCH_XML]);
-    expect(value).toEqual({ length: SEARCH_XML.length });
+    assertEqual(seen, [SEARCH_XML]);
+    assertEqual(value, { length: SEARCH_XML.length });
   });
 
   it('issues the same request whichever reading it was built with', async () => {
@@ -107,10 +113,10 @@ describe('AdtUtils.search — one endpoint, the reading injected once', () => {
       query: 'ZCL_*',
     });
 
-    expect(injected.sent).toHaveLength(1);
+    assertLength(injected.sent, 1);
     // The reading is about the answer. If these ever diverge, it has become a
     // second capability wearing one name.
-    expect(injected.sent).toEqual(shipped.sent);
+    assertEqual(injected.sent, shipped.sent);
   });
 
   it('the shipped reading answers the document as it came', async () => {
@@ -127,7 +133,7 @@ describe('AdtUtils.search — one endpoint, the reading injected once', () => {
 
     // The hits used to be the default. They are a strategy in adt-strategies
     // now, asked for by name — the case below.
-    expect(value).toBe(SEARCH_XML);
+    assert.equal(value, SEARCH_XML);
   });
 
   it('answers the hits when utilSearchHits is the reading', async () => {
@@ -144,8 +150,6 @@ describe('AdtUtils.search — one endpoint, the reading injected once', () => {
       'search',
     );
 
-    expect(hits).toEqual([
-      expect.objectContaining({ name: 'ZCL_A', type: 'CLAS/OC' }),
-    ]);
+    assertEqual(hits, [objectContaining({ name: 'ZCL_A', type: 'CLAS/OC' })]);
   });
 });

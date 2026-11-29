@@ -1,11 +1,15 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import { AdtFunctionInclude } from '../../../core/functionInclude/AdtFunctionInclude';
 import { functionIncludeDocuments } from '../../../core/functionInclude/types';
+import { assertContains, assertNotContains } from '../../helpers/assertions';
 import { expectResult } from '../../helpers/contract';
+import { mockFn } from '../../helpers/mockFn';
 
 function makeConn() {
   const calls: Array<{ url: string; method?: string }> = [];
-  const makeAdtRequest = jest.fn(
+  const makeAdtRequest = mockFn(
     async (opts: { url: string; method?: string }) => {
       calls.push(opts);
       return { status: 200, data: 'DATA: gv TYPE i.' };
@@ -13,8 +17,8 @@ function makeConn() {
   );
   const connection = {
     makeAdtRequest,
-    setSessionType: jest.fn(),
-    getSessionId: jest.fn(),
+    setSessionType: mockFn(),
+    getSessionId: mockFn(),
   } as unknown as IAbapConnection;
   return { connection, calls };
 }
@@ -32,10 +36,11 @@ describe('AdtFunctionInclude read() vs readMetadata()', () => {
       }),
       'read include source',
     );
-    expect(source).toBe('DATA: gv TYPE i.');
-    expect(
+    assert.equal(source, 'DATA: gv TYPE i.');
+    assert.equal(
       calls.some((c) => c.url.toLowerCase().includes('/source/main')),
-    ).toBe(true);
+      true,
+    );
   });
 
   it('readMetadata() reads the include metadata (NOT the source endpoint)', async () => {
@@ -45,7 +50,7 @@ describe('AdtFunctionInclude read() vs readMetadata()', () => {
     });
     await fi.readMetadata({ functionGroupName: 'ZG', includeName: 'LZG_C01' });
     const url = calls[0]?.url.toLowerCase() ?? '';
-    expect(url).toContain('/includes/lzg_c01');
-    expect(url).not.toContain('/source/main');
+    assertContains(url, '/includes/lzg_c01');
+    assertNotContains(url, '/source/main');
   });
 });

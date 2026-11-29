@@ -1,3 +1,5 @@
+import assert from 'node:assert/strict';
+import { it } from 'node:test';
 import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import type {
   EnhancementType,
@@ -8,6 +10,17 @@ import { XMLParser } from 'fast-xml-parser';
 import { AdtEnhancement } from '../../../../core/enhancement/AdtEnhancement';
 import { enhancementDocuments } from '../../../../core/enhancement/types';
 import { headersOf } from '../../../helpers/adtHeaders';
+import {
+  assertCalledTimes,
+  assertCalledWith,
+  assertContains,
+  assertEqual,
+  assertHasProperty,
+  assertMatchObject,
+  objectContaining,
+} from '../../../helpers/assertions';
+import { each } from '../../../helpers/eachTitle';
+import { callsOf, mockFn, rejects, resolves } from '../../../helpers/mockFn';
 
 const parser = new XMLParser({ ignoreAttributes: false });
 const enhancedObject = {
@@ -17,9 +30,7 @@ const enhancedObject = {
   program: 'PROGRAM<&',
 };
 function setup() {
-  const request = jest
-    .fn()
-    .mockResolvedValue({ status: 201, data: '', headers: {} });
+  const request = resolves(mockFn(), { status: 201, data: '', headers: {} });
   const client = new AdtEnhancement(
     {
       makeAdtRequest: request,
@@ -65,64 +76,68 @@ const rows = [
     'ENHO/XHH',
   ],
 ] as const;
-it.each(rows)(
+each(it, rows)(
   'creates %s using its measured document',
   async (type, media, root, code) => {
     const { client, request } = setup();
     await client.create(config(type), {
       headers: { accept: media, contentType: media },
     });
-    expect(request).toHaveBeenCalledTimes(1);
-    const sent = request.mock.calls[0][0];
-    expect(sent.url).toBe(`/sap/bc/adt/enhancements/${type}`);
-    expect(sent.method).toBe('POST');
-    expect(sent.headers).toEqual({ Accept: media, 'Content-Type': media });
+    assertCalledTimes(request, 1);
+    const sent = callsOf(request)[0][0];
+    assert.equal(sent.url, `/sap/bc/adt/enhancements/${type}`);
+    assert.equal(sent.method, 'POST');
+    assertEqual(sent.headers, { Accept: media, 'Content-Type': media });
     const doc = parser.parse(sent.data)[root];
-    expect(doc['@_adtcore:type']).toBe(code);
-    expect(doc['@_adtcore:description']).toBe('Description<&"');
-    expect(doc['adtcore:packageRef']['@_adtcore:name']).toBe('$TMP');
+    assert.equal(doc['@_adtcore:type'], code);
+    assert.equal(doc['@_adtcore:description'], 'Description<&"');
+    assert.equal(doc['adtcore:packageRef']['@_adtcore:name'], '$TMP');
     const prefix = type === 'enhsxsb' ? 'enhs' : 'enho';
-    expect(doc[`@_xmlns:${prefix}`]).toBe(
+    assert.equal(
+      doc[`@_xmlns:${prefix}`],
       `http://www.sap.com/adt/enhancements/${prefix}`,
     );
     if (type === 'enhsxsb') {
-      expect(doc['enhs:contentCommon']['@_enhs:toolType']).toBe('BADI_DEF');
-      expect(doc['enhs:contentSpecific']['enhs:badiTechnology']).toHaveProperty(
+      assert.equal(doc['enhs:contentCommon']['@_enhs:toolType'], 'BADI_DEF');
+      assertHasProperty(
+        doc['enhs:contentSpecific']['enhs:badiTechnology'],
         'enhs:badiDefinitions',
         '',
       );
     } else if (type === 'enhoxhb') {
-      expect(doc['@_xmlns:enhcore']).toBe(
+      assert.equal(
+        doc['@_xmlns:enhcore'],
         'http://www.sap.com/abapsource/enhancementscore',
       );
       const common = doc['enho:contentCommon'];
-      expect(common['@_enho:toolType']).toBe('BADI_IMPL');
+      assert.equal(common['@_enho:toolType'], 'BADI_IMPL');
       const ref = common['enho:usages']['enhcore:referencedObject'];
-      expect(ref['@_enhcore:element_usage']).toBe('EXTO');
-      expect(ref['@_enhcore:program_id']).toBe('R3TR');
-      expect(ref['enhcore:objectReference']).toEqual({
+      assert.equal(ref['@_enhcore:element_usage'], 'EXTO');
+      assert.equal(ref['@_enhcore:program_id'], 'R3TR');
+      assertEqual(ref['enhcore:objectReference'], {
         '@_adtcore:name': 'SPOT<&"',
         '@_adtcore:type': 'ENHS/XS',
       });
-      expect(ref).toHaveProperty('enhcore:mainObjectReference', '');
-      expect(doc['enho:contentSpecific']['enho:badiTechnology']).toHaveProperty(
+      assertHasProperty(ref, 'enhcore:mainObjectReference', '');
+      assertHasProperty(
+        doc['enho:contentSpecific']['enho:badiTechnology'],
         'enho:badiImplementations',
         '',
       );
     } else {
-      expect(doc['enho:contentCommon']).toEqual({
+      assertEqual(doc['enho:contentCommon'], {
         '@_enho:toolType': 'HOOK_IMPL',
         '@_enho:adjustmentStatus': '',
         '@_enho:upgradeFlag': 'false',
       });
       const hook = doc['enho:contentSpecific']['enho:hookTechnology'];
-      expect(hook['@_enho:nextId']).toBe('2');
-      expect(hook['enho:enhancedObject']).toEqual({
+      assert.equal(hook['@_enho:nextId'], '2');
+      assertEqual(hook['enho:enhancedObject'], {
         '@_adtcore:uri': enhancedObject.uri,
         '@_adtcore:type': enhancedObject.type,
         '@_adtcore:name': enhancedObject.name,
       });
-      expect(hook['enho:hookImplementation']).toMatchObject({
+      assertMatchObject(hook['enho:hookImplementation'], {
         '@_enho:id': '1',
         '@_enho:programname': enhancedObject.program,
         '@_enho:enhmode': 'D',
@@ -131,23 +146,23 @@ it.each(rows)(
     }
   },
 );
-it.each(rows)('reads %s metadata with its media type', async (type, media) => {
+each(it, rows)('reads %s metadata with its media type', async (type, media) => {
   const { client, request } = setup();
   await client.readMetadata(config(type));
-  expect(request.mock.calls[0][0].headers.Accept).toBe(media);
+  assert.equal(callsOf(request)[0][0].headers.Accept, media);
 });
-it.each(['active', 'inactive'] as const)(
+each(it, ['active', 'inactive'] as const)(
   'reads %s source with plain Accept',
   async (version) => {
     const { client, request } = setup();
     await client.read(config('enhoxhh'), version);
-    expect(request.mock.calls[0][0].headers.Accept).toBe('text/plain');
+    assert.equal(callsOf(request)[0][0].headers.Accept, 'text/plain');
     // The version as the caller named it (40.0.0); `inactive` is no longer
     // rewritten to `workingArea`.
-    expect(request.mock.calls[0][0].url).toContain(`version=${version}`);
+    assertContains(callsOf(request)[0][0].url, `version=${version}`);
   },
 );
-it.each(['enhoxhb', 'enhoxhh'] as const)(
+each(it, ['enhoxhb', 'enhoxhh'] as const)(
   'creates %s with empty attributes when subtype fields are omitted',
   async (type) => {
     const { client, request } = setup();
@@ -159,27 +174,27 @@ it.each(['enhoxhb', 'enhoxhh'] as const)(
       },
       { headers: headersOf(client, 'create') },
     );
-    expect(request).toHaveBeenCalledTimes(1);
-    const sent = request.mock.calls[0][0];
-    expect(sent.method).toBe('POST');
-    expect(sent.url).toBe(`/sap/bc/adt/enhancements/${type}`);
+    assertCalledTimes(request, 1);
+    const sent = callsOf(request)[0][0];
+    assert.equal(sent.method, 'POST');
+    assert.equal(sent.url, `/sap/bc/adt/enhancements/${type}`);
     if (type === 'enhoxhb') {
       const doc = parser.parse(sent.data)['enho:objectData'];
       const ref =
         doc['enho:contentCommon']['enho:usages']['enhcore:referencedObject'];
-      expect(ref['enhcore:objectReference']).toEqual({
+      assertEqual(ref['enhcore:objectReference'], {
         '@_adtcore:name': '',
         '@_adtcore:type': 'ENHS/XS',
       });
     } else {
       const doc = parser.parse(sent.data)['enho:enhancement'];
       const hook = doc['enho:contentSpecific']['enho:hookTechnology'];
-      expect(hook['enho:enhancedObject']).toEqual({
+      assertEqual(hook['enho:enhancedObject'], {
         '@_adtcore:uri': '',
         '@_adtcore:type': '',
         '@_adtcore:name': '',
       });
-      expect(hook['enho:hookImplementation']).toMatchObject({
+      assertMatchObject(hook['enho:hookImplementation'], {
         '@_enho:programname': '',
         '@_enho:enhmode': '',
         '@_enho:full_name': '',
@@ -188,13 +203,13 @@ it.each(['enhoxhb', 'enhoxhh'] as const)(
   },
 );
 
-it.each(rows)(
+each(it, rows)(
   'writes %s metadata verbatim with its own media type',
   async (type, media) => {
     const { client, request } = setup();
     const source =
       ' \r\n<?xml version="1.0"?><document attr="&amp;">é</document>\n';
-    request.mockResolvedValue({ status: 200, data: source, headers: {} });
+    resolves(request, { status: 200, data: source, headers: {} });
     const answer = await client.updateMetadata(
       { ...config(type), transportRequest: 'DEVK900001' },
       {
@@ -203,19 +218,19 @@ it.each(rows)(
         lockHandle: 'handle &/+',
       },
     );
-    expect(request).toHaveBeenCalledTimes(1);
-    expect(request.mock.calls[0][0]).toMatchObject({
+    assertCalledTimes(request, 1);
+    assertMatchObject(callsOf(request)[0][0], {
       url: `/sap/bc/adt/enhancements/${type}/zenh?lockHandle=handle+%26%2F%2B&corrNr=DEVK900001`,
       method: 'PUT',
       headers: { Accept: media, 'Content-Type': media },
       data: source,
     });
-    expect(answer.ok).toBe(true);
-    if (answer.ok) expect(answer.getResult().value).toBe(source);
+    assert.equal(answer.ok, true);
+    if (answer.ok) assert.equal(answer.getResult().value, source);
   },
 );
 
-it.each(rows)(
+each(it, rows)(
   'passes a %s metadata refusal response to analyse without throwing',
   async (type) => {
     const { client, request } = setup();
@@ -224,19 +239,16 @@ it.each(rows)(
       data: '<exc:exception xmlns:exc="http://www.sap.com/abapxml/types/communicationframework"><namespace>SEEF</namespace><type>ExceptionParameterNotFound</type><message lang="EN">Parameter lockHandle could not be found.</message></exc:exception>',
       headers: {},
     };
-    request.mockRejectedValue({ response });
-    const analyse = jest.fn(analyseException);
+    rejects(request, { response });
+    const analyse = mockFn(analyseException);
     const answer = await client.updateMetadata(config(type), {
       headers: headersOf(client, 'updateMetadata'),
       lockHandle: 'H',
       source: '<document/>',
       analyse,
     });
-    expect(answer.ok).toBe(false);
-    expect(analyse).toHaveBeenCalledWith(
-      expect.objectContaining({ response }),
-      response,
-    );
+    assert.equal(answer.ok, false);
+    assertCalledWith(analyse, objectContaining({ response }), response);
   },
 );
 
@@ -246,13 +258,13 @@ it.each(rows)(
 // (measured on an on-premise system, 2026-10-19).
 it('records the check pair every other handler sends', () => {
   const { client } = setup();
-  expect(headersOf(client, 'check')).toEqual({
+  assertEqual(headersOf(client, 'check'), {
     accept: 'application/vnd.sap.adt.checkmessages+xml',
     contentType: 'application/vnd.sap.adt.checkobjects+xml',
   });
 });
 
-it.each([
+each(it, [
   ['inactive', 'workingArea'],
   ['active', 'active'],
 ] as const)(
@@ -264,16 +276,16 @@ it.each([
       status,
       { headers: headersOf(client, 'check') },
     );
-    expect(request).toHaveBeenCalledTimes(1);
-    const sent = request.mock.calls[0][0];
-    expect(sent.method).toBe('POST');
-    expect(sent.url).toBe('/sap/bc/adt/checkruns?reporters=abapCheckRun');
-    expect(sent.headers).toEqual({
+    assertCalledTimes(request, 1);
+    const sent = callsOf(request)[0][0];
+    assert.equal(sent.method, 'POST');
+    assert.equal(sent.url, '/sap/bc/adt/checkruns?reporters=abapCheckRun');
+    assertEqual(sent.headers, {
       Accept: 'application/vnd.sap.adt.checkmessages+xml',
       'Content-Type': 'application/vnd.sap.adt.checkobjects+xml',
     });
     const list = parser.parse(sent.data)['chkrun:checkObjectList'];
-    expect(list['chkrun:checkObject']).toEqual({
+    assertEqual(list['chkrun:checkObject'], {
       '@_adtcore:uri': '/sap/bc/adt/enhancements/enhoxhb/zenh',
       '@_chkrun:version': version,
     });
@@ -288,18 +300,23 @@ it('sends a source-code plugin source as a base64 artifact of its checkObject', 
     undefined,
     { headers: headersOf(client, 'check') },
   );
-  const sent = request.mock.calls[0][0];
+  const sent = callsOf(request)[0][0];
   const object = parser.parse(sent.data)['chkrun:checkObjectList'][
     'chkrun:checkObject'
   ];
-  expect(object['@_adtcore:uri']).toBe('/sap/bc/adt/enhancements/enhoxhh/zenh');
-  expect(object['@_chkrun:version']).toBe('workingArea');
+  assert.equal(
+    object['@_adtcore:uri'],
+    '/sap/bc/adt/enhancements/enhoxhh/zenh',
+  );
+  assert.equal(object['@_chkrun:version'], 'workingArea');
   const artifact = object['chkrun:artifacts']['chkrun:artifact'];
-  expect(artifact['@_chkrun:contentType']).toBe('text/plain; charset=utf-8');
-  expect(artifact['@_chkrun:uri']).toBe(
+  assert.equal(artifact['@_chkrun:contentType'], 'text/plain; charset=utf-8');
+  assert.equal(
+    artifact['@_chkrun:uri'],
     '/sap/bc/adt/enhancements/enhoxhh/zenh/source/main',
   );
-  expect(
+  assert.equal(
     Buffer.from(artifact['chkrun:content'], 'base64').toString('utf-8'),
-  ).toBe(source);
+    source,
+  );
 });

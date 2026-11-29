@@ -15,6 +15,8 @@
  * Caught in review, 2026-09-06.
  */
 
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import type {
   IAbapConnection,
   IAdtWireResponse,
@@ -23,13 +25,19 @@ import type { ILogger } from '@mcp-abap-adt/interfaces-utils';
 import { AdtClient } from '../../../clients/AdtClient';
 import { classDocuments } from '../../../core/class/types';
 import { headersOf } from '../../helpers/adtHeaders';
+import {
+  assertContains,
+  assertEqual,
+  assertLength,
+} from '../../helpers/assertions';
+import { mockFn } from '../../helpers/mockFn';
 
 const logger = {
-  log: jest.fn(),
-  info: jest.fn(),
-  error: jest.fn(),
-  warn: jest.fn(),
-  debug: jest.fn(),
+  log: mockFn(),
+  info: mockFn(),
+  error: mockFn(),
+  warn: mockFn(),
+  debug: mockFn(),
 } as unknown as ILogger;
 
 const CHECK_RUN = '<chkl:messages/>';
@@ -39,9 +47,9 @@ const DELETION_CHECK =
 function recording() {
   const calls: string[] = [];
   const connection = {
-    setSessionType: jest.fn(),
+    setSessionType: mockFn(),
     isConnected: () => true,
-    makeAdtRequest: jest.fn(async (req: { url: string }) => {
+    makeAdtRequest: mockFn(async (req: { url: string }) => {
       calls.push(req.url);
       return {
         data: req.url.includes('/deletion/check') ? DELETION_CHECK : CHECK_RUN,
@@ -67,9 +75,9 @@ describe('the deletion check reads its own document', () => {
       { headers: headersOf(cls, 'checkDeletion') },
     );
 
-    expect(calls).toHaveLength(2);
-    expect(calls[0]).toContain('/sap/bc/adt/checkruns');
-    expect(calls[1]).toBe('/sap/bc/adt/deletion/check');
+    assertLength(calls, 2);
+    assertContains(calls[0], '/sap/bc/adt/checkruns');
+    assert.equal(calls[1], '/sap/bc/adt/deletion/check');
   });
 
   it('a reading injected for the deletion check reaches the caller, as its own type', async () => {
@@ -96,7 +104,8 @@ describe('the deletion check reads its own document', () => {
       { headers: headersOf(cls, 'checkDeletion') },
     );
 
-    expect(checked.ok && checked.getResult().value).toBe(
+    assert.equal(
+      checked.ok && checked.getResult().value,
       'read by the check-run strategy',
     );
     if (!deletable.ok) throw new Error('expected a result');
@@ -105,7 +114,7 @@ describe('the deletion check reads its own document', () => {
     // `unknown`. Written as a typed binding rather than an `expect`, because an
     // assertion on the value would pass even if the parameter never flowed.
     const verdict: { deletable: boolean } = deletable.getResult().value;
-    expect(verdict).toEqual({ deletable: true });
+    assertEqual(verdict, { deletable: true });
   });
 
   it('the default reads the deletion document as it arrived', async () => {
@@ -122,8 +131,8 @@ describe('the deletion check reads its own document', () => {
         },
       );
 
-    expect(answer.ok).toBe(true);
+    assert.equal(answer.ok, true);
     if (!answer.ok) throw new Error('expected a result');
-    expect(String(answer.getResult().value)).toContain('del:isDeletable');
+    assertContains(String(answer.getResult().value), 'del:isDeletable');
   });
 });

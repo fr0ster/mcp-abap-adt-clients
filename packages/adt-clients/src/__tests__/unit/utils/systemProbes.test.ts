@@ -7,6 +7,9 @@
  * broken connection got a legacy client from `createAdtClient`, and a failed
  * discovery read as a system that offers nothing.
  */
+
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import type { IAnalyse } from '@mcp-abap-adt/interfaces-adt';
 import { ADT_NO_FAILURE } from '@mcp-abap-adt/interfaces-adt';
 import {
@@ -20,6 +23,15 @@ import {
   isCloudEnvironment,
   isModernAdtSystem,
 } from '../../../utils/systemInfo';
+import {
+  assertEqual,
+  assertMatchObject,
+  assertNotCalled,
+  assertRejects,
+  objectContaining,
+} from '../../helpers/assertions';
+import { each } from '../../helpers/eachTitle';
+import { mockFn } from '../../helpers/mockFn';
 
 const failingWith = (status?: number): IAbapConnection =>
   ({
@@ -42,24 +54,25 @@ const answering = (headers: Record<string, string>, data = '') =>
 
 describe('isModernAdtSystem', () => {
   it('an XML core/discovery is a modern system', async () => {
-    await expect(
-      isModernAdtSystem(
+    assert.equal(
+      await isModernAdtSystem(
         answering({ 'content-type': 'application/atomsvc+xml' }),
       ),
-    ).resolves.toBe(true);
+      true,
+    );
   });
 
-  it.each([404, 405, 501])(
+  each(it, [404, 405, 501])(
     'a %i is a system without core discovery',
     async (status) => {
-      await expect(isModernAdtSystem(failingWith(status))).resolves.toBe(false);
+      assert.equal(await isModernAdtSystem(failingWith(status)), false);
     },
   );
 
-  it.each([401, 500, undefined])(
+  each(it, [401, 500, undefined])(
     'a %s failure is raised, not read as a system without it',
     async (status) => {
-      await expect(isModernAdtSystem(failingWith(status))).rejects.toThrow();
+      await assertRejects(isModernAdtSystem(failingWith(status)));
     },
   );
 });
@@ -83,14 +96,14 @@ describe('getSystemInformation', () => {
       }),
     }) as unknown as IAbapConnection;
 
-  it.each([
+  each(it, [
     ['a JSON string', JSON.stringify(RECORD)],
     ['an object', RECORD],
   ])('a 200 with %s is the record', async (_, data) => {
     const answer = await getSystemInformation(replying(200, data));
-    expect(answer.ok).toBe(true);
+    assert.equal(answer.ok, true);
     if (!answer.ok) return;
-    expect(answer.getResult().value).toEqual({ present: true, info: RECORD });
+    assertEqual(answer.getResult().value, { present: true, info: RECORD });
   });
 
   it('a field that is not a string is not read', async () => {
@@ -98,7 +111,7 @@ describe('getSystemInformation', () => {
       replying(200, { systemID: 7, userName: 'DEVELOPER' }),
     );
     if (!answer.ok) throw new Error('expected a success');
-    expect(answer.getResult().value).toEqual({
+    assertEqual(answer.getResult().value, {
       present: true,
       info: {
         systemID: undefined,
@@ -110,19 +123,19 @@ describe('getSystemInformation', () => {
     });
   });
 
-  it.each([
+  each(it, [
     ['an HTML page', '<html><body>Logon</body></html>'],
     ['an empty body', ''],
     ['JSON that is no object', '[1, 2]'],
     ['JSON null', 'null'],
   ])('a 200 with %s is a failure, not an absent endpoint', async (_, data) => {
     const answer = await getSystemInformation(replying(200, data));
-    expect(answer.ok).toBe(false);
+    assert.equal(answer.ok, false);
     if (answer.ok) return;
     const error = answer.getError();
-    expect(error.origin).toBe('connection');
-    expect(error.response?.status).toBe(200);
-    expect(error.request).toEqual({
+    assert.equal(error.origin, 'connection');
+    assert.equal(error.response?.status, 200);
+    assertEqual(error.request, {
       method: 'GET',
       url: '/sap/bc/adt/core/http/systeminformation',
     });
@@ -130,44 +143,44 @@ describe('getSystemInformation', () => {
 
   it('a 404 (on-premise, no such endpoint) is the endpoint absent', async () => {
     const answer = await getSystemInformation(failingWith(404));
-    expect(answer.ok).toBe(true);
+    assert.equal(answer.ok, true);
     if (!answer.ok) return;
-    expect(answer.getResult().value).toEqual({ present: false });
+    assertEqual(answer.getResult().value, { present: false });
   });
 
   it('a 404 a connection hands back instead of throwing is absent too', async () => {
     const answer = await getSystemInformation(replying(404, ''));
     if (!answer.ok) throw new Error('expected a success');
-    expect(answer.getResult().value).toEqual({ present: false });
+    assertEqual(answer.getResult().value, { present: false });
   });
 
-  it.each([405, 501, 500, 401])(
+  each(it, [405, 501, 500, 401])(
     'a %i is a failure carrying its status',
     async (status) => {
       const answer = await getSystemInformation(failingWith(status));
-      expect(answer.ok).toBe(false);
+      assert.equal(answer.ok, false);
       if (answer.ok) return;
-      expect(answer.getError().origin).toBe('connection');
-      expect(answer.getError().response?.status).toBe(status);
+      assert.equal(answer.getError().origin, 'connection');
+      assert.equal(answer.getError().response?.status, status);
     },
   );
 
   it('a 500 a connection hands back instead of throwing is a failure, whatever its body', async () => {
     const answer = await getSystemInformation(replying(500, RECORD));
-    expect(answer.ok).toBe(false);
+    assert.equal(answer.ok, false);
     if (answer.ok) return;
-    expect(answer.getError().response?.status).toBe(500);
+    assert.equal(answer.getError().response?.status, 500);
   });
 
   it('a network failure is a failure with no response', async () => {
     const answer = await getSystemInformation(failingWith());
-    expect(answer.ok).toBe(false);
+    assert.equal(answer.ok, false);
     if (answer.ok) return;
-    expect(answer.getError()).toMatchObject({
+    assertMatchObject(answer.getError(), {
       origin: 'connection',
       message: 'ECONNRESET',
     });
-    expect(answer.getError().response).toBeUndefined();
+    assert.equal(answer.getError().response, undefined);
   });
 
   describe("the caller's analyse", () => {
@@ -179,11 +192,8 @@ describe('getSystemInformation', () => {
       };
       await getSystemInformation(failingWith(404), { analyse });
       await getSystemInformation(replying(200, 'not json'), { analyse });
-      expect(seen[0]).toEqual([ADT_NO_FAILURE, 404]);
-      expect(seen[1]).toEqual([
-        expect.objectContaining({ origin: 'connection' }),
-        200,
-      ]);
+      assertEqual(seen[0], [ADT_NO_FAILURE, 404]);
+      assertEqual(seen[1], [objectContaining({ origin: 'connection' }), 200]);
     });
 
     it('may name a 404 a failure (a cloud system must have the endpoint)', async () => {
@@ -193,9 +203,9 @@ describe('getSystemInformation', () => {
             ? { origin: 'refusal', message: 'cloud without it', response: wire }
             : verdict,
       });
-      expect(answer.ok).toBe(false);
+      assert.equal(answer.ok, false);
       if (answer.ok) return;
-      expect(answer.getError().message).toBe('cloud without it');
+      assert.equal(answer.getError().message, 'cloud without it');
     });
 
     it('may clear a 405 or 501, which is then the endpoint absent', async () => {
@@ -206,7 +216,7 @@ describe('getSystemInformation', () => {
           analyse: clearing,
         });
         if (!answer.ok) throw new Error(`expected ${status} cleared`);
-        expect(answer.getResult().value).toEqual({ present: false });
+        assertEqual(answer.getResult().value, { present: false });
       }
     });
 
@@ -215,7 +225,7 @@ describe('getSystemInformation', () => {
         analyse: () => ADT_NO_FAILURE,
       });
       if (!answer.ok) throw new Error('expected a success');
-      expect(answer.getResult().value).toEqual({
+      assertEqual(answer.getResult().value, {
         present: true,
         info: {
           systemID: undefined,
@@ -231,7 +241,7 @@ describe('getSystemInformation', () => {
       const answer = await getSystemInformation(failingWith(), {
         analyse: () => ADT_NO_FAILURE,
       });
-      expect(answer.ok).toBe(false);
+      assert.equal(answer.ok, false);
     });
   });
 });
@@ -259,34 +269,33 @@ describe('isCloudEnvironment, asking systeminformation', () => {
   };
 
   it('an answering endpoint reads as cloud', async () => {
-    await expect(
-      isCloudEnvironment(at(ok('{"systemID":"SYS"}'))),
-    ).resolves.toBe(true);
+    assert.equal(await isCloudEnvironment(at(ok('{"systemID":"SYS"}'))), true);
   });
 
   it('a 404 reads as on-premise', async () => {
-    await expect(isCloudEnvironment(at(failing(404)))).resolves.toBe(false);
+    assert.equal(await isCloudEnvironment(at(failing(404))), false);
   });
 
   it('a malformed 200 is raised, never read as on-premise', async () => {
-    await expect(
-      isCloudEnvironment(at(ok('<html>Logon</html>'))),
-    ).rejects.toThrow();
+    await assertRejects(isCloudEnvironment(at(ok('<html>Logon</html>'))));
   });
 
-  it.each([405, 501, 500, undefined])(
+  each(it, [405, 501, 500, undefined])(
     'a %s failure is raised, never read as on-premise',
     async (status) => {
-      await expect(isCloudEnvironment(at(failing(status)))).rejects.toThrow();
+      await assertRejects(isCloudEnvironment(at(failing(status))));
     },
   );
 
   it('a hana.ondemand.com URL is cloud without a request', async () => {
-    const reply = jest.fn(failing(500));
-    await expect(
-      isCloudEnvironment(at(reply, 'https://x.abap.eu10.hana.ondemand.com')),
-    ).resolves.toBe(true);
-    expect(reply).not.toHaveBeenCalled();
+    const reply = mockFn(failing(500));
+    assert.equal(
+      await isCloudEnvironment(
+        at(reply, 'https://x.abap.eu10.hana.ondemand.com'),
+      ),
+      true,
+    );
+    assertNotCalled(reply);
   });
 });
 
@@ -295,14 +304,12 @@ describe('fetchDiscoveryEndpoints', () => {
     const endpoints = await fetchDiscoveryEndpoints(
       answering({}, '<app:collection href="/sap/bc/adt/oo/classes"/>'),
     );
-    expect([...endpoints]).toEqual(['/sap/bc/adt/oo/classes']);
+    assertEqual([...endpoints], ['/sap/bc/adt/oo/classes']);
   });
 
   it('no discovery resource is an empty set; a 500 is raised', async () => {
-    await expect(fetchDiscoveryEndpoints(failingWith(404))).resolves.toEqual(
-      new Set(),
-    );
-    await expect(fetchDiscoveryEndpoints(failingWith(500))).rejects.toThrow();
+    assertEqual(await fetchDiscoveryEndpoints(failingWith(404)), new Set());
+    await assertRejects(fetchDiscoveryEndpoints(failingWith(500)));
   });
 });
 
@@ -348,7 +355,7 @@ describe('getSystemInformation: the session mark of its one request', () => {
     const answer = await getSystemInformation(throwing(markedRefusal(404)));
 
     if (!answer.ok) throw new Error('expected a success');
-    expect(answer.getResult()).toEqual({
+    assertEqual(answer.getResult(), {
       value: { present: false },
       sessionLost: REPLACED,
     });
@@ -358,7 +365,7 @@ describe('getSystemInformation: the session mark of its one request', () => {
     const answer = await getSystemInformation(resolving(markedWire(500, '')));
 
     if (answer.ok) throw new Error('expected a failure');
-    expect(answer.getError().sessionLost).toBe(REPLACED);
+    assert.equal(answer.getError().sessionLost, REPLACED);
   });
 
   it('a marked 2xx with an unreadable body: the verdict carries the mark', async () => {
@@ -367,14 +374,14 @@ describe('getSystemInformation: the session mark of its one request', () => {
     );
 
     if (answer.ok) throw new Error('expected a failure');
-    expect(answer.getError().sessionLost).toBe(REPLACED);
+    assert.equal(answer.getError().sessionLost, REPLACED);
   });
 
   it('a marked thrown refusal: the verdict carries the mark', async () => {
     const answer = await getSystemInformation(throwing(markedRefusal(500)));
 
     if (answer.ok) throw new Error('expected a failure');
-    expect(answer.getError().sessionLost).toBe(REPLACED);
+    assert.equal(answer.getError().sessionLost, REPLACED);
   });
 
   it('a marked thrown refusal cleared by analyse: the success carries the mark', async () => {
@@ -384,7 +391,7 @@ describe('getSystemInformation: the session mark of its one request', () => {
     });
 
     if (!answer.ok) throw new Error('expected a success');
-    expect(answer.getResult().sessionLost).toBe(REPLACED);
+    assert.equal(answer.getResult().sessionLost, REPLACED);
   });
 
   it('a marked readable 2xx: the success carries the mark', async () => {
@@ -393,8 +400,8 @@ describe('getSystemInformation: the session mark of its one request', () => {
     );
 
     if (!answer.ok) throw new Error('expected a success');
-    expect(answer.getResult().value.present).toBe(true);
-    expect(answer.getResult().sessionLost).toBe(REPLACED);
+    assert.equal(answer.getResult().value.present, true);
+    assert.equal(answer.getResult().sessionLost, REPLACED);
   });
 
   it('an unmarked readable 2xx: no key on the result', async () => {
@@ -402,6 +409,6 @@ describe('getSystemInformation: the session mark of its one request', () => {
     const answer = await getSystemInformation(resolving(unmarked));
 
     if (!answer.ok) throw new Error('expected a success');
-    expect('sessionLost' in answer.getResult()).toBe(false);
+    assert.equal('sessionLost' in answer.getResult(), false);
   });
 });

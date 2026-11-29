@@ -7,12 +7,16 @@
  * come from test-config.yaml via TestConfigResolver — never hardcoded.
  */
 
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import type { ILogger } from '@mcp-abap-adt/interfaces-utils';
 import { AdtDomain } from '../../../core/domain/AdtDomain';
 import { domainDocuments } from '../../../core/domain/types';
 import { LockRegistry } from '../../../core/shared/LockRegistry';
+import { assertContains, assertEqual } from '../../helpers/assertions';
 import { expectFailure, expectResult } from '../../helpers/contract';
+import { mockFn } from '../../helpers/mockFn';
 import { TestConfigResolver } from '../../helpers/TestConfigResolver';
 import { createTestsLogger } from '../../helpers/testLogger';
 import {
@@ -29,14 +33,14 @@ const LOCK_XML =
 /** Fake connection: answers LOCK with a handle, everything else with 200/empty. */
 function fakeConnection(): { conn: IAbapConnection; calls: any[] } {
   const calls: any[] = [];
-  const makeAdtRequest = jest.fn(async (req: any) => {
+  const makeAdtRequest = mockFn(async (req: any) => {
     calls.push(req);
     if (String(req.url).includes('_action=LOCK')) {
       return { status: 200, data: LOCK_XML };
     }
     return { status: 200, data: '' };
   });
-  const setSessionType = jest.fn();
+  const setSessionType = mockFn();
   return {
     conn: { makeAdtRequest, setSessionType } as unknown as IAbapConnection,
     calls,
@@ -68,7 +72,7 @@ describe('AdtDomain lock registry wiring', () => {
 
     await domain.lock({ domainName });
 
-    expect(registry.pending).toEqual([lockKey]);
+    assertEqual(registry.pending, [lockKey]);
     logTestSuccess(testsLogger, 'Domain lock registry - lock() tracks');
     logTestEnd(testsLogger, 'Domain lock registry - lock() tracks');
   });
@@ -88,7 +92,7 @@ describe('AdtDomain lock registry wiring', () => {
     const handle = expectResult(await domain.lock({ domainName }), 'lock');
     await domain.unlock({ domainName }, handle);
 
-    expect(registry.pending).toEqual([]);
+    assertEqual(registry.pending, []);
     logTestSuccess(testsLogger, 'Domain lock registry - unlock() untracks');
     logTestEnd(testsLogger, 'Domain lock registry - unlock() untracks');
   });
@@ -108,13 +112,13 @@ describe('AdtDomain lock registry wiring', () => {
     await domain.lock({ domainName });
     const failures = await registry.unlockAll();
 
-    expect(failures).toEqual([]);
-    expect(registry.pending).toEqual([]);
+    assertEqual(failures, []);
+    assertEqual(registry.pending, []);
     const unlockCall = calls.find((c) =>
       String(c.url).includes('_action=UNLOCK'),
     );
-    expect(unlockCall).toBeDefined();
-    expect(String(unlockCall.url)).toContain('lockHandle=HANDLE123');
+    assert.notEqual(unlockCall, undefined);
+    assertContains(String(unlockCall.url), 'lockHandle=HANDLE123');
     logTestSuccess(testsLogger, 'Domain lock registry - unlockAll() releases');
     logTestEnd(testsLogger, 'Domain lock registry - unlockAll() releases');
   });

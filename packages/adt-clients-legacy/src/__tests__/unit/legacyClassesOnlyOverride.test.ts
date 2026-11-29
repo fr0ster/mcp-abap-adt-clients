@@ -34,9 +34,16 @@
 
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { describe, it } from 'node:test';
 import * as ts from 'typescript';
+import {
+  assertCompare,
+  assertContains,
+  assertEqual,
+} from '../../../../adt-clients/src/__tests__/helpers/assertions';
+import { sourceDirOf } from '../../../../adt-clients/src/__tests__/helpers/packagePaths';
 
-const ROOT = path.resolve(__dirname, '../../..');
+const ROOT = path.resolve(sourceDirOf(__dirname), '../../..');
 const ROOT_PACKAGE = '@mcp-abap-adt/adt-clients';
 /** Calls whose first argument they change, by the object they are called on. */
 const PATCHING_CALLS: Readonly<Record<string, ReadonlySet<string>>> = {
@@ -288,20 +295,20 @@ function legacyClassesIn(file: string, text: string): string[] {
 describe('a legacy class is the root class with overrides', () => {
   it('every *Legacy class is a root subclass with overrides, getters and private helpers only, and nothing patches the root, tests included', () => {
     const files = sourceFiles();
-    expect(files).toContain('src/clients/AdtClientLegacy.ts');
-    expect(files).toContain('src/__tests__/helpers/legacyRegistrations.ts');
-    expect(files.length).toBeGreaterThan(60);
+    assertContains(files, 'src/clients/AdtClientLegacy.ts');
+    assertContains(files, 'src/__tests__/helpers/legacyRegistrations.ts');
+    assertCompare(files.length, '>', 60);
     const found = files.flatMap((file) =>
       findings(file, fs.readFileSync(path.join(ROOT, file), 'utf8')),
     );
-    expect(found).toEqual([]);
+    assertEqual(found, []);
   });
 
   it('names each forgery it allows, and each is there', () => {
     for (const forgery of FORGERIES) {
-      expect(forgery.why.length).toBeGreaterThan(40);
+      assertCompare(forgery.why.length, '>', 40);
       const text = fs.readFileSync(path.join(ROOT, forgery.file), 'utf8');
-      expect(legacyClassesIn(forgery.file, text)).toContain(forgery.className);
+      assertContains(legacyClassesIn(forgery.file, text), forgery.className);
     }
   });
 
@@ -319,7 +326,7 @@ describe('a legacy class is the root class with overrides', () => {
         '  #own = 1;',
         '}',
       ].join('\n');
-      expect(findings(FILE, text)).toEqual([]);
+      assertEqual(findings(FILE, text), []);
     });
 
     it('flags a public member of its own, a constructor that does more, a base from elsewhere', () => {
@@ -337,7 +344,7 @@ describe('a legacy class is the root class with overrides', () => {
         'export class AdtNoBaseLegacy {}',
         'export class Helper {}',
       ].join('\n');
-      expect(findings(FILE, text)).toEqual([
+      assertEqual(findings(FILE, text), [
         `${FILE}:5  AdtClassLegacy.constructor: a constructor that does more than call super`,
         `${FILE}:6  AdtClassLegacy.read: a member that is no override, getter or private helper`,
         `${FILE}:7  AdtClassLegacy.helper: a member that is no override, getter or private helper`,
@@ -360,7 +367,7 @@ describe('a legacy class is the root class with overrides', () => {
         'const local = { a: 1 };',
         'local.a = 2;',
       ].join('\n');
-      expect(findings(FILE, text)).toEqual([
+      assertEqual(findings(FILE, text), [
         `${FILE}:3  patches AdtClass of ${ROOT_PACKAGE}`,
         `${FILE}:4  patches AdtClass of ${ROOT_PACKAGE}`,
         `${FILE}:5  patches CLASS of ${ROOT_PACKAGE}`,
@@ -375,7 +382,7 @@ describe('a legacy class is the root class with overrides', () => {
         '/** AdtClass.prototype.read = 1 */',
         'const x = 1;',
       ].join('\n');
-      expect(findings(FILE, text)).toEqual([]);
+      assertEqual(findings(FILE, text), []);
     });
 
     it('flags an alias, Reflect, jest.spyOn, a require binding and an augmentation', () => {
@@ -397,7 +404,7 @@ describe('a legacy class is the root class with overrides', () => {
         'const copy = { ...CLASS };',
         'copy.collection = "";',
       ].join('\n');
-      expect(findings(FILE, text)).toEqual([
+      assertEqual(findings(FILE, text), [
         `${FILE}:5  patches proto of ${ROOT_PACKAGE}`,
         `${FILE}:6  patches AdtClass of ${ROOT_PACKAGE}`,
         `${FILE}:7  patches CLASS of ${ROOT_PACKAGE}`,
@@ -418,10 +425,10 @@ describe('a legacy class is the root class with overrides', () => {
         'class AdtPackageLegacy { async create() {} }',
         'LockRegistry.prototype.track = () => {};',
       ].join('\n');
-      expect(findings(TEST, text)).toEqual([
+      assertEqual(findings(TEST, text), [
         `${TEST}:4  patches LockRegistry of ${ROOT_PACKAGE}`,
       ]);
-      expect(findings(OTHER, text)).toEqual([
+      assertEqual(findings(OTHER, text), [
         `${OTHER}:3  class AdtPackageLegacy extends no class of ${ROOT_PACKAGE}`,
         `${OTHER}:3  AdtPackageLegacy.create: a member that is no override, getter or private helper`,
         `${OTHER}:4  patches LockRegistry of ${ROOT_PACKAGE}`,

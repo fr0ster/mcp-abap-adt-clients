@@ -13,6 +13,8 @@
  * the harness knows here.
  */
 
+import assert from 'node:assert/strict';
+import { before, describe, it } from 'node:test';
 import type {
   ConnectionSpec,
   SapHttpConfig,
@@ -31,6 +33,14 @@ import {
   registerRefusingHandler,
   TEST_HEADERS,
 } from '../../helpers/adtHeaders';
+import {
+  any,
+  assertCalledWith,
+  assertEqual,
+  assertNotCalled,
+  assertThrows,
+} from '../../helpers/assertions';
+import { mockFn } from '../../helpers/mockFn';
 import {
   connectionSpec,
   createTestAdtClient,
@@ -72,92 +82,101 @@ class SeamRefusingOverride extends SeamRefusing {
 }
 
 describe('header pairs registered per handler class', () => {
-  beforeAll(() => {
+  before(() => {
     registerHeaderPairs(SeamProbeHandler, { send: PROBE_PAIR });
     registerHeaderPairs(SeamInheritedLeaf, { send: LEAF_PAIR });
   });
 
   it('recognises a registered class: both lookups hand out its pair', () => {
-    expect(integrationHeadersOf(new SeamProbeHandler(), 'send')).toBe(
+    assert.equal(
+      integrationHeadersOf(new SeamProbeHandler(), 'send'),
       PROBE_PAIR,
     );
-    expect(headersOf(new SeamProbeHandler(), 'send')).toBe(PROBE_PAIR);
+    assert.equal(headersOf(new SeamProbeHandler(), 'send'), PROBE_PAIR);
   });
 
   it('gives a registered leaf its own pair for a member it inherits', () => {
-    expect(integrationHeadersOf(new SeamInheritedLeaf(), 'send')).toBe(
+    assert.equal(
+      integrationHeadersOf(new SeamInheritedLeaf(), 'send'),
       LEAF_PAIR,
     );
   });
 
   it('does not recognise an unregistered class, its registered subclass notwithstanding', () => {
-    expect(() => integrationHeadersOf(new SeamInheritedBase(), 'send')).toThrow(
+    assertThrows(
+      () => integrationHeadersOf(new SeamInheritedBase(), 'send'),
       'No Accept/Content-Type pair recorded for SeamInheritedBase.send',
     );
-    expect(() => integrationHeadersOf(new SeamUnregistered(), 'send')).toThrow(
+    assertThrows(
+      () => integrationHeadersOf(new SeamUnregistered(), 'send'),
       'No Accept/Content-Type pair recorded for SeamUnregistered.send',
     );
-    expect(headersOf(new SeamUnregistered(), 'send')).toBe(TEST_HEADERS);
+    assert.equal(headersOf(new SeamUnregistered(), 'send'), TEST_HEADERS);
   });
 
   it('refuses a registration that would change a recorded pair', () => {
-    expect(() =>
-      registerHeaderPairs(
-        { name: 'AdtClass', prototype: {} },
-        {
-          delete: PROBE_PAIR,
-        },
-      ),
-    ).toThrow('AdtClass.delete');
-    expect(() =>
-      registerHeaderPairs(SeamProbeHandler, { send: LEAF_PAIR }),
-    ).toThrow('SeamProbeHandler.send');
+    assertThrows(
+      () =>
+        registerHeaderPairs(
+          { name: 'AdtClass', prototype: {} },
+          {
+            delete: PROBE_PAIR,
+          },
+        ),
+      'AdtClass.delete',
+    );
+    assertThrows(
+      () => registerHeaderPairs(SeamProbeHandler, { send: LEAF_PAIR }),
+      'SeamProbeHandler.send',
+    );
     // The same pair again is the same registration.
-    expect(() =>
+    assert.doesNotThrow(() =>
       registerHeaderPairs(SeamProbeHandler, { send: PROBE_PAIR }),
-    ).not.toThrow();
+    );
   });
 });
 
 describe('refusals registered per handler class', () => {
-  beforeAll(() => {
+  before(() => {
     registerRefusedMembers(SeamRefusing, ['refuse']);
   });
 
   it('lets a registered refusal through without a pair', () => {
-    expect(integrationHeadersOf(new SeamRefusing(), 'refuse')).toBe(
+    assert.equal(
+      integrationHeadersOf(new SeamRefusing(), 'refuse'),
       TEST_HEADERS,
     );
   });
 
   it('does not let through another member, nor an override of the refusal', () => {
-    expect(() => integrationHeadersOf(new SeamRefusing(), 'send')).toThrow(
+    assertThrows(
+      () => integrationHeadersOf(new SeamRefusing(), 'send'),
       'SeamRefusing.send',
     );
-    expect(() =>
-      integrationHeadersOf(new SeamRefusingOverride(), 'refuse'),
-    ).toThrow('SeamRefusingOverride.refuse');
+    assertThrows(
+      () => integrationHeadersOf(new SeamRefusingOverride(), 'refuse'),
+      'SeamRefusingOverride.refuse',
+    );
   });
 
   it('recognises a plain-object handler only once a check is registered for it', () => {
     const handler = { objectType: 'SeamPlain', refuse: () => undefined };
     const other = { objectType: 'SeamPlain', refuse: () => undefined };
-    expect(() => integrationHeadersOf(handler, 'refuse')).toThrow(
+    assertThrows(
+      () => integrationHeadersOf(handler, 'refuse'),
       'No Accept/Content-Type pair recorded for Object.refuse',
     );
     registerRefusingHandler(
       (candidate, member) => candidate === handler && member === 'refuse',
     );
-    expect(integrationHeadersOf(handler, 'refuse')).toBe(TEST_HEADERS);
-    expect(() => integrationHeadersOf(other, 'refuse')).toThrow(
-      'Object.refuse',
-    );
+    assert.equal(integrationHeadersOf(handler, 'refuse'), TEST_HEADERS);
+    assertThrows(() => integrationHeadersOf(other, 'refuse'), 'Object.refuse');
   });
 });
 
 /** A connection that records what it is asked, answering a modern discovery. */
 function modernConnection() {
-  const makeAdtRequest = jest.fn(async () => ({
+  const makeAdtRequest = mockFn(async () => ({
     status: 200,
     statusText: 'OK',
     headers: { 'content-type': 'application/atomsvc+xml' },
@@ -173,24 +192,24 @@ describe('the client factory', () => {
   it('builds the modern client by default, and asks the system nothing', async () => {
     const { connection, makeAdtRequest } = modernConnection();
     const { client } = await createTestAdtClient(connection, logger);
-    expect(Object.getPrototypeOf(client)).toBe(AdtClient.prototype);
-    expect(makeAdtRequest).not.toHaveBeenCalled();
+    assert.equal(Object.getPrototypeOf(client), AdtClient.prototype);
+    assertNotCalled(makeAdtRequest);
   });
 
   it('builds what an injected factory builds, with the same arguments, and sends nothing itself', async () => {
     const { connection, makeAdtRequest } = modernConnection();
     const options = { masterSystem: 'SEAM' };
     const built = { client: new AdtClient(connection, logger) };
-    const factory: TestClientFactory = jest.fn(async () => built);
+    const factory: TestClientFactory = mockFn(async () => built);
     const result = await createTestAdtClient(
       connection,
       logger,
       options,
       factory,
     );
-    expect(result).toBe(built);
-    expect(factory).toHaveBeenCalledWith(connection, logger, options);
-    expect(makeAdtRequest).not.toHaveBeenCalled();
+    assert.equal(result, built);
+    assertCalledWith(factory, connection, logger, options);
+    assertNotCalled(makeAdtRequest);
   });
 });
 
@@ -212,24 +231,22 @@ describe('the connection spec', () => {
 
   it('keeps the modern on-premise HTTP session: plain http, agent options', () => {
     const spec = connectionSpec(config, 'onprem', credential, logger, {});
-    expect(spec).toEqual({
+    assertEqual(spec, {
       ...base,
       system: 'onprem',
       transport: 'http',
-      agentOptions: expect.any(Function),
+      agentOptions: any(Function),
     });
-    expect((spec as { agentOptions: () => unknown }).agentOptions()).toEqual(
-      {},
-    );
+    assertEqual((spec as { agentOptions: () => unknown }).agentOptions(), {});
   });
 
   it('keeps the cloud session: http, agent options', () => {
     const spec = connectionSpec(config, 'cloud', credential, logger, {});
-    expect(spec).toEqual({
+    assertEqual(spec, {
       ...base,
       system: 'cloud',
       transport: 'http',
-      agentOptions: expect.any(Function),
+      agentOptions: any(Function),
     });
   });
 
@@ -241,7 +258,7 @@ describe('the connection spec', () => {
       logger,
       {},
     );
-    expect(spec).toEqual({
+    assertEqual(spec, {
       ...base,
       config: rfcConfig,
       system: 'onprem',
@@ -250,9 +267,8 @@ describe('the connection spec', () => {
   });
 
   it('refuses ABAP Cloud over RFC, in its own words', () => {
-    expect(() =>
-      connectionSpec(rfcConfig, 'cloud', credential, logger, {}),
-    ).toThrow(
+    assertThrows(
+      () => connectionSpec(rfcConfig, 'cloud', credential, logger, {}),
       'The test configuration is ABAP Cloud over RFC, which ABAP Cloud does not offer',
     );
   });

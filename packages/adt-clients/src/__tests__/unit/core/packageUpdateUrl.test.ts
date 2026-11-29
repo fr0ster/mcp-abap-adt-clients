@@ -1,13 +1,16 @@
+import { describe, it } from 'node:test';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import { updatePackage } from '../../../core/package/update';
 import { headersFor } from '../../helpers/adtHeaders';
+import { assertEqual } from '../../helpers/assertions';
+import { mockFn } from '../../helpers/mockFn';
 
 function capturingConnection(): {
   connection: IAbapConnection;
   urls: string[];
 } {
   const urls: string[] = [];
-  const makeAdtRequest = jest.fn(async (options: { url: string }) => {
+  const makeAdtRequest = mockFn(async (options: { url: string }) => {
     urls.push(options.url);
     return { status: 200, data: '' };
   });
@@ -42,7 +45,7 @@ describe('updatePackage URL', () => {
       '<pak:package/>',
       'ABC123',
     );
-    expect(urls).toEqual([
+    assertEqual(urls, [
       '/sap/bc/adt/packages/zac_pkg?lockHandle=ABC123&corrNr=DEVK900001',
     ]);
   });
@@ -57,6 +60,6 @@ describe('updatePackage URL', () => {
       '<pak:package/>',
       undefined as unknown as string,
     );
-    expect(urls).toEqual(['/sap/bc/adt/packages/zac_pkg?corrNr=DEVK900001']);
+    assertEqual(urls, ['/sap/bc/adt/packages/zac_pkg?corrNr=DEVK900001']);
   });
 });

@@ -21,6 +21,7 @@
  * by either the runtime or the compiler.
  */
 
+import { describe, it } from 'node:test';
 import type {
   IAbapConnection,
   IAdtWireResponse,
@@ -31,21 +32,23 @@ import { classDocuments } from '../../../core/class/types';
 import { featureToggleDocuments } from '../../../core/featureToggle/types';
 import { functionIncludeDocuments } from '../../../core/functionInclude/types';
 import { headersOf } from '../../helpers/adtHeaders';
+import { assertEqual } from '../../helpers/assertions';
+import { mockFn } from '../../helpers/mockFn';
 
 const logger = {
-  log: jest.fn(),
-  info: jest.fn(),
-  error: jest.fn(),
-  warn: jest.fn(),
-  debug: jest.fn(),
+  log: mockFn(),
+  info: mockFn(),
+  error: mockFn(),
+  warn: mockFn(),
+  debug: mockFn(),
 } as unknown as ILogger;
 
 function connection() {
   const calls: string[] = [];
   const conn = {
-    setSessionType: jest.fn(),
+    setSessionType: mockFn(),
     isConnected: () => true,
-    makeAdtRequest: jest.fn(async (req: { url: string }) => {
+    makeAdtRequest: mockFn(async (req: { url: string }) => {
       calls.push(req.url);
       return {
         // The deletion service is asked whether the object may go; the shipped
@@ -88,7 +91,7 @@ describe('an injected reading reaches the caller as its own type', () => {
     const b: number = metadata.getResult().value;
     const c: { deletable: boolean } = deletable.getResult().value;
 
-    expect([a, b, c]).toEqual([{ kind: 'source' }, 1, { deletable: true }]);
+    assertEqual([a, b, c], [{ kind: 'source' }, 1, { deletable: true }]);
   });
 
   it('a feature toggle: eleven slots, and the two writes stay apart', async () => {
@@ -118,7 +121,7 @@ describe('an injected reading reaches the caller as its own type', () => {
     const a: { wrote: 'source' } = wroteSource.getResult().value;
     const b: { wrote: 'document' } = wroteDocument.getResult().value;
 
-    expect([a, b]).toEqual([{ wrote: 'source' }, { wrote: 'document' }]);
+    assertEqual([a, b], [{ wrote: 'source' }, { wrote: 'document' }]);
   });
 
   it('a function include: the source write and the document write differ', async () => {
@@ -150,6 +153,6 @@ describe('an injected reading reaches the caller as its own type', () => {
     const a: string = source.getResult().value;
     const b: number = document.getResult().value;
 
-    expect([a, b]).toEqual(['the source write', 42]);
+    assertEqual([a, b], ['the source write', 42]);
   });
 });
