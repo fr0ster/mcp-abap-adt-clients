@@ -119,6 +119,8 @@ describe('the scan finds each planted violation', () => {
       'const table: Record<string, number> = {};',
       'const holder = { count: 0 };',
       'const nested: { readonly list: string[] } = { list: [] };',
+      'const cache: Readonly<Map<string, string>> = new Map();',
+      'const deeper: Readonly<{ entries: Map<string, string> }> = { entries: new Map() };',
     ])
       assert.deepEqual(states(mutable), ['module-state'], mutable);
     for (const constant of [
@@ -133,6 +135,14 @@ describe('the scan finds each planted violation', () => {
       "const PAIR: readonly [string, number] = ['a', 1];",
     ])
       assert.deepEqual(states(constant), [], constant);
+  });
+  it('a var anywhere, a block at module scope included', () => {
+    assert.deepEqual(
+      rulesOf('if (true) {\n  var cache = new Map<string, string>();\n}'),
+      ['var'],
+    );
+    assert.deepEqual(rulesOf('function f() { var x = 1; return x; }'), ['var']);
+    assert.deepEqual(rulesOf('function f() { let x = 1; return x; }'), []);
   });
   it('an abaplint import or require, and a declared dependency', () => {
     assert.deepEqual(rulesOf("import { Registry } from '@abaplint/core';"), [

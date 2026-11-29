@@ -17,7 +17,8 @@ export interface ScanFinding {
     | 'regex'
     | 'timer'
     | 'abaplint'
-    | 'module-state';
+    | 'module-state'
+    | 'var';
   text: string;
 }
 
@@ -47,6 +48,13 @@ export function scanSource(text: string, file: string): ScanFinding[] {
     findings.push({ file, line: line + 1, rule, text: node.getText() });
   };
   const visit = (node: ts.Node) => {
+    // `var` is never needed, and a `var` in a block at module scope is
+    // module-level state.
+    if (
+      ts.isVariableDeclarationList(node) &&
+      (node.flags & (ts.NodeFlags.Let | ts.NodeFlags.Const)) === 0
+    )
+      add(node, 'var');
     if (node.kind === ts.SyntaxKind.RegularExpressionLiteral)
       add(node, 'regex');
     if (ts.isIdentifier(node)) {
@@ -170,9 +178,42 @@ export function moduleState(
         0,
     );
   };
+  /**
+   * Whether a mutable collection (a Map, Set, WeakMap, WeakSet or mutable
+   * array, not its Readonly* form) lies anywhere in a type: a mapped
+   * `Readonly<…>` makes its properties readonly, not its methods.
+   */
+  const holdsCollection = (type: ts.Type, seen: Set<ts.Type>): boolean => {
+    if (seen.has(type)) return false;
+    seen.add(type);
+    if (type.isUnionOrIntersection())
+      return type.types.some((each) => holdsCollection(each, seen));
+    const named = type.getSymbol()?.getName() ?? '';
+    if (
+      MUTABLE.has(named) ||
+      (checker.isArrayType(type) && named !== 'ReadonlyArray')
+    )
+      return true;
+    const references =
+      (type.flags & ts.TypeFlags.Object) !== 0
+        ? checker.getTypeArguments(type as ts.TypeReference)
+        : [];
+    const nested = [
+      ...(type.aliasTypeArguments ?? []),
+      ...references,
+      ...checker.getIndexInfosOfType(type).map((info) => info.type),
+      ...((type.flags & ts.TypeFlags.Object) !== 0 && !READONLY.has(named)
+        ? checker
+            .getPropertiesOfType(type)
+            .map((property) => checker.getTypeOfSymbol(property))
+        : []),
+    ];
+    return nested.some((each) => holdsCollection(each, seen));
+  };
   const deep = (type: ts.Type, seen: Set<ts.Type>): boolean => {
     if (seen.has(type)) return true;
     seen.add(type);
+    if (holdsCollection(type, new Set())) return false;
     if ((type.flags & PRIMITIVE) !== 0) return true;
     if (type.isUnionOrIntersection())
       return type.types.every((each) => deep(each, seen));
