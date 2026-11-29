@@ -890,7 +890,8 @@ type RecordedCloud = Flat<
           | 'readMetadata'
           | 'deletionCheck'
           | 'readEnhancementElements'
-          | 'readEnhancementOptions';
+          | 'readEnhancementOptions'
+          | 'mainPrograms';
       };
     };
   }
