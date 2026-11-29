@@ -279,8 +279,10 @@ posts to `/sap/bc/adt/repository/typestructure`; its reading is
 **The outline and navigation.** `IAdtObjectOutlineReadable.getObjectOutline(type, name, options)`
 reads `<object uri>/objectstructure` for an `AdtOutlineCode`;
 `IAdtNavigationTargetReadable.getNavigationTarget(uri, options)` posts to
-`/sap/bc/adt/navigation/target` and answers where a reference leads. Each is its own atom; their
-readings are the optional `IUtilResults.objectOutline` and `IUtilResults.navigationTarget`.
+`/sap/bc/adt/navigation/target` and answers where a reference leads; its `source` option is the
+include's source, sent as the request's `text/plain` body (with it, a local class's outline link
+navigates to its `CLASS … DEFINITION`; without it, the request has no body). Each is its own atom;
+their readings are the optional `IUtilResults.objectOutline` and `IUtilResults.navigationTarget`.
 
 ## Type groups
 
