@@ -1,0 +1,284 @@
+[
+  {
+    "kind": "global class method",
+    "object": "CL_ABAP_TYPEDESCR",
+    "address": {
+      "include": "/sap/bc/adt/oo/classes/cl_abap_typedescr/source/main",
+      "type": "CLAS/OM",
+      "name": "DESCRIBE_BY_DATA",
+      "scope": ["CL_ABAP_TYPEDESCR"],
+      "side": "implementation"
+    },
+    "include": "/sap/bc/adt/oo/classes/cl_abap_typedescr/source/main",
+    "firstLine": 302,
+    "lastLine": 316,
+    "sapStart": 302,
+    "sapEnd": 316,
+    "first": "method DESCRIBE_BY_DATA .",
+    "last": "endmethod."
+  },
+  {
+    "kind": "local class implementation",
+    "object": "DEMO_ABAP_OBJECTS_EVENTS",
+    "address": {
+      "include": "/sap/bc/adt/programs/programs/demo_abap_objects_events/source/main",
+      "type": "PROG/PL",
+      "name": "LIST",
+      "scope": [],
+      "side": "implementation"
+    },
+    "include": "/sap/bc/adt/programs/programs/demo_abap_objects_events/source/main",
+    "firstLine": 130,
+    "lastLine": 167,
+    "first": "CLASS list IMPLEMENTATION.",
+    "last": "ENDCLASS."
+  },
+  {
+    "kind": "local class definition",
+    "object": "DEMO_ABAP_OBJECTS_EVENTS",
+    "address": {
+      "include": "/sap/bc/adt/programs/programs/demo_abap_objects_events/source/main",
+      "type": "PROG/PL",
+      "name": "LIST",
+      "scope": [],
+      "side": "definition"
+    },
+    "include": "/sap/bc/adt/programs/programs/demo_abap_objects_events/source/main",
+    "firstLine": 55,
+    "lastLine": 74,
+    "first": "CLASS list DEFINITION.",
+    "last": "ENDCLASS."
+  },
+  {
+    "kind": "local method",
+    "object": "DEMO_ABAP_OBJECTS_EVENTS",
+    "address": {
+      "include": "/sap/bc/adt/programs/programs/demo_abap_objects_events/source/main",
+      "type": "PROG/PLM",
+      "name": "FCODE_HANDLER",
+      "scope": ["LIST"],
+      "side": "implementation"
+    },
+    "include": "/sap/bc/adt/programs/programs/demo_abap_objects_events/source/main",
+    "firstLine": 131,
+    "lastLine": 151,
+    "first": "METHOD fcode_handler.",
+    "last": "ENDMETHOD."
+  },
+  {
+    "kind": "local class implementation",
+    "object": "SEWORKINGAREA",
+    "address": {
+      "include": "/sap/bc/adt/functions/groups/seworkingarea/includes/lseworkingareafc1/source/main",
+      "type": "FUGR/PL",
+      "name": "LCL_ADT_BADI_REGISTRY",
+      "scope": [],
+      "side": "implementation"
+    },
+    "include": "/sap/bc/adt/functions/groups/seworkingarea/includes/lseworkingareafc1/source/main",
+    "firstLine": 2031,
+    "lastLine": 2076,
+    "first": "CLASS lcl_adt_badi_registry IMPLEMENTATION.",
+    "last": "ENDCLASS."
+  },
+  {
+    "kind": "local class definition",
+    "object": "SEWORKINGAREA",
+    "address": {
+      "include": "/sap/bc/adt/functions/groups/seworkingarea/includes/lseworkingareafcl/source/main",
+      "type": "FUGR/PL",
+      "name": "LCL_ADT_BADI_REGISTRY",
+      "scope": [],
+      "side": "definition"
+    },
+    "include": "/sap/bc/adt/functions/groups/seworkingarea/includes/lseworkingareafcl/source/main",
+    "firstLine": 445,
+    "lastLine": 455,
+    "first": "CLASS lcl_adt_badi_registry DEFINITION FINAL.",
+    "last": "ENDCLASS."
+  },
+  {
+    "kind": "local method",
+    "object": "SEWORKINGAREA",
+    "address": {
+      "include": "/sap/bc/adt/functions/groups/seworkingarea/includes/lseworkingareafc1/source/main",
+      "type": "FUGR/PLM",
+      "name": "INVALIDATE",
+      "scope": ["LCL_ADT_BADI_REGISTRY"],
+      "side": "implementation"
+    },
+    "include": "/sap/bc/adt/functions/groups/seworkingarea/includes/lseworkingareafc1/source/main",
+    "firstLine": 2033,
+    "lastLine": 2074,
+    "first": "METHOD invalidate.",
+    "last": "ENDMETHOD."
+  },
+  {
+    "kind": "form",
+    "object": "SEWORKINGAREA",
+    "address": {
+      "include": "/sap/bc/adt/functions/groups/seworkingarea/includes/lseworkingareaf02/source/main",
+      "type": "FUGR/PU",
+      "name": "ACCESS_PERMISSION",
+      "scope": [],
+      "side": "implementation"
+    },
+    "include": "/sap/bc/adt/functions/groups/seworkingarea/includes/lseworkingareaf02/source/main",
+    "firstLine": 128,
+    "lastLine": 240,
+    "first": "FORM access_permission CHANGING p_subrc TYPE sysubrc.",
+    "last": "ENDFORM."
+  },
+  {
+    "kind": "module",
+    "object": "SEWORKINGAREA",
+    "address": {
+      "include": "/sap/bc/adt/functions/groups/seworkingarea/includes/lseworkingareai01/source/main",
+      "type": "FUGR/PM",
+      "name": "EXIT",
+      "scope": [],
+      "side": "implementation"
+    },
+    "include": "/sap/bc/adt/functions/groups/seworkingarea/includes/lseworkingareai01/source/main",
+    "firstLine": 6,
+    "lastLine": 17,
+    "first": "MODULE exit INPUT.",
+    "last": "ENDMODULE."
+  },
+  {
+    "kind": "event handler",
+    "object": "DEMO_ABAP_OBJECTS_EVENTS",
+    "address": {
+      "include": "/sap/bc/adt/programs/programs/demo_abap_objects_events/source/main",
+      "type": "PROG/PE",
+      "name": "AT USER-COMMAND",
+      "scope": [],
+      "side": "implementation",
+      "occurrence": 1
+    },
+    "include": "/sap/bc/adt/programs/programs/demo_abap_objects_events/source/main",
+    "firstLine": 180,
+    "lastLine": 181,
+    "first": "AT USER-COMMAND.",
+    "last": "status=>user_action( )."
+  },
+  {
+    "kind": "event handler",
+    "object": "DEMO_ABAP_OBJECTS_EVENTS",
+    "address": {
+      "include": "/sap/bc/adt/programs/programs/demo_abap_objects_events/source/main",
+      "type": "PROG/PE",
+      "name": "START-OF-SELECTION",
+      "scope": [],
+      "side": "implementation",
+      "occurrence": 1
+    },
+    "include": "/sap/bc/adt/programs/programs/demo_abap_objects_events/source/main",
+    "firstLine": 174,
+    "lastLine": 178,
+    "first": "START-OF-SELECTION.",
+    "last": "list->list_change FOR ALL INSTANCES."
+  },
+  {
+    "kind": "repeated handler",
+    "object": "RSA1H000",
+    "address": {
+      "include": "/sap/bc/adt/programs/programs/rsa1h000/source/main",
+      "type": "PROG/PE",
+      "name": "END-OF-SELECTION",
+      "scope": [],
+      "side": "implementation",
+      "occurrence": 1
+    },
+    "include": "/sap/bc/adt/programs/programs/rsa1h000/source/main",
+    "firstLine": 140,
+    "lastLine": 151,
+    "first": "END-OF-SELECTION.",
+    "last": "DATA: L_T_SELECT2 LIKE L_S_SELECT2 OCCURS 0 WITH HEADER LINE."
+  },
+  {
+    "kind": "repeated handler",
+    "object": "RSA1H000",
+    "address": {
+      "include": "/sap/bc/adt/programs/programs/rsa1h000/source/main",
+      "type": "PROG/PE",
+      "name": "END-OF-SELECTION",
+      "scope": [],
+      "side": "implementation",
+      "occurrence": 2
+    },
+    "include": "/sap/bc/adt/programs/programs/rsa1h000/source/main",
+    "firstLine": 230,
+    "lastLine": 268,
+    "first": "END-OF-SELECTION.",
+    "last": "ENDIF."
+  },
+  {
+    "kind": "GET handler",
+    "object": "RPLMIT00",
+    "address": {
+      "include": "/sap/bc/adt/programs/programs/rplmit00/source/main",
+      "type": "PROG/PE",
+      "name": "END-OF-SELECTION",
+      "scope": [],
+      "side": "implementation",
+      "occurrence": 1
+    },
+    "include": "/sap/bc/adt/programs/programs/rplmit00/source/main",
+    "firstLine": 306,
+    "lastLine": 390,
+    "first": "END-OF-SELECTION.",
+    "last": "ENDWHILE."
+  },
+  {
+    "kind": "GET handler",
+    "object": "RPLMIT00",
+    "address": {
+      "include": "/sap/bc/adt/programs/programs/rplmit00/source/main",
+      "type": "PROG/PE",
+      "name": "GET PERNR",
+      "scope": [],
+      "side": "implementation",
+      "occurrence": 1
+    },
+    "include": "/sap/bc/adt/programs/programs/rplmit00/source/main",
+    "firstLine": 199,
+    "lastLine": 304,
+    "first": "GET pernr.",
+    "last": "APPEND display_all."
+  },
+  {
+    "kind": "GET handler",
+    "object": "RPLMIT00",
+    "address": {
+      "include": "/sap/bc/adt/programs/programs/rplmit00/source/main",
+      "type": "PROG/PE",
+      "name": "INITIALIZATION",
+      "scope": [],
+      "side": "implementation",
+      "occurrence": 1
+    },
+    "include": "/sap/bc/adt/programs/programs/rplmit00/source/main",
+    "firstLine": 147,
+    "lastLine": 154,
+    "first": "INITIALIZATION.",
+    "last": "PNP_SW_SKIP_PERNR = 'N'."
+  },
+  {
+    "kind": "GET handler",
+    "object": "RPLMIT00",
+    "address": {
+      "include": "/sap/bc/adt/programs/programs/rplmit00/source/main",
+      "type": "PROG/PE",
+      "name": "START-OF-SELECTION",
+      "scope": [],
+      "side": "implementation",
+      "occurrence": 1
+    },
+    "include": "/sap/bc/adt/programs/programs/rplmit00/source/main",
+    "firstLine": 156,
+    "lastLine": 197,
+    "first": "START-OF-SELECTION.",
+    "last": "ENDLOOP.                             \"XBSK11K107382"
+  }
+]

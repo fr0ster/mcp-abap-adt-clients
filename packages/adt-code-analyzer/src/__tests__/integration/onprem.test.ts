@@ -37,6 +37,7 @@ import type {
   OutlineElement,
   SourceObject,
   SourceOutline,
+  Target,
 } from '../../types';
 import { adtMembers } from '../helpers/recording';
 
@@ -129,6 +130,8 @@ const PROGRAM: SourceObject = {
 const LDB_PROGRAM: SourceObject = { type: 'PROG/P', name: 'RPLMIT00' };
 const GROUP: SourceObject = { type: 'FUGR/F', name: 'SEWORKINGAREA' };
 const CLASS: SourceObject = { type: 'CLAS/OC', name: 'CL_ABAP_TYPEDESCR' };
+/** A delivered program with an event handled twice. */
+const REPEATED: SourceObject = { type: 'PROG/P', name: 'RSA1H000' };
 
 describe('the analyzer on premise, read only', { skip }, () => {
   let watched: Watched;
@@ -347,6 +350,215 @@ describe('the analyzer on premise, read only', { skip }, () => {
         .some((each) => each.url.includes('/communication/batch')),
       false,
     );
+  });
+
+  /** Each part's kind, object, address and edges, for the record. */
+  const record: unknown[] = [];
+  /** The part's lines alone: its first and last line, and the opener and terminator they hold. */
+  function edges(part: LocatedPart) {
+    const lines = part.text.split('\n').map((line) => line.replace('\r', ''));
+    return {
+      first: (lines[part.firstLine - 1] ?? '').trim(),
+      last: (lines[part.lastLine - 1] ?? '').trim(),
+    };
+  }
+  function keep(
+    kind: string,
+    object: SourceObject,
+    part: LocatedPart,
+    sapStart?: number,
+    sapEnd?: number,
+  ) {
+    const { first, last } = edges(part);
+    record.push({
+      kind,
+      object: object.name,
+      address: part.address,
+      include: part.include,
+      firstLine: part.firstLine,
+      lastLine: part.lastLine,
+      sapStart,
+      sapEnd,
+      first,
+      last,
+    });
+    return { first: first.toUpperCase(), last: last.toUpperCase() };
+  }
+  async function partsOf(object: SourceObject, targets: Target[]) {
+    const outline = await outlineOf(object);
+    const result = await analyzer.part(object, targets, {
+      version: 'active',
+      outline,
+    });
+    assert.equal(result.kind, 'ok', `${object.name}: the call`);
+    if (result.kind !== 'ok') return [];
+    return result.value.map((part, index) => {
+      assert.equal(
+        part.kind,
+        'ok',
+        `${object.name}: ${JSON.stringify(targets[index])} ${JSON.stringify(part)}`,
+      );
+      return part.kind === 'ok' ? part.value : undefined;
+    });
+  }
+
+  it('each method, procedure and event comes back as its own part, exactly its lines', async () => {
+    // A global class's method: its implementation in source/main, on SAP's position.
+    const klass = await outlineOf(CLASS);
+    const method = klass.elements.find(
+      (each) =>
+        each.type === 'CLAS/OM' && each.address?.side === 'implementation',
+    );
+    const [global] = await partsOf(CLASS, [{ ref: method?.ref ?? '' }]);
+    if (global !== undefined) {
+      const { first, last } = keep(
+        'global class method',
+        CLASS,
+        global,
+        method?.lines?.first,
+        method?.lines?.last,
+      );
+      assert.ok(first.startsWith(`METHOD ${global.address.name}`), first);
+      assert.ok(last.startsWith('ENDMETHOD'), last);
+      assert.equal(global.firstLine, method?.lines?.first);
+      assert.equal(global.lastLine, method?.lines?.last);
+    }
+    // A local class's definition and method: one include, and two includes.
+    for (const object of [PROGRAM, GROUP]) {
+      const outline = await outlineOf(object);
+      const local = outline.elements.find((each) => each.type.endsWith('/PLM'));
+      const owner = local?.scope[local.scope.length - 1] ?? '';
+      const [definition, classImplementation, implementation] = await partsOf(
+        object,
+        [
+          {
+            address: {
+              type: `${object.type.slice(0, 4)}/PL`,
+              name: owner,
+              side: 'definition',
+            },
+          },
+          {
+            address: {
+              type: `${object.type.slice(0, 4)}/PL`,
+              name: owner,
+              side: 'implementation',
+            },
+          },
+          {
+            address: {
+              type: local?.type ?? '',
+              name: local?.name ?? '',
+              scope: [owner],
+            },
+          },
+        ],
+      );
+      if (classImplementation !== undefined) {
+        const { first, last } = keep(
+          'local class implementation',
+          object,
+          classImplementation,
+        );
+        assert.ok(
+          first.startsWith(`CLASS ${owner.toUpperCase()} IMPLEMENTATION`),
+          first,
+        );
+        assert.ok(last.startsWith('ENDCLASS'), last);
+      }
+      if (definition !== undefined) {
+        const { first, last } = keep(
+          'local class definition',
+          object,
+          definition,
+        );
+        assert.ok(
+          first.startsWith(`CLASS ${owner.toUpperCase()} DEFINITION`),
+          first,
+        );
+        assert.ok(last.startsWith('ENDCLASS'), last);
+      }
+      if (implementation !== undefined) {
+        const { first, last } = keep('local method', object, implementation);
+        assert.ok(
+          first.startsWith(
+            `METHOD ${implementation.address.name.toUpperCase()}`,
+          ),
+          first,
+        );
+        assert.ok(last.startsWith('ENDMETHOD'), last);
+      }
+    }
+    // A FORM and a MODULE.
+    const group = await outlineOf(GROUP);
+    const form = group.elements.find(
+      (each) => each.type === 'FUGR/PU' && each.ref !== undefined,
+    );
+    const module = group.elements.find(
+      (each) => each.type === 'FUGR/PM' && each.ref !== undefined,
+    );
+    const procedures = [form, module].filter((each) => each !== undefined);
+    const located = await partsOf(
+      GROUP,
+      procedures.map((each) => ({ ref: each?.ref ?? '' })),
+    );
+    for (const part of located) {
+      if (part === undefined) continue;
+      const isForm = part.address.type.endsWith('/PU');
+      const { first, last } = keep(isForm ? 'form' : 'module', GROUP, part);
+      assert.ok(
+        first.startsWith(
+          `${isForm ? 'FORM' : 'MODULE'} ${part.address.name.toUpperCase()}`,
+        ),
+        first,
+      );
+      assert.ok(last.startsWith(isForm ? 'ENDFORM' : 'ENDMODULE'), last);
+    }
+    // The event handlers of a program, each its own part.
+    for (const [object, kind] of [
+      [PROGRAM, 'event handler'],
+      [REPEATED, 'repeated handler'],
+      [LDB_PROGRAM, 'GET handler'],
+    ] as const) {
+      const outline = await outlineOf(object);
+      const handlers = outline.elements.filter(
+        (each) => each.type.endsWith('/PE') && each.ref !== undefined,
+      );
+      const parts = await partsOf(
+        object,
+        handlers.map((each) => ({ ref: each.ref ?? '' })),
+      );
+      for (const part of parts) {
+        if (part === undefined) continue;
+        const { first } = keep(kind, object, part);
+        assert.ok(
+          first.startsWith(part.address.name.toUpperCase().split(' ')[0] ?? ''),
+          first,
+        );
+      }
+      // Two handlers never share a line.
+      const ranges = parts.flatMap((part) =>
+        part === undefined ? [] : [[part.firstLine, part.lastLine]],
+      );
+      for (const [a, b] of ranges.flatMap((x, i) =>
+        ranges.slice(i + 1).map((y) => [x, y] as const),
+      ))
+        assert.ok(
+          (a?.[1] ?? 0) < (b?.[0] ?? 0) || (b?.[1] ?? 0) < (a?.[0] ?? 0),
+          `${object.name}: ${a} and ${b} overlap`,
+        );
+      if (object === REPEATED)
+        assert.ok(
+          parts.some((part) => (part?.address.occurrence ?? 1) > 1),
+          'a repeated handler by its occurrence',
+        );
+    }
+    assert.deepEqual(navigatedEvents(), []);
+    if (process.env.ANALYZER_LIVE_RECORD !== undefined)
+      fs.writeFileSync(
+        process.env.ANALYZER_LIVE_RECORD,
+        `${JSON.stringify(record, null, 1)}\n`,
+      );
   });
 
   it('no request was refused 401', () => {
