@@ -1126,8 +1126,8 @@ export const ADT_TYPES_ONPREM = {
  * or include of one's own — its discovery gives neither collection an
  * `app:accept`, and the create is refused (`403`, S_DEVELOP) — so they list
  * what a delivered one answers (measured): the reads, the check, the versions,
- * the deletion check, the enhancement reads and, for a program, the ABAP Unit
- * runs. Its transport is `404`, and running or profiling it is refused.
+ * the deletion check, the enhancement reads, for an include its main programs
+ * (since 34.2.0) and, for a program, the ABAP Unit runs. Its transport is `404`, and running or profiling it is refused.
  *
  * A read is listed where the release's discovery has its endpoint. An
  * operation that changes an object (`create`, `update`, `updateMetadata`,
