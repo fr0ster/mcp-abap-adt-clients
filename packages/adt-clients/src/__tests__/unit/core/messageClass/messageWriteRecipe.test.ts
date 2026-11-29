@@ -7,8 +7,10 @@
  * the same, the 403 fallbacks included.
  */
 
+import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { describe, it } from 'node:test';
 import { AuthRefusedError } from '@mcp-abap-adt/connection';
 import {
   ADT_NO_FAILURE,
@@ -26,8 +28,11 @@ import {
   messageDocuments,
 } from '../../../../core/messageClass/types';
 import { buildMessageClassXml } from '../../../../core/messageClass/xml';
+import { assertEqual, assertLength } from '../../../helpers/assertions';
+import { each } from '../../../helpers/eachTitle';
 import { expectedSnapshot } from '../../../helpers/expectedSnapshot';
 import { writeMessage } from '../../../helpers/messageWrite';
+import { sourceDirOf } from '../../../helpers/packagePaths';
 import { EXPECTED } from './__expected__/messageWriteRecipe';
 
 const CLASS_DOCUMENT = buildMessageClassXml({
@@ -145,22 +150,19 @@ describe('a message write sends what the old chain sent', () => {
       it(`${what}, ${scenario}`, async () => {
         const { connection, sent } = recorder(scenario);
         await writeOn(connection, config, removing);
-        {
-          // The committed value: Jest's received value equals it, and it
-          // serialises to the stored snapshot (spec §6.7).
-          const expected = expectedSnapshot(
+        assertEqual(
+          sent,
+          expectedSnapshot(
             EXPECTED,
-            expect.getState().currentTestName ?? '',
-          );
-          expect(sent).toEqual(expected);
-          expect(expected).toMatchSnapshot();
-        }
+            `a message write sends what the old chain sent ${what}, ${scenario}`,
+          ),
+        );
       });
 });
 
 describe('each message member sends one request', () => {
   const config = { className: 'ZMC', msgno: '001' };
-  it.each([
+  each(it, [
     ['lockMessage', (m: AdtMessageClassMessage) => m.lockMessage(config)],
     [
       'lockClassForMessage',
@@ -185,7 +187,7 @@ describe('each message member sends one request', () => {
     await call(
       new AdtMessageClassMessage(connection, { results: messageDocuments }),
     );
-    expect(sent).toHaveLength(1);
+    assertLength(sent, 1);
   });
 });
 
@@ -202,7 +204,7 @@ describe('the recipe gives up the locks it took on every way out', () => {
       ({ method, url }) =>
         `${method} ${url.replace(/\?.*_action=/, ' ').replace(/&.*/, '')}`,
     );
-  it.each([
+  each(it, [
     ['read fails', ['GET /sap/bc/adt/messageclass/zmc?version=workingArea']],
     [
       'class lock fails',
@@ -227,8 +229,8 @@ describe('the recipe gives up the locks it took on every way out', () => {
   ] as const)('%s', async (scenario, expected) => {
     const { connection, sent } = recorder(scenario);
     const answer = await writeOn(connection, config, false);
-    expect(answer.ok).toBe(false);
-    expect(shape(sent)).toEqual(expected);
+    assert.equal(answer.ok, false);
+    assertEqual(shape(sent), expected);
   });
 });
 
@@ -333,7 +335,10 @@ const OLD_CHAIN: Record<
   string,
   { sent: string[]; outcome: unknown; analyseCalls: number }
 > = JSON.parse(
-  readFileSync(join(__dirname, '__fixtures__/oldMessageChain.json'), 'utf8'),
+  readFileSync(
+    join(sourceDirOf(__dirname), '__fixtures__/oldMessageChain.json'),
+    'utf8',
+  ),
 );
 
 const STEPS = [
@@ -431,7 +436,7 @@ describe('the recipe answers as the old chain did, a fault at a time', () => {
           fault,
           kind,
         ]);
-  it.each(cases)('%s', async (name, removing, fault, kind) => {
+  each(it, cases)('%s', async (name, removing, fault, kind) => {
     const { connection, sent } = faulted(fault, kind);
     let calls = 0;
     const analyse: IAnalyse<IAdtError> = (verdict) => {
@@ -477,9 +482,9 @@ describe('the recipe answers as the old chain did, a fault at a time', () => {
         { sent: string[]; outcome: unknown; analyseCalls: number }
       >
     )[name];
-    expect(sent).toEqual(old?.sent);
-    expect(calls).toBe(old?.analyseCalls);
-    expect(outcome).toEqual(name in INTENDED ? INTENDED[name] : old?.outcome);
+    assertEqual(sent, old?.sent);
+    assert.equal(calls, old?.analyseCalls);
+    assertEqual(outcome, name in INTENDED ? INTENDED[name] : old?.outcome);
   });
 });
 
@@ -496,13 +501,13 @@ const OLD_TWO_FAULTS: Record<
   { sent: string[]; outcome: unknown; analyseCalls: number }
 > = JSON.parse(
   readFileSync(
-    join(__dirname, '__fixtures__/oldMessageChainTwoFaults.json'),
+    join(sourceDirOf(__dirname), '__fixtures__/oldMessageChainTwoFaults.json'),
     'utf8',
   ),
 );
 
 describe('the recipe keeps the first error and runs every cleanup', () => {
-  it.each(Object.keys(OLD_TWO_FAULTS))('%s', async (name) => {
+  each(it, Object.keys(OLD_TWO_FAULTS))('%s', async (name) => {
     const [first, second] = name.split(' + ');
     const [s1, k1] = (first ?? '').split(' ');
     const [s2, k2] = (second ?? '').split(' ');
@@ -581,8 +586,8 @@ describe('the recipe keeps the first error and runs every cleanup', () => {
       outcome = { threw: errors.get(error) ?? String(error) };
     }
     const old = OLD_TWO_FAULTS[name];
-    expect(sent).toEqual(old?.sent);
-    expect(calls).toBe(old?.analyseCalls);
-    expect(outcome).toEqual(old?.outcome);
+    assertEqual(sent, old?.sent);
+    assert.equal(calls, old?.analyseCalls);
+    assertEqual(outcome, old?.outcome);
   });
 });

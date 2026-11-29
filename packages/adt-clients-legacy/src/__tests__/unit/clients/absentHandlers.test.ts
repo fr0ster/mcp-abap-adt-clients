@@ -7,11 +7,21 @@
  * `*AbsentLegacy` class, and every public member of the modern class is
  * overridden on it.
  */
+
+import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { describe, it } from 'node:test';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import * as ts from 'typescript';
+import {
+  assertCompare,
+  assertEqual,
+  assertInstanceOf,
+} from '../../../../../adt-clients/src/__tests__/helpers/assertions';
+import { each } from '../../../../../adt-clients/src/__tests__/helpers/eachTitle';
 import { expectedSnapshot } from '../../../../../adt-clients/src/__tests__/helpers/expectedSnapshot';
+import { sourceDirOf } from '../../../../../adt-clients/src/__tests__/helpers/packagePaths';
 import { AdtClientLegacy } from '../../../clients/AdtClientLegacy';
 import { ABSENT_GETTERS, PRIVATE_HELPERS } from '../../helpers/absentHandlers';
 import { EXPECTED } from './__expected__/absentHandlers';
@@ -61,13 +71,13 @@ function operationsOf(handler: object): string[] {
 }
 
 describe('an absent legacy handler refuses every operation, as before', () => {
-  it.each(ABSENT_GETTERS)('%s: handing it out sends nothing', (getter) => {
+  each(it, ABSENT_GETTERS)('%s: handing it out sends nothing', (getter) => {
     const { connection, sent } = recording();
     handlerOf(new AdtClientLegacy(connection), getter);
-    expect(sent).toEqual([]);
+    assertEqual(sent, []);
   });
 
-  it.each(ABSENT_GETTERS)(
+  each(it, ABSENT_GETTERS)(
     '%s: each operation answers the same refusal and sends nothing',
     async (getter) => {
       const { connection, sent } = recording();
@@ -81,29 +91,29 @@ describe('an absent legacy handler refuses every operation, as before', () => {
           ok: boolean;
           getError: () => { origin: string; code: string; message: string };
         };
-        expect(answer.ok).toBe(false);
+        assert.equal(answer.ok, false);
         const { origin, code, message } = answer.getError();
         refusals[name] = { origin, code, message };
       }
-      expect(sent).toEqual([]);
-      {
-        // The committed value: Jest's received value equals it, and it
-        // serialises to the stored snapshot (spec §6.7).
-        const expected = expectedSnapshot(
-          EXPECTED,
-          expect.getState().currentTestName ?? '',
-        );
-        expect({
+      assertEqual(sent, []);
+      assertEqual(
+        {
           objectType: Reflect.get(handler, 'objectType'),
           refusals,
-        }).toEqual(expected);
-        expect(expected).toMatchSnapshot();
-      }
+        },
+        expectedSnapshot(
+          EXPECTED,
+          `an absent legacy handler refuses every operation, as before ${getter}: each operation answers the same refusal and sends nothing`,
+        ),
+      );
     },
   );
 });
 
-const CLIENTS_SRC = path.join(__dirname, '../../../../../adt-clients/src');
+const CLIENTS_SRC = path.join(
+  sourceDirOf(__dirname),
+  '../../../../../adt-clients/src',
+);
 
 function sourceFiles(dir: string): string[] {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
@@ -142,7 +152,7 @@ const PUBLIC_METHODS: ReadonlyMap<string, readonly string[]> = (() => {
 })();
 
 describe('an absent legacy handler is a subclass of the modern one (C5)', () => {
-  it.each(ABSENT_GETTERS)(
+  each(it, ABSENT_GETTERS)(
     '%s: an instance of the modern class and of its *AbsentLegacy class',
     (getter) => {
       const { connection } = recording();
@@ -153,15 +163,16 @@ describe('an absent legacy handler is a subclass of the modern one (C5)', () => 
       const modern = Object.getPrototypeOf(absent) as {
         constructor: new (...args: never[]) => object;
       };
-      expect(absent.constructor.name).toBe(
+      assert.equal(
+        absent.constructor.name,
         `${modern.constructor.name}AbsentLegacy`,
       );
-      expect(handler).toBeInstanceOf(absent.constructor);
-      expect(handler).toBeInstanceOf(modern.constructor);
+      assertInstanceOf(handler, absent.constructor);
+      assertInstanceOf(handler, modern.constructor);
     },
   );
 
-  it.each(ABSENT_GETTERS)(
+  each(it, ABSENT_GETTERS)(
     '%s: every public or protected method of the modern class is overridden',
     (getter) => {
       const { connection } = recording();
@@ -171,8 +182,9 @@ describe('an absent legacy handler is a subclass of the modern one (C5)', () => 
         Object.getPrototypeOf(absent) as { constructor: { name: string } }
       ).constructor.name;
       const methods = PUBLIC_METHODS.get(modernName) ?? [];
-      expect(methods.length).toBeGreaterThan(0);
-      expect(methods.filter((name) => !Object.hasOwn(absent, name))).toEqual(
+      assertCompare(methods.length, '>', 0);
+      assertEqual(
+        methods.filter((name) => !Object.hasOwn(absent, name)),
         [],
       );
     },

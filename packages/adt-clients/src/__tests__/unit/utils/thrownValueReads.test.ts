@@ -10,9 +10,13 @@
  * rejection; now the rejection is rethrown as it came, and the table type read
  * logs it. Every other input reads exactly as before.
  */
+
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { describe, it } from 'node:test';
+import { assertEqual } from '../../helpers/assertions';
 import { expectedSnapshot } from '../../helpers/expectedSnapshot';
+import { sourceDirOf } from '../../helpers/packagePaths';
 import { EXPECTED } from './__expected__/thrownValueReads';
 
 process.env.DEBUG_ADT_LIBS = 'true';
@@ -38,7 +42,7 @@ const { isModernAdtSystem } =
 const { safeErrorMessage } =
   require('../../../utils/internalUtils') as typeof import('../../../utils/internalUtils');
 
-const ANSWERS = join(__dirname, '../../../../corpus/adt/answers');
+const ANSWERS = join(sourceDirOf(__dirname), '../../../../corpus/adt/answers');
 const recorded = readdirSync(ANSWERS)
   .filter((f) => f.startsWith('refusal-') && f.endsWith('.json'))
   .sort()
@@ -208,15 +212,9 @@ describe('a thrown value is read as before', () => {
       const table: Record<string, unknown> = {};
       for (const [name, input] of INPUTS)
         table[name] = await outcome(input, (c, l) => run(c, l, input));
-      {
-        // The committed value: Jest's received value equals it, and it
-        // serialises to the stored snapshot (spec §6.7).
-        const expected = expectedSnapshot(
-          EXPECTED,
-          expect.getState().currentTestName ?? '',
-        );
-        expect(table).toEqual(expected);
-        expect(expected).toMatchSnapshot();
-      }
+      assertEqual(
+        table,
+        expectedSnapshot(EXPECTED, `a thrown value is read as before ${site}`),
+      );
     });
 });

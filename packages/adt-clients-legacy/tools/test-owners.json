@@ -20,7 +20,7 @@
   "src/__tests__/integration/legacy/cycles/UtilsReaders.test.ts": "jest",
   "src/__tests__/unit/capabilities/legacyBehaviour.test.ts": "node",
   "src/__tests__/unit/capabilities/legacyCompleteness.test.ts": "node",
-  "src/__tests__/unit/clients/absentHandlers.test.ts": "jest",
+  "src/__tests__/unit/clients/absentHandlers.test.ts": "node",
   "src/__tests__/unit/clients/legacyAbsentTypes.test.ts": "node",
   "src/__tests__/unit/clients/legacyClientResultDefaults.test.ts": "node",
   "src/__tests__/unit/clients/legacyConsumerContract.test.ts": "node",

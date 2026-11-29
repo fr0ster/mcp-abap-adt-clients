@@ -7,11 +7,13 @@
  * same with the field given and with it absent — the snapshot was written by
  * the code before the change.
  */
+import { describe, it } from 'node:test';
 import type {
   IAbapConnection,
   IAbapRequestOptions,
 } from '@mcp-abap-adt/interfaces-adt-connection';
 import { AdtClient } from '../../../clients/AdtClient';
+import { assertEqual } from '../../helpers/assertions';
 import { expectedSnapshot } from '../../helpers/expectedSnapshot';
 import { EXPECTED } from './__expected__/optionalFieldRequests';
 
@@ -414,16 +416,13 @@ describe('a member sends the same request with an optional field given or absent
           options,
         );
       }
-      {
-        // The committed value: Jest's received value equals it, and it
-        // serialises to the stored snapshot (spec §6.7).
-        const expected = expectedSnapshot(
+      assertEqual(
+        table,
+        expectedSnapshot(
           EXPECTED,
-          expect.getState().currentTestName ?? '',
-        );
-        expect(table).toEqual(expected);
-        expect(expected).toMatchSnapshot();
-      }
+          `a member sends the same request with an optional field given or absent ${getter}().${member}`,
+        ),
+      );
     });
 
   it('getPackage().create with and without a master system', async () => {
@@ -433,14 +432,8 @@ describe('a member sends the same request with an optional field given or absent
       description: 'd',
       softwareComponent: 'LOCAL',
     };
-    {
-      // The committed value: Jest's received value equals it, and it
-      // serialises to the stored snapshot (spec §6.7).
-      const expected = expectedSnapshot(
-        EXPECTED,
-        expect.getState().currentTestName ?? '',
-      );
-      expect({
+    assertEqual(
+      {
         given: await requestsOf(
           'getPackage',
           'create',
@@ -449,8 +442,11 @@ describe('a member sends the same request with an optional field given or absent
           { masterSystem: 'SYS' },
         ),
         absent: await requestsOf('getPackage', 'create', config),
-      }).toEqual(expected);
-      expect(expected).toMatchSnapshot();
-    }
+      },
+      expectedSnapshot(
+        EXPECTED,
+        'a member sends the same request with an optional field given or absent getPackage().create with and without a master system',
+      ),
+    );
   });
 });

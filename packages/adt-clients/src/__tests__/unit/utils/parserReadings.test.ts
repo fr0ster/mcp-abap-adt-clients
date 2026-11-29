@@ -4,17 +4,21 @@
  * and a set of fixtures, what it gave before; the snapshot was written by the
  * code before the change.
  */
+
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { describe, it } from 'node:test';
 import type { IAdtWireResponse } from '@mcp-abap-adt/interfaces-adt-connection';
 import { readListenerConflict } from '../../../runtime/debugger/abap';
 import { sapErrorIn } from '../../../utils/adtErrors';
 import { lockHandleOf } from '../../../utils/lockHandle';
 import { getSystemInformation } from '../../../utils/systemInfo';
+import { assertEqual } from '../../helpers/assertions';
 import { expectedSnapshot } from '../../helpers/expectedSnapshot';
+import { sourceDirOf } from '../../helpers/packagePaths';
 import { EXPECTED } from './__expected__/parserReadings';
 
-const CORPUS = join(__dirname, '../../../../corpus/adt');
+const CORPUS = join(sourceDirOf(__dirname), '../../../../corpus/adt');
 const bodies: [string, string][] = ['answers', 'debugger'].flatMap((folder) =>
   readdirSync(join(CORPUS, folder))
     .filter((f) => f.includes('.body.'))
@@ -86,16 +90,13 @@ describe('the parser readings answer as before', () => {
         ];
       }),
     );
-    {
-      // The committed value: Jest's received value equals it, and it
-      // serialises to the stored snapshot (spec §6.7).
-      const expected = expectedSnapshot(
+    assertEqual(
+      table,
+      expectedSnapshot(
         EXPECTED,
-        expect.getState().currentTestName ?? '',
-      );
-      expect(table).toEqual(expected);
-      expect(expected).toMatchSnapshot();
-    }
+        'the parser readings answer as before sapErrorIn',
+      ),
+    );
   });
 
   it('readListenerConflict', () => {
@@ -109,32 +110,26 @@ describe('the parser readings answer as before', () => {
         }),
       ]),
     );
-    {
-      // The committed value: Jest's received value equals it, and it
-      // serialises to the stored snapshot (spec §6.7).
-      const expected = expectedSnapshot(
+    assertEqual(
+      table,
+      expectedSnapshot(
         EXPECTED,
-        expect.getState().currentTestName ?? '',
-      );
-      expect(table).toEqual(expected);
-      expect(expected).toMatchSnapshot();
-    }
+        'the parser readings answer as before readListenerConflict',
+      ),
+    );
   });
 
   it('lockHandleOf', () => {
     const table = Object.fromEntries(
       INPUTS.map(([name, body]) => [name, lockHandleOf(wire(body))]),
     );
-    {
-      // The committed value: Jest's received value equals it, and it
-      // serialises to the stored snapshot (spec §6.7).
-      const expected = expectedSnapshot(
+    assertEqual(
+      table,
+      expectedSnapshot(
         EXPECTED,
-        expect.getState().currentTestName ?? '',
-      );
-      expect(table).toEqual(expected);
-      expect(expected).toMatchSnapshot();
-    }
+        'the parser readings answer as before lockHandleOf',
+      ),
+    );
   });
 
   it('getSystemInformation', async () => {
@@ -152,15 +147,12 @@ describe('the parser readings answer as before', () => {
         ? answer.getResult().value
         : answer.getError().message;
     }
-    {
-      // The committed value: Jest's received value equals it, and it
-      // serialises to the stored snapshot (spec §6.7).
-      const expected = expectedSnapshot(
+    assertEqual(
+      table,
+      expectedSnapshot(
         EXPECTED,
-        expect.getState().currentTestName ?? '',
-      );
-      expect(table).toEqual(expected);
-      expect(expected).toMatchSnapshot();
-    }
+        'the parser readings answer as before getSystemInformation',
+      ),
+    );
   });
 });
