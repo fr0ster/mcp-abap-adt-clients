@@ -48,12 +48,27 @@ export function scanSource(text: string, file: string): ScanFinding[] {
   };
   // Nothing outlives a call (spec §4.1: no cache): no mutable module-level
   // binding.
-  for (const statement of source.statements)
-    if (
-      ts.isVariableStatement(statement) &&
-      (statement.declarationList.flags & ts.NodeFlags.Const) === 0
-    )
+  for (const statement of source.statements) {
+    if (!ts.isVariableStatement(statement)) continue;
+    if ((statement.declarationList.flags & ts.NodeFlags.Const) === 0) {
       add(statement, 'module-state');
+      continue;
+    }
+    // A module-level collection holds what it is given: a Map, a WeakMap, a
+    // WeakSet, or a Set not typed ReadonlySet (a constant table).
+    for (const declaration of statement.declarationList.declarations) {
+      const init = declaration.initializer;
+      if (init === undefined || !ts.isNewExpression(init)) continue;
+      const made = init.expression.getText();
+      const readonly =
+        declaration.type?.getText().startsWith('ReadonlySet') === true;
+      if (
+        ['Map', 'WeakMap', 'WeakSet'].includes(made) ||
+        (made === 'Set' && !readonly)
+      )
+        add(statement, 'module-state');
+    }
+  }
   const visit = (node: ts.Node) => {
     if (node.kind === ts.SyntaxKind.RegularExpressionLiteral)
       add(node, 'regex');

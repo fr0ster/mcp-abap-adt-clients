@@ -59,9 +59,13 @@ const DECLARATIONS_OF: Readonly<Record<string, ReadonlySet<string>>> = {
   'CLAS/OR': new Set(['INTERFACES']),
 };
 
-const CLASS_BLOCKS = new Set(['CLAS/OC', 'CLAS/OCL']);
-const INTERFACE_BLOCKS = new Set(['INTF/OI']);
-const METHODS = new Set(['CLAS/OM', 'CLAS/OLD', 'INTF/IO']);
+const CLASS_BLOCKS: ReadonlySet<string> = new Set(['CLAS/OC', 'CLAS/OCL']);
+const INTERFACE_BLOCKS: ReadonlySet<string> = new Set(['INTF/OI']);
+const METHODS: ReadonlySet<string> = new Set([
+  'CLAS/OM',
+  'CLAS/OLD',
+  'INTF/IO',
+]);
 
 /** The kind suffix of a program or function group element (`PROG/PU` → `PU`). */
 export function programKind(type: string): string | undefined {

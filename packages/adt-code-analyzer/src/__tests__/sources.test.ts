@@ -91,6 +91,22 @@ describe('the scan finds each planted violation', () => {
       'module-state',
     ]);
     assert.deepEqual(rulesOf('const kept = 1;'), []);
+    assert.deepEqual(rulesOf('const cache = new Map<string, string>();'), [
+      'module-state',
+    ]);
+    assert.deepEqual(rulesOf('const links = new WeakMap<object, string>();'), [
+      'module-state',
+    ]);
+    assert.deepEqual(rulesOf('const seen = new WeakSet<object>();'), [
+      'module-state',
+    ]);
+    assert.deepEqual(rulesOf("const names = new Set(['A']);"), [
+      'module-state',
+    ]);
+    assert.deepEqual(
+      rulesOf("const TABLE: ReadonlySet<string> = new Set(['A']);"),
+      [],
+    );
   });
   it('an abaplint import or require, and a declared dependency', () => {
     assert.deepEqual(rulesOf("import { Registry } from '@abaplint/core';"), [

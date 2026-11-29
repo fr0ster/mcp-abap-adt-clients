@@ -7,7 +7,7 @@
  * loop and opens nothing.
  */
 
-const ALONE = new Set([
+const ALONE: ReadonlySet<string> = new Set([
   'LOAD-OF-PROGRAM',
   'INITIALIZATION',
   'START-OF-SELECTION',
