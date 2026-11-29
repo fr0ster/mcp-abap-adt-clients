@@ -1,0 +1,167 @@
+/**
+ * The recorded worlds the call tests run against: a program with its
+ * include, and a function group whose local class is defined in `…D01` and
+ * implemented in `…P01` (the shapes measured on premise, 2026-11-29). Each
+ * answers the outline, the sources (with an `etag`) and the navigations as
+ * SAP did: a local class's link at its implementation without a body and at
+ * its definition with its include's source; an event and a local class's
+ * event are a failing test, never an answer.
+ */
+
+import {
+  readNavigationTarget,
+  readObjectOutline,
+} from '@mcp-abap-adt/adt-strategies';
+import { AdtCodeAnalyzer } from '../../AdtCodeAnalyzer';
+import { blockEndScanner } from '../../scanner';
+import { fixture, recorded } from './fixtures';
+import {
+  type Answer,
+  adtMembers,
+  RecordingConnection,
+  type Traced,
+} from './recording';
+
+export const PROGRAM = '/sap/bc/adt/programs/programs/zprog/source/main';
+export const INCLUDE = '/sap/bc/adt/programs/includes/zprog_i01/source/main';
+export const GROUP = '/sap/bc/adt/functions/groups/zfg';
+export const D01 = `${GROUP}/includes/lzfgd01/source/main`;
+export const P01 = `${GROUP}/includes/lzfgp01/source/main`;
+export const F01 = `${GROUP}/includes/lzfgf01/source/main`;
+export const I01 = `${GROUP}/includes/lzfgi01/source/main`;
+export const MODULE = `${GROUP}/fmodules/z_fg_run/source/main`;
+export const CLASS = '/sap/bc/adt/oo/classes/zmcp_d1_276d_cl';
+export const CLASS_MAIN = `${CLASS}/source/main`;
+export const CLASS_DEFINITIONS = `${CLASS}/includes/definitions`;
+export const CLASS_IMPLEMENTATIONS = `${CLASS}/includes/implementations`;
+
+const reference = (include: string, line: number, column: number) =>
+  `<?xml version="1.0" encoding="utf-8"?><adtcore:objectReference adtcore:uri="${include}#start=${line},${column}" xmlns:adtcore="http://www.sap.com/adt/core"/>`;
+
+const refusal = (code: string) =>
+  `<?xml version="1.0" encoding="utf-8"?><exc:exception xmlns:exc="http://www.sap.com/abapxml/types/communicationframework"><namespace id="com.sap.adt"/><type id="uriMappingError"/><message lang="EN">${code}</message></exc:exception>`;
+
+/** Which requests a world refuses, by a part of their URL. */
+export interface Refusals {
+  outline?: boolean;
+  envelope?: boolean;
+  /** Navigations whose `uri` names this fragment's name. */
+  navigation?: readonly string[];
+  /** Source reads of these includes. */
+  source?: readonly string[];
+  /** Answer a navigation at another place: name → `[include, line, column]`. */
+  moved?: Readonly<Record<string, [string, number, number]>>;
+  /** Replace the function group include's outline. */
+  groupIncludeOutline?: string;
+  /** Replace a source: include → text. */
+  texts?: Readonly<Record<string, string>>;
+}
+
+const SOURCES: Record<string, string> = {
+  [PROGRAM]: 'zprog.abap',
+  [INCLUDE]: 'zprog_i01.abap',
+  [D01]: 'lzfgd01.abap',
+  [P01]: 'lzfgp01.abap',
+  [F01]: 'lzfgf01.abap',
+  [I01]: 'lzfgi01.abap',
+  [MODULE]: 'z_fg_run.abap',
+  [CLASS_MAIN]: 'zcl_main.abap',
+  [CLASS_DEFINITIONS]: 'zcl_definitions.abap',
+  [CLASS_IMPLEMENTATIONS]: 'zcl_implementations.abap',
+};
+
+/** The place each fragment's name navigates to, without a body and with one. */
+const NAVIGATIONS: Record<
+  string,
+  { bare: [string, number, number]; body?: [string, number, number] }
+> = {
+  'PROG/PU;name=CALC': { bare: [PROGRAM, 23, 5] },
+  'PROG/PU;name=INC_FORM': { bare: [INCLUDE, 1, 5] },
+  'PROG/PM;name=USER_COMMAND': { bare: [PROGRAM, 32, 7] },
+  'PROG/PN;name=LIF': { bare: [PROGRAM, 2, 10] },
+  'PROG/PL;name=LCL': { bare: [PROGRAM, 11, 6], body: [PROGRAM, 5, 6] },
+  'PROG/PLM;name=LCL': { bare: [PROGRAM, 12, 9] },
+  'FUGR/PU;name=FG_FORM': { bare: [F01, 1, 5] },
+  'FUGR/PM;name=FG_MODULE': { bare: [I01, 1, 7] },
+  'FUGR/PL;name=LCL_FG': { bare: [D01, 1, 6], body: [D01, 1, 6] },
+  'FUGR/PLM;name=LCL_FG': { bare: [P01, 2, 9] },
+  'FUGR/PLM;name=LCL_TWO': { bare: [P01, 6, 9] },
+};
+
+export function world(refusals: Refusals = {}) {
+  const respond = (request: Traced): Answer => {
+    const { method, url } = request;
+    if (url === '/sap/bc/adt/communication/batch')
+      return { status: refusals.envelope ? 500 : 202 };
+    if (method === 'GET' && url.includes('/objectstructure')) {
+      if (refusals.outline) return { status: 404, data: refusal('no outline') };
+      if (url.startsWith('/sap/bc/adt/programs/programs/zprog/'))
+        return { status: 200, data: fixture('program-outline.xml') };
+      if (url.startsWith(`${GROUP}/objectstructure`))
+        return { status: 200, data: fixture('group-outline.xml') };
+      if (url.startsWith('/sap/bc/adt/programs/includes/lzfgtop/'))
+        return {
+          status: 200,
+          data:
+            refusals.groupIncludeOutline ??
+            fixture('group-include-outline.xml'),
+        };
+      if (url.startsWith(`${CLASS}/objectstructure`))
+        return { status: 200, data: recorded('read-outline-local-class') };
+    }
+    if (method === 'GET') {
+      const include = url.split('?')[0] ?? '';
+      const file = SOURCES[include];
+      if (file !== undefined) {
+        if (refusals.source?.includes(include))
+          return { status: 500, data: refusal('no source') };
+        return {
+          status: 200,
+          data: refusals.texts?.[include] ?? fixture(file),
+          headers: {
+            'content-type': 'text/plain; charset=utf-8',
+            etag: `etag-${file}`,
+          },
+        };
+      }
+    }
+    if (
+      method === 'POST' &&
+      url.startsWith('/sap/bc/adt/navigation/target?uri=')
+    ) {
+      if (url.includes('%2FPE;') || url.includes('%2FPLE;'))
+        throw new Error(`navigated an event: ${url}`);
+      for (const [name, place] of Object.entries(NAVIGATIONS)) {
+        const [type, rest] = name.split(';');
+        if (!url.includes(`${type?.replace('/', '%2F')};${rest}`)) continue;
+        if (refusals.navigation?.some((each) => name.endsWith(each)))
+          return { status: 400, data: refusal('EU/061') };
+        const moved = refusals.moved?.[name];
+        const [include, line, column] =
+          moved ??
+          (request.body !== undefined && place.body !== undefined
+            ? place.body
+            : place.bare);
+        return { status: 200, data: reference(include, line, column) };
+      }
+      // Any other form of a replaced program: its FORM statement there.
+      const name = url.slice(url.indexOf('name=') + 5).toLowerCase();
+      const text = refusals.texts?.[PROGRAM];
+      if (text !== undefined && url.includes('PROG%2FPU;')) {
+        const line = text.split('\n').indexOf(`FORM ${name}.`);
+        if (line !== -1)
+          return { status: 200, data: reference(PROGRAM, line + 1, 5) };
+      }
+    }
+    throw new Error(`no answer for ${method} ${url}`);
+  };
+  const connection = new RecordingConnection(respond);
+  const analyzer = new AdtCodeAnalyzer({
+    client: adtMembers,
+    connection,
+    variant: 'onprem',
+    readings: { outline: readObjectOutline, navigation: readNavigationTarget },
+    scanner: blockEndScanner,
+  });
+  return { connection, analyzer };
+}

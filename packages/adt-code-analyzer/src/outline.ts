@@ -25,6 +25,19 @@ import type {
   SourceOutline,
 } from './types';
 
+/**
+ * The navigation link of each provisional local method this analyzer's
+ * outline answered (its `implementationIdentifier`): an `OutlineElement`
+ * carries no link of its own, so the element itself keys it. An outline
+ * passed back as it was answered keeps them.
+ */
+const provisionalLinks = new WeakMap<OutlineElement, string>();
+
+/** The navigation link of a provisional element of an outline this analyzer answered. */
+export function provisionalLinkOf(element: OutlineElement): string | undefined {
+  return provisionalLinks.get(element);
+}
+
 /** An element's type code, as SAP wrote it. */
 export function typeOf(element: IOutlineElement): string {
   return element.type ?? element.unknownType ?? '';
@@ -239,7 +252,7 @@ function programElements(
         implementation === undefined
           ? href
           : resolveLink(implementation.href, tree.base);
-      elements.push({
+      const provisional: OutlineElement = {
         type,
         name: element.name,
         scope,
@@ -252,7 +265,9 @@ function programElements(
           scope,
           side: 'implementation',
         },
-      });
+      };
+      provisionalLinks.set(provisional, navigated);
+      elements.push(provisional);
       continue;
     }
     const sides = kind === undefined ? undefined : PROGRAM_PARTS[kind];
