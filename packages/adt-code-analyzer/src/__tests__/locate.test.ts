@@ -296,7 +296,7 @@ describe('the derived end', () => {
       },
     );
   });
-  it('a declaration whose SAP end spans TYPES BEGIN OF … END OF as separate statements is end_mismatch', () => {
+  it('a declaration whose SAP end spans TYPES BEGIN OF … END OF as separate statements ends at the END OF', () => {
     const address: FullAddress = {
       include: MAIN,
       type: 'CLAS/OT',
@@ -304,15 +304,21 @@ describe('the derived end', () => {
       scope: ['ZCL_A'],
       side: 'definition',
     };
-    assert.deepEqual(
+    assert.equal(
       located(
         locate(CLASS, { line: 6, column: 4 }, address, { line: 8, column: 19 }),
+      ),
+      '6-8 none',
+    );
+    assert.deepEqual(
+      located(
+        locate(CLASS, { line: 6, column: 4 }, address, { line: 6, column: 21 }),
       ),
       {
         code: 'end_mismatch',
         address,
-        sap_end_line: 8,
-        derived_end_line: 6,
+        sap_end_line: 6,
+        derived_end_line: 8,
       },
     );
   });
