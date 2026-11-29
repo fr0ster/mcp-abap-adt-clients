@@ -142,10 +142,21 @@ export function anything(): Asymmetric {
 // ---------------------------------------------------------------------------
 // Jest's recursive equality (toEqual)
 
-/** Whether `key` is a property of `value`, own or inherited, as Jest's `hasProperty`. */
+/**
+ * Whether `key` is a property of `value`, own or inherited, as Jest's
+ * `hasPropertyInObject`: the prototype chain up to, not including,
+ * `Object.prototype`.
+ */
 function hasProperty(value: unknown, key: string | symbol): boolean {
   if (value === null || value === undefined) return false;
-  return key in Object(value);
+  for (
+    let o: object | null = Object(value) as object;
+    o !== null && o !== Object.prototype;
+    o = Object.getPrototypeOf(o)
+  ) {
+    if (Object.hasOwn(o, key)) return true;
+  }
+  return false;
 }
 
 /** Own enumerable string keys and enumerable symbols whose value is not undefined. */
@@ -173,6 +184,7 @@ function iterableEquals(
   a: Iterable<unknown> & object,
   b: Iterable<unknown> & object,
   seen: Array<[unknown, unknown]>,
+  lenient: boolean,
 ): boolean {
   if (a.constructor !== b.constructor) return false;
   if (a instanceof Set && b instanceof Set) {
@@ -181,7 +193,7 @@ function iterableEquals(
       if (b.has(x)) continue;
       let found = false;
       for (const y of b) {
-        if (equalsAt(x, y, seen)) {
+        if (equalsAt(x, y, seen, lenient)) {
           found = true;
           break;
         }
@@ -193,10 +205,10 @@ function iterableEquals(
   if (a instanceof Map && b instanceof Map) {
     if (a.size !== b.size) return false;
     for (const [k, v] of a) {
-      if (b.has(k) && equalsAt(v, b.get(k), seen)) continue;
+      if (b.has(k) && equalsAt(v, b.get(k), seen, lenient)) continue;
       let found = false;
       for (const [k2, v2] of b) {
-        if (equalsAt(k, k2, seen) && equalsAt(v, v2, seen)) {
+        if (equalsAt(k, k2, seen, lenient) && equalsAt(v, v2, seen, lenient)) {
           found = true;
           break;
         }
@@ -211,7 +223,7 @@ function iterableEquals(
     const na = ia.next();
     const nb = ib.next();
     if (na.done || nb.done) return na.done === nb.done;
-    if (!equalsAt(na.value, nb.value, seen)) return false;
+    if (!equalsAt(na.value, nb.value, seen, lenient)) return false;
   }
 }
 
@@ -219,6 +231,7 @@ function equalsAt(
   a: unknown,
   b: unknown,
   seen: Array<[unknown, unknown]>,
+  lenient: boolean,
 ): boolean {
   if (isAsymmetric(b)) return b.matches(a);
   if (isAsymmetric(a)) return a.matches(b);
@@ -256,16 +269,21 @@ function equalsAt(
   }
   const next: Array<[unknown, unknown]> = [...seen, [a, b]];
   if (isIterableObject(a) && isIterableObject(b))
-    return iterableEquals(a, b, next);
+    return iterableEquals(a, b, next, lenient);
   if (Array.isArray(a) !== Array.isArray(b)) return false;
-  if (Array.isArray(a) && Array.isArray(b) && a.length !== b.length)
+  // Stricter than Jest, which ignores an array's undefined tail: the
+  // positive form compares lengths; the lenient one (every negation) does not.
+  if (!lenient && Array.isArray(a) && Array.isArray(b) && a.length !== b.length)
     return false;
+  // The same own keys, each defined value equal: an inherited property does
+  // not stand in for an own one.
   const ka = definedKeys(a);
-  const kb = definedKeys(b);
-  if (ka.length !== kb.length) return false;
+  const kb = new Set(definedKeys(b));
+  if (ka.length !== kb.size) return false;
   for (const k of ka) {
-    if (!Object.hasOwn(b, k) && Reflect.get(b, k) === undefined) return false;
-    if (!equalsAt(Reflect.get(a, k), Reflect.get(b, k), next)) return false;
+    if (!kb.has(k)) return false;
+    if (!equalsAt(Reflect.get(a, k), Reflect.get(b, k), next, lenient))
+      return false;
   }
   return true;
 }
@@ -278,7 +296,16 @@ function equalsAt(
  * other iterables element by element, and honouring asymmetric matchers.
  */
 export function equals(a: unknown, b: unknown): boolean {
-  return equalsAt(a, b, []);
+  return equalsAt(a, b, [], false);
+}
+
+/**
+ * Jest's `equals` itself, which an array's undefined tail does not change
+ * (`[1]` equals `[1, undefined]`). Every negation uses it, so a negation is
+ * never looser than Jest's: what Jest calls equal, a `not` form refuses.
+ */
+function lenientEquals(a: unknown, b: unknown): boolean {
+  return equalsAt(a, b, [], true);
 }
 
 /** Jest's `expect(actual).toEqual(expected)`. */
@@ -295,7 +322,7 @@ export function assertEqual(actual: unknown, expected: unknown): void {
 
 /** Jest's `expect(actual).not.toEqual(expected)`. */
 export function assertNotEqual(actual: unknown, expected: unknown): void {
-  if (equals(actual, expected)) {
+  if (lenientEquals(actual, expected)) {
     fail(
       `expected ${shown(actual)} not to equal ${shown(expected)}`,
       actual,
@@ -337,7 +364,13 @@ function mismatch(path: string, actual: unknown, expected: unknown): never {
 }
 
 /** The subset rule, answering the first mismatch's path or undefined. */
-function subsetAt(path: string, actual: unknown, expected: unknown): void {
+function subsetAt(
+  path: string,
+  actual: unknown,
+  expected: unknown,
+  lenient = false,
+): void {
+  const same = lenient ? lenientEquals : equals;
   if (isAsymmetric(expected)) {
     if (!expected.matches(actual)) mismatch(path, actual, expected);
     return;
@@ -346,7 +379,7 @@ function subsetAt(path: string, actual: unknown, expected: unknown): void {
     if (!Array.isArray(actual) || actual.length !== expected.length)
       mismatch(path, actual, expected);
     for (let i = 0; i < expected.length; i += 1)
-      subsetAt(`${path}[${i}]`, actual[i], expected[i]);
+      subsetAt(`${path}[${i}]`, actual[i], expected[i], lenient);
     return;
   }
   if (typeof expected === 'object' && expected !== null) {
@@ -355,11 +388,11 @@ function subsetAt(path: string, actual: unknown, expected: unknown): void {
       expected instanceof RegExp ||
       expected instanceof Error
     ) {
-      if (!equals(actual, expected)) mismatch(path, actual, expected);
+      if (!same(actual, expected)) mismatch(path, actual, expected);
       return;
     }
     if (isIterableObject(expected)) {
-      if (!equals(actual, expected)) mismatch(path, actual, expected);
+      if (!same(actual, expected)) mismatch(path, actual, expected);
       return;
     }
     if (typeof actual !== 'object' || actual === null)
@@ -375,7 +408,12 @@ function subsetAt(path: string, actual: unknown, expected: unknown): void {
           'toMatchObject',
         );
       }
-      subsetAt(at, Reflect.get(actual, key), Reflect.get(expected, key));
+      subsetAt(
+        at,
+        Reflect.get(actual, key),
+        Reflect.get(expected, key),
+        lenient,
+      );
     }
     return;
   }
@@ -396,7 +434,7 @@ export function assertMatchObject(actual: unknown, expected: unknown): void {
 /** Jest's `not.toMatchObject`. */
 export function assertNotMatchObject(actual: unknown, expected: unknown): void {
   try {
-    subsetAt('$', actual, expected);
+    subsetAt('$', actual, expected, true);
   } catch (error) {
     if (error instanceof assert.AssertionError) return;
     throw error;
@@ -420,8 +458,7 @@ function contains(actual: unknown, item: unknown): boolean {
     actual !== undefined &&
     typeof (actual as Iterable<unknown>)[Symbol.iterator] === 'function'
   ) {
-    for (const x of actual as Iterable<unknown>)
-      if (Object.is(x, item) || x === item) return true;
+    for (const x of actual as Iterable<unknown>) if (x === item) return true;
     return false;
   }
   return fail(
@@ -454,7 +491,11 @@ export function assertNotContains(actual: unknown, item: unknown): void {
     );
 }
 
-function containsEqual(actual: unknown, item: unknown): boolean {
+function containsEqual(
+  actual: unknown,
+  item: unknown,
+  lenient = false,
+): boolean {
   if (
     actual === null ||
     actual === undefined ||
@@ -467,7 +508,8 @@ function containsEqual(actual: unknown, item: unknown): boolean {
       'toContainEqual',
     );
   }
-  for (const x of actual as Iterable<unknown>) if (equals(x, item)) return true;
+  for (const x of actual as Iterable<unknown>)
+    if ((lenient ? lenientEquals : equals)(x, item)) return true;
   return false;
 }
 
@@ -484,7 +526,7 @@ export function assertContainsEqual(actual: unknown, item: unknown): void {
 
 /** Jest's `not.toContainEqual`. */
 export function assertNotContainsEqual(actual: unknown, item: unknown): void {
-  if (containsEqual(actual, item))
+  if (containsEqual(actual, item, true))
     fail(
       `expected ${shown(actual)} to contain no element equal to ${shown(item)}`,
       actual,
@@ -638,11 +680,24 @@ export function assertNotMatch(
 // ---------------------------------------------------------------------------
 // Properties
 
+/**
+ * A path as Jest's `toHaveProperty` reads it: an array as given; a string
+ * split at its dots and brackets (`a[0].b` is `a`, `0`, `b`). Plain string code.
+ */
 function pathOf(
   path: string | readonly (string | number)[],
 ): Array<string | number> {
   if (Array.isArray(path)) return [...path];
-  return (path as string).split('.');
+  const out: string[] = [];
+  let current = '';
+  for (const c of path as string) {
+    if (c === '.' || c === '[' || c === ']') {
+      if (current !== '') out.push(current);
+      current = '';
+    } else current += c;
+  }
+  if (current !== '') out.push(current);
+  return out;
 }
 
 function resolve(
@@ -709,7 +764,7 @@ export function assertNoProperty(
   }
   const r = resolve(actual, path);
   if (!r.found) return;
-  if (value.length > 0 && !equals(r.value, value[0])) return;
+  if (value.length > 0 && !lenientEquals(r.value, value[0])) return;
   fail(
     `expected no property ${shown(path)}${value.length > 0 ? ` equal to ${shown(value[0])}` : ''}, received ${shown(actual)}`,
     actual,
@@ -999,6 +1054,12 @@ export function assertCalledTimes(m: unknown, n: number): void {
 const sameArgs = (got: readonly unknown[], want: readonly unknown[]): boolean =>
   got.length === want.length && equals(got, want);
 
+/** The negation's sameness: Jest's equality, never stricter (see lenientEquals). */
+const sameArgsLenient = (
+  got: readonly unknown[],
+  want: readonly unknown[],
+): boolean => lenientEquals(got, want);
+
 /** Jest's `toHaveBeenCalledWith(...args)`: some call's arguments equal `args`. */
 export function assertCalledWith(m: unknown, ...args: unknown[]): void {
   if (!argsOf(m).some((got) => sameArgs(got, args))) {
@@ -1013,7 +1074,7 @@ export function assertCalledWith(m: unknown, ...args: unknown[]): void {
 
 /** Jest's `not.toHaveBeenCalledWith(...args)`. */
 export function assertNotCalledWith(m: unknown, ...args: unknown[]): void {
-  if (argsOf(m).some((got) => sameArgs(got, args))) {
+  if (argsOf(m).some((got) => sameArgsLenient(got, args))) {
     fail(
       `a call with ${shown(args)}`,
       argsOf(m),

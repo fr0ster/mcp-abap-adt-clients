@@ -334,3 +334,35 @@ describe('calls of a mock function', () => {
     fails(() => assertNthCalledWith(f, 3, 2));
   });
 });
+
+// Review of #317 (Codex): where a helper was looser than the matcher it
+// replaces. Each case is the reviewer's example.
+describe('never looser than the Jest matcher', () => {
+  it('toEqual compares own keys: an inherited x and an own y is not {x: 1}', () => {
+    const inherited = Object.assign(Object.create({ x: 1 }), { y: 2 });
+    assert.equal(equals(inherited, { x: 1 }), false);
+    assert.equal(equals({ x: 1 }, inherited), false);
+    fails(() => assertEqual(inherited, { x: 1 }));
+  });
+
+  it('toContain uses ===: [NaN] does not contain NaN', () => {
+    fails(() => assertContains([Number.NaN], Number.NaN));
+    assertNotContains([Number.NaN], Number.NaN);
+  });
+
+  it('not.toEqual negates the lenient equality: [1] and [1, undefined] are equal', () => {
+    fails(() => assertNotEqual([1], [1, undefined]));
+    fails(() => assertNotContainsEqual([[1]], [1, undefined]));
+  });
+
+  it('not.toHaveProperty reads a bracket path: {a: [1]} has a[0]', () => {
+    fails(() => assertNoProperty({ a: [1] }, 'a[0]'));
+    assertHasProperty({ a: [1] }, 'a[0]', 1);
+    assertHasProperty({ a: [{ b: 2 }] }, 'a[0].b', 2);
+  });
+
+  it('toMatchObject takes no property of Object.prototype', () => {
+    fails(() => assertMatchObject({}, { toString: Object.prototype.toString }));
+    assertNotMatchObject({}, { toString: Object.prototype.toString });
+  });
+});
