@@ -159,7 +159,7 @@ describe('interfaces: a program', () => {
       nav(`${PROGRAM}#type=PROG%2FPLM;name=LCL${'%20'.repeat(27)}GO`),
       `GET ${INCLUDE}?version=active`,
     ]);
-    assert.equal(connection.trace[2]?.body, fixture('zprog.abap'));
+    assert.equal(connection.trace[2]?.body, fixture('zprog.abap.txt'));
     assert.equal(connection.trace[1]?.body, undefined);
   });
 

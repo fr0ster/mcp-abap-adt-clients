@@ -58,16 +58,16 @@ export interface Refusals {
 }
 
 const SOURCES: Record<string, string> = {
-  [PROGRAM]: 'zprog.abap',
-  [INCLUDE]: 'zprog_i01.abap',
-  [D01]: 'lzfgd01.abap',
-  [P01]: 'lzfgp01.abap',
-  [F01]: 'lzfgf01.abap',
-  [I01]: 'lzfgi01.abap',
-  [MODULE]: 'z_fg_run.abap',
-  [CLASS_MAIN]: 'zcl_main.abap',
-  [CLASS_DEFINITIONS]: 'zcl_definitions.abap',
-  [CLASS_IMPLEMENTATIONS]: 'zcl_implementations.abap',
+  [PROGRAM]: 'zprog.abap.txt',
+  [INCLUDE]: 'zprog_i01.abap.txt',
+  [D01]: 'lzfgd01.abap.txt',
+  [P01]: 'lzfgp01.abap.txt',
+  [F01]: 'lzfgf01.abap.txt',
+  [I01]: 'lzfgi01.abap.txt',
+  [MODULE]: 'z_fg_run.abap.txt',
+  [CLASS_MAIN]: 'zcl_main.abap.txt',
+  [CLASS_DEFINITIONS]: 'zcl_definitions.abap.txt',
+  [CLASS_IMPLEMENTATIONS]: 'zcl_implementations.abap.txt',
 };
 
 /** The place each fragment's name navigates to, without a body and with one. */

@@ -165,7 +165,7 @@ describe('part: a program', () => {
     const navigation = connection.trace.find((each) =>
       each.url.includes('PROG%2FPL;'),
     );
-    assert.equal(navigation?.body, fixture('zprog.abap'));
+    assert.equal(navigation?.body, fixture('zprog.abap.txt'));
     assert.equal(navigation?.contentType, 'text/plain; charset=utf-8');
     assert.deepEqual(connection.lines(), [
       OUTLINE,
@@ -182,8 +182,8 @@ describe('part: a program', () => {
       { version: 'active' },
     );
     const [part] = result.kind === 'ok' ? result.value : [];
-    assert.equal(part?.kind === 'ok' && part.value.text, fixture('zprog.abap'));
-    assert.equal(part?.kind === 'ok' && part.value.etag, 'etag-zprog.abap');
+    assert.equal(part?.kind === 'ok' && part.value.text, fixture('zprog.abap.txt'));
+    assert.equal(part?.kind === 'ok' && part.value.etag, 'etag-zprog.abap.txt');
   });
 
   it('a handler by ref: the include’s source alone, the ref’s count and GET handlers, no outline, no navigation', async () => {
@@ -204,7 +204,7 @@ describe('part: a program', () => {
   it('a handler whose count the include no longer holds: event_count_mismatch', async () => {
     const { analyzer } = world({
       texts: {
-        [PROGRAM]: `${fixture('zprog.abap')}END-OF-SELECTION.\n  WRITE 'three'.\n`,
+        [PROGRAM]: `${fixture('zprog.abap.txt')}END-OF-SELECTION.\n  WRITE 'three'.\n`,
       },
     });
     const result = await analyzer.part(
@@ -689,7 +689,7 @@ describe('part: the locked form (source and outline given)', () => {
     const outline = await setup.analyzer.outline(PROG, { version: 'inactive' });
     assert.equal(outline.kind, 'ok');
     if (outline.kind !== 'ok') return;
-    const text = fixture('zprog.abap');
+    const text = fixture('zprog.abap.txt');
     const { connection, analyzer } = world();
     const result = await analyzer.part(
       PROG,

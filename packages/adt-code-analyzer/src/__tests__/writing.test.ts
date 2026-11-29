@@ -100,7 +100,7 @@ describe('member', () => {
 });
 
 describe('insertion', () => {
-  const text = fixture('zprog.abap');
+  const text = fixture('zprog.abap.txt');
   const source = { include: PROGRAM, text };
   async function located() {
     const outline = await outlineOf(PROG);
