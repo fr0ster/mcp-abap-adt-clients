@@ -340,6 +340,15 @@ technical name or URI in `incompleteObjects`, the field it lacks absent, and
 each node SAP could not load as `notLoaded` (none of SAP's text); `utilNamedItems` an absent
 description absent.
 
+## Migrating to 0.30.0
+
+- **Node 22 or later** (`engines.node` `>=22`), as adt-clients 49.0.0.
+- **The caller hands the inactive list.** adt-clients 49.0.0's activation
+  members send the activation alone; when `readUnstatedActivation` answers
+  `silent` or `unstated`, read `GET /sap/bc/adt/activation/inactiveobjects`
+  and hand it to `analyseActivation` (above). See adt-clients'
+  [`MIGRATION-49.md`](../adt-clients/docs/usage/MIGRATION-49.md).
+
 ## Migrating to 0.29.0
 
 - **A trace reading can throw.** A trace reading (above) given an answer that

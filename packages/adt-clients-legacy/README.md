@@ -18,7 +18,7 @@ behind each claim, and what is not measured, are in
 npm install @mcp-abap-adt/adt-clients-legacy @mcp-abap-adt/adt-clients
 ```
 
-`@mcp-abap-adt/adt-clients` is a peer dependency (`^48.0.0`): the consumer installs it, and the
+`@mcp-abap-adt/adt-clients` is a peer dependency (`^49.0.0`): the consumer installs it, and the
 legacy classes extend that one copy, so `AdtClientLegacy` is an `AdtClient` of the consumer's own
 version. npm warns when the installed version is outside the range.
 
@@ -48,7 +48,7 @@ const program = client.getProgram();                          // the getters 7.4
   a 7.40 system is not a supported wire (no logon without a workaround, a write
   under a lock answers `423`, some reads disagree with RFC; the records are in
   LEGACY.md). The package does not detect the wire and has no branch for it.
-- The package takes `@mcp-abap-adt/adt-clients` `^48.0.0` as a peer dependency (above). It also exports
+- The package takes `@mcp-abap-adt/adt-clients` `^49.0.0` as a peer dependency (above). It also exports
   `AdtRequestLegacy`.
 - **Each getter answers a class** (since 0.2.0): its legacy class
   (`getProgram(): AdtProgramLegacy<…>`, `getInclude(): AdtIncludeLegacy<…>`, …)
@@ -369,6 +369,21 @@ out a handler and every member of it is **refused**. Since 0.12.0 that handler
 is a subclass of the modern one (`AdtDomainAbsentLegacy` extends `AdtDomain`,
 …): `instanceof` the modern class is true, and each public operation is
 overridden with the refusal.
+
+## Migrating to 0.13.0
+
+0.13.0 goes with `@mcp-abap-adt/adt-clients` 49.0.0 (its
+[`docs/usage/MIGRATION-49.md`](../adt-clients/docs/usage/MIGRATION-49.md)
+covers the members the legacy classes inherit). For the legacy classes:
+
+- **Node 22 or later** (`engines.node` `>=22`).
+- **`AdtFunctionGroupLegacy.activate` sends the activation alone:** after a
+  silent checklist it no longer reads the inactive list; the caller reads it
+  and hands it to `analyseActivation`.
+- **The absent table settings handler has no `patchMetadata`.**
+
+Not run live on the legacy system this release: covered by unit tests only
+(the owner's decision); the live run is owed.
 
 ## Migrating to 0.12.0
 
