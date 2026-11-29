@@ -23,6 +23,7 @@
 
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { describe } from 'node:test';
 import {
   analyseActivation,
   analyseDeletion,
@@ -46,11 +47,14 @@ import {
   runToCompletion,
 } from '../../../helpers/abapUnitRun';
 import { integrationHeadersOf } from '../../../helpers/adtHeaders';
+import { assertEqual } from '../../../helpers/assertions';
 import { configuredCase, gate } from '../../../helpers/caseGate';
 import { withCleanup } from '../../../helpers/cleanupSteps';
 import { expectResult, releasing } from '../../../helpers/contract';
 import { judged } from '../../../helpers/judged';
+import { after, before } from '../../../helpers/liveHooks';
 import { presenceOf } from '../../../helpers/objectPresence';
+import { sourceDirOf } from '../../../helpers/packagePaths';
 import {
   createTestAdtClient,
   createTestConnection,
@@ -77,7 +81,8 @@ const {
 } = require('../../../helpers/test-helper');
 
 const envPath =
-  process.env.MCP_ENV_PATH || path.resolve(__dirname, '../../../../.env');
+  process.env.MCP_ENV_PATH ||
+  path.resolve(sourceDirOf(__dirname), '../../../../.env');
 if (fs.existsSync(envPath)) {
   dotenv.config({ path: envPath, quiet: true });
 }
@@ -179,7 +184,7 @@ describe('ABAP Unit on reports and function groups: run (async) and runSync (syn
   let client: AdtClient;
   let isCloudSystem = false;
 
-  beforeAll(async () => {
+  before(async () => {
     try {
       connection = await createTestConnection(connectionLogger);
       isCloudSystem = await isCloudEnvironment(connection);
@@ -198,7 +203,7 @@ describe('ABAP Unit on reports and function groups: run (async) and runSync (syn
     }
   });
 
-  afterAll(async () => {
+  after(async () => {
     if (connection) {
       await releaseTestConnection(connection);
     }
@@ -411,7 +416,7 @@ describe('ABAP Unit on reports and function groups: run (async) and runSync (syn
                 () =>
                   runner.runSync(p.programName, { analyse: analyseException }),
               );
-              expect(verdicts(compared.async)).toEqual({
+              assertEqual(verdicts(compared.async), {
                 methods: [
                   `${testClass}.${params.failing_method}`,
                   `${testClass}.${params.passing_method}`,
@@ -419,7 +424,7 @@ describe('ABAP Unit on reports and function groups: run (async) and runSync (syn
                 alerts: ['failedAssertion'],
                 failed: [`${testClass}.${params.failing_method}`],
               });
-              expect(verdicts(compared.sync)).toEqual(verdicts(compared.async));
+              assertEqual(verdicts(compared.sync), verdicts(compared.async));
             }
 
             // The options are sent, not dropped: the tests are RISK LEVEL
@@ -437,31 +442,33 @@ describe('ABAP Unit on reports and function groups: run (async) and runSync (syn
               ),
             );
             // None ran, and the run itself raised no failure.
-            expect(filtered.methods).toEqual([]);
-            expect(filtered.failures).toEqual([]);
+            assertEqual(filtered.methods, []);
+            assertEqual(filtered.failures, []);
           },
           async (steps) => {
             await steps.run('delete (cleanup)', async () => {
               logTestStep('delete (cleanup)', testsLogger);
               await deletePrograms();
               for (const p of [ownProgram, inclProgram]) {
-                expect(
+                assertEqual(
                   presenceOf(
                     await program.read(p, undefined, {
                       analyse: analyseException,
                     }),
                     `program ${p.programName}`,
                   ),
-                ).toEqual({ present: false });
+                  { present: false },
+                );
               }
-              expect(
+              assertEqual(
                 presenceOf(
                   await include.read(incl, undefined, {
                     analyse: analyseException,
                   }),
                   `include ${incl.includeName}`,
                 ),
-              ).toEqual({ present: false });
+                { present: false },
+              );
             });
           },
         );
@@ -470,7 +477,6 @@ describe('ABAP Unit on reports and function groups: run (async) and runSync (syn
         logTestEnd(testsLogger, TITLE);
       }
     },
-    getTimeout('test'),
   );
 
   gate('run_function_group_unit_test', 'adt_function_group_unit_test_sync')(
@@ -689,12 +695,12 @@ describe('ABAP Unit on reports and function groups: run (async) and runSync (syn
                   analyse: analyseException,
                 }),
             );
-            expect(verdicts(groupRun.async)).toEqual({
+            assertEqual(verdicts(groupRun.async), {
               methods: [...moduleMethods, ...otherMethods].sort(),
               alerts: ['failedAssertion'],
               failed,
             });
-            expect(verdicts(groupRun.sync)).toEqual(verdicts(groupRun.async));
+            assertEqual(verdicts(groupRun.sync), verdicts(groupRun.async));
 
             logTestStep('run and runSync (module under test)', testsLogger);
             const moduleRun = await compare(
@@ -730,28 +736,30 @@ describe('ABAP Unit on reports and function groups: run (async) and runSync (syn
               untestedSync: untestedRun.sync.methods,
             });
             for (const run of [moduleRun, untestedRun]) {
-              expect(verdicts(run.async)).toEqual(verdicts(groupRun.async));
-              expect(verdicts(run.sync)).toEqual(verdicts(groupRun.sync));
-              expect(run.sync.programTypes).toEqual(['FUGR/F']);
+              assertEqual(verdicts(run.async), verdicts(groupRun.async));
+              assertEqual(verdicts(run.sync), verdicts(groupRun.sync));
+              assertEqual(run.sync.programTypes, ['FUGR/F']);
             }
           },
           async (steps) => {
             await steps.run('delete (cleanup)', async () => {
               logTestStep('delete (cleanup)', testsLogger);
               await deleteGroup();
-              expect(
+              assertEqual(
                 presenceOf(
                   await fugr.readMetadata(group, { analyse: analyseException }),
                   `function group ${functionGroupName}`,
                 ),
-              ).toEqual({ present: false });
+                { present: false },
+              );
               for (const m of [module, untested]) {
-                expect(
+                assertEqual(
                   presenceOf(
                     await fm.readMetadata(m, { analyse: analyseException }),
                     `module ${m.functionModuleName}`,
                   ),
-                ).toEqual({ present: false });
+                  { present: false },
+                );
               }
             });
           },
@@ -761,6 +769,5 @@ describe('ABAP Unit on reports and function groups: run (async) and runSync (syn
         logTestEnd(testsLogger, TITLE);
       }
     },
-    getTimeout('test'),
   );
 });

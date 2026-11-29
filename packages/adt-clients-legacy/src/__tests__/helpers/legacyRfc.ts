@@ -8,6 +8,7 @@
  * included. A skip that says why is not a pass that ran nothing.
  */
 
+import { describe, it } from 'node:test';
 export const NOT_LEGACY_REASON =
   'not a legacy configuration (`is_legacy: true`)';
 export const RFC_ONLY_REASON = 'the legacy client is supported over RFC only';
@@ -47,6 +48,6 @@ export function describeLegacyRfc(title: string, body: () => void): void {
       body();
       return;
     }
-    it.skip(`skipped: ${reason}`, () => {});
+    it(`skipped: ${reason}`, { skip: reason });
   });
 }

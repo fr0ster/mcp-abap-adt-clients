@@ -12,7 +12,10 @@
  * missing.
  */
 
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import { AdtClient } from '../../../clients/AdtClient';
+import { assertCompare, assertEqual } from '../../helpers/assertions';
 import type { HandlerEntry } from './manifest';
 import { HANDLERS, NOT_HANDLERS } from './manifest';
 
@@ -47,21 +50,21 @@ describe('capability guard — completeness', () => {
       (name) => !claimedFactories.has(name) && !(name in NOT_HANDLERS),
     );
 
-    expect(unaccounted).toEqual([]);
+    assertEqual(unaccounted, []);
   });
 
   it('every manifest entry names a factory that exists', () => {
     const existing = new Set(factoryNames(AdtClient));
     const missing = [...claimedFactories].filter((name) => !existing.has(name));
 
-    expect(missing).toEqual([]);
+    assertEqual(missing, []);
   });
 
   it('nothing is excluded without a written reason', () => {
     for (const [name, reason] of Object.entries(NOT_HANDLERS)) {
-      expect(typeof reason).toBe('string');
-      expect(reason.length).toBeGreaterThan(20);
-      expect(claimedFactories.has(name)).toBe(false);
+      assert.equal(typeof reason, 'string');
+      assertCompare(reason.length, '>', 20);
+      assert.equal(claimedFactories.has(name), false);
     }
   });
 
@@ -75,9 +78,9 @@ describe('capability guard — completeness', () => {
       .filter(([, e]) => e.capabilities.length < 10 && !e.why?.trim())
       .map(([name]) => name);
 
-    expect(narrowWithoutReason).toEqual([]);
+    assertEqual(narrowWithoutReason, []);
     for (const entry of Object.values(HANDLERS)) {
-      expect(entry.capabilities.length).toBeGreaterThan(0);
+      assertCompare(entry.capabilities.length, '>', 0);
     }
   });
 });

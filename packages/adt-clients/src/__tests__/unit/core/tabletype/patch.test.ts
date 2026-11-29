@@ -2,7 +2,12 @@
  * `patchTableTypeDocument`: each field at its path in SAP's form, every other
  * byte as SAP sent it — on both releases' measured documents.
  */
+
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import { patchTableTypeDocument } from '../../../../index';
+import { assertContains } from '../../../helpers/assertions';
+import { each } from '../../../helpers/eachTitle';
 import {
   documentOf,
   onlyChanged,
@@ -36,7 +41,7 @@ function segment(text: string, open: string, close: string): string {
   return text.slice(start, end + close.length);
 }
 
-describe.each(RELEASES)('patchTableTypeDocument (%s)', (release) => {
+each(describe, RELEASES)('patchTableTypeDocument (%s)', (release) => {
   const read = documentOf(release, 'table-type');
   const rootDescription = (
     read
@@ -47,22 +52,24 @@ describe.each(RELEASES)('patchTableTypeDocument (%s)', (release) => {
 
   it('writes the description on the root; the value helps untouched', () => {
     const out = patched(read, { description: 'Renamed' });
-    expect(
+    assert.equal(
       onlyChanged(read, out, [
         [
           `adtcore:description="${rootDescription}"`,
           'adtcore:description="Renamed"',
         ],
       ]),
-    ).toBe(true);
-    expect(segment(out, ...VALUE_HELPS)).toBe(segment(read, ...VALUE_HELPS));
+      true,
+    );
+    assert.equal(segment(out, ...VALUE_HELPS), segment(read, ...VALUE_HELPS));
   });
 
   it('adds the description to a fresh root, never to the package reference', () => {
     const fresh = without(read, ` adtcore:description="${rootDescription}"`);
     const out = patched(fresh, { description: 'Fresh' });
     const rootEnd = fresh.indexOf('>', fresh.indexOf('<ttyp:tableType'));
-    expect(out).toBe(
+    assert.equal(
+      out,
       `${fresh.slice(0, rootEnd)} adtcore:description="Fresh"${fresh.slice(rootEnd)}`,
     );
   });
@@ -75,7 +82,7 @@ describe.each(RELEASES)('patchTableTypeDocument (%s)', (release) => {
       length: 30,
       decimals: 0,
     });
-    expect(
+    assert.equal(
       onlyChanged(read, out, [
         [
           elementText(read, 'ttyp:typeKind'),
@@ -91,11 +98,13 @@ describe.each(RELEASES)('patchTableTypeDocument (%s)', (release) => {
           '<ttyp:length>000030</ttyp:length>',
         ],
       ]),
-    ).toBe(true);
+      true,
+    );
   });
 
   it('writes the decimals in six digits', () => {
-    expect(patched(read, { decimals: 3 })).toContain(
+    assertContains(
+      patched(read, { decimals: 3 }),
       '<ttyp:decimals>000003</ttyp:decimals>',
     );
   });
@@ -106,7 +115,7 @@ describe.each(RELEASES)('patchTableTypeDocument (%s)', (release) => {
       keyDefinition: 'rowType',
       keyKind: 'unique',
     });
-    expect(
+    assert.equal(
       onlyChanged(read, out, [
         [
           elementText(read, 'ttyp:accessType'),
@@ -118,7 +127,8 @@ describe.each(RELEASES)('patchTableTypeDocument (%s)', (release) => {
         ],
         [elementText(read, 'ttyp:kind'), '<ttyp:kind>unique</ttyp:kind>'],
       ]),
-    ).toBe(true);
+      true,
+    );
   });
 
   it('finds the primary key by its path, a secondary key of the same names before it untouched', () => {
@@ -143,13 +153,12 @@ describe.each(RELEASES)('patchTableTypeDocument (%s)', (release) => {
       keyDefinition: 'keyComponents',
       keyKind: 'unique',
     });
-    expect(segment(out, '<ttyp:secondaryKeys', '</ttyp:secondaryKeys>')).toBe(
+    assert.equal(
+      segment(out, '<ttyp:secondaryKeys', '</ttyp:secondaryKeys>'),
       withKey,
     );
     const primary = segment(out, '<ttyp:primaryKey', '</ttyp:primaryKey>');
-    expect(primary).toContain(
-      '<ttyp:definition>keyComponents</ttyp:definition>',
-    );
-    expect(primary).toContain('<ttyp:kind>unique</ttyp:kind>');
+    assertContains(primary, '<ttyp:definition>keyComponents</ttyp:definition>');
+    assertContains(primary, '<ttyp:kind>unique</ttyp:kind>');
   });
 });

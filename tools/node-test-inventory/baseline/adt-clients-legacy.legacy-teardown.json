@@ -1,0 +1,5 @@
+{
+  "src/__tests__/admin/legacy-env/teardown.test.ts": [
+    "Admin: legacy 7.40 test environment — teardown skipped: not a legacy configuration (`is_legacy: true`)"
+  ]
+}

@@ -8,6 +8,9 @@
  * Type-level: the checks sit in a function nothing calls. The one runtime
  * assertion keeps Jest from reporting an empty file.
  */
+
+import assert from 'node:assert/strict';
+import { it } from 'node:test';
 import type { AdtApiWithIn, AdtOperation } from '@mcp-abap-adt/interfaces-adt';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import type { AdtClient } from '../../../clients/AdtClient';
@@ -352,6 +355,6 @@ function intersection(
 }
 
 it('the variant gates are type-checked by npm run test:check', () => {
-  expect(typeof variantGates).toBe('function');
-  expect(typeof intersection).toBe('function');
+  assert.equal(typeof variantGates, 'function');
+  assert.equal(typeof intersection, 'function');
 });

@@ -1,0 +1,9 @@
+{
+  "src/__tests__/admin/shared-deps/check.test.ts": [
+    "Config: shared_dependencies consistency dep_* params should resolve to shared_dependencies entries",
+    "Config: shared_dependencies consistency param values referencing shared objects should exist in shared_dependencies",
+    "Config: shared_dependencies consistency shared view/bdef/access_control DDL should only reference objects defined in shared_dependencies",
+    "Config: shared_dependencies consistency should have shared_dependencies section",
+    "Config: shared_dependencies consistency should warn about orphan shared dependencies (defined but never referenced)"
+  ]
+}

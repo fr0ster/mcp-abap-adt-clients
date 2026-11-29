@@ -10,8 +10,10 @@
  * Run: npm test -- --testPathPatterns=program/Program
  */
 
+import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { afterEach, beforeEach, describe } from 'node:test';
 import {
   analyseDeletion,
   analyseException,
@@ -24,6 +26,7 @@ import type { IProgramConfig } from '../../../../core/program';
 import { getProgramSource } from '../../../../core/program/read';
 import { isCloudEnvironment } from '../../../../utils/systemInfo';
 import { integrationHeadersOf } from '../../../helpers/adtHeaders';
+import { assertContains } from '../../../helpers/assertions';
 import { BaseTester } from '../../../helpers/BaseTester';
 import {
   gate,
@@ -33,6 +36,8 @@ import {
 } from '../../../helpers/caseGate';
 import { expectResult, failureOf } from '../../../helpers/contract';
 import { judged } from '../../../helpers/judged';
+import { after, before } from '../../../helpers/liveHooks';
+import { sourceDirOf } from '../../../helpers/packagePaths';
 import {
   createTestAdtClient,
   createTestConnection,
@@ -59,7 +64,8 @@ const {
 } = require('../../../helpers/test-helper');
 
 const envPath =
-  process.env.MCP_ENV_PATH || path.resolve(__dirname, '../../../../.env');
+  process.env.MCP_ENV_PATH ||
+  path.resolve(sourceDirOf(__dirname), '../../../../.env');
 if (fs.existsSync(envPath)) {
   dotenv.config({ path: envPath, quiet: true });
 }
@@ -97,7 +103,7 @@ describe('Program (using AdtClient)', () => {
   let systemContext: Awaited<ReturnType<typeof resolveSystemContext>>;
   let tester: BaseTester<IProgramConfig>;
 
-  beforeAll(async () => {
+  before(async () => {
     try {
       connection = await createTestConnection(connectionLogger);
       isCloudSystem = await isCloudEnvironment(connection);
@@ -202,7 +208,7 @@ describe('Program (using AdtClient)', () => {
     }
   });
 
-  afterAll(() => tester?.afterAll()());
+  after(() => tester?.afterAll()());
 
   describe('Full workflow', () => {
     beforeEach(() => tester?.beforeEach()());
@@ -230,7 +236,6 @@ describe('Program (using AdtClient)', () => {
           },
         });
       },
-      getTimeout('test'),
     );
   });
 
@@ -238,113 +243,105 @@ describe('Program (using AdtClient)', () => {
     gateAll(
       gate('create_program', 'adt_program'),
       gateStandardObject('program'),
-    )(
-      'should read standard SAP program',
-      async () => {
-        // Use TestConfigResolver for consistent parameter resolution
-        const resolver = new TestConfigResolver({
-          isCloud: isCloudSystem,
-          logger: testsLogger,
+    )('should read standard SAP program', async () => {
+      // Use TestConfigResolver for consistent parameter resolution
+      const resolver = new TestConfigResolver({
+        isCloud: isCloudSystem,
+        logger: testsLogger,
+      });
+      const standardObject = resolver.getStandardObject('program');
+
+      if (!standardObject) {
+        throw new Error(
+          'Standard program not configured for on-premise environment',
+        );
+      }
+
+      const standardProgramName = standardObject.name;
+      logTestStart(testsLogger, 'Program - read standard object', {
+        name: 'read_standard',
+        params: { program_name: standardProgramName },
+      });
+
+      try {
+        const resultState = await tester.readTest({
+          programName: standardProgramName,
         });
-        const standardObject = resolver.getStandardObject('program');
+        // `readTest` unwraps the contract, so this is the document itself —
+        // the `.data` fallback beside it was reaching into an envelope that
+        // no longer arrives.
+        assert.equal(typeof resultState, 'string');
 
-        if (!standardObject) {
-          throw new Error(
-            'Standard program not configured for on-premise environment',
-          );
-        }
-
-        const standardProgramName = standardObject.name;
-        logTestStart(testsLogger, 'Program - read standard object', {
-          name: 'read_standard',
-          params: { program_name: standardProgramName },
-        });
-
-        try {
-          const resultState = await tester.readTest({
-            programName: standardProgramName,
-          });
-          // `readTest` unwraps the contract, so this is the document itself —
-          // the `.data` fallback beside it was reaching into an envelope that
-          // no longer arrives.
-          expect(typeof resultState).toBe('string');
-
-          logTestSuccess(testsLogger, 'Program - read standard object');
-        } catch (error) {
-          logTestError(testsLogger, 'Program - read standard object', error);
-          throw error;
-        } finally {
-          logTestEnd(testsLogger, 'Program - read standard object');
-        }
-      },
-      getTimeout('test'),
-    );
+        logTestSuccess(testsLogger, 'Program - read standard object');
+      } catch (error) {
+        logTestError(testsLogger, 'Program - read standard object', error);
+        throw error;
+      } finally {
+        logTestEnd(testsLogger, 'Program - read standard object');
+      }
+    });
   });
 
   describe('Read transport request', () => {
     gateAll(
       gate('create_program', 'adt_program'),
       gateOn(({ isCloud }) => transportConfigured(isCloud)),
-    )(
-      'should read transport request for program',
-      async () => {
-        let transportRequest = '';
-        const resolver = new TestConfigResolver({
-          isCloud: isCloudSystem,
-          logger: testsLogger,
-        }).tryMultipleHandlers([
-          { handlerName: 'read_transport', testCaseName: 'read_transport' },
-          { handlerName: 'create_program', testCaseName: 'adt_program' },
-        ]);
-        transportRequest =
-          resolver?.getTransportRequest() || tester.getTransportRequest() || '';
+    )('should read transport request for program', async () => {
+      let transportRequest = '';
+      const resolver = new TestConfigResolver({
+        isCloud: isCloudSystem,
+        logger: testsLogger,
+      }).tryMultipleHandlers([
+        { handlerName: 'read_transport', testCaseName: 'read_transport' },
+        { handlerName: 'create_program', testCaseName: 'adt_program' },
+      ]);
+      transportRequest =
+        resolver?.getTransportRequest() || tester.getTransportRequest() || '';
 
-        if (!transportRequest) {
-          throw new Error(
-            'transport_request not configured in test-config.yaml (required for transport read test)',
-          );
-        }
+      if (!transportRequest) {
+        throw new Error(
+          'transport_request not configured in test-config.yaml (required for transport read test)',
+        );
+      }
 
-        logTestStart(testsLogger, 'Program - read transport request', {
-          name: 'read_transport',
-          params: { transport_request: transportRequest },
-        });
+      logTestStart(testsLogger, 'Program - read transport request', {
+        name: 'read_transport',
+        params: { transport_request: transportRequest },
+      });
 
-        try {
-          // The shipped reading of a transport request is its document. The
-          // number is what identifies the request, so a document that does not
-          // name it is not the request that was asked for.
-          const result = expectResult(
-            await client
-              .getRequest()
-              .readMetadata(
-                { transportNumber: transportRequest },
-                { analyse: analyseException },
-              ),
-            'read transport request',
-          );
-          expect(result).toContain(transportRequest);
+      try {
+        // The shipped reading of a transport request is its document. The
+        // number is what identifies the request, so a document that does not
+        // name it is not the request that was asked for.
+        const result = expectResult(
+          await client
+            .getRequest()
+            .readMetadata(
+              { transportNumber: transportRequest },
+              { analyse: analyseException },
+            ),
+          'read transport request',
+        );
+        assertContains(result, transportRequest);
 
-          const metadata = expectResult(
-            await client
-              .getRequest()
-              .readMetadata(
-                { transportNumber: transportRequest },
-                { analyse: analyseException },
-              ),
-            'read transport request metadata',
-          );
-          expect(metadata).toContain(transportRequest);
+        const metadata = expectResult(
+          await client
+            .getRequest()
+            .readMetadata(
+              { transportNumber: transportRequest },
+              { analyse: analyseException },
+            ),
+          'read transport request metadata',
+        );
+        assertContains(metadata, transportRequest);
 
-          logTestSuccess(testsLogger, 'Program - read transport request');
-        } catch (error) {
-          logTestError(testsLogger, 'Program - read transport request', error);
-          throw error;
-        } finally {
-          logTestEnd(testsLogger, 'Program - read transport request');
-        }
-      },
-      getTimeout('test'),
-    );
+        logTestSuccess(testsLogger, 'Program - read transport request');
+      } catch (error) {
+        logTestError(testsLogger, 'Program - read transport request', error);
+        throw error;
+      } finally {
+        logTestEnd(testsLogger, 'Program - read transport request');
+      }
+    });
   });
 });

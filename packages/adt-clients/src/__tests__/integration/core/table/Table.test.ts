@@ -10,8 +10,10 @@
  * Run: npm test -- --testPathPatterns=table/Table
  */
 
+import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { afterEach, beforeEach, describe } from 'node:test';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import type { ILogger } from '@mcp-abap-adt/interfaces-utils';
 import * as dotenv from 'dotenv';
@@ -22,6 +24,8 @@ import { isCloudEnvironment } from '../../../../utils/systemInfo';
 import { BaseTester } from '../../../helpers/BaseTester';
 import { gate, gateStandardObject } from '../../../helpers/caseGate';
 import { expectResult } from '../../../helpers/contract';
+import { after, before } from '../../../helpers/liveHooks';
+import { sourceDirOf } from '../../../helpers/packagePaths';
 import {
   createTestAdtClient,
   createTestConnection,
@@ -48,7 +52,8 @@ const {
 } = require('../../../helpers/test-helper');
 
 const envPath =
-  process.env.MCP_ENV_PATH || path.resolve(__dirname, '../../../../.env');
+  process.env.MCP_ENV_PATH ||
+  path.resolve(sourceDirOf(__dirname), '../../../../.env');
 if (fs.existsSync(envPath)) {
   dotenv.config({ path: envPath, quiet: true });
 }
@@ -69,7 +74,7 @@ describe('Table (using AdtClient)', () => {
   let isCloudSystem = false;
   let tester: BaseTester<ITableConfig>;
 
-  beforeAll(async () => {
+  before(async () => {
     try {
       connection = await createTestConnection(connectionLogger);
       isCloudSystem = await isCloudEnvironment(connection);
@@ -143,7 +148,7 @@ describe('Table (using AdtClient)', () => {
     }
   });
 
-  afterAll(() => tester?.afterAll()());
+  after(() => tester?.afterAll()());
 
   describe('Full workflow', () => {
     beforeEach(() => tester?.beforeEach()());
@@ -169,56 +174,51 @@ describe('Table (using AdtClient)', () => {
           },
         });
       },
-      getTimeout('test'),
     );
   });
 
   describe('Read standard object', () => {
-    gateStandardObject('table')(
-      'should read standard SAP table',
-      async () => {
-        // Use TestConfigResolver for consistent parameter resolution
-        const resolver = new TestConfigResolver({
-          isCloud: isCloudSystem,
-          logger: testsLogger,
-        });
-        const standardObject = resolver.getStandardObject('table');
+    gateStandardObject('table')('should read standard SAP table', async () => {
+      // Use TestConfigResolver for consistent parameter resolution
+      const resolver = new TestConfigResolver({
+        isCloud: isCloudSystem,
+        logger: testsLogger,
+      });
+      const standardObject = resolver.getStandardObject('table');
 
-        if (!standardObject) {
-          throw new Error(
-            `Standard table not configured for ${isCloudSystem ? 'cloud' : 'on-premise'} environment`,
-          );
+      if (!standardObject) {
+        throw new Error(
+          `Standard table not configured for ${isCloudSystem ? 'cloud' : 'on-premise'} environment`,
+        );
+      }
+
+      const standardTableName = standardObject.name;
+      logTestStart(testsLogger, 'Table - read standard object', {
+        name: 'read_standard',
+        params: { table_name: standardTableName },
+      });
+
+      try {
+        const resultState = await tester.readTest({
+          tableName: standardTableName,
+        });
+        assert.notEqual(resultState, undefined);
+        const tableConfig = resultState;
+        if (
+          tableConfig &&
+          typeof tableConfig === 'object' &&
+          'tableName' in tableConfig
+        ) {
+          assert.equal((tableConfig as any).tableName, standardTableName);
         }
 
-        const standardTableName = standardObject.name;
-        logTestStart(testsLogger, 'Table - read standard object', {
-          name: 'read_standard',
-          params: { table_name: standardTableName },
-        });
-
-        try {
-          const resultState = await tester.readTest({
-            tableName: standardTableName,
-          });
-          expect(resultState).toBeDefined();
-          const tableConfig = resultState;
-          if (
-            tableConfig &&
-            typeof tableConfig === 'object' &&
-            'tableName' in tableConfig
-          ) {
-            expect((tableConfig as any).tableName).toBe(standardTableName);
-          }
-
-          logTestSuccess(testsLogger, 'Table - read standard object');
-        } catch (error) {
-          logTestError(testsLogger, 'Table - read standard object', error);
-          throw error;
-        } finally {
-          logTestEnd(testsLogger, 'Table - read standard object');
-        }
-      },
-      getTimeout('test'),
-    );
+        logTestSuccess(testsLogger, 'Table - read standard object');
+      } catch (error) {
+        logTestError(testsLogger, 'Table - read standard object', error);
+        throw error;
+      } finally {
+        logTestEnd(testsLogger, 'Table - read standard object');
+      }
+    });
   });
 });

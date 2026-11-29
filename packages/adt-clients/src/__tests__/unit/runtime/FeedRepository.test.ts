@@ -1,10 +1,24 @@
+import assert from 'node:assert/strict';
+import type { Mock } from 'node:test';
+import { describe, it } from 'node:test';
 import { feedEntries } from '@mcp-abap-adt/adt-strategies';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import {
   FeedRepository,
   feedDocuments,
 } from '../../../runtime/feeds/FeedRepository';
+import {
+  assertCalledTimes,
+  assertCalledWith,
+  assertEqual,
+  assertLength,
+  assertMatch,
+  assertNotCalled,
+  assertRejects,
+  objectContaining,
+} from '../../helpers/assertions';
 import { expectResult } from '../../helpers/contract';
+import { callsOf, mockFn, resolves } from '../../helpers/mockFn';
 
 /**
  * A repository that reads its feeds into entries. The Atom readings moved to
@@ -29,16 +43,16 @@ const MOCK_ATOM = `<?xml version="1.0" encoding="utf-8"?>
 describe('FeedRepository', () => {
   function createConnectionMock() {
     return {
-      makeAdtRequest: jest.fn().mockResolvedValue({ status: 200, data: '' }),
+      makeAdtRequest: resolves(mockFn(), { status: 200, data: '' }),
     } as unknown as IAbapConnection;
   }
 
   function createLogger() {
     return {
-      debug: jest.fn(),
-      info: jest.fn(),
-      warn: jest.fn(),
-      error: jest.fn(),
+      debug: mockFn(),
+      info: mockFn(),
+      warn: mockFn(),
+      error: mockFn(),
     } as any;
   }
 
@@ -51,8 +65,9 @@ describe('FeedRepository', () => {
 
     await repo.list();
 
-    expect(connection.makeAdtRequest).toHaveBeenCalledWith(
-      expect.objectContaining({
+    assertCalledWith(
+      connection.makeAdtRequest,
+      objectContaining({
         url: '/sap/bc/adt/feeds',
         method: 'GET',
       }),
@@ -68,8 +83,9 @@ describe('FeedRepository', () => {
 
     await repo.variants('dumps');
 
-    expect(connection.makeAdtRequest).toHaveBeenCalledWith(
-      expect.objectContaining({
+    assertCalledWith(
+      connection.makeAdtRequest,
+      objectContaining({
         url: '/sap/bc/adt/feeds/variants?category=dumps',
         method: 'GET',
       }),
@@ -87,16 +103,17 @@ describe('FeedRepository', () => {
     // is nothing to gain by asking.
     // The compiler rejects this since interfaces 26.0.0; JavaScript callers
     // reach it, so it throws rather than sending a request the server refuses.
-    await expect(
+    await assertRejects(
       // @ts-expect-error variants() requires a category — the endpoint does
       repo.variants(),
-    ).rejects.toThrow(/requires a category/i);
-    expect(connection.makeAdtRequest).not.toHaveBeenCalled();
+      /requires a category/i,
+    );
+    assertNotCalled(connection.makeAdtRequest);
   });
 
   it('answers every feed as the document it arrived as by default', async () => {
     const connection = createConnectionMock();
-    (connection.makeAdtRequest as jest.Mock).mockResolvedValue({
+    resolves(connection.makeAdtRequest as Mock<(...args: any[]) => any>, {
       status: 200,
       data: MOCK_ATOM,
     });
@@ -105,19 +122,22 @@ describe('FeedRepository', () => {
       results: feedDocuments,
     });
 
-    expect(expectResult(await repo.list(), 'feeds')).toBe(MOCK_ATOM);
-    expect(expectResult(await repo.variants('dumps'), 'variants')).toBe(
+    assert.equal(expectResult(await repo.list(), 'feeds'), MOCK_ATOM);
+    assert.equal(
+      expectResult(await repo.variants('dumps'), 'variants'),
       MOCK_ATOM,
     );
-    expect(expectResult(await repo.dumps(), 'dumps')).toBe(MOCK_ATOM);
-    expect(expectResult(await repo.systemMessages(), 'messages')).toBe(
+    assert.equal(expectResult(await repo.dumps(), 'dumps'), MOCK_ATOM);
+    assert.equal(
+      expectResult(await repo.systemMessages(), 'messages'),
       MOCK_ATOM,
     );
-    expect(expectResult(await repo.gatewayErrors(), 'errors')).toBe(MOCK_ATOM);
-    expect(expectResult(await repo.gatewayErrorDetail('/x'), 'detail')).toBe(
+    assert.equal(expectResult(await repo.gatewayErrors(), 'errors'), MOCK_ATOM);
+    assert.equal(
+      expectResult(await repo.gatewayErrorDetail('/x'), 'detail'),
       MOCK_ATOM,
     );
-    expect(expectResult(await repo.byUrl('/x'), 'byUrl')).toBe(MOCK_ATOM);
+    assert.equal(expectResult(await repo.byUrl('/x'), 'byUrl'), MOCK_ATOM);
   });
 
   it("passes the caller's analyse through on every member", async () => {
@@ -139,13 +159,16 @@ describe('FeedRepository', () => {
       await repo.gatewayErrorDetail('/x', refuse),
       await repo.byUrl('/x', refuse),
     ];
-    expect(answers.every((a) => !a.ok)).toBe(true);
-    expect(connection.makeAdtRequest).toHaveBeenCalledTimes(7);
+    assert.equal(
+      answers.every((a) => !a.ok),
+      true,
+    );
+    assertCalledTimes(connection.makeAdtRequest, 7);
   });
 
   it('byUrl() answers entries when constructed with feedEntries', async () => {
     const connection = createConnectionMock();
-    (connection.makeAdtRequest as jest.Mock).mockResolvedValue({
+    resolves(connection.makeAdtRequest as Mock<(...args: any[]) => any>, {
       status: 200,
       data: MOCK_ATOM,
     });
@@ -159,8 +182,8 @@ describe('FeedRepository', () => {
       'feed entries',
     );
 
-    expect(entries).toHaveLength(1);
-    expect(entries[0]).toEqual({
+    assertLength(entries, 1);
+    assertEqual(entries[0], {
       id: 'entry1',
       title: 'Test Entry',
       updated: '2026-04-10T10:00:00Z',
@@ -173,7 +196,7 @@ describe('FeedRepository', () => {
 
   it('byUrl() returns empty array when feed has no entries', async () => {
     const connection = createConnectionMock();
-    (connection.makeAdtRequest as jest.Mock).mockResolvedValue({
+    resolves(connection.makeAdtRequest as Mock<(...args: any[]) => any>, {
       status: 200,
       data: '<feed xmlns="http://www.w3.org/2005/Atom"></feed>',
     });
@@ -188,12 +211,12 @@ describe('FeedRepository', () => {
     );
 
     // An empty feed is an answer, not a failure.
-    expect(entries).toEqual([]);
+    assertEqual(entries, []);
   });
 
   it('dumps() fetches from /sap/bc/adt/runtime/dumps', async () => {
     const connection = createConnectionMock();
-    (connection.makeAdtRequest as jest.Mock).mockResolvedValue({
+    resolves(connection.makeAdtRequest as Mock<(...args: any[]) => any>, {
       status: 200,
       data: MOCK_ATOM,
     });
@@ -204,13 +227,15 @@ describe('FeedRepository', () => {
 
     await repo.dumps();
 
-    const call = (connection.makeAdtRequest as jest.Mock).mock.calls[0][0];
-    expect(call.url).toBe('/sap/bc/adt/runtime/dumps');
+    const call = callsOf(
+      connection.makeAdtRequest as Mock<(...args: any[]) => any>,
+    )[0][0];
+    assert.equal(call.url, '/sap/bc/adt/runtime/dumps');
   });
 
   it('byUrl() passes query options to fetchFeed', async () => {
     const connection = createConnectionMock();
-    (connection.makeAdtRequest as jest.Mock).mockResolvedValue({
+    resolves(connection.makeAdtRequest as Mock<(...args: any[]) => any>, {
       status: 200,
       data: MOCK_ATOM,
     });
@@ -224,8 +249,10 @@ describe('FeedRepository', () => {
       user: 'ADMIN',
     });
 
-    const call = (connection.makeAdtRequest as jest.Mock).mock.calls[0][0];
-    expect(call.url).toMatch(/%24top=5|\$top=5/);
-    expect(call.url).toMatch(/%24query|\$query/);
+    const call = callsOf(
+      connection.makeAdtRequest as Mock<(...args: any[]) => any>,
+    )[0][0];
+    assertMatch(call.url, /%24top=5|\$top=5/);
+    assertMatch(call.url, /%24query|\$query/);
   });
 });

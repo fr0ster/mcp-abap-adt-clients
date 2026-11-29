@@ -1,6 +1,10 @@
+import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, sep } from 'node:path';
+import { describe, it } from 'node:test';
+import { assertEqual } from '../../helpers/assertions';
+import { sourceDirOf } from '../../helpers/packagePaths';
 import {
   callsWithoutHeaders as callsWithoutHeadersIn,
   filesUnder,
@@ -29,7 +33,7 @@ import {
  * too, since its arguments cannot be seen at the call.
  */
 
-const TESTS = join(__dirname, '..', '..');
+const TESTS = join(sourceDirOf(__dirname), '..', '..');
 const ROOT = join(TESTS, '..', '..');
 const SCAN: IHeadersScan = {
   tests: TESTS,
@@ -45,8 +49,11 @@ describe('header members are called with headers', () => {
     const files = ['integration', 'admin', 'helpers'].flatMap((dir) =>
       filesUnder(join(TESTS, dir)),
     );
-    expect(files.some((file) => file.endsWith('test-helper.js'))).toBe(true);
-    expect(callsWithoutHeaders(files)).toEqual([]);
+    assert.equal(
+      files.some((file) => file.endsWith('test-helper.js')),
+      true,
+    );
+    assertEqual(callsWithoutHeaders(files), []);
   });
 
   it('reports a call it cannot see the headers of, and passes one that needs none', () => {
@@ -90,7 +97,7 @@ describe('header members are called with headers', () => {
           ].join('\n'),
         ),
       ]).map((line) => line.slice(line.lastIndexOf(sep) + 1));
-      expect(found).toEqual([
+      assertEqual(found, [
         'helper.js:2 update() without headers',
         'helper.js:4 updateMetadata.bind',
         "helper.js:5 ['delete']",

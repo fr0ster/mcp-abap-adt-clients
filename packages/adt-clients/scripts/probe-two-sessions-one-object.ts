@@ -10,7 +10,7 @@
  *
  * Both sessions are opened here rather than reusing one, because that is the
  * whole point: `createTestConnection` opens a session of its own when no run
- * has published shared material, which is the case outside jest.
+ * has published shared material, which is the case outside a test run.
  *
  *   ../../node_modules/.bin/ts-node scripts/probe-two-sessions-one-object.ts
  *   ../../node_modules/.bin/ts-node scripts/probe-two-sessions-one-object.ts --contend

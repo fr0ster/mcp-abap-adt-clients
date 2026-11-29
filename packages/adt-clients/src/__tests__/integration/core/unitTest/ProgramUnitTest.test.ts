@@ -11,6 +11,7 @@
 
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { describe } from 'node:test';
 import {
   analyseActivation,
   analyseDeletion,
@@ -29,6 +30,7 @@ import { abapUnitRunnerDocuments } from '../../../../executors/abapUnitRunner';
 import { isCloudEnvironment } from '../../../../utils/systemInfo';
 import { runToCompletion } from '../../../helpers/abapUnitRun';
 import { integrationHeadersOf } from '../../../helpers/adtHeaders';
+import { arrayContaining, assertEqual } from '../../../helpers/assertions';
 import {
   configuredCase,
   gate,
@@ -41,6 +43,8 @@ import {
   releasing,
 } from '../../../helpers/contract';
 import { judged } from '../../../helpers/judged';
+import { after, before } from '../../../helpers/liveHooks';
+import { sourceDirOf } from '../../../helpers/packagePaths';
 import {
   createTestAdtClient,
   createTestConnection,
@@ -68,7 +72,8 @@ const {
 } = require('../../../helpers/test-helper');
 
 const envPath =
-  process.env.MCP_ENV_PATH || path.resolve(__dirname, '../../../../.env');
+  process.env.MCP_ENV_PATH ||
+  path.resolve(sourceDirOf(__dirname), '../../../../.env');
 if (fs.existsSync(envPath)) {
   dotenv.config({ path: envPath, quiet: true });
 }
@@ -84,7 +89,7 @@ describe('ABAP Unit on a report (AdtClient + AdtExecutor)', () => {
   let client: AdtClient;
   let isCloudSystem = false;
 
-  beforeAll(async () => {
+  before(async () => {
     try {
       connection = await createTestConnection(connectionLogger);
       isCloudSystem = await isCloudEnvironment(connection);
@@ -105,7 +110,7 @@ describe('ABAP Unit on a report (AdtClient + AdtExecutor)', () => {
     }
   });
 
-  afterAll(async () => {
+  after(async () => {
     if (connection) {
       await releaseTestConnection(connection);
     }
@@ -263,8 +268,8 @@ describe('ABAP Unit on a report (AdtClient + AdtExecutor)', () => {
         testsLogger.info?.(
           `Report run ${run.runId}: ${run.methods.join(', ')}`,
         );
-        expect(run.methods).toEqual(expect.arrayContaining(expected));
-        expect(run.alerts).toEqual([]);
+        assertEqual(run.methods, arrayContaining(expected));
+        assertEqual(run.alerts, []);
 
         logTestSuccess(testsLogger, TITLE);
       } catch (error) {
@@ -306,6 +311,5 @@ describe('ABAP Unit on a report (AdtClient + AdtExecutor)', () => {
       logTestEnd(testsLogger, TITLE);
       raiseAfterCleanup(failed, refusals);
     },
-    getTimeout('test'),
   );
 });

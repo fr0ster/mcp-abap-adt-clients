@@ -8,6 +8,9 @@
  *
  * Type-level: the checks sit in a function nothing calls.
  */
+
+import assert from 'node:assert/strict';
+import { it } from 'node:test';
 import type { AdtClient } from '@mcp-abap-adt/adt-clients';
 import type { AdtClientLegacy } from '../../../clients/AdtClientLegacy';
 import type { AdtExecutorLegacy } from '../../../clients/AdtExecutorLegacy';
@@ -124,5 +127,5 @@ async function legacyVariantGates(
 }
 
 it('the legacy variant gates are type-checked by npm run test:check', () => {
-  expect(typeof legacyVariantGates).toBe('function');
+  assert.equal(typeof legacyVariantGates, 'function');
 });

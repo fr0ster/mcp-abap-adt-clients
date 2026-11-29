@@ -19,13 +19,23 @@
  * npm run test:detached -- integration/legacy/LegacyFunctionInclude
  */
 
+import assert from 'node:assert/strict';
+import { it } from 'node:test';
 import {
   analyseActivation,
   analyseException,
 } from '@mcp-abap-adt/adt-strategies';
 import { integrationHeadersOf } from '../../../../../adt-clients/src/__tests__/helpers/adtHeaders';
+import {
+  assertEqual,
+  stringContaining,
+} from '../../../../../adt-clients/src/__tests__/helpers/assertions';
 import { expectResult } from '../../../../../adt-clients/src/__tests__/helpers/contract';
 import { judged } from '../../../../../adt-clients/src/__tests__/helpers/judged';
+import {
+  after,
+  before,
+} from '../../../../../adt-clients/src/__tests__/helpers/liveHooks';
 import { requireOwnNames } from '../../helpers/legacyEnv';
 import {
   closeLegacySession,
@@ -77,7 +87,7 @@ describeLegacyRfc('Legacy 7.40 SP04 over RFC — function include', () => {
     /** Set once this run created the group: the only thing it may delete. */
     let created = false;
 
-    beforeAll(async () => {
+    before(async () => {
       requireOwnNames('legacy_function_include', [
         ['function group', group.functionGroupName],
         ['function include', include.includeName],
@@ -96,16 +106,16 @@ describeLegacyRfc('Legacy 7.40 SP04 over RFC — function include', () => {
         `create function group ${group.functionGroupName}`,
       );
       created = true;
-    }, 600000);
+    });
 
-    afterAll(async () => {
+    after(async () => {
       try {
         if (session && created)
           await removeCreated('legacy_function_include', [groupObject]);
       } finally {
         await closeLegacySession(session);
       }
-    }, 600000);
+    });
 
     it('creates the include with the v1 pair', async () => {
       const { recorder, client } = current();
@@ -124,11 +134,14 @@ describeLegacyRfc('Legacy 7.40 SP04 over RFC — function include', () => {
       );
 
       const sent = sentSince(recorder, mark);
-      expect(sent.map((r) => r.method)).toEqual(['POST']);
-      expect(headerOf(sent[0]?.headers, 'Content-Type')).toBe(V1);
-      expect(headerOf(sent[0]?.headers, 'Accept')).toBe(V1);
-      expect(sent[0]?.status).toBe(200);
-    }, 120000);
+      assertEqual(
+        sent.map((r) => r.method),
+        ['POST'],
+      );
+      assert.equal(headerOf(sent[0]?.headers, 'Content-Type'), V1);
+      assert.equal(headerOf(sent[0]?.headers, 'Accept'), V1);
+      assert.equal(sent[0]?.status, 200);
+    });
 
     it('writes the include under its lock', async () => {
       const { recorder, client } = current();
@@ -152,15 +165,19 @@ describeLegacyRfc('Legacy 7.40 SP04 over RFC — function include', () => {
       );
 
       const sent = sentSince(recorder, mark);
-      expect(sent.map(stepOf)).toEqual(['LOCK', 'PUT', 'UNLOCK']);
-      expect(sent.map((r) => r.status)).toEqual([200, 200, 200]);
-      expect(
+      assertEqual(sent.map(stepOf), ['LOCK', 'PUT', 'UNLOCK']);
+      assertEqual(
+        sent.map((r) => r.status),
+        [200, 200, 200],
+      );
+      assertEqual(
         expectResult(
           await finc.read(include, 'inactive', { analyse: analyseException }),
           'read the function include (inactive)',
         ),
-      ).toEqual(expect.stringContaining(SOURCE));
-    }, 120000);
+        stringContaining(SOURCE),
+      );
+    });
 
     it('activates the include', async () => {
       const { recorder, client } = current();
@@ -176,8 +193,8 @@ describeLegacyRfc('Legacy 7.40 SP04 over RFC — function include', () => {
       );
 
       const sent = sentSince(recorder, mark);
-      expect(sent.map(lineOf)).toEqual(['POST /sap/bc/adt/activation']);
-      expect(sent[0]?.status).toBe(200);
-    }, 120000);
+      assertEqual(sent.map(lineOf), ['POST /sap/bc/adt/activation']);
+      assert.equal(sent[0]?.status, 200);
+    });
   });
 });

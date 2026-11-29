@@ -1,5 +1,9 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import { ADT_NO_FAILURE } from '@mcp-abap-adt/interfaces-adt';
 import type { IAdtWireResponse } from '@mcp-abap-adt/interfaces-adt-connection';
+import { assertEqual } from '../../../adt-clients/src/__tests__/helpers/assertions';
+import { each } from '../../../adt-clients/src/__tests__/helpers/eachTitle';
 import { analyseException } from '../refusals/analyse';
 import { answerFor } from './corpus';
 
@@ -24,7 +28,7 @@ const verdictFor = (request: unknown) => {
 describe('the request is read as a direct read read it', () => {
   it('reads inherited fields', () => {
     const request = Object.create({ method: 'GET', url: '/inherited' });
-    expect(verdictFor(request)).toEqual({ method: 'GET', url: '/inherited' });
+    assertEqual(verdictFor(request), { method: 'GET', url: '/inherited' });
   });
 
   it('runs a getter', () => {
@@ -33,7 +37,7 @@ describe('the request is read as a direct read read it', () => {
         return '/got';
       },
     };
-    expect(verdictFor(request)).toEqual({ method: undefined, url: '/got' });
+    assertEqual(verdictFor(request), { method: undefined, url: '/got' });
   });
 
   it('reads the fields of a function', () => {
@@ -41,14 +45,14 @@ describe('the request is read as a direct read read it', () => {
       method: 'POST',
       url: '/fn',
     });
-    expect(verdictFor(request)).toEqual({ method: 'POST', url: '/fn' });
+    assertEqual(verdictFor(request), { method: 'POST', url: '/fn' });
   });
 
-  it.each([
+  each(it, [
     ['a string', 'GET /x'],
     ['a number', 7],
     ['null', null],
   ])('reads nothing from %s', (_, request) => {
-    expect(verdictFor(request)).toBeUndefined();
+    assert.equal(verdictFor(request), undefined);
   });
 });

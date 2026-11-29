@@ -10,7 +10,10 @@
  * Until 48.0.0 every member read `GET /sap/bc/adt/activation/inactiveobjects`
  * after such a checklist: these cases are the oracle of the split.
  */
+
+import assert from 'node:assert/strict';
 import { join } from 'node:path';
+import { describe, it } from 'node:test';
 import type {
   AdtNoFailure,
   IAdtAnalyseContext,
@@ -18,11 +21,18 @@ import type {
 } from '@mcp-abap-adt/interfaces-adt';
 import type { IAdtWireResponse } from '@mcp-abap-adt/interfaces-adt-connection';
 import { headersOf } from '../../helpers/adtHeaders';
+import {
+  assertEqual,
+  assertLength,
+  assertMatch,
+} from '../../helpers/assertions';
+import { each } from '../../helpers/eachTitle';
+import { sourceDirOf } from '../../helpers/packagePaths';
 import { readExchange } from '../../helpers/recordedConformance';
 import { recordingClient } from '../capabilities/behaviourGuard';
 import { ACTIVATING_APIS, activatingHandler } from '../core/activatingApis';
 
-const ANSWERS = join(__dirname, '../../../../corpus/adt/answers');
+const ANSWERS = join(sourceDirOf(__dirname), '../../../../corpus/adt/answers');
 
 /** A recorded silent checklist (S/4HANA 2025, fr0ster/mcp-abap-adt#351). */
 const SILENT = readExchange(
@@ -52,11 +62,11 @@ function spying() {
 
 const ACTIVATION = /^\/sap\/bc\/adt\/activation\?method=activate&/;
 
-describe.each([
+each(describe, [
   ['a silent checklist', SILENT],
   ['a checklist with no verdict and warnings alone', UNSTATED],
 ])('after %s', (_what, body) => {
-  it.each(ACTIVATING_APIS)(
+  each(it, ACTIVATING_APIS)(
     '%s.activate sends the activation POST alone, and hands analyse no context',
     async (api) => {
       const { analyse, seen } = spying();
@@ -66,10 +76,13 @@ describe.each([
         analyse,
       });
 
-      expect(calls.map((c) => c.method)).toEqual(['POST']);
-      expect(calls[0]?.url).toMatch(ACTIVATION);
-      expect(seen).toHaveLength(1);
-      expect(seen[0]?.context).toBeUndefined();
+      assertEqual(
+        calls.map((c) => c.method),
+        ['POST'],
+      );
+      assertMatch(calls[0]?.url, ACTIVATION);
+      assertLength(seen, 1);
+      assert.equal(seen[0]?.context, undefined);
     },
   );
 
@@ -86,10 +99,13 @@ describe.each([
       { headers: headersOf(utils, 'activateObjects'), analyse },
     );
 
-    expect(calls.map((c) => c.method)).toEqual(['POST']);
-    expect(calls[0]?.url).toMatch(ACTIVATION);
-    expect(seen).toHaveLength(1);
-    expect(seen[0]?.context).toBeUndefined();
+    assertEqual(
+      calls.map((c) => c.method),
+      ['POST'],
+    );
+    assertMatch(calls[0]?.url, ACTIVATION);
+    assertLength(seen, 1);
+    assert.equal(seen[0]?.context, undefined);
   });
 
   it('activateTestClasses sends the activation POST alone, and hands analyse no context', async () => {
@@ -102,9 +118,12 @@ describe.each([
         { analyse },
       );
 
-    expect(calls.map((c) => c.method)).toEqual(['POST']);
-    expect(calls[0]?.url).toMatch(ACTIVATION);
-    expect(seen).toHaveLength(1);
-    expect(seen[0]?.context).toBeUndefined();
+    assertEqual(
+      calls.map((c) => c.method),
+      ['POST'],
+    );
+    assertMatch(calls[0]?.url, ACTIVATION);
+    assertLength(seen, 1);
+    assert.equal(seen[0]?.context, undefined);
   });
 });

@@ -3,6 +3,10 @@
  * first, by the status only when there is no text. The bodies are the answers
  * the ABAP Cloud system gave, trimmed.
  */
+
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+
 const { answerSaysAbsent } = require('../../helpers/test-helper');
 
 const refusal = (status: number, data: string, message?: string) => ({
@@ -16,7 +20,7 @@ const exception = (type: string, text: string) =>
 
 describe('answerSaysAbsent', () => {
   it('a function module’s metadata: 404 ExceptionResourceNotFound', () => {
-    expect(
+    assert.equal(
       answerSaysAbsent(
         refusal(
           404,
@@ -26,7 +30,8 @@ describe('answerSaysAbsent', () => {
           ),
         ),
       ),
-    ).toBe(true);
+      true,
+    );
   });
 
   it('a function module’s source: 500 whose text says it does not exist', () => {
@@ -34,11 +39,11 @@ describe('answerSaysAbsent', () => {
       '</message>',
       '</message><properties><entry key="LONGTEXT">&lt;STRONG&gt;Function module Z_MCPT_FM01 does not exist&lt;/STRONG&gt;</entry></properties>',
     )}`;
-    expect(answerSaysAbsent(refusal(500, body))).toBe(true);
+    assert.equal(answerSaysAbsent(refusal(500, body)), true);
   });
 
   it('a package: 404 whose text never says "does not exist"', () => {
-    expect(
+    assert.equal(
       answerSaysAbsent(
         refusal(
           404,
@@ -48,38 +53,42 @@ describe('answerSaysAbsent', () => {
           ),
         ),
       ),
-    ).toBe(true);
+      true,
+    );
   });
 
   it('a 404 with a text that names another cause is not absence', () => {
-    expect(
+    assert.equal(
       answerSaysAbsent(
         refusal(404, exception('ExceptionNotAuthorized', 'No authorization')),
       ),
-    ).toBe(false);
+      false,
+    );
   });
 
   it('a 500 with a text that names no absence is not absence', () => {
-    expect(
+    assert.equal(
       answerSaysAbsent(
         refusal(500, exception('ExceptionInternal', 'Dump in the server')),
       ),
-    ).toBe(false);
+      false,
+    );
   });
 
   it('without a text, only 404 is absence', () => {
-    expect(answerSaysAbsent(refusal(404, ''))).toBe(true);
-    expect(answerSaysAbsent(refusal(500, ''))).toBe(false);
-    expect(answerSaysAbsent(refusal(403, ''))).toBe(false);
+    assert.equal(answerSaysAbsent(refusal(404, '')), true);
+    assert.equal(answerSaysAbsent(refusal(500, '')), false);
+    assert.equal(answerSaysAbsent(refusal(403, '')), false);
   });
 
   it('a strategy that already read SAP’s text is heard', () => {
-    expect(
+    assert.equal(
       answerSaysAbsent({
         origin: 'sap',
         message: 'Class ZCL_X does not exist',
         adtType: 'ExceptionResourceNotFound',
       }),
-    ).toBe(true);
+      true,
+    );
   });
 });

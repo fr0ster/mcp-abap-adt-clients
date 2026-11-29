@@ -29,6 +29,7 @@
 
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { describe } from 'node:test';
 import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import type {
   IAbapConnection,
@@ -39,8 +40,11 @@ import * as dotenv from 'dotenv';
 import type { AdtClient } from '../../../clients/AdtClient';
 import { ACCEPT_DISCOVERY } from '../../../constants/contentTypes';
 import { integrationHeadersOf } from '../../helpers/adtHeaders';
+import { assertEqual } from '../../helpers/assertions';
 import { gateOn } from '../../helpers/caseGate';
 import { expectResult } from '../../helpers/contract';
+import { after, before } from '../../helpers/liveHooks';
+import { sourceDirOf } from '../../helpers/packagePaths';
 import {
   CORPUS,
   readExchange,
@@ -76,7 +80,8 @@ import {
 } from '../../unit/conformance/recorded';
 
 const envPath =
-  process.env.MCP_ENV_PATH || path.resolve(__dirname, '../../../../.env');
+  process.env.MCP_ENV_PATH ||
+  path.resolve(sourceDirOf(__dirname), '../../../../.env');
 if (fs.existsSync(envPath)) {
   dotenv.config({ path: envPath, quiet: true });
 }
@@ -269,7 +274,7 @@ describe(
     let connection: IAbapConnection & ISessionLifecycleAware;
     let client: AdtClient;
 
-    beforeAll(async () => {
+    before(async () => {
       try {
         connection = await createTestConnection(testsLogger);
         ({ client } = await createTestAdtClient(connection, testsLogger));
@@ -278,7 +283,7 @@ describe(
       }
     });
 
-    afterAll(async () => {
+    after(async () => {
       if (connection) await releaseTestConnection(connection);
     });
 
@@ -296,7 +301,7 @@ describe(
         );
         const host = new URL(process.env.SAP_URL ?? '').host;
         // The identity, printed here and written nowhere.
-        process.stdout.write(
+        process.stderr.write(
           `conformance: ${variant} (${release}) against ${host}, system ${context.masterSystem ?? '(unknown)'}, user ${context.responsible ?? '(unknown)'}\n`,
         );
 
@@ -456,27 +461,30 @@ describe(
             path.join(dir, '_index.json'),
             `${JSON.stringify({ release, codes: indexed }, null, 2)}\n`,
           );
-          process.stdout.write(`conformance: answers written to ${out}\n`);
+          process.stderr.write(`conformance: answers written to ${out}\n`);
         }
 
-        expect(report.conflicts.map(conflictLine).sort()).toEqual(
+        assertEqual(
+          report.conflicts.map(conflictLine).sort(),
           DIVERGENCES[release].map(conflictLine).sort(),
         );
-        expect(report.createWithoutCapability).toEqual(
+        assertEqual(
+          report.createWithoutCapability,
           CREATE_WITHOUT_CAPABILITY[release],
         );
-        expect(report.metadataTypeUnadvertised).toEqual(
+        assertEqual(
+          report.metadataTypeUnadvertised,
           METADATA_TYPE_UNADVERTISED[release],
         );
         const coverage = recordedCoverage(release);
-        expect(report.notCreated).toEqual(coverage.notCreated);
-        expect(Object.keys(report.unserved)).toEqual(coverage.unserved);
-        expect(report.capabilityNotUsed).toEqual(coverage.capabilityNotUsed);
-        expect(Object.keys(report.unreadable)).toEqual(
+        assertEqual(report.notCreated, coverage.notCreated);
+        assertEqual(Object.keys(report.unserved), coverage.unserved);
+        assertEqual(report.capabilityNotUsed, coverage.capabilityNotUsed);
+        assertEqual(
+          Object.keys(report.unreadable),
           Object.keys(NO_READABLE_SAMPLE[release]),
         );
       },
-      600000,
     );
   },
 );

@@ -8,7 +8,10 @@
  * on premise or on the cloud (`activatingApis.ts`). A new API with `activate`
  * is a row here at once, and fails until the manifest can drive it.
  */
+import { describe, it } from 'node:test';
 import { headersOf } from '../../helpers/adtHeaders';
+import { assertCompare, assertEqual } from '../../helpers/assertions';
+import { each } from '../../helpers/eachTitle';
 import { recordingClient } from '../capabilities/behaviourGuard';
 import {
   ACTIVATING_APIS,
@@ -38,23 +41,23 @@ async function sentBy(
 
 describe('preauditRequested on every single-object activation', () => {
   it('finds the activating APIs of the type tables', () => {
-    expect(TABLE_ACTIVATING_APIS.length).toBeGreaterThanOrEqual(30);
-    expect(ACTIVATING_APIS).toEqual(TABLE_ACTIVATING_APIS);
+    assertCompare(TABLE_ACTIVATING_APIS.length, '>=', 30);
+    assertEqual(ACTIVATING_APIS, TABLE_ACTIVATING_APIS);
   });
 
-  it.each(ACTIVATING_APIS)('%s sends true when not asked', async (api) => {
-    expect(await sentBy(api, undefined)).toEqual([`${ACTIVATION}true`]);
+  each(it, ACTIVATING_APIS)('%s sends true when not asked', async (api) => {
+    assertEqual(await sentBy(api, undefined), [`${ACTIVATION}true`]);
   });
 
-  it.each(ACTIVATING_APIS)('%s sends false when asked', async (api) => {
-    expect(await sentBy(api, false)).toEqual([`${ACTIVATION}false`]);
+  each(it, ACTIVATING_APIS)('%s sends false when asked', async (api) => {
+    assertEqual(await sentBy(api, false), [`${ACTIVATION}false`]);
   });
 
-  it.each(ACTIVATING_APIS)('%s sends true when asked', async (api) => {
-    expect(await sentBy(api, true)).toEqual([`${ACTIVATION}true`]);
+  each(it, ACTIVATING_APIS)('%s sends true when asked', async (api) => {
+    assertEqual(await sentBy(api, true), [`${ACTIVATION}true`]);
   });
 
-  it.each([
+  each(it, [
     [undefined, 'true'],
     [false, 'false'],
   ])(
@@ -67,7 +70,10 @@ describe('preauditRequested on every single-object activation', () => {
           { className: 'ZCL_GUARD', testClassName: 'LTCL_GUARD' },
           preauditRequested === undefined ? {} : { preauditRequested },
         );
-      expect(calls.map((c) => c.url)).toEqual([`${ACTIVATION}${sent}`]);
+      assertEqual(
+        calls.map((c) => c.url),
+        [`${ACTIVATION}${sent}`],
+      );
     },
   );
 });

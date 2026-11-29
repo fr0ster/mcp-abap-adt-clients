@@ -13,12 +13,20 @@
  * or inherited member therefore cannot go undecided.
  */
 
+import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { describe, it } from 'node:test';
 import { AdtObjectErrorCodes } from '@mcp-abap-adt/interfaces-adt';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import * as ts from 'typescript';
 import { headersOf } from '../../../../../adt-clients/src/__tests__/helpers/adtHeaders';
+import {
+  any,
+  assertContains,
+  assertEqual,
+} from '../../../../../adt-clients/src/__tests__/helpers/assertions';
+import { sourceDirOf } from '../../../../../adt-clients/src/__tests__/helpers/packagePaths';
 import { AdtClientLegacy } from '../../../clients/AdtClientLegacy';
 import { AdtExecutorLegacy } from '../../../clients/AdtExecutorLegacy';
 import {
@@ -30,7 +38,7 @@ import {
   type SendsRow,
 } from '../../helpers/legacyMembers';
 
-const ROOT = path.resolve(__dirname, '../../../..');
+const ROOT = path.resolve(sourceDirOf(__dirname), '../../../..');
 
 // ---------------------------------------------------------------------------
 // A recording connection: answers by what was asked, records what left.
@@ -112,9 +120,18 @@ function recordingConnection() {
 // ---------------------------------------------------------------------------
 // The inventory, read from the objects themselves.
 
-/** A member's key: its name, or `[<description>]` for a symbol. */
+/**
+ * A member's key: its name; for a well-known symbol `[Symbol.<name>]`, read
+ * from `Symbol` itself, since its description differs between Node lines
+ * (Node 22's `Symbol.asyncDispose` is described `nodejs.asyncDispose`);
+ * `[<description>]` for any other symbol.
+ */
 function keyOf(name: string | symbol): string {
-  return typeof name === 'symbol' ? `[${name.description}]` : name;
+  if (typeof name !== 'symbol') return name;
+  const known = Object.getOwnPropertyNames(Symbol).find(
+    (key) => Reflect.get(Symbol, key) === name,
+  );
+  return known === undefined ? `[${name.description}]` : `[Symbol.${known}]`;
 }
 
 /**
@@ -247,7 +264,7 @@ describe('legacy member inventory', () => {
           problems.push(`${getter}.${member} (both, not by its arguments)`);
       }
     }
-    expect(problems).toEqual([]);
+    assertEqual(problems, []);
   });
 
   it('an argument-dependent member covers both branches', () => {
@@ -283,7 +300,7 @@ describe('legacy member inventory', () => {
         if (!(name in cases)) problems.push(`${getter}.${row} (not a case)`);
       }
     }
-    expect(problems).toEqual([]);
+    assertEqual(problems, []);
   });
 
   it('every non-public name is declared non-public', () => {
@@ -312,7 +329,7 @@ describe('legacy member inventory', () => {
       if (!declaredNonPublic(file, className, member))
         problems.push(`${key} (not private or protected in ${file})`);
     }
-    expect(problems).toEqual([]);
+    assertEqual(problems, []);
   });
 
   describe('a refused member sends nothing', () => {
@@ -325,13 +342,14 @@ describe('legacy member inventory', () => {
           ok: boolean;
           getError: () => { origin: string; code: string };
         };
-        expect(answer.ok).toBe(false);
-        expect(answer.getError().origin).toBe('refusal');
-        expect(answer.getError().code).toBe(
+        assert.equal(answer.ok, false);
+        assert.equal(answer.getError().origin, 'refusal');
+        assert.equal(
+          answer.getError().code,
           AdtObjectErrorCodes.UNSUPPORTED_OPERATION,
         );
-        expect(sent).toEqual([]);
-        expect(sessionTypes).toEqual([]);
+        assertEqual(sent, []);
+        assertEqual(sessionTypes, []);
       });
     }
   });
@@ -351,17 +369,21 @@ describe('legacy member inventory', () => {
       };
       it(`${id} (${row.section})`, async () => {
         const sent = await record();
-        expect(sent.map((r) => `${r.method} ${r.path.toLowerCase()}`)).toEqual(
+        assertEqual(
+          sent.map((r) => `${r.method} ${r.path.toLowerCase()}`),
           row.sends.map((r) => `${r.method} ${r.path.toLowerCase()}`),
         );
         row.sends.forEach((expected, i) => {
           for (const [key, value] of Object.entries(expected.query ?? {})) {
             const actual = sent[i]?.query[key];
             if (value === true)
-              expect({ [key]: actual }).toEqual({
-                [key]: expect.any(String),
-              });
-            else expect({ [key]: actual }).toEqual({ [key]: value });
+              assertEqual(
+                { [key]: actual },
+                {
+                  [key]: any(String),
+                },
+              );
+            else assertEqual({ [key]: actual }, { [key]: value });
           }
         });
       });
@@ -370,7 +392,7 @@ describe('legacy member inventory', () => {
         it(`${id} body (${row.section})`, async () => {
           const sent = await record();
           const body = String(sent[0]?.data ?? '');
-          for (const fragment of fragments) expect(body).toContain(fragment);
+          for (const fragment of fragments) assertContains(body, fragment);
         });
       }
     }

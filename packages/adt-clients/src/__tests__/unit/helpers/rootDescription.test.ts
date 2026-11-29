@@ -1,3 +1,6 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import { assertContains, assertThrows } from '../../helpers/assertions';
 import {
   readRootDescription,
   replaceRootDescription,
@@ -14,22 +17,23 @@ const DOCUMENT =
 
 describe('rootDescription', () => {
   it('reads the root element value, not a nested one', () => {
-    expect(readRootDescription(DOCUMENT)).toBe('Old root');
+    assert.equal(readRootDescription(DOCUMENT), 'Old root');
   });
 
   it('changes only the root value and leaves every other byte', () => {
     const patched = replaceRootDescription(DOCUMENT, 'MCP metadata ab12', 'x');
-    expect(readRootDescription(patched)).toBe('MCP metadata ab12');
-    expect(patched).toBe(DOCUMENT.replace('Old root', 'MCP metadata ab12'));
-    expect(patched).toContain('adtcore:description="Nested one"');
-    expect(patched).toContain('adtcore:description="Nested two"');
+    assert.equal(readRootDescription(patched), 'MCP metadata ab12');
+    assert.equal(patched, DOCUMENT.replace('Old root', 'MCP metadata ab12'));
+    assertContains(patched, 'adtcore:description="Nested one"');
+    assertContains(patched, 'adtcore:description="Nested two"');
   });
 
   it('adds the value on the root when the root has none, never on a nested element', () => {
     const nestedOnly =
       '<a:root xmlns:a="urn:a"><a:child adtcore:description="Nested"/></a:root>';
-    expect(readRootDescription(nestedOnly)).toBeUndefined();
-    expect(replaceRootDescription(nestedOnly, 'v', 'Class')).toBe(
+    assert.equal(readRootDescription(nestedOnly), undefined);
+    assert.equal(
+      replaceRootDescription(nestedOnly, 'v', 'Class'),
       '<a:root xmlns:a="urn:a" adtcore:description="v"><a:child adtcore:description="Nested"/></a:root>',
     );
   });
@@ -61,33 +65,36 @@ describe('rootDescription', () => {
       '</abapsource:language></abapsource:syntaxConfiguration>' +
       '</trans:transformation>';
     const fresh = `<?xml version="1.0" encoding="utf-8"?>${rootTag}${rest}`;
-    expect(readRootDescription(fresh)).toBeUndefined();
+    assert.equal(readRootDescription(fresh), undefined);
     const patched = replaceRootDescription(fresh, 'MCP metadata ab12', 'x');
-    expect(patched).toBe(
+    assert.equal(
+      patched,
       `<?xml version="1.0" encoding="utf-8"?>${rootTag} adtcore:description="MCP metadata ab12"${rest}`,
     );
-    expect(readRootDescription(patched)).toBe('MCP metadata ab12');
+    assert.equal(readRootDescription(patched), 'MCP metadata ab12');
   });
 
   it('escapes the value it writes', () => {
-    expect(replaceRootDescription('<a:root/>', 'a "b" & <c>', 'x')).toBe(
+    assert.equal(
+      replaceRootDescription('<a:root/>', 'a "b" & <c>', 'x'),
       '<a:root adtcore:description="a &quot;b&quot; &amp; &lt;c&gt;"/>',
     );
   });
 
   it('refuses a document that is not XML, naming what', () => {
-    expect(() => replaceRootDescription('not xml', 'v', 'Class')).toThrow(
+    assertThrows(
+      () => replaceRootDescription('not xml', 'v', 'Class'),
       /^Class: /,
     );
   });
 
   it('does not take another attribute whose name ends the same way', () => {
     const other = '<a:root x-adtcore:description="no"/>';
-    expect(readRootDescription(other)).toBeUndefined();
+    assert.equal(readRootDescription(other), undefined);
   });
 
   it('is not misled by a ">" inside a quoted attribute value', () => {
     const quoted = '<a:root a:note="1 > 0" adtcore:description="D"/>';
-    expect(readRootDescription(quoted)).toBe('D');
+    assert.equal(readRootDescription(quoted), 'D');
   });
 });

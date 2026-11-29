@@ -3,7 +3,18 @@
  * stated — missing, or outside basic / jwt / xsuaa, the script stops naming
  * the key; the mode is never read off the credentials.
  */
+
+import assert from 'node:assert/strict';
+import type { Mock, TestContext } from 'node:test';
+import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 import { configOf, type ITarget } from '../../../../scripts/lib/adtTarget';
+import {
+  assertContains,
+  assertMatch,
+  assertNotContains,
+  assertThrows,
+} from '../../helpers/assertions';
+import { callsOf, implement } from '../../helpers/mockFn';
 
 const target = (env: Record<string, string>): ITarget => ({
   label: 'x',
@@ -12,44 +23,48 @@ const target = (env: Record<string, string>): ITarget => ({
   env: { SAP_URL: 'https://example', ...env },
 });
 
-let stderr: jest.SpyInstance;
-let exit: jest.SpyInstance;
-beforeEach(() => {
-  stderr = jest.spyOn(process.stderr, 'write').mockImplementation(() => true);
-  exit = jest.spyOn(process, 'exit').mockImplementation(((code?: number) => {
+let stderr: Mock<(...args: any[]) => any>;
+let exit: Mock<(...args: any[]) => any>;
+// Per case, on the case's own context, which restores both when it ends.
+beforeEach((context) => {
+  // A file-level beforeEach is handed each case's own TestContext.
+  const t = context as TestContext;
+  stderr = implement(t.mock.method(process.stderr, 'write'), () => true);
+  exit = implement(t.mock.method(process, 'exit'), ((code?: number) => {
     throw new Error(`exit ${code}`);
   }) as never);
 });
-afterEach(() => {
-  stderr.mockRestore();
-  exit.mockRestore();
-});
 
-const said = () => stderr.mock.calls.map((c) => String(c[0])).join('');
+const said = () =>
+  callsOf(stderr)
+    .map((c) => String(c[0]))
+    .join('');
 
 describe('configOf: the authentication type', () => {
   it('stops on a missing SAP_AUTH_TYPE, even beside a token alone', () => {
-    expect(() => configOf(target({ SAP_JWT_TOKEN: 'T' }))).toThrow('exit 2');
-    expect(said()).toMatch(/SAP_AUTH_TYPE is not set/);
+    assertThrows(() => configOf(target({ SAP_JWT_TOKEN: 'T' })), 'exit 2');
+    assertMatch(said(), /SAP_AUTH_TYPE is not set/);
   });
 
   it('stops on a value outside the set, naming the key and never the value', () => {
-    expect(() =>
-      configOf(
-        target({
-          SAP_AUTH_TYPE: 'Sentinel-jwtt',
-          SAP_USERNAME: 'U',
-          SAP_PASSWORD: 'P',
-        }),
-      ),
-    ).toThrow('exit 2');
-    expect(said()).toContain('SAP_AUTH_TYPE is not one of basic, jwt, xsuaa');
+    assertThrows(
+      () =>
+        configOf(
+          target({
+            SAP_AUTH_TYPE: 'Sentinel-jwtt',
+            SAP_USERNAME: 'U',
+            SAP_PASSWORD: 'P',
+          }),
+        ),
+      'exit 2',
+    );
+    assertContains(said(), 'SAP_AUTH_TYPE is not one of basic, jwt, xsuaa');
     // The script lower-cases the value before it is checked.
-    expect(said().toLowerCase()).not.toContain('sentinel');
+    assertNotContains(said().toLowerCase(), 'sentinel');
   });
 
   it('takes a stated type as stated', () => {
-    expect(
+    assert.equal(
       configOf(
         target({
           SAP_AUTH_TYPE: 'basic',
@@ -58,9 +73,11 @@ describe('configOf: the authentication type', () => {
           SAP_JWT_TOKEN: 'T',
         }),
       ).authType,
-    ).toBe('basic');
-    expect(
+      'basic',
+    );
+    assert.equal(
       configOf(target({ SAP_AUTH_TYPE: 'xsuaa', SAP_JWT_TOKEN: 'T' })).authType,
-    ).toBe('jwt');
+      'jwt',
+    );
   });
 });

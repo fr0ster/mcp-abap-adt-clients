@@ -18,8 +18,10 @@
  * include named. Mark it only where such a finding is known to exist.
  */
 
+import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { describe } from 'node:test';
 import {
   analyseException,
   atcSystemCheckVariant,
@@ -34,6 +36,7 @@ import type {
 import * as dotenv from 'dotenv';
 import { AdtAtc, atcDocuments } from '../../../../runtime/atc/AdtAtc';
 import { buildAtcObjectUri } from '../../../../runtime/atc/run';
+import { assertCompare, assertContains } from '../../../helpers/assertions';
 import { findingsOutside } from '../../../helpers/atcFindings';
 import {
   configuredCase,
@@ -41,6 +44,8 @@ import {
   missingCaseMessage,
 } from '../../../helpers/caseGate';
 import { expectResult } from '../../../helpers/contract';
+import { after, before } from '../../../helpers/liveHooks';
+import { sourceDirOf } from '../../../helpers/packagePaths';
 import {
   createTestConnection,
   releaseTestConnection,
@@ -62,7 +67,8 @@ import {
 const { getTimeout } = require('../../../helpers/test-helper');
 
 const envPath =
-  process.env.MCP_ENV_PATH || path.resolve(__dirname, '../../../../../.env');
+  process.env.MCP_ENV_PATH ||
+  path.resolve(sourceDirOf(__dirname), '../../../../../.env');
 if (fs.existsSync(envPath)) {
   dotenv.config({ path: envPath, quiet: true });
 }
@@ -118,7 +124,7 @@ function listedObjects(worklist: string): string[] {
 describe('ATC over programs and every kind of include', () => {
   let connection: IAbapConnection & ISessionLifecycleAware;
 
-  beforeAll(async () => {
+  before(async () => {
     try {
       connection = await createTestConnection(connectionLogger);
     } catch (error) {
@@ -126,7 +132,7 @@ describe('ATC over programs and every kind of include', () => {
     }
   });
 
-  afterAll(async () => {
+  after(async () => {
     if (connection) await releaseTestConnection(connection);
   });
 
@@ -176,19 +182,20 @@ describe('ATC over programs and every kind of include', () => {
             ),
             'ATC run',
           );
-          expect(run.waited).toBe(true);
+          assert.equal(run.waited, true);
           const worklist = String(
             expectResult(
               await atc.getFindings(worklistId, { analyse: analyseException }),
               'worklist read',
             ),
           );
-          expect(listedObjects(worklist)).toContain(
+          assertContains(
+            listedObjects(worklist),
             `${c.ownerType} ${c.ownerName}`,
           );
           if (c.findingsOutside) {
             const outside = findingsOutside(worklist, buildAtcObjectUri(c.ref));
-            expect(outside.length).toBeGreaterThan(0);
+            assertCompare(outside.length, '>', 0);
           }
         }
         logTestSuccess(testsLogger, testName);
@@ -199,6 +206,5 @@ describe('ATC over programs and every kind of include', () => {
         logTestEnd(testsLogger, testName);
       }
     },
-    JEST_TIMEOUT,
   );
 });

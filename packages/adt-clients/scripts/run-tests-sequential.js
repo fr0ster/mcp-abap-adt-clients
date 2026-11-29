@@ -1,15 +1,19 @@
 #!/usr/bin/env node
-
 /**
- * Run test groups sequentially to avoid resource conflicts (same SAP objects),
- * but allow parallel execution within each group for better performance.
+ * Runs the integration groups one after the other (spec §8,
+ * `npm run test:sequential`): `npm test -- <group path>` per group, an exact
+ * path as the runner takes it. A failed group does not stop the next; the
+ * exit is non-zero when any group failed.
  *
- * Usage: node scripts/run-tests-sequential.js
+ *   npm run test:sequential
  */
+const { spawnSync } = require('node:child_process');
+const fs = require('node:fs');
+const path = require('node:path');
 
-const { execSync } = require('child_process');
+const PACKAGE = path.resolve(__dirname, '..');
 
-const testGroups = [
+const GROUPS = [
   'class',
   'domain',
   'dataElement',
@@ -17,54 +21,38 @@ const testGroups = [
   'program',
   'table',
   'structure',
-  'view',
   'package',
   'functionGroup',
   'functionModule',
   'transport',
-  'shared',
-  'e2e', // Lock recovery and advanced scenarios
-];
+].map((g) => `src/__tests__/integration/core/${g}`);
+GROUPS.push('src/__tests__/integration/shared');
 
-let totalPassed = 0;
-let totalFailed = 0;
-const failedGroups = [];
-
-console.log('🚀 Running test groups sequentially...\n');
-
-for (const group of testGroups) {
-  console.log(`\n${'='.repeat(60)}`);
-  console.log(`📦 Running ${group} tests...`);
-  console.log('='.repeat(60));
-
-  try {
-    // Run tests for this group with parallel execution within the group
-    // E2E tests are directly in e2e/ folder, others are in integration/
-    const testPath = group === 'e2e' ? 'e2e' : `integration/${group}`;
-    const result = execSync(`npm test -- ${testPath}`, {
-      stdio: 'inherit',
-      encoding: 'utf-8',
-    });
-    console.log(`✅ ${group} tests completed successfully`);
-    totalPassed++;
-  } catch (error) {
-    console.error(`❌ ${group} tests failed`);
-    totalFailed++;
-    failedGroups.push(group);
-    // Continue with next group even if this one failed
-  }
-}
-
-console.log(`\n${'='.repeat(60)}`);
-console.log('📊 Test Summary');
-console.log('='.repeat(60));
-console.log(`✅ Passed groups: ${totalPassed}/${testGroups.length}`);
-console.log(`❌ Failed groups: ${totalFailed}/${testGroups.length}`);
-
-if (failedGroups.length > 0) {
-  console.log(`\nFailed groups: ${failedGroups.join(', ')}`);
+const missing = GROUPS.filter((g) => !fs.existsSync(path.join(PACKAGE, g)));
+if (missing.length > 0) {
+  process.stderr.write(
+    `test:sequential: no such group: ${missing.join(', ')}\n`,
+  );
   process.exit(1);
-} else {
-  console.log('\n🎉 All test groups passed!');
-  process.exit(0);
 }
+const npm = process.env.npm_execpath;
+if (!npm) {
+  process.stderr.write(
+    'test:sequential: run it through npm (npm run test:sequential)\n',
+  );
+  process.exit(1);
+}
+
+const failed = [];
+for (const group of GROUPS) {
+  process.stdout.write(`\n=== ${group}\n`);
+  const run = spawnSync(process.execPath, [npm, 'test', '--', group], {
+    cwd: PACKAGE,
+    stdio: 'inherit',
+  });
+  if (run.status !== 0) failed.push(group);
+}
+process.stdout.write(
+  `\n${GROUPS.length - failed.length} of ${GROUPS.length} groups passed${failed.length ? `; failed: ${failed.join(', ')}` : ''}\n`,
+);
+process.exit(failed.length > 0 ? 1 : 0);

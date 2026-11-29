@@ -6,10 +6,14 @@
  * before — and `200` with `tabletype.v1+xml`, the Accept of
  * `getTableType().readMetadata()`.
  */
+
+import assert from 'node:assert/strict';
+import { it } from 'node:test';
 import { AdtClientOnPrem } from '../../../clients/AdtClientVariants';
 import { AdtUtils } from '../../../core/shared/AdtUtils';
 import { utilDocuments } from '../../../core/shared/utilResultSet';
 import { noopLogger } from '../../../utils/noopLogger';
+import { assertEqual, assertLength } from '../../helpers/assertions';
 import { RecordingConnection } from '../../helpers/recordingConnection';
 
 const MEASURED_ACCEPT = 'application/vnd.sap.adt.tabletype.v1+xml';
@@ -22,11 +26,12 @@ it('a table type metadata read sends the measured Accept', async () => {
     results: utilDocuments,
   }).readObjectMetadata('TTYP/DA', 'STRING_TABLE');
 
-  expect(connection.sent).toHaveLength(1);
-  expect(connection.sent[0]?.url).toBe(
+  assertLength(connection.sent, 1);
+  assert.equal(
+    connection.sent[0]?.url,
     '/sap/bc/adt/ddic/tabletypes/string_table',
   );
-  expect(connection.sent[0]?.headers).toEqual({ Accept: MEASURED_ACCEPT });
+  assertEqual(connection.sent[0]?.headers, { Accept: MEASURED_ACCEPT });
 });
 
 it("the table type's own read sends the same Accept", async () => {
@@ -36,5 +41,5 @@ it("the table type's own read sends the same Accept", async () => {
     .getTableType()
     .readMetadata({ tableTypeName: 'STRING_TABLE' });
 
-  expect(connection.sent[0]?.headers).toEqual({ Accept: MEASURED_ACCEPT });
+  assertEqual(connection.sent[0]?.headers, { Accept: MEASURED_ACCEPT });
 });

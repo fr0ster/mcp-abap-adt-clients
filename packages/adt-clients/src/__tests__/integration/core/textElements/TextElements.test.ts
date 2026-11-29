@@ -25,6 +25,7 @@
 
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { describe } from 'node:test';
 import {
   analyseActivation,
   analyseDeletion,
@@ -46,6 +47,7 @@ import { textElementsDocuments } from '../../../../core/textElements/types';
 import { isCloudEnvironment } from '../../../../utils/systemInfo';
 import { freshSuffix } from '../../../helpers/abapUnitProbes';
 import { integrationHeadersOf } from '../../../helpers/adtHeaders';
+import { assertEqual } from '../../../helpers/assertions';
 import {
   configuredCase,
   gate,
@@ -58,6 +60,8 @@ import {
 } from '../../../helpers/contract';
 import { removeAndReadBack } from '../../../helpers/ifMatchProbes';
 import { judged } from '../../../helpers/judged';
+import { after, before } from '../../../helpers/liveHooks';
+import { sourceDirOf } from '../../../helpers/packagePaths';
 import {
   createTestAdtClient,
   createTestConnection,
@@ -85,7 +89,8 @@ const {
 } = require('../../../helpers/test-helper');
 
 const envPath =
-  process.env.MCP_ENV_PATH || path.resolve(__dirname, '../../../../.env');
+  process.env.MCP_ENV_PATH ||
+  path.resolve(sourceDirOf(__dirname), '../../../../.env');
 if (fs.existsSync(envPath)) {
   dotenv.config({ path: envPath, quiet: true });
 }
@@ -135,7 +140,7 @@ describe('Text elements (AdtTextElements)', () => {
   let client: AdtClient;
   let isCloudSystem = false;
 
-  beforeAll(async () => {
+  before(async () => {
     try {
       connection = await createTestConnection(connectionLogger);
       isCloudSystem = await isCloudEnvironment(connection);
@@ -156,7 +161,7 @@ describe('Text elements (AdtTextElements)', () => {
     }
   });
 
-  afterAll(async () => {
+  after(async () => {
     if (connection) {
       await releaseTestConnection(connection);
     }
@@ -417,7 +422,7 @@ describe('Text elements (AdtTextElements)', () => {
         await activateBoth('first write');
 
         logTestStep('read the active texts back', testsLogger);
-        expect(await activeSymbols()).toEqual(BOTH);
+        assertEqual(await activeSymbols(), BOTH);
         if (objectKind === 'program') {
           const active = expectResult(
             await selections.read(
@@ -428,7 +433,7 @@ describe('Text elements (AdtTextElements)', () => {
             `read the active selection texts of ${objectName}`,
           );
           // SAP pads the name to eight characters on a read (measured).
-          expect(active.selections).toEqual([
+          assertEqual(active.selections, [
             { name: 'P_TEST  ', text: 'Test parameter', ddicReference: false },
           ]);
         }
@@ -457,7 +462,7 @@ describe('Text elements (AdtTextElements)', () => {
         await activateBoth('delete 002');
 
         logTestStep('read back: 002 is gone', testsLogger);
-        expect(await activeSymbols()).toEqual(onlyFirst);
+        assertEqual(await activeSymbols(), onlyFirst);
         logTestSuccess(testsLogger, TITLE);
       } catch (error) {
         failed = { error };
@@ -515,7 +520,6 @@ describe('Text elements (AdtTextElements)', () => {
       logTestEnd(testsLogger, TITLE);
       raiseAfterCleanup(failed, refusals);
     },
-    getTimeout('test'),
   );
   // On premise and on the cloud: ABAP cloud serves function groups and their
   // text elements — the group (FUGR/F) and its text elements (PROG/PX under
@@ -599,7 +603,7 @@ describe('Text elements (AdtTextElements)', () => {
           testsLogger,
         );
         const references = textElementsActivationReferences(object);
-        expect(references).toEqual([
+        assertEqual(references, [
           {
             name: functionGroupName,
             type: 'FUGR/F',
@@ -629,7 +633,7 @@ describe('Text elements (AdtTextElements)', () => {
           }),
           `read the active symbols of ${functionGroupName}`,
         );
-        expect(active.symbols).toEqual(BOTH);
+        assertEqual(active.symbols, BOTH);
 
         logTestStep(
           "where-used of the group's text elements (container functionGroup)",
@@ -686,6 +690,5 @@ describe('Text elements (AdtTextElements)', () => {
       logTestEnd(testsLogger, GROUP_TITLE);
       raiseAfterCleanup(failed, refusals);
     },
-    getTimeout('test'),
   );
 });

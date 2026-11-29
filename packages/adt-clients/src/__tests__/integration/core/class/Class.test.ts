@@ -10,8 +10,10 @@
  * Run: npm test -- --testPathPatterns=class/Class
  */
 
+import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { afterEach, beforeEach, describe } from 'node:test';
 import {
   analyseDeletion,
   analyseException,
@@ -23,6 +25,7 @@ import type { AdtClient } from '../../../../clients/AdtClient';
 import type { IClassConfig } from '../../../../core/class';
 import { isCloudEnvironment } from '../../../../utils/systemInfo';
 import { integrationHeadersOf } from '../../../helpers/adtHeaders';
+import { assertContains } from '../../../helpers/assertions';
 import { BaseTester } from '../../../helpers/BaseTester';
 import {
   gate,
@@ -32,7 +35,9 @@ import {
 } from '../../../helpers/caseGate';
 import { expectResult, failureOf } from '../../../helpers/contract';
 import { judged } from '../../../helpers/judged';
+import { after, before } from '../../../helpers/liveHooks';
 import { presenceOf } from '../../../helpers/objectPresence';
+import { sourceDirOf } from '../../../helpers/packagePaths';
 import {
   createTestAdtClient,
   createTestConnection,
@@ -59,7 +64,8 @@ const {
 } = require('../../../helpers/test-helper');
 
 const envPath =
-  process.env.MCP_ENV_PATH || path.resolve(__dirname, '../../../../.env');
+  process.env.MCP_ENV_PATH ||
+  path.resolve(sourceDirOf(__dirname), '../../../../.env');
 if (fs.existsSync(envPath)) {
   dotenv.config({ path: envPath, quiet: true });
 }
@@ -97,7 +103,7 @@ describe('Class (using AdtClient)', () => {
   let systemContext: Awaited<ReturnType<typeof resolveSystemContext>>;
   let tester: BaseTester<IClassConfig>;
 
-  beforeAll(async () => {
+  before(async () => {
     try {
       connection = await createTestConnection(connectionLogger);
       isCloudSystem = await isCloudEnvironment(connection);
@@ -217,7 +223,7 @@ describe('Class (using AdtClient)', () => {
     }
   });
 
-  afterAll(() => tester?.afterAll()());
+  after(() => tester?.afterAll()());
 
   describe('Full workflow', () => {
     beforeEach(() => tester?.beforeEach()());
@@ -245,128 +251,119 @@ describe('Class (using AdtClient)', () => {
           },
         });
       },
-      getTimeout('test'),
     );
   });
 
   describe('Read standard object', () => {
-    gateStandardObject('class')(
-      'should read standard SAP class',
-      async () => {
-        // Use BaseTester's method to get standard object (prioritizes standard_objects registry)
-        const standardObject = tester.getStandardObject('class');
+    gateStandardObject('class')('should read standard SAP class', async () => {
+      // Use BaseTester's method to get standard object (prioritizes standard_objects registry)
+      const standardObject = tester.getStandardObject('class');
 
-        if (!standardObject) {
-          throw new Error(
-            `Standard class not configured for ${isCloudSystem ? 'cloud' : 'on-premise'} environment`,
-          );
-        }
+      if (!standardObject) {
+        throw new Error(
+          `Standard class not configured for ${isCloudSystem ? 'cloud' : 'on-premise'} environment`,
+        );
+      }
 
-        const standardClassName = standardObject.name;
-        logTestStart(testsLogger, 'Class - read standard object', {
-          name: 'read_standard',
-          params: { class_name: standardClassName },
+      const standardClassName = standardObject.name;
+      logTestStart(testsLogger, 'Class - read standard object', {
+        name: 'read_standard',
+        params: { class_name: standardClassName },
+      });
+
+      try {
+        const resultState = await tester.readTest({
+          className: standardClassName,
         });
+        assert.notEqual(resultState, undefined);
+        // IClassState doesn't have className directly, check readResult
+        assert.notEqual(resultState, undefined);
 
-        try {
-          const resultState = await tester.readTest({
-            className: standardClassName,
-          });
-          expect(resultState).toBeDefined();
-          // IClassState doesn't have className directly, check readResult
-          expect(resultState).toBeDefined();
-
-          logTestSuccess(testsLogger, 'Class - read standard object');
-        } catch (error) {
-          logTestError(testsLogger, 'Class - read standard object', error);
-          throw error;
-        } finally {
-          logTestEnd(testsLogger, 'Class - read standard object');
-        }
-      },
-      getTimeout('test'),
-    );
+        logTestSuccess(testsLogger, 'Class - read standard object');
+      } catch (error) {
+        logTestError(testsLogger, 'Class - read standard object', error);
+        throw error;
+      } finally {
+        logTestEnd(testsLogger, 'Class - read standard object');
+      }
+    });
   });
 
   describe('Read transport request', () => {
     gateAll(
       gateStandardObject('class'),
       gateOn(({ isCloud }) => transportConfigured(isCloud)),
-    )(
-      'should read transport request for class',
-      async () => {
-        // Use BaseTester's method to get standard object (prioritizes standard_objects registry)
-        const standardObject = tester.getStandardObject('class');
-        if (!standardObject) {
-          throw new Error(
-            `Standard class not configured for ${isCloudSystem ? 'cloud' : 'on-premise'} environment`,
-          );
-        }
+    )('should read transport request for class', async () => {
+      // Use BaseTester's method to get standard object (prioritizes standard_objects registry)
+      const standardObject = tester.getStandardObject('class');
+      if (!standardObject) {
+        throw new Error(
+          `Standard class not configured for ${isCloudSystem ? 'cloud' : 'on-premise'} environment`,
+        );
+      }
 
-        const standardClassName = standardObject.name;
+      const standardClassName = standardObject.name;
 
-        // Try to get resolver for read_transport test case, fallback to create_class
-        // Use BaseTester's config resolver if available, otherwise create new one
-        let transportRequest = '';
-        const resolver = new TestConfigResolver({
-          isCloud: isCloudSystem,
-          logger: testsLogger,
-        }).tryMultipleHandlers([
-          { handlerName: 'read_transport', testCaseName: 'read_transport' },
-          { handlerName: 'create_class', testCaseName: 'adt_class' },
-        ]);
-        transportRequest =
-          resolver?.getTransportRequest() || tester.getTransportRequest() || '';
+      // Try to get resolver for read_transport test case, fallback to create_class
+      // Use BaseTester's config resolver if available, otherwise create new one
+      let transportRequest = '';
+      const resolver = new TestConfigResolver({
+        isCloud: isCloudSystem,
+        logger: testsLogger,
+      }).tryMultipleHandlers([
+        { handlerName: 'read_transport', testCaseName: 'read_transport' },
+        { handlerName: 'create_class', testCaseName: 'adt_class' },
+      ]);
+      transportRequest =
+        resolver?.getTransportRequest() || tester.getTransportRequest() || '';
 
-        if (!transportRequest) {
-          throw new Error(
-            'transport_request not configured in test-config.yaml (required for transport read test)',
-          );
-        }
+      if (!transportRequest) {
+        throw new Error(
+          'transport_request not configured in test-config.yaml (required for transport read test)',
+        );
+      }
 
-        logTestStart(testsLogger, 'Class - read transport request', {
-          name: 'read_transport',
-          params: {
-            class_name: standardClassName,
-            transport_request: transportRequest,
-          },
-        });
+      logTestStart(testsLogger, 'Class - read transport request', {
+        name: 'read_transport',
+        params: {
+          class_name: standardClassName,
+          transport_request: transportRequest,
+        },
+      });
 
-        try {
-          // The shipped reading of a transport request is its document. The
-          // number is what identifies the request, so a document that does not
-          // name it is not the request that was asked for.
-          const result = expectResult(
-            await client
-              .getRequest()
-              .readMetadata(
-                { transportNumber: transportRequest },
-                { analyse: analyseException },
-              ),
-            'read transport request',
-          );
-          expect(result).toContain(transportRequest);
+      try {
+        // The shipped reading of a transport request is its document. The
+        // number is what identifies the request, so a document that does not
+        // name it is not the request that was asked for.
+        const result = expectResult(
+          await client
+            .getRequest()
+            .readMetadata(
+              { transportNumber: transportRequest },
+              { analyse: analyseException },
+            ),
+          'read transport request',
+        );
+        assertContains(result, transportRequest);
 
-          const metadata = expectResult(
-            await client
-              .getRequest()
-              .readMetadata(
-                { transportNumber: transportRequest },
-                { analyse: analyseException },
-              ),
-            'read transport request metadata',
-          );
-          expect(metadata).toContain(transportRequest);
+        const metadata = expectResult(
+          await client
+            .getRequest()
+            .readMetadata(
+              { transportNumber: transportRequest },
+              { analyse: analyseException },
+            ),
+          'read transport request metadata',
+        );
+        assertContains(metadata, transportRequest);
 
-          logTestSuccess(testsLogger, 'Class - read transport request');
-        } catch (error) {
-          logTestError(testsLogger, 'Class - read transport request', error);
-          throw error;
-        } finally {
-          logTestEnd(testsLogger, 'Class - read transport request');
-        }
-      },
-      getTimeout('test'),
-    );
+        logTestSuccess(testsLogger, 'Class - read transport request');
+      } catch (error) {
+        logTestError(testsLogger, 'Class - read transport request', error);
+        throw error;
+      } finally {
+        logTestEnd(testsLogger, 'Class - read transport request');
+      }
+    });
   });
 });

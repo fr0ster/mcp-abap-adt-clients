@@ -1,3 +1,7 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import { assertEqual } from '../../../adt-clients/src/__tests__/helpers/assertions';
+import { each } from '../../../adt-clients/src/__tests__/helpers/eachTitle';
 import type {
   AdtActivationFacts,
   AdtActivationRefusal,
@@ -132,15 +136,15 @@ describe('the published surface', () => {
       'utilSearchHits',
       'utilWhereUsedReferences',
     ];
-    expect(Object.keys(api).sort()).toEqual(expected);
+    assertEqual(Object.keys(api).sort(), expected);
     for (const name of expected.filter(
       (name) =>
         name !== 'ACTIVATION_RUNS_COLLECTION' && name !== 'abapGitFacts',
     )) {
-      expect(typeof (api as Record<string, unknown>)[name]).toBe('function');
+      assert.equal(typeof (api as Record<string, unknown>)[name], 'function');
     }
     // The facts reducer is a table of reducers, one per new-form slot.
-    expect(Object.keys(api.abapGitFacts).sort()).toEqual([
+    assertEqual(Object.keys(api.abapGitFacts).sort(), [
       'branchInfo',
       'checked',
       'externalRepoFacts',
@@ -157,8 +161,8 @@ describe('the published surface', () => {
       'switched',
     ]);
     for (const reducer of Object.values(api.abapGitFacts))
-      expect(typeof reducer).toBe('function');
-    expect(api.ACTIVATION_RUNS_COLLECTION).toBe('/sap/bc/adt/activation/runs');
+      assert.equal(typeof reducer, 'function');
+    assert.equal(api.ACTIVATION_RUNS_COLLECTION, '/sap/bc/adt/activation/runs');
   });
 
   /**
@@ -179,10 +183,10 @@ describe('the published surface', () => {
     };
     // Published as a string; it stays one (deprecated, `position.line`).
     const deprecatedLine: string | undefined = message.line;
-    expect(deprecatedLine?.trim()).toBe('15');
+    assert.equal(deprecatedLine?.trim(), '15');
     const point: AdtSourcePoint = { line: 1, column: 0 };
     const position: AdtSourcePosition = { ...point };
-    expect(position).toEqual(point);
+    assertEqual(position, point);
     const refusal: AdtRefusal = {
       message: 'a sentence',
       adtType: 'InvalidClifName',
@@ -196,8 +200,8 @@ describe('the published surface', () => {
       messages: refusal.messages,
     };
 
-    expect(failure.messages[0].t100?.no).toBe('026');
-    expect(refusal.form).toBe('exception');
+    assert.equal(failure.messages[0].t100?.no, '026');
+    assert.equal(refusal.form, 'exception');
   });
 
   it('keeps the shapes of an activation that did not activate', () => {
@@ -224,30 +228,30 @@ describe('the published surface', () => {
       inactiveObjects: { data: '', status: 200, statusText: 'OK', headers: {} },
     };
 
-    expect(failure.stillInactive[0]?.parentUri).toBe(facts.named[0]);
+    assert.equal(failure.stillInactive[0]?.parentUri, facts.named[0]);
   });
 });
 
 describe('rawOf', () => {
-  it.each([
+  each(it, [
     ['a string, unchanged', 'CLASS zcl_x.', 'CLASS zcl_x.'],
     ['undefined, as nothing', undefined, ''],
     ['null, as nothing', null, ''],
   ])('%s', (_label, data, expected) => {
-    expect(rawOf({ data } as never)).toBe(expected);
+    assert.equal(rawOf({ data } as never), expected);
   });
 
   it('an object, as its JSON — a transport may have parsed the document', () => {
-    expect(rawOf({ data: { a: 1 } } as never)).toBe('{"a":1}');
+    assert.equal(rawOf({ data: { a: 1 } } as never), '{"a":1}');
   });
 
   it('a number, as its text', () => {
-    expect(rawOf({ data: 42 } as never)).toBe('42');
+    assert.equal(rawOf({ data: 42 } as never), '42');
   });
 
   it('an object that cannot be stringified, as whatever it prints as', () => {
     const cyclic: Record<string, unknown> = {};
     cyclic.self = cyclic;
-    expect(rawOf({ data: cyclic } as never)).toBe('[object Object]');
+    assert.equal(rawOf({ data: cyclic } as never), '[object Object]');
   });
 });

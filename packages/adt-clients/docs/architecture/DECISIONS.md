@@ -186,6 +186,13 @@ nothing. And a green test already proves the loop ran: `stillListed` starts
 **What would change it.** Dropping `forceExit`, which needs the open handles
 after a SAP run dealt with first.
 
+**Since the move to node:test (49.0.0).** `forceExit` is gone with Jest: every
+test file runs in a process of its own and ends when it ends, and its report
+reaches the runner through its stdout, which the test loggers and the progress
+lines therefore no longer write to (they write to stderr; on Node 22 a line
+written to a test file's stdout breaks its report, measured). The history above
+stays: it is what the suite was decided on while Jest ran it.
+
 ---
 
 ## 6. Only what a run makes is a run's to delete

@@ -1,0 +1,5 @@
+{
+  "src/__tests__/admin/shared-deps/teardown.test.ts": [
+    "Admin: Teardown shared dependencies should delete all shared dependencies in reverse order"
+  ]
+}

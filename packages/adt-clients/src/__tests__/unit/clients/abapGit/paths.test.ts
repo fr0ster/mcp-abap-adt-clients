@@ -6,7 +6,17 @@
  * anything else is refused in fixed words with nothing sent.
  */
 
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import { repoPath } from '../../../../clients/abapGit/paths';
+import {
+  assertContains,
+  assertEqual,
+  assertLength,
+  assertRejects,
+  assertThrows,
+} from '../../../helpers/assertions';
+import { each } from '../../../helpers/eachTitle';
 import { gitClient, ScriptedConnection } from './abapGitHelpers';
 
 const HEADERS = {
@@ -16,13 +26,14 @@ const HEADERS = {
 
 describe('repoPath', () => {
   it('encodes each segment, a key holding / ? # included', () => {
-    expect(repoPath('A/B?C#D', 'log', 'L 1')).toBe(
+    assert.equal(
+      repoPath('A/B?C#D', 'log', 'L 1'),
       '/sap/bc/adt/abapgit/repos/A%2FB%3FC%23D/log/L%201',
     );
-    expect(repoPath('000001')).toBe('/sap/bc/adt/abapgit/repos/000001');
+    assert.equal(repoPath('000001'), '/sap/bc/adt/abapgit/repos/000001');
   });
 
-  it.each([
+  each(it, [
     ['an empty key', ['']],
     ['a key "."', ['.']],
     ['a key ".."', ['..']],
@@ -30,7 +41,8 @@ describe('repoPath', () => {
     ['a segment "."', ['K', '.']],
     ['a segment ".."', ['K', 'pull', '..']],
   ])('refuses %s in fixed words', (_name, [key, ...segments]) => {
-    expect(() => repoPath(key, ...segments)).toThrow(
+    assertThrows(
+      () => repoPath(key, ...segments),
       'abapGit: a repository key or path segment is empty, "." or ".."; nothing was sent',
     );
   });
@@ -67,7 +79,7 @@ describe('getErrorLog (deprecated): the log link', () => {
       '/sap/bc/adt/abapgit/repos/A%2FB/log/L1',
     );
 
-    expect(connection.sent).toEqual([
+    assertEqual(connection.sent, [
       {
         method: 'GET',
         url: '/sap/bc/adt/abapgit/repos/A%2FB/log/L1',
@@ -77,7 +89,7 @@ describe('getErrorLog (deprecated): the log link', () => {
     ]);
   });
 
-  it.each([
+  each(it, [
     ...badLinks('log/L1'),
     ['an ".." log id', '/sap/bc/adt/abapgit/repos/K/log/..'],
     ['an empty log id', '/sap/bc/adt/abapgit/repos/K/log/'],
@@ -85,10 +97,8 @@ describe('getErrorLog (deprecated): the log link', () => {
   ])('refuses %s with nothing sent', async (_name, link) => {
     const connection = new ScriptedConnection();
 
-    await expect(gitClient(connection).getErrorLog(link)).rejects.toThrow(
-      REFUSED_LINK,
-    );
-    expect(connection.sent).toHaveLength(0);
+    await assertRejects(gitClient(connection).getErrorLog(link), REFUSED_LINK);
+    assertLength(connection.sent, 0);
   });
 });
 
@@ -101,29 +111,32 @@ describe('pull (deprecated): the pull link', () => {
       { headers: HEADERS },
     );
 
-    expect(connection.sent).toHaveLength(1);
-    expect(connection.sent[0]?.url).toBe(
+    assertLength(connection.sent, 1);
+    assert.equal(
+      connection.sent[0]?.url,
       '/sap/bc/adt/abapgit/repos/A%2FB/pull',
     );
-    expect(connection.sent[0]?.data).toContain(
+    assertContains(
+      connection.sent[0]?.data,
       '<abapgitrepo:branchName></abapgitrepo:branchName>',
     );
   });
 
-  it.each([
+  each(it, [
     ...badLinks('pull'),
     ['a log link', '/sap/bc/adt/abapgit/repos/K/log/L1'],
     ['the dialog pull', '/sap/bc/adt/abapgit/repos/K/pull/v2'],
   ])('refuses %s with nothing sent', async (_name, pullLink) => {
     const connection = new ScriptedConnection();
 
-    await expect(
+    await assertRejects(
       gitClient(connection).pull(
         { package: 'ZPKG', pullLink },
         { headers: HEADERS },
       ),
-    ).rejects.toThrow(REFUSED_LINK);
-    expect(connection.sent).toHaveLength(0);
+      REFUSED_LINK,
+    );
+    assertLength(connection.sent, 0);
   });
 });
 
@@ -176,7 +189,8 @@ describe('the key-addressed members: a key or segment no path may hold', () => {
     ],
   ];
 
-  it.each(
+  each(
+    it,
     calls.flatMap(([name, call]) =>
       ['', '.', '..'].map(
         (bad) => [name, JSON.stringify(bad), bad, call] as const,
@@ -187,10 +201,11 @@ describe('the key-addressed members: a key or segment no path may hold', () => {
     async (_name, _shown, bad, call) => {
       const connection = new ScriptedConnection();
 
-      await expect(call(gitClient(connection), bad)).rejects.toThrow(
+      await assertRejects(
+        call(gitClient(connection), bad),
         'abapGit: a repository key or path segment is empty, "." or ".."; nothing was sent',
       );
-      expect(connection.sent).toHaveLength(0);
+      assertLength(connection.sent, 0);
     },
   );
 });

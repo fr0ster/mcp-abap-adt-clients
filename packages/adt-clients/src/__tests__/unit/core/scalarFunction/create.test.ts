@@ -1,9 +1,12 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import type {
   IAbapConnection,
   IAdtWireResponse,
 } from '@mcp-abap-adt/interfaces-adt-connection';
 import { create } from '../../../../core/scalarFunction/create';
 import { headersFor } from '../../../helpers/adtHeaders';
+import { assertContains, assertNotContains } from '../../../helpers/assertions';
 
 function mockConn(capture: {
   url?: string;
@@ -41,19 +44,21 @@ describe('scalarFunction create', () => {
       responsible: 'DEVELOPER',
     });
 
-    expect(cap.url).toBe('/sap/bc/adt/ddic/dsfd/sources');
-    expect(cap.headers?.['Content-Type']).toBe(
+    assert.equal(cap.url, '/sap/bc/adt/ddic/dsfd/sources');
+    assert.equal(
+      cap.headers?.['Content-Type'],
       'application/vnd.sap.adt.blues.v1+xml',
     );
-    expect(cap.data).toContain(
+    assertContains(
+      cap.data,
       '<blue:blueSource xmlns:blue="http://www.sap.com/wbobj/blue"',
     );
-    expect(cap.data).toContain('adtcore:type="DSFD/SCF"');
-    expect(cap.data).toContain('adtcore:name="ZOK_TEST_FUNC"');
-    expect(cap.data).toContain('adtcore:masterSystem="SID"');
-    expect(cap.data).toContain('adtcore:responsible="DEVELOPER"');
-    expect(cap.data).toContain('adtcore:description="A &amp; B"');
-    expect(cap.data).toContain('<adtcore:packageRef adtcore:name="ZOK_TEST"/>');
+    assertContains(cap.data, 'adtcore:type="DSFD/SCF"');
+    assertContains(cap.data, 'adtcore:name="ZOK_TEST_FUNC"');
+    assertContains(cap.data, 'adtcore:masterSystem="SID"');
+    assertContains(cap.data, 'adtcore:responsible="DEVELOPER"');
+    assertContains(cap.data, 'adtcore:description="A &amp; B"');
+    assertContains(cap.data, '<adtcore:packageRef adtcore:name="ZOK_TEST"/>');
   });
 
   it('appends encoded corrNr when a transport is supplied and omits masterSystem when absent', async () => {
@@ -64,7 +69,7 @@ describe('scalarFunction create', () => {
       description: 'd',
       transport_request: 'TRLK9 00001',
     });
-    expect(cap.url).toBe('/sap/bc/adt/ddic/dsfd/sources?corrNr=TRLK9%2000001');
-    expect(cap.data).not.toContain('masterSystem');
+    assert.equal(cap.url, '/sap/bc/adt/ddic/dsfd/sources?corrNr=TRLK9%2000001');
+    assertNotContains(cap.data, 'masterSystem');
   });
 });

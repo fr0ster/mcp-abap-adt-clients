@@ -1,6 +1,10 @@
+import assert from 'node:assert/strict';
 import { execSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { describe, it } from 'node:test';
+import { assertEqual } from '../helpers/assertions';
+import { each } from '../helpers/eachTitle';
 
 /**
  * A consumer's sequence lives outside the package, and stays there.
@@ -30,8 +34,8 @@ const SEQUENCES = [
 ];
 
 describe("a consumer's sequence", () => {
-  it.each(SEQUENCES)('%s lives under scripts/, not src/', (file) => {
-    expect(existsSync(join(process.cwd(), 'scripts', 'lib', file))).toBe(true);
+  each(it, SEQUENCES)('%s lives under scripts/, not src/', (file) => {
+    assert.equal(existsSync(join(process.cwd(), 'scripts', 'lib', file)), true);
   });
 
   it('none of them is inside src/', () => {
@@ -39,7 +43,7 @@ describe("a consumer's sequence", () => {
       .split('\n')
       .filter((f) => SEQUENCES.some((s) => f.endsWith(`/${s}`)));
 
-    expect(inSrc).toEqual([]);
+    assertEqual(inSrc, []);
   });
 
   it('none of them is reachable from the package entry point', async () => {
@@ -54,7 +58,7 @@ describe("a consumer's sequence", () => {
       // the caller's; the helper that joined them is gone.
       'answeringActivation',
     ]) {
-      expect(api[name]).toBeUndefined();
+      assert.equal(api[name], undefined);
     }
   });
 });

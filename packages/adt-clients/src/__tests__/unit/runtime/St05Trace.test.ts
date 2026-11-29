@@ -1,22 +1,25 @@
+import { describe, it } from 'node:test';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import {
   St05Trace,
   st05TraceDocuments,
 } from '../../../runtime/traces/St05Trace';
+import { assertCalledWith, objectContaining } from '../../helpers/assertions';
+import { mockFn, resolves } from '../../helpers/mockFn';
 
 describe('St05Trace', () => {
   function createConnectionMock() {
     return {
-      makeAdtRequest: jest.fn().mockResolvedValue({ status: 200, data: '' }),
+      makeAdtRequest: resolves(mockFn(), { status: 200, data: '' }),
     } as unknown as IAbapConnection;
   }
 
   function createLogger() {
     return {
-      log: jest.fn(),
-      error: jest.fn(),
-      warn: jest.fn(),
-      debug: jest.fn(),
+      log: mockFn(),
+      error: mockFn(),
+      warn: mockFn(),
+      debug: mockFn(),
     } as any;
   }
 
@@ -29,8 +32,9 @@ describe('St05Trace', () => {
 
     await trace.getState();
 
-    expect(connection.makeAdtRequest).toHaveBeenCalledWith(
-      expect.objectContaining({
+    assertCalledWith(
+      connection.makeAdtRequest,
+      objectContaining({
         url: '/sap/bc/adt/st05/trace/state',
         method: 'GET',
       }),
@@ -46,8 +50,9 @@ describe('St05Trace', () => {
 
     await trace.getDirectory();
 
-    expect(connection.makeAdtRequest).toHaveBeenCalledWith(
-      expect.objectContaining({
+    assertCalledWith(
+      connection.makeAdtRequest,
+      objectContaining({
         url: '/sap/bc/adt/st05/trace/directory',
         method: 'GET',
       }),

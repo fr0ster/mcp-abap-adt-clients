@@ -4,8 +4,11 @@
  * premise and on the cloud, the write's request and body, and SAP's refusal of
  * a document without a description — each member one request, as sent.
  */
+
+import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { describe, it } from 'node:test';
 import { readTableSettings, tableSettings } from '@mcp-abap-adt/adt-strategies';
 import {
   ADT_NO_FAILURE,
@@ -21,8 +24,21 @@ import { AdtClientCloud } from '../../../../clients/AdtClientVariants';
 import { tableSettingsDocument } from '../../../../core/tableSettings/document';
 import { recogniseFailure } from '../../../../utils/adtResponse';
 import { headersOf } from '../../../helpers/adtHeaders';
+import {
+  assertCompare,
+  assertContains,
+  assertEqual,
+  assertLength,
+  assertNotContains,
+  assertRejects,
+} from '../../../helpers/assertions';
+import { each } from '../../../helpers/eachTitle';
+import { sourceDirOf } from '../../../helpers/packagePaths';
 
-const ANSWERS = path.resolve(__dirname, '../../../../../corpus/adt/answers');
+const ANSWERS = path.resolve(
+  sourceDirOf(__dirname),
+  '../../../../../corpus/adt/answers',
+);
 
 /** A recorded exchange: the sidecar's status and headers, and its body. */
 function recorded(caseStep: string): IAdtWireResponse {
@@ -85,7 +101,7 @@ const CHANGED: ITableSettingsUpdateConfig = {
   },
 };
 
-describe.each([
+each(describe, [
   ['s4-2025', 'sflight', 'APPL1'],
   ['abap-cloud', 'z0001flight', 'APPL0'],
 ])('the settings read (%s)', (release, table, dataClass) => {
@@ -96,15 +112,17 @@ describe.each([
       .getTableSettings()
       .readMetadata({ tableName: table.toUpperCase() });
 
-    expect(requests).toHaveLength(1);
-    expect(requests[0]?.method).toBe('GET');
-    expect(requests[0]?.url).toBe(`/sap/bc/adt/ddic/db/settings/${table}`);
-    expect(requests[0]?.headers?.Accept).toBe(
+    assertLength(requests, 1);
+    assert.equal(requests[0]?.method, 'GET');
+    assert.equal(requests[0]?.url, `/sap/bc/adt/ddic/db/settings/${table}`);
+    assert.equal(
+      requests[0]?.headers?.Accept,
       'application/vnd.sap.adt.table.settings.v2+xml',
     );
-    expect(read.ok).toBe(true);
-    expect(read.ok && read.getResult().value).toBe(answer.data);
-    expect(answer.data).toContain(
+    assert.equal(read.ok, true);
+    assert.equal(read.ok && read.getResult().value, answer.data);
+    assertContains(
+      answer.data,
       `<ts:dataClassCategory>${dataClass}</ts:dataClassCategory>`,
     );
   });
@@ -112,9 +130,10 @@ describe.each([
 
 describe('the cloud read', () => {
   it('carries ts:isWritableByAMDP, which only a read returns', () => {
-    expect(
+    assertContains(
       String(recorded('read-table-settings-abap-cloud--01-settings').data),
-    ).toContain('<ts:isWritableByAMDP>false</ts:isWritableByAMDP>');
+      '<ts:isWritableByAMDP>false</ts:isWritableByAMDP>',
+    );
   });
 });
 
@@ -130,20 +149,23 @@ describe('the settings write', () => {
       lockHandle: 'LH/1',
     });
 
-    expect(written.ok).toBe(true);
-    expect(requests).toHaveLength(1);
+    assert.equal(written.ok, true);
+    assertLength(requests, 1);
     const [put] = requests;
-    expect(put?.method).toBe('PUT');
-    expect(put?.url).toBe(
+    assert.equal(put?.method, 'PUT');
+    assert.equal(
+      put?.url,
       '/sap/bc/adt/ddic/db/settings/zmcp_ts_3182?lockHandle=LH%2F1&corrNr=DEVK900001',
     );
-    expect(put?.headers?.['Content-Type']).toBe(
+    assert.equal(
+      put?.headers?.['Content-Type'],
       'application/vnd.sap.adt.table.settings.v2+xml; charset=utf-8',
     );
-    expect(put?.headers?.Accept).toBe(
+    assert.equal(
+      put?.headers?.Accept,
       'application/vnd.sap.adt.table.settings.v2+xml',
     );
-    expect(put?.data).toBe(tableSettingsDocument(CHANGED));
+    assert.equal(put?.data, tableSettingsDocument(CHANGED));
   });
 
   it('sends no corrNr without a transport request', async () => {
@@ -153,7 +175,8 @@ describe('the settings write', () => {
       { ...CHANGED, transportRequest: undefined },
       { headers: headersOf(settings, 'updateMetadata'), lockHandle: 'LH' },
     );
-    expect(requests[0]?.url).toBe(
+    assert.equal(
+      requests[0]?.url,
       '/sap/bc/adt/ddic/db/settings/zmcp_ts_3182?lockHandle=LH',
     );
   });
@@ -166,8 +189,9 @@ describe('the settings write', () => {
       lockHandle: 'LH',
       ifMatch: 'ETAG-1',
     });
-    expect(requests[0]?.headers?.['If-Match']).toBe('ETAG-1');
-    expect(requests[0]?.headers?.['Content-Type']).toBe(
+    assert.equal(requests[0]?.headers?.['If-Match'], 'ETAG-1');
+    assert.equal(
+      requests[0]?.headers?.['Content-Type'],
       // The settings' ETag carries the media type without the charset: a
       // guarded PUT with `; charset=utf-8` is refused 412 SADT_RESOURCE/043,
       // without it accepted (measured on premise and on the cloud, 2026-11-19).
@@ -189,15 +213,17 @@ describe('the settings write', () => {
       { ...CHANGED, description: '' },
       { headers: headersOf(settings, 'updateMetadata'), lockHandle: 'LH' },
     );
-    expect(requests).toHaveLength(1);
-    expect(requests[0]?.data).toBe(
+    assertLength(requests, 1);
+    assert.equal(
+      requests[0]?.data,
       tableSettingsDocument({ ...CHANGED, description: '' }),
     );
-    expect(String(requests[0]?.data)).toContain('adtcore:description=""');
-    expect(written.ok).toBe(false);
+    assertContains(String(requests[0]?.data), 'adtcore:description=""');
+    assert.equal(written.ok, false);
     const failure = !written.ok ? written.getError() : undefined;
-    expect(failure?.response?.status).toBe(400);
-    expect(String(failure?.response?.data)).toContain(
+    assert.equal(failure?.response?.status, 400);
+    assertContains(
+      String(failure?.response?.data),
       'The description is missing',
     );
   });
@@ -207,9 +233,9 @@ describe('the settings document', () => {
   const body = tableSettingsDocument(CHANGED);
 
   it('names the table and carries its description', () => {
-    expect(body).toContain('adtcore:name="ZMCP_TS_3182"');
-    expect(body).toContain('adtcore:type="TABL/DTT"');
-    expect(body).toContain('adtcore:description="MCP table settings trial"');
+    assertContains(body, 'adtcore:name="ZMCP_TS_3182"');
+    assertContains(body, 'adtcore:type="TABL/DTT"');
+    assertContains(body, 'adtcore:description="MCP table settings trial"');
   });
 
   it("writes every setting, in the transformation's order", () => {
@@ -226,7 +252,7 @@ describe('the settings document', () => {
     let at = -1;
     for (const part of order) {
       const next = body.indexOf(part);
-      expect(next).toBeGreaterThan(at);
+      assertCompare(next, '>', at);
       at = next;
     }
   });
@@ -238,10 +264,11 @@ describe('the settings document', () => {
       ...CHANGED,
       settings: { ...CHANGED.settings, isWritableByAMDP: true },
     });
-    expect(cloud).toContain(
+    assertContains(
+      cloud,
       '<ts:loggingEnabled>true</ts:loggingEnabled><ts:isWritableByAMDP>true</ts:isWritableByAMDP></ts:tableSettings>',
     );
-    expect(body).not.toContain('isWritableByAMDP');
+    assertNotContains(body, 'isWritableByAMDP');
   });
 
   it('escapes the description and the codes', () => {
@@ -250,10 +277,11 @@ describe('the settings document', () => {
       description: 'A & "B" <C>',
       settings: { ...CHANGED.settings, storageType: '<&>' },
     });
-    expect(escaped).toContain(
+    assertContains(
+      escaped,
       'adtcore:description="A &amp; &quot;B&quot; &lt;C&gt;"',
     );
-    expect(escaped).toContain('<ts:storageType>&lt;&amp;&gt;</ts:storageType>');
+    assertContains(escaped, '<ts:storageType>&lt;&amp;&gt;</ts:storageType>');
   });
 });
 
@@ -265,25 +293,23 @@ describe('the settings lock', () => {
     });
     const settings = new AdtClient(connection).getTableSettings();
     const locked = await settings.lock({ tableName: 'ZMCP_TS_3182' });
-    expect(locked.ok && locked.getResult().value).toBe('LH/1');
+    assert.equal(locked.ok && locked.getResult().value, 'LH/1');
     await settings.unlock({ tableName: 'ZMCP_TS_3182' }, 'LH/1');
 
-    expect(requests.map((r) => [r.method, r.url])).toEqual([
+    assertEqual(
+      requests.map((r) => [r.method, r.url]),
       [
-        'POST',
-        '/sap/bc/adt/ddic/db/settings/zmcp_ts_3182?_action=LOCK&accessMode=MODIFY',
+        [
+          'POST',
+          '/sap/bc/adt/ddic/db/settings/zmcp_ts_3182?_action=LOCK&accessMode=MODIFY',
+        ],
+        [
+          'POST',
+          '/sap/bc/adt/ddic/db/settings/zmcp_ts_3182?_action=UNLOCK&lockHandle=LH%2F1',
+        ],
       ],
-      [
-        'POST',
-        '/sap/bc/adt/ddic/db/settings/zmcp_ts_3182?_action=UNLOCK&lockHandle=LH%2F1',
-      ],
-    ]);
-    expect(sessions).toEqual([
-      'stateful',
-      'stateless',
-      'stateful',
-      'stateless',
-    ]);
+    );
+    assertEqual(sessions, ['stateful', 'stateless', 'stateful', 'stateless']);
   });
 });
 
@@ -330,27 +356,27 @@ describe('a read written back', () => {
       )
       .replace('ts:value=""', 'ts:value="  Caf&#xE9; "');
     const read = readTableSettings(xml);
-    expect(read.description).toBe(' Caf\u00e9 & <x> ');
-    expect(read.settings.translation.value).toBe('  Caf\u00e9 ');
+    assert.equal(read.description, ' Caf\u00e9 & <x> ');
+    assert.equal(read.settings.translation.value, '  Caf\u00e9 ');
     const { isWritableByAMDP: _readOnly, ...asRead } = read.settings;
     const body = tableSettingsDocument({
       tableName: read.name,
       description: read.description,
       settings: asRead,
     });
-    expect(body).toContain('adtcore:description=" Caf\u00e9 &amp; &lt;x&gt; "');
-    expect(body).toContain('ts:value="  Caf\u00e9 "');
+    assertContains(body, 'adtcore:description=" Caf\u00e9 &amp; &lt;x&gt; "');
+    assertContains(body, 'ts:value="  Caf\u00e9 "');
     const again = readTableSettings(
       body.replace(
         'adtcore:type="TABL/DTT"',
         'adtcore:type="TABL/DTT" adtcore:version="inactive"',
       ),
     );
-    expect(again.description).toBe(read.description);
-    expect(again.settings).toEqual(asRead);
+    assert.equal(again.description, read.description);
+    assertEqual(again.settings, asRead);
   });
 
-  it.each(['s4-2025', 'abap-cloud'])(
+  each(it, ['s4-2025', 'abap-cloud'])(
     'carries every setting as read, the translation with its four attributes (%s)',
     (release) => {
       const answer = recorded(`read-table-settings-${release}--01-settings`);
@@ -361,7 +387,8 @@ describe('a read written back', () => {
         description: read.description,
         settings: asRead,
       });
-      expect(body).toContain(
+      assertContains(
+        body,
         '<ts:translation ts:value="" ts:isVisible="false" ts:isEditable="false" ts:granularity="2"/>',
       );
       // Every setting the read held, but what only a read returns, is written:
@@ -370,8 +397,8 @@ describe('a read written back', () => {
         'adtcore:type="TABL/DTT"',
         `adtcore:type="TABL/DTT" adtcore:version="${read.version}"`,
       );
-      expect(readTableSettings(withVersion).settings).toEqual(asRead);
-      expect(body).not.toContain('isWritableByAMDP');
+      assertEqual(readTableSettings(withVersion).settings, asRead);
+      assertNotContains(body, 'isWritableByAMDP');
     },
   );
 });
@@ -385,15 +412,18 @@ describe("the settings lock in the client's registry", () => {
     const unlocked = await settings.unlock({ tableName: 'ZT' }, 'LH/1', {
       analyse: () => ADT_NO_FAILURE,
     });
-    expect(unlocked.ok).toBe(true);
-    expect(client.pendingLocks).toEqual(['TableSettings/ZT']);
-    expect(await client.unlockAll()).toEqual([]);
-    expect(client.pendingLocks).toEqual([]);
-    expect(requests.map((r) => r.url)).toEqual([
-      '/sap/bc/adt/ddic/db/settings/zt?_action=LOCK&accessMode=MODIFY',
-      '/sap/bc/adt/ddic/db/settings/zt?_action=UNLOCK&lockHandle=LH%2F1',
-      '/sap/bc/adt/ddic/db/settings/zt?_action=UNLOCK&lockHandle=LH%2F1',
-    ]);
+    assert.equal(unlocked.ok, true);
+    assertEqual(client.pendingLocks, ['TableSettings/ZT']);
+    assertEqual(await client.unlockAll(), []);
+    assertEqual(client.pendingLocks, []);
+    assertEqual(
+      requests.map((r) => r.url),
+      [
+        '/sap/bc/adt/ddic/db/settings/zt?_action=LOCK&accessMode=MODIFY',
+        '/sap/bc/adt/ddic/db/settings/zt?_action=UNLOCK&lockHandle=LH%2F1',
+        '/sap/bc/adt/ddic/db/settings/zt?_action=UNLOCK&lockHandle=LH%2F1',
+      ],
+    );
   });
 
   it('keeps the lock when UNLOCK fails, so unlockAll() can try again', async () => {
@@ -402,8 +432,8 @@ describe("the settings lock in the client's registry", () => {
     const settings = client.getTableSettings();
     await settings.lock({ tableName: 'ZT' });
     const unlocked = await settings.unlock({ tableName: 'ZT' }, 'LH/1');
-    expect(unlocked.ok).toBe(false);
-    expect(client.pendingLocks).toEqual(['TableSettings/ZT']);
+    assert.equal(unlocked.ok, false);
+    assertEqual(client.pendingLocks, ['TableSettings/ZT']);
   });
 
   it('drops the lock after a successful UNLOCK', async () => {
@@ -412,8 +442,8 @@ describe("the settings lock in the client's registry", () => {
     const settings = client.getTableSettings();
     await settings.lock({ tableName: 'ZT' });
     const unlocked = await settings.unlock({ tableName: 'ZT' }, 'LH/1');
-    expect(unlocked.ok).toBe(true);
-    expect(client.pendingLocks).toEqual([]);
+    assert.equal(unlocked.ok, true);
+    assertEqual(client.pendingLocks, []);
   });
 });
 
@@ -430,11 +460,12 @@ describe('the registry follows the wire, not analyse', () => {
         analyse: () => ({ origin: 'refusal', message: 'the caller says no' }),
       },
     );
-    expect(locked.ok).toBe(true);
-    expect(client.pendingLocks).toEqual(['TableSettings/ZT']);
-    expect(await client.unlockAll()).toEqual([]);
-    expect(client.pendingLocks).toEqual([]);
-    expect(requests.map((r) => r.url)[1]).toBe(
+    assert.equal(locked.ok, true);
+    assertEqual(client.pendingLocks, ['TableSettings/ZT']);
+    assertEqual(await client.unlockAll(), []);
+    assertEqual(client.pendingLocks, []);
+    assert.equal(
+      requests.map((r) => r.url)[1],
       '/sap/bc/adt/ddic/db/settings/zt?_action=UNLOCK&lockHandle=LH%2F1',
     );
   });
@@ -456,10 +487,10 @@ describe('the registry follows the wire, not analyse', () => {
     const settings = client.getTableSettings();
     await settings.lock({ tableName: 'ZT' });
     await settings.unlock({ tableName: 'ZT' }, 'LH/1');
-    expect(client.pendingLocks).toEqual(['TableSettings/ZT']);
-    expect(await client.unlockAll()).toEqual([]);
-    expect(client.pendingLocks).toEqual([]);
-    expect(requests).toHaveLength(3);
+    assertEqual(client.pendingLocks, ['TableSettings/ZT']);
+    assertEqual(await client.unlockAll(), []);
+    assertEqual(client.pendingLocks, []);
+    assertLength(requests, 3);
   });
 });
 
@@ -488,8 +519,8 @@ describe('the default analysis of a refusal a connection resolved', () => {
       lockHandle: 'LH',
       ifMatch: 'E-1',
     });
-    expect(written.ok).toBe(false);
-    expect(!written.ok && written.getError().response?.status).toBe(412);
+    assert.equal(written.ok, false);
+    assert.equal(!written.ok && written.getError().response?.status, 412);
   });
 
   it('answers a resolved UNLOCK 403 as a failure', async () => {
@@ -500,7 +531,7 @@ describe('the default analysis of a refusal a connection resolved', () => {
     const settings = new AdtClient(connection).getTableSettings();
     await settings.lock({ tableName: 'ZT' });
     const unlocked = await settings.unlock({ tableName: 'ZT' }, 'LH/1');
-    expect(unlocked.ok).toBe(false);
+    assert.equal(unlocked.ok, false);
   });
 });
 
@@ -515,8 +546,8 @@ describe('the registry is updated before any analyse runs', () => {
     const locked = await client
       .getTableSettings()
       .lock({ tableName: 'ZT' }, { analyse: throwing });
-    expect(locked.ok).toBe(true);
-    expect(client.pendingLocks).toEqual(['TableSettings/ZT']);
+    assert.equal(locked.ok, true);
+    assertEqual(client.pendingLocks, ['TableSettings/ZT']);
   });
 
   it('untracks a 2xx UNLOCK even when the analyser throws', async () => {
@@ -524,10 +555,11 @@ describe('the registry is updated before any analyse runs', () => {
     const client = new AdtClient(connection);
     const settings = client.getTableSettings();
     await settings.lock({ tableName: 'ZT' });
-    await expect(
+    await assertRejects(
       settings.unlock({ tableName: 'ZT' }, 'LH/1', { analyse: throwing }),
-    ).rejects.toThrow('analyser threw');
-    expect(client.pendingLocks).toEqual([]);
+      'analyser threw',
+    );
+    assertEqual(client.pendingLocks, []);
   });
 });
 
@@ -540,12 +572,12 @@ describe('a lock without a handle', () => {
     const { connection } = sequence([empty]);
     const client = new AdtClient(connection);
     const locked = await client.getTableSettings().lock({ tableName: 'ZT' });
-    expect(locked.ok).toBe(false);
+    assert.equal(locked.ok, false);
     const failure = !locked.ok ? locked.getError() : undefined;
-    expect(failure?.code).toBe('ADT_LOCK_FAILED');
-    expect(failure?.response?.status).toBe(200);
-    expect(failure?.response?.data).toBe(empty.data);
-    expect(client.pendingLocks).toEqual([]);
+    assert.equal(failure?.code, 'ADT_LOCK_FAILED');
+    assert.equal(failure?.response?.status, 200);
+    assert.equal(failure?.response?.data, empty.data);
+    assertEqual(client.pendingLocks, []);
   });
 
   it("a LOCK SAP refused and the connection resolved keeps SAP's classification, not LOCK_FAILED", async () => {
@@ -557,45 +589,48 @@ describe('a lock without a handle', () => {
     } as unknown as IAbapConnection;
     const client = new AdtClient(connection);
     const locked = await client.getTableSettings().lock({ tableName: 'ZT' });
-    expect(locked.ok).toBe(false);
+    assert.equal(locked.ok, false);
     const failure = !locked.ok ? locked.getError() : undefined;
-    expect(failure?.code).not.toBe('ADT_LOCK_FAILED');
-    expect(failure?.response?.status).toBe(403);
+    assert.notEqual(failure?.code, 'ADT_LOCK_FAILED');
+    assert.equal(failure?.response?.status, 403);
     // The verdict every member gives a refusal a connection resolved: the
     // one it would have had thrown, with SAP's answer as its response.
-    expect(failure).toEqual(
+    assertEqual(
+      failure,
       recogniseFailure({
         message: 'Request failed with status code 403',
         response: failure?.response,
       }),
     );
-    expect(client.pendingLocks).toEqual([]);
+    assertEqual(client.pendingLocks, []);
   });
 
   it('is refused by the write before any request: an empty lockHandle never leaves the PUT', async () => {
     const { connection, requests } = sequence([]);
     const settings = new AdtClient(connection).getTableSettings();
-    await expect(
+    await assertRejects(
       settings.updateMetadata(CHANGED, {
         headers: headersOf(settings, 'updateMetadata'),
         lockHandle: '',
       }),
-    ).rejects.toThrow('lockHandle');
-    expect(requests).toEqual([]);
+      'lockHandle',
+    );
+    assertEqual(requests, []);
   });
 });
 
 describe('AdtClient.getTableSettings', () => {
   it('returns a handler whose objectType is TableSettings', () => {
     const { connection } = recording(OK);
-    expect(new AdtClient(connection).getTableSettings().objectType).toBe(
+    assert.equal(
+      new AdtClient(connection).getTableSettings().objectType,
       'TableSettings',
     );
   });
 });
 
 describe('the cloud write carries isWritableByAMDP back', () => {
-  it.each([true, false])(
+  each(it, [true, false])(
     'a read with isWritableByAMDP %s, written back through updateMetadata, sends the same flag and reads back the same settings',
     async (flag) => {
       const xml = String(
@@ -606,7 +641,7 @@ describe('the cloud write carries isWritableByAMDP back', () => {
       );
       const read = readTableSettings(xml);
       const { isWritableByAMDP } = read.settings;
-      expect(isWritableByAMDP).toBe(flag);
+      assert.equal(isWritableByAMDP, flag);
       if (isWritableByAMDP === undefined) return;
       const { connection, requests } = recording(OK);
       const settings = new AdtClientCloud(connection).getTableSettings();
@@ -619,7 +654,8 @@ describe('the cloud write carries isWritableByAMDP back', () => {
         { headers: headersOf(settings, 'updateMetadata'), lockHandle: 'LH' },
       );
       const sent = String(requests[0]?.data);
-      expect(sent).toContain(
+      assertContains(
+        sent,
         `<ts:isWritableByAMDP>${flag}</ts:isWritableByAMDP>`,
       );
       const again = readTableSettings(
@@ -628,7 +664,7 @@ describe('the cloud write carries isWritableByAMDP back', () => {
           `adtcore:type="TABL/DTT" adtcore:version="${read.version}"`,
         ),
       );
-      expect(again.settings).toEqual(read.settings);
+      assertEqual(again.settings, read.settings);
     },
   );
 });

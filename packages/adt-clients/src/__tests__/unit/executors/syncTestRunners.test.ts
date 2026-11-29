@@ -6,6 +6,8 @@
  * judged by the caller's `analyse`.
  */
 
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import { analyseUnitTest } from '@mcp-abap-adt/adt-strategies';
 import type {
   IAbapConnection,
@@ -19,7 +21,14 @@ import {
 import { FunctionGroupTestRunner } from '../../../executors/functionGroup';
 import { FunctionModuleTestRunner } from '../../../executors/functionModule';
 import { ProgramTestRunner } from '../../../executors/program/ProgramTestRunner';
+import {
+  assertContains,
+  assertEqual,
+  assertLength,
+  assertNotContains,
+} from '../../helpers/assertions';
 import { expectFailure, expectResult } from '../../helpers/contract';
+import { each } from '../../helpers/eachTitle';
 import { createLibraryLogger } from '../../helpers/testLogger';
 
 type Call = {
@@ -134,17 +143,17 @@ const runners = [
   },
 ];
 
-describe.each(runners)('$label.runSync', ({ runSync, uri }) => {
+each(describe, runners)('$label.runSync', ({ runSync, uri }) => {
   it('one POST to /testruns, application/xml both ways, read by `result`', async () => {
     const { conn, calls } = makeConn();
 
     const answer = expectResult(await runSync(conn), 'runSync');
 
-    expect(answer).toBe('read by result');
-    expect(calls).toHaveLength(1);
-    expect(calls[0].method).toBe('POST');
-    expect(calls[0].url).toBe('/sap/bc/adt/abapunit/testruns');
-    expect(calls[0].headers).toEqual({
+    assert.equal(answer, 'read by result');
+    assertLength(calls, 1);
+    assert.equal(calls[0].method, 'POST');
+    assert.equal(calls[0].url, '/sap/bc/adt/abapunit/testruns');
+    assertEqual(calls[0].headers, {
       'Content-Type': 'application/xml',
       Accept: 'application/xml',
     });
@@ -155,7 +164,7 @@ describe.each(runners)('$label.runSync', ({ runSync, uri }) => {
 
     await runSync(conn);
 
-    expect(calls[0].data).toBe(bodyFor(uri));
+    assert.equal(calls[0].data, bodyFor(uri));
   });
 
   it('scope, risk levels and durations are sent as given; title, context and analyse are not', async () => {
@@ -171,18 +180,21 @@ describe.each(runners)('$label.runSync', ({ runSync, uri }) => {
     });
 
     const body = String(calls[0].data);
-    expect(body).toContain(
+    assertContains(
+      body,
       '<testDeterminationStrategy sameProgram="false" assignedTests="true" appendAssignedTestsPreview="true"/>',
     );
-    expect(body).toContain(
+    assertContains(
+      body,
       '<testRiskLevels harmless="true" dangerous="false" critical="false"/>',
     );
-    expect(body).toContain(
+    assertContains(
+      body,
       '<testDurations short="true" medium="true" long="false"/>',
     );
-    expect(body).not.toContain('not in this format');
-    expect(body).not.toContain('nor this');
-    expect(body).not.toContain('analyse');
+    assertNotContains(body, 'not in this format');
+    assertNotContains(body, 'nor this');
+    assertNotContains(body, 'analyse');
   });
 
   it('a failing test is the caller’s analyse to judge, not the runner’s', async () => {
@@ -192,7 +204,7 @@ describe.each(runners)('$label.runSync', ({ runSync, uri }) => {
       await runSync(conn, abapUnitRunnerDocuments),
       'no analyse',
     );
-    expect(String(asItCame)).toContain('FAILS');
+    assertContains(String(asItCame), 'FAILS');
 
     const judged = expectFailure(
       await runSync(conn, abapUnitRunnerDocuments, {
@@ -200,9 +212,7 @@ describe.each(runners)('$label.runSync', ({ runSync, uri }) => {
       }),
       'analyseUnitTest',
     );
-    expect(judged.message).toContain(
-      "Critical Assertion Error: 'Assert Equals'",
-    );
+    assertContains(judged.message, "Critical Assertion Error: 'Assert Equals'");
   });
 });
 
@@ -221,13 +231,16 @@ describe('the asynchronous run stays the default, on /runs', () => {
       functionModuleName: 'Z_MODULE',
     });
 
-    expect(calls.map((c) => c.url)).toEqual([
-      '/sap/bc/adt/abapunit/runs',
-      '/sap/bc/adt/abapunit/testruns',
-      '/sap/bc/adt/abapunit/runs',
-      '/sap/bc/adt/abapunit/testruns',
-      '/sap/bc/adt/abapunit/runs',
-      '/sap/bc/adt/abapunit/testruns',
-    ]);
+    assertEqual(
+      calls.map((c) => c.url),
+      [
+        '/sap/bc/adt/abapunit/runs',
+        '/sap/bc/adt/abapunit/testruns',
+        '/sap/bc/adt/abapunit/runs',
+        '/sap/bc/adt/abapunit/testruns',
+        '/sap/bc/adt/abapunit/runs',
+        '/sap/bc/adt/abapunit/testruns',
+      ],
+    );
   });
 });

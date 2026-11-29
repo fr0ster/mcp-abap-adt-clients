@@ -5,10 +5,14 @@
  * test:check failed with TS2742 the one time the ranges drifted (^11 in the
  * strategies, ^12 here).
  */
+
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { describe, it } from 'node:test';
+import { assertEqual } from '../helpers/assertions';
+import { sourceDirOf } from '../helpers/packagePaths';
 
-const ROOT = path.resolve(__dirname, '../../..');
+const ROOT = path.resolve(sourceDirOf(__dirname), '../../..');
 const read = (p: string) =>
   JSON.parse(fs.readFileSync(path.join(ROOT, p), 'utf8')) as Record<
     string,
@@ -30,6 +34,6 @@ describe('shared dependency ranges', () => {
         ([name, range]) =>
           `${name}: strategies ${range}, adt-clients ${root[name]}`,
       );
-    expect(drift).toEqual([]);
+    assertEqual(drift, []);
   });
 });

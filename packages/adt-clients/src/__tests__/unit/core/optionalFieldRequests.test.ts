@@ -7,11 +7,15 @@
  * same with the field given and with it absent — the snapshot was written by
  * the code before the change.
  */
+import { describe, it } from 'node:test';
 import type {
   IAbapConnection,
   IAbapRequestOptions,
 } from '@mcp-abap-adt/interfaces-adt-connection';
 import { AdtClient } from '../../../clients/AdtClient';
+import { assertEqual } from '../../helpers/assertions';
+import { expectedSnapshot } from '../../helpers/expectedSnapshot';
+import { EXPECTED } from './__expected__/optionalFieldRequests';
 
 type Answer = { ok: boolean; getError(): { message: string } };
 type Member = (config: unknown, options: unknown) => Promise<Answer>;
@@ -412,7 +416,13 @@ describe('a member sends the same request with an optional field given or absent
           options,
         );
       }
-      expect(table).toMatchSnapshot();
+      assertEqual(
+        table,
+        expectedSnapshot(
+          EXPECTED,
+          `a member sends the same request with an optional field given or absent ${getter}().${member}`,
+        ),
+      );
     });
 
   it('getPackage().create with and without a master system', async () => {
@@ -422,15 +432,21 @@ describe('a member sends the same request with an optional field given or absent
       description: 'd',
       softwareComponent: 'LOCAL',
     };
-    expect({
-      given: await requestsOf(
-        'getPackage',
-        'create',
-        config,
-        {},
-        { masterSystem: 'SYS' },
+    assertEqual(
+      {
+        given: await requestsOf(
+          'getPackage',
+          'create',
+          config,
+          {},
+          { masterSystem: 'SYS' },
+        ),
+        absent: await requestsOf('getPackage', 'create', config),
+      },
+      expectedSnapshot(
+        EXPECTED,
+        'a member sends the same request with an optional field given or absent getPackage().create with and without a master system',
       ),
-      absent: await requestsOf('getPackage', 'create', config),
-    }).toMatchSnapshot();
+    );
   });
 });

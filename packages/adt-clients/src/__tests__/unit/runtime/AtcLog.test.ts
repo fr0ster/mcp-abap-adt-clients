@@ -1,19 +1,22 @@
+import { describe, it } from 'node:test';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import { AtcLog, atcLogDocuments } from '../../../runtime/atc/AtcLog';
+import { assertCalledWith, objectContaining } from '../../helpers/assertions';
+import { mockFn, resolves } from '../../helpers/mockFn';
 
 describe('AtcLog', () => {
   function createConnectionMock() {
     return {
-      makeAdtRequest: jest.fn().mockResolvedValue({ status: 200, data: '' }),
+      makeAdtRequest: resolves(mockFn(), { status: 200, data: '' }),
     } as unknown as IAbapConnection;
   }
 
   function createLogger() {
     return {
-      log: jest.fn(),
-      error: jest.fn(),
-      warn: jest.fn(),
-      debug: jest.fn(),
+      log: mockFn(),
+      error: mockFn(),
+      warn: mockFn(),
+      debug: mockFn(),
     } as any;
   }
 
@@ -26,8 +29,9 @@ describe('AtcLog', () => {
 
     await atcLog.getCheckFailureLogs();
 
-    expect(connection.makeAdtRequest).toHaveBeenCalledWith(
-      expect.objectContaining({
+    assertCalledWith(
+      connection.makeAdtRequest,
+      objectContaining({
         url: '/sap/bc/adt/atc/checkfailures/logs',
         method: 'GET',
       }),
@@ -47,11 +51,12 @@ describe('AtcLog', () => {
       objType: 'CLAS',
     });
 
-    expect(connection.makeAdtRequest).toHaveBeenCalledWith(
-      expect.objectContaining({
+    assertCalledWith(
+      connection.makeAdtRequest,
+      objectContaining({
         url: '/sap/bc/adt/atc/checkfailures/logs',
         method: 'GET',
-        params: expect.objectContaining({
+        params: objectContaining({
           displayId: 'D1',
           objName: 'ZCLS',
           objType: 'CLAS',
@@ -69,8 +74,9 @@ describe('AtcLog', () => {
 
     await atcLog.getExecutionLog('exec123');
 
-    expect(connection.makeAdtRequest).toHaveBeenCalledWith(
-      expect.objectContaining({
+    assertCalledWith(
+      connection.makeAdtRequest,
+      objectContaining({
         url: '/sap/bc/adt/atc/results/exec123/log',
         method: 'GET',
       }),

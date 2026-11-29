@@ -5,8 +5,10 @@
  * Enable debug logs: DEBUG_TESTS=true npm test -- unit/shared/whereUsed.test
  */
 
+import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { describe } from 'node:test';
 // The source path, not the package: this reading is new in adt-strategies and
 // the package's built entry point does not carry it until it is released.
 import {
@@ -26,8 +28,16 @@ import { utilDocuments } from '../../../core/shared/utilResultSet';
 import { orThrow } from '../../../utils/adtResponse';
 import { isCloudEnvironment } from '../../../utils/systemInfo';
 import { integrationHeadersOf } from '../../helpers/adtHeaders';
-import { gate, gateAll, gateOn } from '../../helpers/caseGate';
+import {
+  assertCompare,
+  assertContains,
+  assertEqual,
+  assertRejects,
+} from '../../helpers/assertions';
+import { gate, gateAll, gateOn, type Registrar } from '../../helpers/caseGate';
 import { expectResult } from '../../helpers/contract';
+import { after, before } from '../../helpers/liveHooks';
+import { sourceDirOf } from '../../helpers/packagePaths';
 import {
   createTestAdtClient,
   createTestConnection,
@@ -45,7 +55,8 @@ const codeOf = (reference: IAdtAnsweredObject): string =>
 const { withAcceptHandling } = require('../../helpers/test-helper');
 
 const envPath =
-  process.env.MCP_ENV_PATH || path.resolve(__dirname, '../../../../.env');
+  process.env.MCP_ENV_PATH ||
+  path.resolve(sourceDirOf(__dirname), '../../../../.env');
 if (fs.existsSync(envPath)) {
   dotenv.config({ path: envPath, quiet: true });
 }
@@ -58,7 +69,7 @@ function objectCase(
   testCaseName: string,
   param: string,
   type: string,
-): jest.It {
+): Registrar {
   return gateAll(
     gate(handlerName, testCaseName),
     gateOn(
@@ -77,7 +88,7 @@ describe('Shared - getWhereUsed', () => {
   let client: AdtClient;
   let isCloudSystem = false;
 
-  beforeAll(async () => {
+  before(async () => {
     try {
       connection = await createTestConnection(testsLogger);
       const { client: resolvedClient } = await createTestAdtClient(
@@ -93,7 +104,7 @@ describe('Shared - getWhereUsed', () => {
     }
   });
 
-  afterAll(async () => {
+  after(async () => {
     if (connection) {
       await releaseTestConnection(connection);
     }
@@ -151,7 +162,7 @@ describe('Shared - getWhereUsed', () => {
         'where-used scope',
       ) as string;
 
-      expect(scopeXml.length).toBeGreaterThan(0);
+      assertCompare(scopeXml.length, '>', 0);
 
       // Step 2: Use scope WITHOUT modifications (exactly as SAP returned it)
       testsLogger.info?.(
@@ -183,7 +194,6 @@ describe('Shared - getWhereUsed', () => {
 
       testsLogger.info?.('✅ Test complete: scope used without modifications');
     },
-    30000,
   );
 
   objectCase(
@@ -243,7 +253,7 @@ describe('Shared - getWhereUsed', () => {
       const initialSelected = (scopeXml.match(/isSelected="true"/g) || [])
         .length;
       // A scope with no types would make "all selected" true of nothing.
-      expect(allTypes).toBeGreaterThan(0);
+      assertCompare(allTypes, '>', 0);
 
       testsLogger.info?.(
         `📊 Initial scope: ${initialSelected}/${allTypes} types selected`,
@@ -261,7 +271,7 @@ describe('Shared - getWhereUsed', () => {
       testsLogger.info?.(
         `📊 Modified scope: ${finalSelected}/${allTypes} types selected`,
       );
-      expect(finalSelected).toBe(allTypes);
+      assert.equal(finalSelected, allTypes);
 
       // Step 3: Execute search with all types
       testsLogger.info?.(
@@ -293,7 +303,6 @@ describe('Shared - getWhereUsed', () => {
 
       testsLogger.info?.('✅ Test complete: all types enabled successfully');
     },
-    30000,
   );
 
   objectCase(
@@ -301,101 +310,94 @@ describe('Shared - getWhereUsed', () => {
     'where_used_table',
     'object_name',
     'table',
-  )(
-    'should get where-used for table',
-    async () => {
-      const resolver = new TestConfigResolver({
-        isCloud: isCloudSystem,
-        logger: testsLogger,
-        handlerName: 'where_used',
-        testCaseName: 'where_used_table',
-      });
+  )('should get where-used for table', async () => {
+    const resolver = new TestConfigResolver({
+      isCloud: isCloudSystem,
+      logger: testsLogger,
+      handlerName: 'where_used',
+      testCaseName: 'where_used_table',
+    });
 
-      const params = resolver.getParams();
-      const objectName =
-        params.object_name || resolver.getObjectName('object_name', 'table');
-      const objectType = params.object_type || 'TABL/DT';
-      if (!objectName) {
-        throw new Error('No object configured');
-      }
+    const params = resolver.getParams();
+    const objectName =
+      params.object_name || resolver.getObjectName('object_name', 'table');
+    const objectType = params.object_type || 'TABL/DT';
+    if (!objectName) {
+      throw new Error('No object configured');
+    }
 
-      try {
-        logTestStep('get where-used for table', testsLogger);
-        testsLogger.info?.(`📋 Object: ${objectName} (${objectType})`);
-        testsLogger.info?.('🔍 Step 1: Fetching scope configuration...');
+    try {
+      logTestStep('get where-used for table', testsLogger);
+      testsLogger.info?.(`📋 Object: ${objectName} (${objectType})`);
+      testsLogger.info?.('🔍 Step 1: Fetching scope configuration...');
 
-        const document = expectResult(
-          await withAcceptHandling(
-            new AdtUtils(connection, {
-              logger: testsLogger,
-              results: utilDocuments,
-            }).getWhereUsed(
-              {
-                object_name: objectName,
-                object_type: objectType,
-              },
-              {
-                analyse: analyseException,
-                headers: integrationHeadersOf(
-                  new AdtUtils(connection, {
-                    logger: testsLogger,
-                    results: utilDocuments,
-                  }),
-                  'getWhereUsed',
-                ),
-              },
-            ),
+      const document = expectResult(
+        await withAcceptHandling(
+          new AdtUtils(connection, {
+            logger: testsLogger,
+            results: utilDocuments,
+          }).getWhereUsed(
+            {
+              object_name: objectName,
+              object_type: objectType,
+            },
+            {
+              analyse: analyseException,
+              headers: integrationHeadersOf(
+                new AdtUtils(connection, {
+                  logger: testsLogger,
+                  results: utilDocuments,
+                }),
+                'getWhereUsed',
+              ),
+            },
           ),
-          'where-used for a table',
-        ) as string;
+        ),
+        'where-used for a table',
+      ) as string;
 
-        testsLogger.info?.('✅ Where-used query completed (default types)');
-        testsLogger.info?.(`📊 Response size: ${document.length} bytes`);
+      testsLogger.info?.('✅ Where-used query completed (default types)');
+      testsLogger.info?.(`📊 Response size: ${document.length} bytes`);
 
-        // Parse and log number of results
-        const match = document.match(/numberOfResults="(\d+)"/);
-        if (match) {
-          testsLogger.info?.(`🎯 Found ${match[1]} usage references`);
+      // Parse and log number of results
+      const match = document.match(/numberOfResults="(\d+)"/);
+      if (match) {
+        testsLogger.info?.(`🎯 Found ${match[1]} usage references`);
 
-          // Parse objectTypes to see which types were searched
-          const typeMatches = document.matchAll(
-            /<usagereferences:type name="([^"]+)" isSelected="true"/g,
-          );
-          const searchedTypes: string[] = [];
-          if (typeMatches) {
-            for (const tm of typeMatches) {
-              searchedTypes.push(tm[1]);
-            }
-            testsLogger.info?.(
-              `🔍 Searched in types: ${searchedTypes.join(', ')}`,
-            );
+        // Parse objectTypes to see which types were searched
+        const typeMatches = document.matchAll(
+          /<usagereferences:type name="([^"]+)" isSelected="true"/g,
+        );
+        const searchedTypes: string[] = [];
+        if (typeMatches) {
+          for (const tm of typeMatches) {
+            searchedTypes.push(tm[1]);
           }
+          testsLogger.info?.(
+            `🔍 Searched in types: ${searchedTypes.join(', ')}`,
+          );
+        }
 
-          // Log result description if available
-          const descMatch = document.match(/resultDescription="([^"]+)"/);
-          if (descMatch) {
-            testsLogger.info?.(`📝 Result: ${descMatch[1]}`);
-          }
+        // Log result description if available
+        const descMatch = document.match(/resultDescription="([^"]+)"/);
+        if (descMatch) {
+          testsLogger.info?.(`📝 Result: ${descMatch[1]}`);
         }
-      } catch (error: any) {
-        if (error.response?.status === 415) {
-          throw new Error(
-            `415 Unsupported Media Type: The server cannot process the request Content-Type. This may indicate an issue with the Content-Type header format. Error: ${error.message}`,
-          );
-        }
-        if (
-          error.code === 'ECONNABORTED' ||
-          error.message?.includes('timeout')
-        ) {
-          throw new Error(
-            `Request timeout: Where-used query for table "${objectName}" exceeded timeout. This may indicate that the query is too complex or the system is slow. Consider increasing the timeout or using a simpler test object. Error: ${error.message}`,
-          );
-        }
-        throw error;
       }
-    },
-    60000,
-  ); // Increased timeout to 60s for table where-used queries which can be slow
+    } catch (error: any) {
+      if (error.response?.status === 415) {
+        throw new Error(
+          `415 Unsupported Media Type: The server cannot process the request Content-Type. This may indicate an issue with the Content-Type header format. Error: ${error.message}`,
+        );
+      }
+      if (error.code === 'ECONNABORTED' || error.message?.includes('timeout')) {
+        throw new Error(
+          `Request timeout: Where-used query for table "${objectName}" exceeded timeout. This may indicate that the query is too complex or the system is slow. Consider increasing the timeout or using a simpler test object. Error: ${error.message}`,
+        );
+      }
+      throw error;
+    }
+  }); // Increased timeout to 60s for table where-used queries which can be slow
 
   gate('where_used', 'where_used_error_no_name')(
     'answers a missing object name rather than throwing',
@@ -424,8 +426,8 @@ describe('Shared - getWhereUsed', () => {
           ),
         },
       );
-      expect(noName.ok).toBe(false);
-      expect(noName.ok ? '' : noName.getError().message).toBeTruthy();
+      assert.equal(noName.ok, false);
+      assert.ok(noName.ok ? '' : noName.getError().message);
     },
   );
 
@@ -438,7 +440,7 @@ describe('Shared - getWhereUsed', () => {
       // address with the shared `buildObjectUri` before any request, and a type
       // it cannot address is the caller's argument, thrown as itself.
       logTestStep('an empty object type is thrown, not asked', testsLogger);
-      await expect(
+      await assertRejects(
         new AdtUtils(connection, {
           logger: testsLogger,
           results: utilDocuments,
@@ -459,7 +461,8 @@ describe('Shared - getWhereUsed', () => {
             ),
           },
         ),
-      ).rejects.toThrow(/object type/);
+        /object type/,
+      );
     },
   );
 
@@ -468,117 +471,114 @@ describe('Shared - getWhereUsed', () => {
     'where_used_list_parsed',
     'object_name',
     'table',
-  )(
-    'should get where-used list with parsed results',
-    async () => {
-      const resolver = new TestConfigResolver({
-        isCloud: isCloudSystem,
-        logger: testsLogger,
-        handlerName: 'where_used',
-        testCaseName: 'where_used_list_parsed',
-      });
+  )('should get where-used list with parsed results', async () => {
+    const resolver = new TestConfigResolver({
+      isCloud: isCloudSystem,
+      logger: testsLogger,
+      handlerName: 'where_used',
+      testCaseName: 'where_used_list_parsed',
+    });
 
-      const params = resolver.getParams();
-      const objectName =
-        params.object_name || resolver.getObjectName('object_name', 'table');
-      const objectType = params.object_type || 'TABL/DT';
-      const enableAllTypes = params.enable_all_types !== false;
-      if (!objectName) {
-        throw new Error('No object configured');
-      }
+    const params = resolver.getParams();
+    const objectName =
+      params.object_name || resolver.getObjectName('object_name', 'table');
+    const objectType = params.object_type || 'TABL/DT';
+    const enableAllTypes = params.enable_all_types !== false;
+    if (!objectName) {
+      throw new Error('No object configured');
+    }
 
-      logTestStep('get where-used list with parsed results', testsLogger);
-      testsLogger.info?.(`📋 Object: ${objectName} (${objectType})`);
-      testsLogger.info?.('🔍 Fetching parsed where-used list...');
+    logTestStep('get where-used list with parsed results', testsLogger);
+    testsLogger.info?.(`📋 Object: ${objectName} (${objectType})`);
+    testsLogger.info?.('🔍 Fetching parsed where-used list...');
 
-      // `AdtUtils` and not `client.getUtils()`: the two-step flow under test fetches
-      // a scope document and hands it back, and `getWhereUsed(scopeXml)` is a class
-      // member that `IAdtInformationSystem` does not carry. The contract's
-      // `getWhereUsedList` builds its own scope from flags instead, so it cannot
-      // stand in here — see the CHANGELOG entry for the gap and what closes it.
-      const utils = new AdtUtils(connection, {
-        logger: testsLogger,
-        results: utilDocuments,
-      });
+    // `AdtUtils` and not `client.getUtils()`: the two-step flow under test fetches
+    // a scope document and hands it back, and `getWhereUsed(scopeXml)` is a class
+    // member that `IAdtInformationSystem` does not carry. The contract's
+    // `getWhereUsedList` builds its own scope from flags instead, so it cannot
+    // stand in here — see the CHANGELOG entry for the gap and what closes it.
+    const utils = new AdtUtils(connection, {
+      logger: testsLogger,
+      results: utilDocuments,
+    });
 
-      // The composed sequence: scope, edit, search, read. The reading is named,
-      // because `whereUsed` answers the document by default.
-      const scope = String(
-        (await orThrow(
-          utils.getWhereUsedScope(
-            {
-              object_name: objectName,
-              object_type: objectType,
-            },
-            {
-              analyse: analyseException,
-              headers: integrationHeadersOf(utils, 'getWhereUsedScope'),
-            },
-          ),
-        )) ?? '',
-      );
-      const document = await orThrow(
-        utils.getWhereUsed(
+    // The composed sequence: scope, edit, search, read. The reading is named,
+    // because `whereUsed` answers the document by default.
+    const scope = String(
+      (await orThrow(
+        utils.getWhereUsedScope(
           {
             object_name: objectName,
             object_type: objectType,
-            scopeXml: enableAllTypes
-              ? utils.modifyWhereUsedScope(scope, { enableAll: true })
-              : scope,
           },
           {
             analyse: analyseException,
-            headers: integrationHeadersOf(utils, 'getWhereUsed'),
+            headers: integrationHeadersOf(utils, 'getWhereUsedScope'),
           },
         ),
-      );
-      const result: IWhereUsedListResult = utilWhereUsedReferences({
-        data: String(document),
-      } as never);
+      )) ?? '',
+    );
+    const document = await orThrow(
+      utils.getWhereUsed(
+        {
+          object_name: objectName,
+          object_type: objectType,
+          scopeXml: enableAllTypes
+            ? utils.modifyWhereUsedScope(scope, { enableAll: true })
+            : scope,
+        },
+        {
+          analyse: analyseException,
+          headers: integrationHeadersOf(utils, 'getWhereUsed'),
+        },
+      ),
+    );
+    const result: IWhereUsedListResult = utilWhereUsedReferences({
+      data: String(document),
+    } as never);
 
-      expect(result).toBeDefined();
-      // `objectName`/`objectType` are no longer on the shape: a reading sees the
-      // answer and the document does not name what was searched. The caller does.
-      expect(typeof result.totalReferences).toBe('number');
-      expect(Array.isArray(result.references)).toBe(true);
+    assert.notEqual(result, undefined);
+    // `objectName`/`objectType` are no longer on the shape: a reading sees the
+    // answer and the document does not name what was searched. The caller does.
+    assert.equal(typeof result.totalReferences, 'number');
+    assert.equal(Array.isArray(result.references), true);
 
-      testsLogger.info?.(`🎯 Found ${result.totalReferences} references`);
+    testsLogger.info?.(`🎯 Found ${result.totalReferences} references`);
+    testsLogger.info?.(
+      `📊 Parsed ${result.references.length} reference objects`,
+    );
+
+    // Verify reference structure
+    if (result.references.length > 0) {
+      const firstRef = result.references[0];
+      assert.notEqual(firstRef.uri, undefined);
+      assert.notEqual(firstRef.name, undefined);
+      assert.notEqual(firstRef.type, undefined);
+      assert.equal(typeof firstRef.isResult, 'boolean');
+
       testsLogger.info?.(
-        `📊 Parsed ${result.references.length} reference objects`,
+        `📝 First reference: ${firstRef.name} (${firstRef.type}) in ${firstRef.packageName}`,
       );
+    }
 
-      // Verify reference structure
-      if (result.references.length > 0) {
-        const firstRef = result.references[0];
-        expect(firstRef.uri).toBeDefined();
-        expect(firstRef.name).toBeDefined();
-        expect(firstRef.type).toBeDefined();
-        expect(typeof firstRef.isResult).toBe('boolean');
+    // SAP lists the packages above each place of use as `DEVC/K` nodes
+    // (recorded: `read-where-used-list-structure--01`). Since adt-strategies
+    // 0.28.0 the reading keeps them, each marked `kind: 'package'`; which to
+    // show is the caller's decision.
+    for (const ref of result.references) {
+      assert.equal(ref.kind, ref.type === 'DEVC/K' ? 'package' : 'object');
+    }
+    // The answer for this object lists its package (on premise and on the
+    // cloud, 2026-11-28): the reading must hand that node back.
+    assert.equal(
+      result.references.some(
+        (ref) => ref.kind === 'package' && ref.type === 'DEVC/K',
+      ),
+      true,
+    );
 
-        testsLogger.info?.(
-          `📝 First reference: ${firstRef.name} (${firstRef.type}) in ${firstRef.packageName}`,
-        );
-      }
-
-      // SAP lists the packages above each place of use as `DEVC/K` nodes
-      // (recorded: `read-where-used-list-structure--01`). Since adt-strategies
-      // 0.28.0 the reading keeps them, each marked `kind: 'package'`; which to
-      // show is the caller's decision.
-      for (const ref of result.references) {
-        expect(ref.kind).toBe(ref.type === 'DEVC/K' ? 'package' : 'object');
-      }
-      // The answer for this object lists its package (on premise and on the
-      // cloud, 2026-11-28): the reading must hand that node back.
-      expect(
-        result.references.some(
-          (ref) => ref.kind === 'package' && ref.type === 'DEVC/K',
-        ),
-      ).toBe(true);
-
-      testsLogger.info?.('✅ Test complete: parsed results received');
-    },
-    30000,
-  );
+    testsLogger.info?.('✅ Test complete: parsed results received');
+  });
 
   objectCase(
     'where_used',
@@ -632,12 +632,11 @@ describe('Shared - getWhereUsed', () => {
         'where-used document',
       );
 
-      expect(document).toContain('usageReferenceResult');
+      assertContains(document, 'usageReferenceResult');
 
       testsLogger.info?.(`📊 Document size: ${document.length} bytes`);
       testsLogger.info?.('✅ Test complete: the whole document came back');
     },
-    30000,
   );
 
   objectCase(
@@ -750,11 +749,11 @@ describe('Shared - getWhereUsed', () => {
       // Every returned reference must be the type we asked for — proves SAP did
       // not search (and did not return) any of the other ~40 object types.
       for (const ref of placesOf(kept)) {
-        expect(codeOf(ref)).toBe(keepType);
+        assert.equal(codeOf(ref), keepType);
       }
-      expect(placesOf(kept).length).toBeLessThanOrEqual(placesOf(all).length);
+      assertCompare(placesOf(kept).length, '<=', placesOf(all).length);
       if (allTypes.includes(keepType)) {
-        expect(placesOf(kept).length).toBeGreaterThan(0);
+        assertCompare(placesOf(kept).length, '>', 0);
       }
 
       // Step 2b (EXCLUDE): narrow to a type that SAP CAN search for this object
@@ -784,7 +783,7 @@ describe('Shared - getWhereUsed', () => {
         );
         // Filtering to a type the object does not reference yields no results,
         // even though enableAllTypes returned matches.
-        expect(placesOf(excluded)).toEqual([]);
+        assertEqual(placesOf(excluded), []);
       } else {
         testsLogger.warn?.(
           '⚠️ Could not pick an absent type — skipping the exclude assertion',
@@ -795,6 +794,5 @@ describe('Shared - getWhereUsed', () => {
         '✅ Test complete: type filtering verified against SAP',
       );
     },
-    45000,
   );
 });

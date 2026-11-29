@@ -1,3 +1,4 @@
+import { sourceDirOf } from '../../../../adt-clients/src/__tests__/helpers/packagePaths';
 /**
  * The legacy package's part of the test configuration
  * (`scripts/legacyTestConfig.js`: its sections and overlay keys), registered
@@ -5,7 +6,7 @@
  * file — the one `MCP_TEST_OVERLAY` names — then carries the root's keys and
  * these.
  *
- * Loaded by this package's Jest setup (`legacySetup.ts`) and its globalSetup
+ * Loaded by this package's setup (`legacySetup.ts`, the runner's preload) and its globalSetup
  * and globalTeardown, so every configuration a legacy suite, helper or admin
  * script reads has these sections; the root package reads none of it.
  */
@@ -20,7 +21,9 @@ export interface ITestConfigExtension {
   ])[];
 }
 
-const definition = require('../../../scripts/legacyTestConfig') as {
+const definition = require(
+  `${sourceDirOf(__dirname)}/../../../scripts/legacyTestConfig`,
+) as {
   LEGACY_CASES: readonly string[];
   LEGACY_OVERLAY_KEYS: ITestConfigExtension['keys'];
   LEGACY_TEST_CONFIG: ITestConfigExtension;

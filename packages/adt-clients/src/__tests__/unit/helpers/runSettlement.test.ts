@@ -3,6 +3,10 @@
  * a run that does not settle in the wait, one that rejects and one with an
  * answer the expected end does not accept all fail.
  */
+
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import { assertRejects } from '../../helpers/assertions';
 import { settleRun } from '../../helpers/runSettlement';
 
 const ok = (value: unknown = 'output') =>
@@ -20,68 +24,75 @@ const refused = (message: string, status?: number) =>
 describe('settleRun', () => {
   it('answers a run that completed', async () => {
     const answer = ok();
-    await expect(
-      settleRun(Promise.resolve(answer), 100, 'the run', 'completed'),
-    ).resolves.toBe(answer);
+    assert.equal(
+      await settleRun(Promise.resolve(answer), 100, 'the run', 'completed'),
+      answer,
+    );
   });
 
   it('fails a run that does not settle within the wait', async () => {
-    await expect(
+    await assertRejects(
       settleRun(
         new Promise(() => {}),
         20,
         'the run',
         'completed-or-terminated',
       ),
-    ).rejects.toThrow('the run did not settle within 20 ms');
+      'the run did not settle within 20 ms',
+    );
   });
 
   it('fails a run that rejects', async () => {
-    await expect(
+    await assertRejects(
       settleRun(
         Promise.reject(new Error('ECONNRESET')),
         100,
         'the run',
         'completed-or-terminated',
       ),
-    ).rejects.toThrow('ECONNRESET');
+      'ECONNRESET',
+    );
   });
 
   it('accepts the 500 of a termination only where a termination is expected', async () => {
-    await expect(
-      settleRun(
+    assert.notEqual(
+      await settleRun(
         Promise.resolve(refused('runtime error', 500)),
         100,
         'the run',
         'completed-or-terminated',
       ),
-    ).resolves.toBeDefined();
-    await expect(
+      undefined,
+    );
+    await assertRejects(
       settleRun(
         Promise.resolve(refused('runtime error', 500)),
         100,
         'the run',
         'completed',
       ),
-    ).rejects.toThrow(/runtime error/);
+      /runtime error/,
+    );
   });
 
   it('fails any other refusal, and a connection failure', async () => {
-    await expect(
+    await assertRejects(
       settleRun(
         Promise.resolve(refused('not authorized', 403)),
         100,
         'the run',
         'completed-or-terminated',
       ),
-    ).rejects.toThrow(/not authorized/);
-    await expect(
+      /not authorized/,
+    );
+    await assertRejects(
       settleRun(
         Promise.resolve(refused('socket closed')),
         100,
         'the run',
         'completed-or-terminated',
       ),
-    ).rejects.toThrow(/socket closed/);
+      /socket closed/,
+    );
   });
 });

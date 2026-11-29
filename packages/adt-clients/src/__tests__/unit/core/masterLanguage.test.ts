@@ -1,3 +1,5 @@
+import type { Mock } from 'node:test';
+import { describe, it } from 'node:test';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import { create as createBehaviorDefinition } from '../../../core/behaviorDefinition/create';
 import { createMetadataExtension } from '../../../core/metadataExtension/create';
@@ -10,6 +12,8 @@ import { programDocuments } from '../../../core/program/types';
 import { AdtServiceBinding } from '../../../core/service/AdtService';
 import { serviceDocuments } from '../../../core/service/types';
 import { headersFor, headersOf } from '../../helpers/adtHeaders';
+import { assertContains, assertNotContains } from '../../helpers/assertions';
+import { callsOf, mockFn, resolves, returns } from '../../helpers/mockFn';
 
 /**
  * Master/original language wiring (fr0ster/mcp-abap-adt#105).
@@ -22,14 +26,16 @@ import { headersFor, headersOf } from '../../helpers/adtHeaders';
 describe('masterLanguage on create', () => {
   function mockConnection() {
     return {
-      makeAdtRequest: jest.fn().mockResolvedValue({ status: 201, data: '' }),
-      setSessionType: jest.fn(),
-      getSessionId: jest.fn().mockReturnValue('sess'),
+      makeAdtRequest: resolves(mockFn(), { status: 201, data: '' }),
+      setSessionType: mockFn(),
+      getSessionId: returns(mockFn(), 'sess'),
     } as unknown as IAbapConnection;
   }
 
   function bodyOf(connection: IAbapConnection): string {
-    const call = (connection.makeAdtRequest as jest.Mock).mock.calls[0][0];
+    const call = callsOf(
+      connection.makeAdtRequest as Mock<(...args: any[]) => any>,
+    )[0][0];
     return String(call.data);
   }
 
@@ -42,8 +48,8 @@ describe('masterLanguage on create', () => {
         masterLanguage: 'ZH',
       });
       const body = bodyOf(c);
-      expect(body).toContain('adtcore:language="ZH"');
-      expect(body).toContain('adtcore:masterLanguage="ZH"');
+      assertContains(body, 'adtcore:language="ZH"');
+      assertContains(body, 'adtcore:masterLanguage="ZH"');
     });
 
     it('writes no language when none is provided', async () => {
@@ -53,8 +59,8 @@ describe('masterLanguage on create', () => {
         packageName: '$TMP',
       });
       const body = bodyOf(c);
-      expect(body).not.toContain('adtcore:language=');
-      expect(body).not.toContain('adtcore:masterLanguage=');
+      assertNotContains(body, 'adtcore:language=');
+      assertNotContains(body, 'adtcore:masterLanguage=');
     });
   });
 
@@ -72,8 +78,8 @@ describe('masterLanguage on create', () => {
         },
       );
       const body = bodyOf(c);
-      expect(body).toContain('adtcore:language="ZH"');
-      expect(body).toContain('adtcore:masterLanguage="ZH"');
+      assertContains(body, 'adtcore:language="ZH"');
+      assertContains(body, 'adtcore:masterLanguage="ZH"');
     });
   });
 
@@ -91,8 +97,8 @@ describe('masterLanguage on create', () => {
           language: 'ZH',
         } as never,
       );
-      expect(bodyOf(c1)).toContain('adtcore:masterLanguage="ZH"');
-      expect(bodyOf(c1)).toContain('adtcore:language="ZH"');
+      assertContains(bodyOf(c1), 'adtcore:masterLanguage="ZH"');
+      assertContains(bodyOf(c1), 'adtcore:language="ZH"');
 
       const c2 = mockConnection();
       await createBehaviorDefinition(
@@ -105,7 +111,7 @@ describe('masterLanguage on create', () => {
           implementationType: 'managed',
         } as never,
       );
-      expect(bodyOf(c2)).not.toContain('adtcore:masterLanguage=');
+      assertNotContains(bodyOf(c2), 'adtcore:masterLanguage=');
     });
   });
 
@@ -128,20 +134,20 @@ describe('masterLanguage on create', () => {
 
     function bindingConnection(): IAbapConnection {
       return {
-        makeAdtRequest: jest.fn(async (request: { url?: string }) =>
+        makeAdtRequest: mockFn(async (request: { url?: string }) =>
           String(request?.url ?? '').includes('bindingtypes')
             ? { status: 200, data: BINDING_TYPES }
             : { status: 201, data: '' },
         ),
-        setSessionType: jest.fn(),
-        getSessionId: jest.fn().mockReturnValue('sess'),
+        setSessionType: mockFn(),
+        getSessionId: returns(mockFn(), 'sess'),
       } as unknown as IAbapConnection;
     }
 
     function bindingBody(connection: IAbapConnection): string {
-      const call = (connection.makeAdtRequest as jest.Mock).mock.calls.find(
-        (c) => String(c[0]?.data).includes('srvb:serviceBinding'),
-      );
+      const call = callsOf(
+        connection.makeAdtRequest as Mock<(...args: any[]) => any>,
+      ).find((c) => String(c[0]?.data).includes('srvb:serviceBinding'));
       return String(call?.[0]?.data);
     }
 
@@ -169,7 +175,7 @@ describe('masterLanguage on create', () => {
       await binding.create(baseParams, {
         headers: headersOf(binding, 'create'),
       });
-      expect(bindingBody(c)).toContain('adtcore:masterLanguage="FR"');
+      assertContains(bindingBody(c), 'adtcore:masterLanguage="FR"');
     });
 
     it('explicit params.masterLanguage overrides the global option', async () => {
@@ -187,15 +193,15 @@ describe('masterLanguage on create', () => {
         } as never,
         { headers: headersOf(binding, 'create') },
       );
-      expect(bindingBody(c)).toContain('adtcore:masterLanguage="ZH"');
+      assertContains(bindingBody(c), 'adtcore:masterLanguage="ZH"');
     });
   });
 
   describe('package create master language', () => {
     function pkgBody(connection: IAbapConnection): string {
-      const call = (connection.makeAdtRequest as jest.Mock).mock.calls.find(
-        (c) => String(c[0]?.data).includes('pak:package'),
-      );
+      const call = callsOf(
+        connection.makeAdtRequest as Mock<(...args: any[]) => any>,
+      ).find((c) => String(c[0]?.data).includes('pak:package'));
       return String(call?.[0]?.data);
     }
 
@@ -231,8 +237,8 @@ describe('masterLanguage on create', () => {
           ),
         },
       );
-      expect(pkgBody(c)).toContain('adtcore:language="DE"');
-      expect(pkgBody(c)).toContain('adtcore:masterLanguage="DE"');
+      assertContains(pkgBody(c), 'adtcore:language="DE"');
+      assertContains(pkgBody(c), 'adtcore:masterLanguage="DE"');
     });
     it('high-level: systemContext fallback', async () => {
       const c = mockConnection();
@@ -253,8 +259,8 @@ describe('masterLanguage on create', () => {
           ),
         },
       );
-      expect(pkgBody(c)).toContain('adtcore:language="IT"');
-      expect(pkgBody(c)).toContain('adtcore:masterLanguage="IT"');
+      assertContains(pkgBody(c), 'adtcore:language="IT"');
+      assertContains(pkgBody(c), 'adtcore:masterLanguage="IT"');
     });
     it('high-level: config overrides systemContext', async () => {
       const c = mockConnection();
@@ -276,8 +282,8 @@ describe('masterLanguage on create', () => {
           ),
         },
       );
-      expect(pkgBody(c)).toContain('adtcore:language="FR"');
-      expect(pkgBody(c)).toContain('adtcore:masterLanguage="FR"');
+      assertContains(pkgBody(c), 'adtcore:language="FR"');
+      assertContains(pkgBody(c), 'adtcore:masterLanguage="FR"');
     });
     it('high-level: neither set -> no language', async () => {
       const c = mockConnection();
@@ -290,8 +296,8 @@ describe('masterLanguage on create', () => {
           'create',
         ),
       });
-      expect(pkgBody(c)).not.toContain('adtcore:language=');
-      expect(pkgBody(c)).not.toContain('adtcore:masterLanguage=');
+      assertNotContains(pkgBody(c), 'adtcore:language=');
+      assertNotContains(pkgBody(c), 'adtcore:masterLanguage=');
     });
     it('high-level: empty config falls through to systemContext', async () => {
       const c = mockConnection();
@@ -313,8 +319,8 @@ describe('masterLanguage on create', () => {
           ),
         },
       );
-      expect(pkgBody(c)).toContain('adtcore:language="IT"');
-      expect(pkgBody(c)).toContain('adtcore:masterLanguage="IT"');
+      assertContains(pkgBody(c), 'adtcore:language="IT"');
+      assertContains(pkgBody(c), 'adtcore:masterLanguage="IT"');
     });
     it('high-level: whitespace config falls through to systemContext', async () => {
       const c = mockConnection();
@@ -336,8 +342,8 @@ describe('masterLanguage on create', () => {
           ),
         },
       );
-      expect(pkgBody(c)).toContain('adtcore:language="IT"');
-      expect(pkgBody(c)).toContain('adtcore:masterLanguage="IT"');
+      assertContains(pkgBody(c), 'adtcore:language="IT"');
+      assertContains(pkgBody(c), 'adtcore:masterLanguage="IT"');
     });
     it('high-level: surrounding spaces are trimmed', async () => {
       const c = mockConnection();
@@ -356,8 +362,8 @@ describe('masterLanguage on create', () => {
           ),
         },
       );
-      expect(pkgBody(c)).toContain('adtcore:language="DE"');
-      expect(pkgBody(c)).toContain('adtcore:masterLanguage="DE"');
+      assertContains(pkgBody(c), 'adtcore:language="DE"');
+      assertContains(pkgBody(c), 'adtcore:masterLanguage="DE"');
     });
     it('low-level: blank -> no language, surrounding spaces trimmed', async () => {
       const c1 = mockConnection();
@@ -365,15 +371,15 @@ describe('masterLanguage on create', () => {
         ...baseParams,
         master_language: '   ',
       } as never);
-      expect(pkgBody(c1)).not.toContain('adtcore:language=');
-      expect(pkgBody(c1)).not.toContain('adtcore:masterLanguage=');
+      assertNotContains(pkgBody(c1), 'adtcore:language=');
+      assertNotContains(pkgBody(c1), 'adtcore:masterLanguage=');
       const c2 = mockConnection();
       await createPackage(c2, headersFor('AdtPackage.create'), {
         ...baseParams,
         master_language: ' DE ',
       } as never);
-      expect(pkgBody(c2)).toContain('adtcore:language="DE"');
-      expect(pkgBody(c2)).toContain('adtcore:masterLanguage="DE"');
+      assertContains(pkgBody(c2), 'adtcore:language="DE"');
+      assertContains(pkgBody(c2), 'adtcore:masterLanguage="DE"');
     });
   });
 
@@ -388,7 +394,7 @@ describe('masterLanguage on create', () => {
         { programName: 'ZTEST', packageName: '$TMP' },
         { headers: headersOf(program, 'create') },
       );
-      expect(bodyOf(c)).toContain('adtcore:masterLanguage="IT"');
+      assertContains(bodyOf(c), 'adtcore:masterLanguage="IT"');
     });
 
     it('config.masterLanguage overrides systemContext', async () => {
@@ -405,7 +411,7 @@ describe('masterLanguage on create', () => {
         },
         { headers: headersOf(program, 'create') },
       );
-      expect(bodyOf(c)).toContain('adtcore:masterLanguage="FR"');
+      assertContains(bodyOf(c), 'adtcore:masterLanguage="FR"');
     });
 
     it('writes no language with none anywhere', async () => {
@@ -418,7 +424,7 @@ describe('masterLanguage on create', () => {
         { programName: 'ZTEST', packageName: '$TMP' },
         { headers: headersOf(program, 'create') },
       );
-      expect(bodyOf(c)).not.toContain('adtcore:masterLanguage=');
+      assertNotContains(bodyOf(c), 'adtcore:masterLanguage=');
     });
   });
 });

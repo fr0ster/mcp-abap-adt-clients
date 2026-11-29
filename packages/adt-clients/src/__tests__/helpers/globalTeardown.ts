@@ -33,9 +33,9 @@ export default async function globalTeardown() {
   if (!material) return;
 
   try {
-    // Built here rather than carried from globalSetup: jest loads setup and
-    // teardown as separate modules, and a connection object does not cross
-    // between them any more than it crosses between test files. The session
+    // Built here rather than carried from globalSetup: setup and teardown are
+    // separate modules, and a connection object does not cross between them
+    // any more than it crosses between test files. The session
     // does — which is the whole point — so a connector that adopts it can say
     // goodbye on its behalf.
     const { createTestConnection } = require('./sessionConfig');

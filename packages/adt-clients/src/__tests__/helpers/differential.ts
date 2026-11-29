@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { sourceDirOf } from './packagePaths';
 
 /**
  * The differential test of #304 (spec section 7): a scanner that replaces a
@@ -9,7 +10,7 @@ import { join } from 'node:path';
  * The regex is the oracle, copied into the test, where regexes are allowed.
  */
 
-const CORPUS = join(__dirname, '../../../corpus/adt');
+const CORPUS = join(sourceDirOf(__dirname), '../../../corpus/adt');
 
 /** Every recorded body and header value: what SAP actually sent. */
 let recorded: string[] | undefined;

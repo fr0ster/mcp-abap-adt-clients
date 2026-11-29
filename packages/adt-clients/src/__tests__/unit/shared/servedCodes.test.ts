@@ -8,6 +8,9 @@
  * source address spells an enhancement's version as its own builder does
  * (fix 7), and `VIEW/DV` keeps its group-operation address (fix 10).
  */
+
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import { getEnhancementSource } from '../../../core/enhancement/read';
 import { AdtUtils } from '../../../core/shared/AdtUtils';
@@ -17,6 +20,15 @@ import { DDIC_VIEW } from '../../../endpoints/objects';
 import { buildObjectUri } from '../../../utils/activationUtils';
 import { noopLogger } from '../../../utils/noopLogger';
 import { headersOf } from '../../helpers/adtHeaders';
+import {
+  assertContains,
+  assertEqual,
+  assertLength,
+  assertRejects,
+  assertThrows,
+} from '../../helpers/assertions';
+import { each } from '../../helpers/eachTitle';
+import { mockFn } from '../../helpers/mockFn';
 
 interface Sent {
   url: string;
@@ -28,8 +40,8 @@ interface Sent {
 function recording() {
   const sent: Sent[] = [];
   const connection = {
-    setSessionType: jest.fn(),
-    makeAdtRequest: jest.fn(async (request: Sent) => {
+    setSessionType: mockFn(),
+    makeAdtRequest: mockFn(async (request: Sent) => {
       sent.push(request);
       return { status: 200, statusText: 'OK', data: '<x/>', headers: {} };
     }),
@@ -44,7 +56,7 @@ function recording() {
 }
 
 describe('readObjectMetadata serves the codes it served, and only those', () => {
-  it.each([
+  each(it, [
     'BDEF/BDO',
     'SRVD/SRV',
     'DDLX/EX',
@@ -53,41 +65,44 @@ describe('readObjectMetadata serves the codes it served, and only those', () => 
     'PROG/I',
   ] as const)('refuses %s without a request', async (code) => {
     const { utils, sent } = recording();
-    await expect(
+    await assertRejects(
       // @ts-expect-error -- readObjectMetadata reads no such code
       utils.readObjectMetadata(code, 'ZGUARD'),
-    ).rejects.toThrow(`readObjectMetadata reads no ${code}`);
-    expect(sent).toEqual([]);
+      `readObjectMetadata reads no ${code}`,
+    );
+    assertEqual(sent, []);
   });
 
   it('sends for a code it reads, with its Accept', async () => {
     const { utils, sent } = recording();
     await utils.readObjectMetadata('DOMA/DD', 'ZGUARD');
-    expect(sent.map((r) => [r.method, r.url, r.headers?.Accept])).toEqual([
+    assertEqual(
+      sent.map((r) => [r.method, r.url, r.headers?.Accept]),
       [
-        'GET',
-        '/sap/bc/adt/ddic/domains/zguard',
-        'application/vnd.sap.adt.domains.v2+xml, application/vnd.sap.adt.domains.v1+xml',
+        [
+          'GET',
+          '/sap/bc/adt/ddic/domains/zguard',
+          'application/vnd.sap.adt.domains.v2+xml, application/vnd.sap.adt.domains.v1+xml',
+        ],
       ],
-    ]);
+    );
   });
 
   it('a function module names its group: without it, it does not compile', async () => {
     const { utils, sent } = recording();
     // @ts-expect-error -- FUGR/FF is read under its function group
-    await expect(utils.readObjectMetadata('FUGR/FF', 'Z_FM')).rejects.toThrow(
-      /parent/,
-    );
-    expect(sent).toEqual([]);
+    await assertRejects(utils.readObjectMetadata('FUGR/FF', 'Z_FM'), /parent/);
+    assertEqual(sent, []);
     await utils.readObjectMetadata('FUGR/FF', 'Z_FM', 'ZFG');
-    expect(sent.map((r) => r.url)).toEqual([
-      '/sap/bc/adt/functions/groups/zfg/fmodules/z_fm',
-    ]);
+    assertEqual(
+      sent.map((r) => r.url),
+      ['/sap/bc/adt/functions/groups/zfg/fmodules/z_fm'],
+    );
   });
 });
 
 describe('readObjectSource serves the codes it served, and only those', () => {
-  it.each([
+  each(it, [
     'PROG/I',
     'FUGR/I',
     'DCLS/DL',
@@ -96,40 +111,38 @@ describe('readObjectSource serves the codes it served, and only those', () => {
     'FTG2/FT',
   ] as const)('refuses %s without a request', async (code) => {
     const { utils, sent } = recording();
-    await expect(
+    await assertRejects(
       // @ts-expect-error -- readObjectSource reads no such code
       utils.readObjectSource(code, 'ZGUARD'),
-    ).rejects.toThrow(
       `Object type ${code} does not support source code reading`,
     );
-    expect(sent).toEqual([]);
-    expect(utils.supportsSourceCode(code)).toBe(false);
+    assertEqual(sent, []);
+    assert.equal(utils.supportsSourceCode(code), false);
   });
 
   it('a function module names its group: without it, it does not compile', async () => {
     const { utils, sent } = recording();
     // @ts-expect-error -- FUGR/FF is read under its function group
-    await expect(utils.readObjectSource('FUGR/FF', 'Z_FM')).rejects.toThrow(
-      /parent/,
-    );
-    expect(sent).toEqual([]);
+    await assertRejects(utils.readObjectSource('FUGR/FF', 'Z_FM'), /parent/);
+    assertEqual(sent, []);
   });
 });
 
 describe('a group activation activates what the tables activate', () => {
-  it.each(['MSAG/N'] as const)(
+  each(it, ['MSAG/N'] as const)(
     'refuses %s, whose API lists no activate, without a request',
     async (code) => {
       const { utils, sent } = recording();
-      await expect(
+      await assertRejects(
         utils.activateObjectsGroup(
           // @ts-expect-error -- the tables list no activate for this code
           [{ name: 'ZGUARD', type: code }],
           false,
           { headers: headersOf(utils, 'activateObjectsGroup') },
         ),
-      ).rejects.toThrow(/list no activate/);
-      expect(sent).toEqual([]);
+        /list no activate/,
+      );
+      assertEqual(sent, []);
     },
   );
 });
@@ -142,15 +155,15 @@ describe('a package is activated in a group, as before 38.0.0', () => {
       false,
       { headers: headersOf(utils, 'activateObjectsGroup') },
     );
-    expect(sent).toHaveLength(1);
-    expect(String(sent[0]?.data)).toContain('/sap/bc/adt/packages/zpkg_guard');
+    assertLength(sent, 1);
+    assertContains(String(sent[0]?.data), '/sap/bc/adt/packages/zpkg_guard');
   });
 });
 
 describe('where-used names a parent it can address', () => {
   it('a function include, whose group it has no field for, does not compile, and throws', () => {
     // @ts-expect-error -- where-used cannot address FUGR/I
-    expect(() => whereUsedObjectUri('LZFGTOP', 'FUGR/I')).toThrow(/parent/);
+    assertThrows(() => whereUsedObjectUri('LZFGTOP', 'FUGR/I'), /parent/);
   });
 });
 
@@ -159,7 +172,7 @@ describe('the generic source address carries an enhancement version as its build
     const { utils } = recording();
     const sent: Sent[] = [];
     const connection = {
-      makeAdtRequest: jest.fn(async (request: Sent) => {
+      makeAdtRequest: mockFn(async (request: Sent) => {
         sent.push(request);
         return { status: 200, statusText: 'OK', data: '', headers: {} };
       }),
@@ -171,24 +184,28 @@ describe('the generic source address carries an enhancement version as its build
       undefined,
       'inactive',
     );
-    expect(generic).toBe(sent[0]?.url);
-    expect(generic).toContain('version=inactive');
-    expect(
+    assert.equal(generic, sent[0]?.url);
+    assertContains(generic, 'version=inactive');
+    assertContains(
       utils.getObjectSourceUri('ENHO/XHH', 'ZENH', undefined, 'active'),
-    ).toContain('version=active');
+      'version=active',
+    );
     // Every code keeps the word.
-    expect(
+    assertContains(
       utils.getObjectSourceUri('CLAS/OC', 'ZCL_X', undefined, 'inactive'),
-    ).toContain('version=inactive');
+      'version=inactive',
+    );
   });
 });
 
 describe('VIEW/DV keeps its group-operation address', () => {
   it('is addressed under /ddic/views, as before 38.0.0', () => {
-    expect(buildObjectUri('ZV_GUARD', 'VIEW/DV')).toBe(
+    assert.equal(
+      buildObjectUri('ZV_GUARD', 'VIEW/DV'),
       DDIC_VIEW.uri('ZV_GUARD'),
     );
-    expect(whereUsedObjectUri('ZV_GUARD', 'VIEW/DV')).toBe(
+    assert.equal(
+      whereUsedObjectUri('ZV_GUARD', 'VIEW/DV'),
       DDIC_VIEW.uri('ZV_GUARD'),
     );
   });
@@ -209,9 +226,9 @@ describe('VIEW/DV keeps its group-operation address', () => {
       undefined,
       { headers: headersOf(utils, 'deleteObjectsGroup') },
     );
-    expect(sent).toHaveLength(2);
+    assertLength(sent, 2);
     for (const request of sent) {
-      expect(String(request.data)).toContain(DDIC_VIEW.uri('ZV_GUARD'));
+      assertContains(String(request.data), DDIC_VIEW.uri('ZV_GUARD'));
     }
   });
 });

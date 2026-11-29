@@ -16,6 +16,8 @@
  * error into a run that is supposed to touch nothing.
  */
 
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import {
   classifyCreateOutcome,
   classifyRunOutcome,
@@ -24,16 +26,16 @@ import {
 describe('classifyCreateOutcome', () => {
   it('reports a creation whenever the object is there afterwards', () => {
     // Whatever the client saw, the system shows the object: this run made it.
-    expect(classifyCreateOutcome(201, 'present')).toBe('yes');
-    expect(classifyCreateOutcome(null, 'present')).toBe('yes');
-    expect(classifyCreateOutcome(500, 'present')).toBe('yes');
-    expect(classifyCreateOutcome(403, 'present')).toBe('yes');
+    assert.equal(classifyCreateOutcome(201, 'present'), 'yes');
+    assert.equal(classifyCreateOutcome(null, 'present'), 'yes');
+    assert.equal(classifyCreateOutcome(500, 'present'), 'yes');
+    assert.equal(classifyCreateOutcome(403, 'present'), 'yes');
   });
 
   it('reports a refusal only where creation is not on offer at all', () => {
     // The verb is not implemented here, so nobody creates one this way.
-    expect(classifyCreateOutcome(405, 'absent')).toBe('no');
-    expect(classifyCreateOutcome(501, 'absent')).toBe('no');
+    assert.equal(classifyCreateOutcome(405, 'absent'), 'no');
+    assert.equal(classifyCreateOutcome(501, 'absent'), 'no');
   });
 
   it('does not read an authorization-shaped refusal as the answer', () => {
@@ -41,31 +43,31 @@ describe('classifyCreateOutcome', () => {
     // version, not a role — and the payload sent carried a SAP-owned variant's
     // package and version. So it may be about the request. A 401 is weaker
     // still: an expired session says nothing about what its owner may do.
-    expect(classifyCreateOutcome(403, 'absent')).toBe('unknown');
-    expect(classifyCreateOutcome(401, 'absent')).toBe('unknown');
+    assert.equal(classifyCreateOutcome(403, 'absent'), 'unknown');
+    assert.equal(classifyCreateOutcome(401, 'absent'), 'unknown');
   });
 
   it('leaves the question open when the server complained about the request', () => {
     // The measured one: 400 "Parameter corrNr could not be found" says the URL
     // was wrong, not that this user may not create a variant.
-    expect(classifyCreateOutcome(400, 'absent')).toBe('unknown');
-    expect(classifyCreateOutcome(409, 'absent')).toBe('unknown');
-    expect(classifyCreateOutcome(415, 'absent')).toBe('unknown');
-    expect(classifyCreateOutcome(422, 'absent')).toBe('unknown');
+    assert.equal(classifyCreateOutcome(400, 'absent'), 'unknown');
+    assert.equal(classifyCreateOutcome(409, 'absent'), 'unknown');
+    assert.equal(classifyCreateOutcome(415, 'absent'), 'unknown');
+    assert.equal(classifyCreateOutcome(422, 'absent'), 'unknown');
   });
 
   it('leaves the question open on a server fault or a lost response', () => {
-    expect(classifyCreateOutcome(500, 'absent')).toBe('unknown');
-    expect(classifyCreateOutcome(503, 'absent')).toBe('unknown');
+    assert.equal(classifyCreateOutcome(500, 'absent'), 'unknown');
+    assert.equal(classifyCreateOutcome(503, 'absent'), 'unknown');
     // No response at all — the socket that dropped after SAP may have written.
-    expect(classifyCreateOutcome(null, 'absent')).toBe('unknown');
+    assert.equal(classifyCreateOutcome(null, 'absent'), 'unknown');
   });
 
   it('leaves the question open when the read afterwards could not say', () => {
     // A refusal plus a blind read is still not proof that nothing was written.
-    expect(classifyCreateOutcome(403, 'unknown')).toBe('unknown');
-    expect(classifyCreateOutcome(201, 'unknown')).toBe('unknown');
-    expect(classifyCreateOutcome(null, 'unknown')).toBe('unknown');
+    assert.equal(classifyCreateOutcome(403, 'unknown'), 'unknown');
+    assert.equal(classifyCreateOutcome(201, 'unknown'), 'unknown');
+    assert.equal(classifyCreateOutcome(null, 'unknown'), 'unknown');
   });
 });
 
@@ -76,45 +78,52 @@ describe('classifyRunOutcome', () => {
     'Resource /sap/bc/adt/oo/classes/ZAC_SHR_ATC_DIRTY does not exist';
 
   it('reports a rejection only when SAP refused and named the variant', () => {
-    expect(classifyRunOutcome('refusal', 400, NAMED, 'ZAC_SHR_ATC_VAR')).toBe(
+    assert.equal(
+      classifyRunOutcome('refusal', 400, NAMED, 'ZAC_SHR_ATC_VAR'),
       'no',
     );
     // Case is the server's business, not the caller's.
-    expect(
+    assert.equal(
       classifyRunOutcome(
         'refusal',
         404,
         NAMED.toLowerCase(),
         'zac_shr_atc_var',
       ),
-    ).toBe('no');
+      'no',
+    );
     // A refusal whose strategy kept no response is still a refusal.
-    expect(
+    assert.equal(
       classifyRunOutcome('refusal', undefined, NAMED, 'ZAC_SHR_ATC_VAR'),
-    ).toBe('no');
+      'no',
+    );
   });
 
   it('does not blame the variant for a refusal about something else', () => {
     // One run() resolves a variant, creates a worklist, then submits the run:
     // this refusal is about the target object, and the variant was never judged.
-    expect(
+    assert.equal(
       classifyRunOutcome('refusal', 404, NOT_NAMED, 'ZAC_SHR_ATC_VAR'),
-    ).toBe('unknown');
-    expect(
+      'unknown',
+    );
+    assert.equal(
       classifyRunOutcome(
         'refusal',
         403,
         'You are not authorized (S_DEVELOP)',
         'ZAC_SHR_ATC_VAR',
       ),
-    ).toBe('unknown');
+      'unknown',
+    );
   });
 
   it('does not read a server fault as a statement about the variant', () => {
-    expect(classifyRunOutcome('refusal', 500, NAMED, 'ZAC_SHR_ATC_VAR')).toBe(
+    assert.equal(
+      classifyRunOutcome('refusal', 500, NAMED, 'ZAC_SHR_ATC_VAR'),
       'unknown',
     );
-    expect(classifyRunOutcome('refusal', 503, NAMED, 'ZAC_SHR_ATC_VAR')).toBe(
+    assert.equal(
+      classifyRunOutcome('refusal', 503, NAMED, 'ZAC_SHR_ATC_VAR'),
       'unknown',
     );
   });
@@ -122,70 +131,80 @@ describe('classifyRunOutcome', () => {
   it('leaves the question open when no usable answer arrived', () => {
     // A timeout after the server accepted the run, a dropped socket, an expired
     // session — the run may well have been accepted.
-    expect(
+    assert.equal(
       classifyRunOutcome('connection', undefined, NAMED, 'ZAC_SHR_ATC_VAR'),
-    ).toBe('unknown');
-    expect(
+      'unknown',
+    );
+    assert.equal(
       classifyRunOutcome('connection', 504, NAMED, 'ZAC_SHR_ATC_VAR'),
-    ).toBe('unknown');
+      'unknown',
+    );
   });
 
   it('leaves the question open when the implementation threw', () => {
     // Its own reading failed; the variant was never judged.
-    expect(
+    assert.equal(
       classifyRunOutcome('thrown', undefined, NAMED, 'ZAC_SHR_ATC_VAR'),
-    ).toBe('unknown');
+      'unknown',
+    );
   });
 
   it('leaves the question open when there is no variant name to match', () => {
-    expect(classifyRunOutcome('refusal', 400, NAMED, '')).toBe('unknown');
+    assert.equal(classifyRunOutcome('refusal', 400, NAMED, ''), 'unknown');
   });
 
   it('requires the whole name, not a substring of a longer one', () => {
     // The trap: a short variant name living inside the target's name. SAP
     // refused the object here and said nothing about the variant.
-    expect(
+    assert.equal(
       classifyRunOutcome(
         'refusal',
         404,
         'Object Z_ATC_DIRTY does not exist',
         'Z_ATC',
       ),
-    ).toBe('unknown');
+      'unknown',
+    );
     // And the other direction: the variant is a prefix of what was refused.
-    expect(
+    assert.equal(
       classifyRunOutcome(
         'refusal',
         404,
         'Check variant ZAC_SHR_ATC_VARIANT is unknown',
         'ZAC_SHR_ATC_VAR',
       ),
-    ).toBe('unknown');
+      'unknown',
+    );
     // A namespace is part of an ABAP name, so this is a different object.
-    expect(
+    assert.equal(
       classifyRunOutcome('refusal', 404, 'Object /FOO/Z_ATC missing', 'Z_ATC'),
-    ).toBe('unknown');
+      'unknown',
+    );
   });
 
   it('accepts the name however the message punctuates it', () => {
-    expect(classifyRunOutcome('refusal', 400, 'Variant Z_ATC.', 'Z_ATC')).toBe(
+    assert.equal(
+      classifyRunOutcome('refusal', 400, 'Variant Z_ATC.', 'Z_ATC'),
       'no',
     );
-    expect(
+    assert.equal(
       classifyRunOutcome('refusal', 400, 'Unknown variant "Z_ATC"', 'Z_ATC'),
-    ).toBe('no');
+      'no',
+    );
     // At the very end of the message, with nothing after it.
-    expect(
+    assert.equal(
       classifyRunOutcome(
         'refusal',
         400,
         'No such check variant Z_ATC',
         'Z_ATC',
       ),
-    ).toBe('no');
+      'no',
+    );
     // And at the very start.
-    expect(
+    assert.equal(
       classifyRunOutcome('refusal', 400, 'Z_ATC cannot be used', 'Z_ATC'),
-    ).toBe('no');
+      'no',
+    );
   });
 });

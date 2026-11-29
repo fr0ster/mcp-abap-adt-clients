@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -12,6 +13,12 @@ import { AdtClient } from '../../../clients/AdtClient';
 import { utilDocuments } from '../../../core/shared/utilResultSet';
 import { escapeXmlAttr } from '../../../utils/xml';
 import { integrationHeadersOf } from '../../helpers/adtHeaders';
+import {
+  assertCompare,
+  assertContains,
+  assertMatch,
+  assertNotMatch,
+} from '../../helpers/assertions';
 import { finaliseBatch } from '../../helpers/batchFinalisation';
 import { configuredCase, gate } from '../../helpers/caseGate';
 import { judged } from '../../helpers/judged';
@@ -61,12 +68,13 @@ gate('batch', 'domains')(
             /^(GET|POST|PUT|DELETE|PATCH) (\S+) HTTP\/1\.1/gm,
           ),
         ];
-        expect(methods.length).toBeGreaterThan(0);
+        assertCompare(methods.length, '>', 0);
         for (const [, , url] of methods) {
           const action = new URL(url, 'https://example.test').searchParams.get(
             '_action',
           );
-          expect(mode).toBe(
+          assert.equal(
+            mode,
             action === 'LOCK' || action === 'UNLOCK' ? 'stateful' : 'stateless',
           );
         }
@@ -128,7 +136,8 @@ gate('batch', 'domains')(
         // "Release transport … to remove the object directory entry" for a
         // name already deleted. Only the final cleanup must have deleted.
         if (answer.ok && mustDelete)
-          expect(String(value(answer))).not.toMatch(
+          assertNotMatch(
+            String(value(answer)),
             /\b(?:\w+:)?isDeleted\s*=\s*["']false["']/,
           );
       }
@@ -150,7 +159,7 @@ gate('batch', 'domains')(
         created.map(async (create, i) => {
           value(await create);
           const handle = value(await locked[i]);
-          expect(handle).not.toBe('');
+          assert.notEqual(handle, '');
           return handle;
         }),
       );
@@ -188,7 +197,7 @@ gate('batch', 'domains')(
           },
         ),
       );
-      expect(runId).not.toBe('');
+      assert.notEqual(runId, '');
       const deadline = start + 300_000;
       for (;;) {
         const run = String(
@@ -221,8 +230,8 @@ gate('batch', 'domains')(
       await execute('read_active_ms');
       for (const answer of await Promise.all(reads)) {
         const source = String(value(answer));
-        expect(source).toMatch(/(?:\w+:)?version="active"/);
-        expect(source).toContain('<doma:datatype>CHAR</doma:datatype>');
+        assertMatch(source, /(?:\w+:)?version="active"/);
+        assertContains(source, '<doma:datatype>CHAR</doma:datatype>');
       }
     } catch (error) {
       failures.push(error);
@@ -239,9 +248,9 @@ gate('batch', 'domains')(
           );
           await execute('read_deleted_ms');
           for (const answer of await Promise.all(missing)) {
-            expect(answer.ok).toBe(false);
+            assert.equal(answer.ok, false);
             if (!answer.ok)
-              expect(answer.getError().response?.status).toBe(404);
+              assert.equal(answer.getError().response?.status, 404);
           }
         },
         () => writeFileSync(file, JSON.stringify({ count, timings }, null, 2)),
@@ -251,5 +260,4 @@ gate('batch', 'domains')(
       logger,
     );
   },
-  900_000,
 );

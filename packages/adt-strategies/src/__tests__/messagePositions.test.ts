@@ -1,3 +1,6 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import { each } from '../../../adt-clients/src/__tests__/helpers/eachTitle';
 import type { AdtMessage } from '../refusals/read';
 import { readActivationRefusal, readCheckRunRefusal } from '../refusals/read';
 import { stepsOf } from './corpus';
@@ -29,7 +32,7 @@ const firstActivationMessage = (document: string): AdtMessage | undefined =>
 describe('an activation message states where it stands', () => {
   it('reads the issue answer: object, uri and position from href, no ordinal line', () => {
     const message = firstActivationMessage(ISSUE_351);
-    expect(message).toStrictEqual({
+    assert.deepStrictEqual(message, {
       type: 'E',
       text: 'Field "LV_UNDEFINED" is unknown.',
       object: 'Class ZCL_AI_ACT_PROBE, Method GET_VALUE',
@@ -44,7 +47,7 @@ describe('an activation message states where it stands', () => {
   it('reads a start and an end, and the code, from the recorded refusal', () => {
     const [step] = stepsOf('refusal-activation-fails');
     const message = firstActivationMessage(String(step?.data));
-    expect(message).toStrictEqual({
+    assert.deepStrictEqual(message, {
       type: 'E',
       text: 'Type "STRONG_BUT_NOT_A_REAL_TYPE" is unknown.',
       object: 'Class ZMCP_BLD_ANSCH01, Method SAY_HELLO',
@@ -55,7 +58,7 @@ describe('an activation message states where it stands', () => {
     });
   });
 
-  it.each([
+  each(it, [
     ['no fragment', '/sap/bc/adt/programs/programs/zp/source/main'],
     ['an empty fragment', '/sap/bc/adt/programs/programs/zp/source/main#'],
     [
@@ -71,7 +74,7 @@ describe('an activation message states where it stands', () => {
       '/sap/bc/adt/programs/programs/zp/source/main#start=-1,2',
     ],
   ])('gives the uri only for an href with %s', (_label, href) => {
-    expect(firstActivationMessage(withHref(href))).toStrictEqual({
+    assert.deepStrictEqual(firstActivationMessage(withHref(href)), {
       type: 'E',
       text: 'a syntax error',
       object: 'Program ZP',
@@ -80,27 +83,28 @@ describe('an activation message states where it stands', () => {
   });
 
   it('keeps a valid start when the optional end does not read', () => {
-    expect(
+    assert.deepStrictEqual(
       firstActivationMessage(
         withHref(
           '/sap/bc/adt/programs/programs/zp/source/main#start=16,15;end=x,4',
         ),
       ),
-    ).toStrictEqual({
-      type: 'E',
-      text: 'a syntax error',
-      object: 'Program ZP',
-      uri: '/sap/bc/adt/programs/programs/zp/source/main',
-      position: { line: 16, column: 15 },
-      line: '16',
-    });
+      {
+        type: 'E',
+        text: 'a syntax error',
+        object: 'Program ZP',
+        uri: '/sap/bc/adt/programs/programs/zp/source/main',
+        position: { line: 16, column: 15 },
+        line: '16',
+      },
+    );
   });
 
-  it.each([
+  each(it, [
     ['an empty href', ''],
     ['no href', undefined],
   ])('gives neither uri nor position for %s', (_label, href) => {
-    expect(firstActivationMessage(withHref(href))).toStrictEqual({
+    assert.deepStrictEqual(firstActivationMessage(withHref(href)), {
       type: 'E',
       text: 'a syntax error',
       object: 'Program ZP',
@@ -109,7 +113,7 @@ describe('an activation message states where it stands', () => {
 
   it('gives no object for an empty objDescr', () => {
     const document = `<?xml version="1.0" encoding="utf-8"?><chkl:messages xmlns:chkl="${CHECKLIST_NS}"><chkl:properties checkExecuted="true" activationExecuted="false"/><msg objDescr="" type="W" line="0" href=""><shortText><txt>Activation was cancelled.</txt></shortText></msg><msg objDescr="Program ZP" type="E" line="1" href="/p#start=13,10"><shortText><txt>an error</txt></shortText></msg></chkl:messages>`;
-    expect(readActivationRefusal(document)?.messages).toStrictEqual([
+    assert.deepStrictEqual(readActivationRefusal(document)?.messages, [
       { type: 'W', text: 'Activation was cancelled.' },
       {
         type: 'E',
@@ -127,7 +131,7 @@ describe('a check-run message states where it stands', () => {
   it('reads uri and position from the recorded check run', () => {
     const [step] = stepsOf('refusal-syntax-check');
     const message = readCheckRunRefusal(step?.data)?.messages[0];
-    expect(message).toStrictEqual({
+    assert.deepStrictEqual(message, {
       type: 'E',
       text: 'Type "STRONG_BUT_NOT_A_REAL_TYPE" is unknown.',
       uri: '/sap/bc/adt/oo/classes/zmcp_bld_ansch01/source/main',

@@ -1,7 +1,7 @@
 /**
- * The Jest setup of every suite in this package (`setupFiles` of both
- * configs): what the legacy classes bring to the root harness, before any
- * test file loads.
+ * The setup of every test file of this package, loaded by the runner's
+ * preload (`tools/run-tests.mjs`) in each file's process: what the legacy
+ * classes bring to the root harness, before any test module loads.
  *
  * - `legacyRegistrations` registers the header pairs and the refusals of the
  *   legacy classes. Without it `integrationHeadersOf` answers a legacy

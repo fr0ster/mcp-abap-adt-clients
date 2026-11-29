@@ -12,6 +12,8 @@
  * touched.
  */
 
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import type { IProgramConfig } from '@mcp-abap-adt/interfaces-adt';
 import type {
@@ -19,6 +21,11 @@ import type {
   ISessionLifecycleAware,
 } from '@mcp-abap-adt/interfaces-adt-connection';
 import { integrationHeadersOf } from '../../../../../adt-clients/src/__tests__/helpers/adtHeaders';
+import {
+  assertContains,
+  assertEqual,
+  assertNotContains,
+} from '../../../../../adt-clients/src/__tests__/helpers/assertions';
 import { expectResult } from '../../../../../adt-clients/src/__tests__/helpers/contract';
 import { recordRequests } from '../../../../../adt-clients/src/__tests__/helpers/requestRecorder';
 import { AdtClientLegacy } from '../../../clients/AdtClientLegacy';
@@ -141,18 +148,18 @@ describe('a live cycle that fails half-way is cleaned', () => {
       }),
     );
 
-    expect(thrown.message).toBe('a step after the create failed');
+    assert.equal(thrown.message, 'a step after the create failed');
     const sent = sentSince(recorder, mark);
-    expect(sent.map(stepLine)).toEqual([
+    assertEqual(sent.map(stepLine), [
       `GET ${PROG}`,
       `POST ${PROG} LOCK`,
       `DELETE ${PROG}`,
       `POST ${PROG} UNLOCK`,
       `GET ${PROG}`,
     ]);
-    expect(queryOf(sent[2] ?? sent[0], 'lockHandle')).toBe('H1');
-    expect(queryOf(sent[3] ?? sent[0], 'lockHandle')).toBe('H1');
-    expect(state.exists).toBe(false);
+    assert.equal(queryOf(sent[2] ?? sent[0], 'lockHandle'), 'H1');
+    assert.equal(queryOf(sent[3] ?? sent[0], 'lockHandle'), 'H1');
+    assert.equal(state.exists, false);
   });
 
   it('deletes under the lock the run still holds and releases it, taking no second lock', async () => {
@@ -170,17 +177,17 @@ describe('a live cycle that fails half-way is cleaned', () => {
       }),
     );
 
-    expect(thrown.message).toBe('the write under the lock failed');
+    assert.equal(thrown.message, 'the write under the lock failed');
     const sent = sentSince(recorder, mark);
-    expect(sent.map(stepLine)).toEqual([
+    assertEqual(sent.map(stepLine), [
       `GET ${PROG}`,
       `DELETE ${PROG}`,
       `POST ${PROG} UNLOCK`,
       `GET ${PROG}`,
     ]);
-    expect(queryOf(sent[1] ?? sent[0], 'lockHandle')).toBe('H1');
-    expect(prog.held).toBeUndefined();
-    expect(state.exists).toBe(false);
+    assert.equal(queryOf(sent[1] ?? sent[0], 'lockHandle'), 'H1');
+    assert.equal(prog.held, undefined);
+    assert.equal(state.exists, false);
   });
 
   it('touches nothing when the name was not free', async () => {
@@ -198,11 +205,12 @@ describe('a live cycle that fails half-way is cleaned', () => {
       }),
     );
 
-    expect(thrown.message).toBe(
+    assert.equal(
+      thrown.message,
       `legacy_740/${CASE}: program ${NAME} already exists; name one that does not`,
     );
-    expect(sentSince(recorder, mark)).toEqual([]);
-    expect(state.exists).toBe(true);
+    assertEqual(sentSince(recorder, mark), []);
+    assert.equal(state.exists, true);
   });
 
   it('names what it left behind, beside the failure of the body or alone', async () => {
@@ -216,15 +224,16 @@ describe('a live cycle that fails half-way is cleaned', () => {
         throw new Error('a step failed');
       }),
     );
-    expect(afterFailure.message).toContain('a step failed; then ');
-    expect(afterFailure.message).toContain(
+    assertContains(afterFailure.message, 'a step failed; then ');
+    assertContains(
+      afterFailure.message,
       `legacy_740/${CASE}: cleanup left 1 object(s) behind — remove them by hand:\n  program ${NAME}:`,
     );
 
     const alone = await failureOf(runCycle(CASE, [prog], async () => {}));
-    expect(alone.message).toContain(`cleanup failed: legacy_740/${CASE}`);
-    expect(alone.message).toContain(`program ${NAME}:`);
-    expect(state.exists).toBe(true);
+    assertContains(alone.message, `cleanup failed: legacy_740/${CASE}`);
+    assertContains(alone.message, `program ${NAME}:`);
+    assert.equal(state.exists, true);
   });
 
   it('only releases a held lock on an object that goes with its container', async () => {
@@ -256,10 +265,10 @@ describe('a live cycle that fails half-way is cleaned', () => {
       }),
     );
 
-    expect(sentSince(recorder, mark).map(stepLine)).toEqual([
+    assertEqual(sentSince(recorder, mark).map(stepLine), [
       `POST ${PROG} UNLOCK`,
     ]);
-    expect(state.exists).toBe(true);
+    assert.equal(state.exists, true);
   });
 
   it("deletes nothing when the create was refused: the object there is not this run's", async () => {
@@ -278,10 +287,11 @@ describe('a live cycle that fails half-way is cleaned', () => {
     );
 
     const lines = sentSince(recorder, mark).map(stepLine);
-    expect(lines).not.toContain(`POST ${PROG} LOCK`);
-    expect(lines).not.toContain(`DELETE ${PROG}`);
-    expect(state.exists).toBe(true);
-    expect(thrown.message).toContain(
+    assertNotContains(lines, `POST ${PROG} LOCK`);
+    assertNotContains(lines, `DELETE ${PROG}`);
+    assert.equal(state.exists, true);
+    assertContains(
+      thrown.message,
       `program ${NAME}: the create failed and the object is there`,
     );
   });
@@ -303,10 +313,10 @@ describe('a live cycle that fails half-way is cleaned', () => {
     );
 
     const sent = sentSince(recorder, mark);
-    expect(sent.map(stepLine)).toContain(`POST ${PROG} UNLOCK`);
-    expect(sent.map(stepLine)).not.toContain(`DELETE ${PROG}`);
-    expect(prog.held).toBeUndefined();
-    expect(thrown.message).toContain('the write under the lock failed; then ');
+    assertContains(sent.map(stepLine), `POST ${PROG} UNLOCK`);
+    assertNotContains(sent.map(stepLine), `DELETE ${PROG}`);
+    assert.equal(prog.held, undefined);
+    assertContains(thrown.message, 'the write under the lock failed; then ');
   });
 
   it('keeps the leftovers beside a body that threw something not an Error', async () => {
@@ -321,7 +331,7 @@ describe('a live cycle that fails half-way is cleaned', () => {
       }),
     );
 
-    expect(thrown.message).toContain('a bare string; then ');
-    expect(thrown.message).toContain('remove them by hand');
+    assertContains(thrown.message, 'a bare string; then ');
+    assertContains(thrown.message, 'remove them by hand');
   });
 });

@@ -17,8 +17,10 @@
  * - message class: the write is accepted, and SAP stores the first 60
  *   characters.
  */
+import assert from 'node:assert/strict';
 import type { IAdtMessageFailure } from '@mcp-abap-adt/adt-strategies';
 import type { IAdtResponse } from '@mcp-abap-adt/interfaces-adt';
+import { assertContainsEqual } from './assertions';
 import { expectFailure } from './contract';
 
 /** `text` cut or padded with dots to exactly `length` characters. */
@@ -53,6 +55,9 @@ export function expectDescriptionRefused(
   key: IT100Key,
 ): void {
   const failure = expectFailure(answer, 'a description over the limit');
-  expect(failure.response?.status).toBe(400);
-  expect(failure.messages.map((message) => message.t100)).toContainEqual(key);
+  assert.equal(failure.response?.status, 400);
+  assertContainsEqual(
+    failure.messages.map((message) => message.t100),
+    key,
+  );
 }

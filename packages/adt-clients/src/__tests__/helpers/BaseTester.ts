@@ -26,6 +26,7 @@
  * - Structured test logging via testProgressLogger functions (logTestStart, logTestStep, etc.)
  */
 
+import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import {
   analyseActivation,
@@ -55,6 +56,7 @@ import { LogLevel } from '@mcp-abap-adt/interfaces-utils';
 import type { AdtClient } from '../../clients/AdtClient';
 import { expectActivated, watchActivations } from './activationOrList';
 import { integrationHeadersOf } from './adtHeaders';
+import { assertContains } from './assertions';
 import { configuredCase, missingCaseMessage } from './caseGate';
 import { expectResult, failureOf } from './contract';
 import { judged } from './judged';
@@ -1497,7 +1499,8 @@ export class BaseTester<TConfig extends object, TState = unknown> {
       if (options?.updateEditsSource) {
         // The write is proven by the read after it: the line the edit added
         // is in the source the system holds now.
-        expect(postActivateActive ?? postUpdateInactive ?? '').toContain(
+        assertContains(
+          postActivateActive ?? postUpdateInactive ?? '',
           options.updateEditsSource.marker,
         );
       }
@@ -1553,7 +1556,7 @@ export class BaseTester<TConfig extends object, TState = unknown> {
         const after = await readMetadata(
           'read metadata (after metadata update)',
         );
-        expect(readRootDescription(after ?? '')).toBe(description);
+        assert.equal(readRootDescription(after ?? ''), description);
       }
 
       if (options?.afterUpdate) {
@@ -1935,7 +1938,7 @@ export class BaseTester<TConfig extends object, TState = unknown> {
 
   /**
    * beforeAll hook - Setup connection and client
-   * Returns function to use in Jest beforeAll()
+   * Returns function to use in a suite's before()
    */
   beforeAll(): () => Promise<void> {
     return async () => {
@@ -1946,7 +1949,7 @@ export class BaseTester<TConfig extends object, TState = unknown> {
 
   /**
    * beforeEach hook - Load test case and prepare config
-   * Returns function to use in Jest beforeEach()
+   * Returns function to use in beforeEach()
    */
   beforeEach(): () => Promise<void> {
     return async () => {
@@ -2061,7 +2064,7 @@ export class BaseTester<TConfig extends object, TState = unknown> {
 
   /**
    * afterAll hook - Cleanup connection
-   * Returns function to use in Jest afterAll()
+   * Returns function to use in a suite's after()
    */
   afterAll(): () => Promise<void> {
     return async () => {
@@ -2077,7 +2080,7 @@ export class BaseTester<TConfig extends object, TState = unknown> {
 
   /**
    * afterEach hook - Optional cleanup after each test
-   * Returns function to use in Jest afterEach()
+   * Returns function to use in afterEach()
    */
   afterEach(): () => Promise<void> {
     return async () => {

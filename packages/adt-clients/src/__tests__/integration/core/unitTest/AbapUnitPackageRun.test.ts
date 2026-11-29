@@ -13,6 +13,7 @@
 
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { describe } from 'node:test';
 import { unitTestRunId } from '@mcp-abap-adt/adt-strategies';
 import type {
   IAbapConnection,
@@ -39,11 +40,17 @@ import {
   runToCompletion,
 } from '../../../helpers/abapUnitRun';
 import {
+  assertContains,
+  assertContainsEqual,
+} from '../../../helpers/assertions';
+import {
   configuredCase,
   gate,
   missingCaseMessage,
 } from '../../../helpers/caseGate';
 import { raiseAfterCleanup } from '../../../helpers/contract';
+import { after, before } from '../../../helpers/liveHooks';
+import { sourceDirOf } from '../../../helpers/packagePaths';
 import {
   createTestAdtClient,
   createTestConnection,
@@ -67,7 +74,8 @@ import {
 const { getTimeout } = require('../../../helpers/test-helper');
 
 const envPath =
-  process.env.MCP_ENV_PATH || path.resolve(__dirname, '../../../../.env');
+  process.env.MCP_ENV_PATH ||
+  path.resolve(sourceDirOf(__dirname), '../../../../.env');
 if (fs.existsSync(envPath)) {
   dotenv.config({ path: envPath, quiet: true });
 }
@@ -84,7 +92,7 @@ describe('ABAP Unit: a package by package target (AdtExecutor.getAbapUnitTestRun
   let connection: IAbapConnection & ISessionLifecycleAware;
   let client: AdtClient;
 
-  beforeAll(async () => {
+  before(async () => {
     try {
       connection = await createTestConnection(connectionLogger);
       const isCloudSystem = await isCloudEnvironment(connection);
@@ -105,72 +113,68 @@ describe('ABAP Unit: a package by package target (AdtExecutor.getAbapUnitTestRun
     }
   });
 
-  afterAll(async () => {
+  after(async () => {
     if (connection) {
       await releaseTestConnection(connection);
     }
   });
 
-  gate(SECTION, CASE)(
-    'runs the test of a class in the package',
-    async () => {
-      const testCase = configuredCase(SECTION, CASE);
-      if (!testCase) throw new Error(missingCaseMessage(SECTION, CASE));
-      const place = probePlace(testCase.params ?? {});
-      const className = `ZCL_AUG${freshSuffix()}`;
-      logTestStart(testsLogger, TITLE, {
-        name: CASE,
-        params: { className, packageName: place.packageName },
+  gate(SECTION, CASE)('runs the test of a class in the package', async () => {
+    const testCase = configuredCase(SECTION, CASE);
+    if (!testCase) throw new Error(missingCaseMessage(SECTION, CASE));
+    const place = probePlace(testCase.params ?? {});
+    const className = `ZCL_AUG${freshSuffix()}`;
+    logTestStart(testsLogger, TITLE, {
+      name: CASE,
+      params: { className, packageName: place.packageName },
+    });
+
+    // What this run created, and so may delete: nothing yet.
+    const owned = noProbesOwned();
+    let failed: { error: unknown } | undefined;
+    try {
+      logTestStep('create the class and its test', testsLogger);
+      await createClassWithTests(
+        client,
+        place,
+        owned,
+        className,
+        classSources(className),
+      );
+
+      logTestStep('run (package target)', testsLogger);
+      const runner = new AdtExecutor(
+        connection,
+        libraryLogger,
+      ).getAbapUnitTestRunner({
+        ...abapUnitTestRunnerDocuments,
+        run: unitTestRunId,
       });
-
-      // What this run created, and so may delete: nothing yet.
-      const owned = noProbesOwned();
-      let failed: { error: unknown } | undefined;
-      try {
-        logTestStep('create the class and its test', testsLogger);
-        await createClassWithTests(
-          client,
-          place,
-          owned,
-          className,
-          classSources(className),
-        );
-
-        logTestStep('run (package target)', testsLogger);
-        const runner = new AdtExecutor(
-          connection,
-          libraryLogger,
-        ).getAbapUnitTestRunner({
-          ...abapUnitTestRunnerDocuments,
-          run: unitTestRunId,
-        });
-        const run = await runToCompletion(runner, {
-          kind: 'package',
-          name: place.packageName,
-          includeSubpackages: false,
-        });
-        testsLogger.info?.(`Run ${run.runId}: ${run.methods.join(', ')}`);
-        const ours = ranMethods(readMethodVerdicts(run.result).methods).filter(
-          (method) => method.testClass === 'LTC_PROBE',
-        );
-        // The class is the run's evidence: its test class by name, under the
-        // program the result names for it.
-        expect(run.result.toUpperCase()).toContain(className);
-        expect(ours).toContainEqual({
-          testClass: 'LTC_PROBE',
-          name: PROBE_TEST_METHOD,
-          alerts: [],
-        });
-        logTestSuccess(testsLogger, TITLE);
-      } catch (error) {
-        failed = { error };
-        logTestError(testsLogger, TITLE, error);
-      }
-      logTestStep('delete and read back (cleanup)', testsLogger);
-      const refusals = await removeOwned(client, place, owned);
-      logTestEnd(testsLogger, TITLE);
-      raiseAfterCleanup(failed, refusals);
-    },
-    getTimeout('test'),
-  );
+      const run = await runToCompletion(runner, {
+        kind: 'package',
+        name: place.packageName,
+        includeSubpackages: false,
+      });
+      testsLogger.info?.(`Run ${run.runId}: ${run.methods.join(', ')}`);
+      const ours = ranMethods(readMethodVerdicts(run.result).methods).filter(
+        (method) => method.testClass === 'LTC_PROBE',
+      );
+      // The class is the run's evidence: its test class by name, under the
+      // program the result names for it.
+      assertContains(run.result.toUpperCase(), className);
+      assertContainsEqual(ours, {
+        testClass: 'LTC_PROBE',
+        name: PROBE_TEST_METHOD,
+        alerts: [],
+      });
+      logTestSuccess(testsLogger, TITLE);
+    } catch (error) {
+      failed = { error };
+      logTestError(testsLogger, TITLE, error);
+    }
+    logTestStep('delete and read back (cleanup)', testsLogger);
+    const refusals = await removeOwned(client, place, owned);
+    logTestEnd(testsLogger, TITLE);
+    raiseAfterCleanup(failed, refusals);
+  });
 });

@@ -5,8 +5,10 @@
  * Enable debug logs: DEBUG_TESTS=true npm test -- unit/shared/readMetadata.test
  */
 
+import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { describe } from 'node:test';
 import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import type { SapConfig } from '@mcp-abap-adt/connection';
 import type {
@@ -17,7 +19,10 @@ import * as dotenv from 'dotenv';
 import type { AdtClient } from '../../../clients/AdtClient';
 import { orThrow } from '../../../utils/adtResponse';
 import { isCloudEnvironment } from '../../../utils/systemInfo';
-import { gate, gateAll, gateOn } from '../../helpers/caseGate';
+import { assertRejects } from '../../helpers/assertions';
+import { gate, gateAll, gateOn, type Registrar } from '../../helpers/caseGate';
+import { after, before } from '../../helpers/liveHooks';
+import { sourceDirOf } from '../../helpers/packagePaths';
 import {
   createTestAdtClient,
   createTestConnection,
@@ -29,7 +34,8 @@ import { createTestsLogger } from '../../helpers/testLogger';
 import { logTestStep } from '../../helpers/testProgressLogger';
 
 const envPath =
-  process.env.MCP_ENV_PATH || path.resolve(__dirname, '../../../../.env');
+  process.env.MCP_ENV_PATH ||
+  path.resolve(sourceDirOf(__dirname), '../../../../.env');
 if (fs.existsSync(envPath)) {
   dotenv.config({ path: envPath, quiet: true });
 }
@@ -43,7 +49,7 @@ function objectCase(
   testCaseName: string,
   param: string,
   type: string,
-): jest.It {
+): Registrar {
   return gateAll(
     gate(handlerName, testCaseName),
     gateOn(
@@ -62,7 +68,7 @@ describe('Shared - readMetadata', () => {
   let client: AdtClient;
   let isCloudSystem = false;
 
-  beforeAll(async () => {
+  before(async () => {
     try {
       connection = await createTestConnection(testsLogger);
       const { client: resolvedClient } = await createTestAdtClient(
@@ -78,7 +84,7 @@ describe('Shared - readMetadata', () => {
     }
   });
 
-  afterAll(async () => {
+  after(async () => {
     if (connection) {
       await releaseTestConnection(connection);
     }
@@ -89,179 +95,159 @@ describe('Shared - readMetadata', () => {
     'read_class_metadata',
     'class_name',
     'class',
-  )(
-    'should read class metadata',
-    async () => {
-      const resolver = new TestConfigResolver({
-        isCloud: isCloudSystem,
-        logger: testsLogger,
-        handlerName: 'read_metadata',
-        testCaseName: 'read_class_metadata',
-      });
+  )('should read class metadata', async () => {
+    const resolver = new TestConfigResolver({
+      isCloud: isCloudSystem,
+      logger: testsLogger,
+      handlerName: 'read_metadata',
+      testCaseName: 'read_class_metadata',
+    });
 
-      const className = resolver.getObjectName('class_name', 'class');
-      if (!className) {
-        throw new Error('No class configured in standard_objects');
-      }
-      try {
-        logTestStep('read class metadata', testsLogger);
-        testsLogger.info?.(`📋 Object: ${className} (class)`);
-        testsLogger.info?.('📖 Reading metadata...');
+    const className = resolver.getObjectName('class_name', 'class');
+    if (!className) {
+      throw new Error('No class configured in standard_objects');
+    }
+    try {
+      logTestStep('read class metadata', testsLogger);
+      testsLogger.info?.(`📋 Object: ${className} (class)`);
+      testsLogger.info?.('📖 Reading metadata...');
 
-        const activeResult = await orThrow(
-          client
-            .getUtils()
-            .readObjectMetadata('CLAS/OC', className, undefined, {
-              analyse: analyseException,
-              version: 'active',
-            }),
-        );
-        const inactiveResult = await orThrow(
-          client
-            .getUtils()
-            .readObjectMetadata('CLAS/OC', className, undefined, {
-              analyse: analyseException,
-              version: 'inactive',
-            }),
-        );
+      const activeResult = await orThrow(
+        client.getUtils().readObjectMetadata('CLAS/OC', className, undefined, {
+          analyse: analyseException,
+          version: 'active',
+        }),
+      );
+      const inactiveResult = await orThrow(
+        client.getUtils().readObjectMetadata('CLAS/OC', className, undefined, {
+          analyse: analyseException,
+          version: 'inactive',
+        }),
+      );
 
-        expect(activeResult).toBeDefined();
-        logTestStep(
-          `metadata active size: ${activeResult?.length || 0} bytes`,
-          testsLogger,
-        );
+      assert.notEqual(activeResult, undefined);
+      logTestStep(
+        `metadata active size: ${activeResult?.length || 0} bytes`,
+        testsLogger,
+      );
 
-        expect(inactiveResult).toBeDefined();
-        logTestStep(
-          `metadata inactive size: ${inactiveResult?.length || 0} bytes`,
-          testsLogger,
-        );
+      assert.notEqual(inactiveResult, undefined);
+      logTestStep(
+        `metadata inactive size: ${inactiveResult?.length || 0} bytes`,
+        testsLogger,
+      );
 
-        testsLogger.info?.('✅ Metadata retrieved');
-      } catch (error: any) {
-        if (error.response?.status === 406) {
-          if (isHttpStatusAllowed(406, { params: {} })) {
-            testsLogger.warn?.(
-              '⚠️ Skipping test: 406 Not Acceptable (Accept header not supported)',
-            );
-            return;
-          }
-          throw new Error(
-            `406 Not Acceptable: The server cannot produce a response matching the Accept header. This may indicate an issue with the Accept header format or the object may not be accessible. Error: ${error.message}`,
+      testsLogger.info?.('✅ Metadata retrieved');
+    } catch (error: any) {
+      if (error.response?.status === 406) {
+        if (isHttpStatusAllowed(406, { params: {} })) {
+          testsLogger.warn?.(
+            '⚠️ Skipping test: 406 Not Acceptable (Accept header not supported)',
           );
+          return;
         }
-        throw error;
+        throw new Error(
+          `406 Not Acceptable: The server cannot produce a response matching the Accept header. This may indicate an issue with the Accept header format or the object may not be accessible. Error: ${error.message}`,
+        );
       }
-    },
-    15000,
-  );
+      throw error;
+    }
+  });
 
   objectCase(
     'read_metadata',
     'read_domain_metadata',
     'domain_name',
     'domain',
-  )(
-    'should read domain metadata',
-    async () => {
-      const resolver = new TestConfigResolver({
-        isCloud: isCloudSystem,
-        logger: testsLogger,
-        handlerName: 'read_metadata',
-        testCaseName: 'read_domain_metadata',
-      });
+  )('should read domain metadata', async () => {
+    const resolver = new TestConfigResolver({
+      isCloud: isCloudSystem,
+      logger: testsLogger,
+      handlerName: 'read_metadata',
+      testCaseName: 'read_domain_metadata',
+    });
 
-      const domainName = resolver.getObjectName('domain_name', 'domain');
-      if (!domainName) {
-        throw new Error('No domain configured in standard_objects');
-      }
-      try {
-        logTestStep('read domain metadata', testsLogger);
-        testsLogger.info?.(`📋 Object: ${domainName} (domain)`);
-        testsLogger.info?.('📖 Reading metadata...');
+    const domainName = resolver.getObjectName('domain_name', 'domain');
+    if (!domainName) {
+      throw new Error('No domain configured in standard_objects');
+    }
+    try {
+      logTestStep('read domain metadata', testsLogger);
+      testsLogger.info?.(`📋 Object: ${domainName} (domain)`);
+      testsLogger.info?.('📖 Reading metadata...');
 
-        const result = await orThrow(
-          client
-            .getUtils()
-            .readObjectMetadata('DOMA/DD', domainName, undefined, {
-              analyse: analyseException,
-            }),
-        );
+      const result = await orThrow(
+        client.getUtils().readObjectMetadata('DOMA/DD', domainName, undefined, {
+          analyse: analyseException,
+        }),
+      );
 
-        expect(result).toBeDefined();
+      assert.notEqual(result, undefined);
 
-        testsLogger.info?.('✅ Metadata retrieved');
-        logTestStep(`metadata size: ${result?.length || 0} bytes`, testsLogger);
-      } catch (error: any) {
-        if (error.response?.status === 406) {
-          if (isHttpStatusAllowed(406, { params: {} })) {
-            testsLogger.warn?.(
-              '⚠️ Skipping test: 406 Not Acceptable (Accept header not supported)',
-            );
-            return;
-          }
-          throw new Error(
-            `406 Not Acceptable: The server cannot produce a response matching the Accept header. This may indicate an issue with the Accept header format or the object may not be accessible. Error: ${error.message}`,
+      testsLogger.info?.('✅ Metadata retrieved');
+      logTestStep(`metadata size: ${result?.length || 0} bytes`, testsLogger);
+    } catch (error: any) {
+      if (error.response?.status === 406) {
+        if (isHttpStatusAllowed(406, { params: {} })) {
+          testsLogger.warn?.(
+            '⚠️ Skipping test: 406 Not Acceptable (Accept header not supported)',
           );
+          return;
         }
-        throw error;
+        throw new Error(
+          `406 Not Acceptable: The server cannot produce a response matching the Accept header. This may indicate an issue with the Accept header format or the object may not be accessible. Error: ${error.message}`,
+        );
       }
-    },
-    15000,
-  );
+      throw error;
+    }
+  });
 
   objectCase(
     'read_metadata',
     'read_table_metadata',
     'table_name',
     'table',
-  )(
-    'should read table metadata',
-    async () => {
-      const resolver = new TestConfigResolver({
-        isCloud: isCloudSystem,
-        logger: testsLogger,
-        handlerName: 'read_metadata',
-        testCaseName: 'read_table_metadata',
-      });
+  )('should read table metadata', async () => {
+    const resolver = new TestConfigResolver({
+      isCloud: isCloudSystem,
+      logger: testsLogger,
+      handlerName: 'read_metadata',
+      testCaseName: 'read_table_metadata',
+    });
 
-      const tableName = resolver.getObjectName('table_name', 'table');
-      if (!tableName) {
-        throw new Error('No table configured in standard_objects');
-      }
-      try {
-        logTestStep('read table metadata', testsLogger);
-        const result = await orThrow(
-          client
-            .getUtils()
-            .readObjectMetadata('TABL/DT', tableName, undefined, {
-              analyse: analyseException,
-            }),
-        );
-        expect(result).toBeDefined();
-      } catch (error: any) {
-        if (error.response?.status === 406) {
-          if (isHttpStatusAllowed(406, { params: {} })) {
-            testsLogger.warn?.(
-              '⚠️ Skipping test: 406 Not Acceptable (Accept header not supported)',
-            );
-            return;
-          }
-          throw new Error(
-            `406 Not Acceptable: The server cannot produce a response matching the Accept header. This may indicate an issue with the Accept header format or the object may not be accessible. Error: ${error.message}`,
+    const tableName = resolver.getObjectName('table_name', 'table');
+    if (!tableName) {
+      throw new Error('No table configured in standard_objects');
+    }
+    try {
+      logTestStep('read table metadata', testsLogger);
+      const result = await orThrow(
+        client.getUtils().readObjectMetadata('TABL/DT', tableName, undefined, {
+          analyse: analyseException,
+        }),
+      );
+      assert.notEqual(result, undefined);
+    } catch (error: any) {
+      if (error.response?.status === 406) {
+        if (isHttpStatusAllowed(406, { params: {} })) {
+          testsLogger.warn?.(
+            '⚠️ Skipping test: 406 Not Acceptable (Accept header not supported)',
           );
+          return;
         }
-        throw error;
+        throw new Error(
+          `406 Not Acceptable: The server cannot produce a response matching the Accept header. This may indicate an issue with the Accept header format or the object may not be accessible. Error: ${error.message}`,
+        );
       }
-    },
-    15000,
-  );
+      throw error;
+    }
+  });
 
   gate('read_metadata', 'read_metadata_error_unsupported')(
     'should throw error for unsupported object type',
     async () => {
       logTestStep('validate error for unsupported object type', testsLogger);
-      await expect(
+      await assertRejects(
         client
           .getUtils()
           // A caller outside the type system: the code is refused at run time.
@@ -272,7 +258,8 @@ describe('Shared - readMetadata', () => {
             undefined,
             { analyse: analyseException },
           ),
-      ).rejects.toThrow('readObjectMetadata reads no unsupported_type');
+        'readObjectMetadata reads no unsupported_type',
+      );
     },
   );
 });

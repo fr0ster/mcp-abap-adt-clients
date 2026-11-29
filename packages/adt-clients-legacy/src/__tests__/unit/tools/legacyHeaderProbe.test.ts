@@ -5,14 +5,26 @@
  * with it. The fake system is that file's.
  */
 
+import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
+import { before, describe, it } from 'node:test';
 import type {
   IAbapConnection,
   IAbapRequestOptions,
   IAdtWireResponse,
 } from '@mcp-abap-adt/interfaces-adt-connection';
+import {
+  assertCompare,
+  assertContains,
+  assertEqual,
+  assertMatch,
+  assertNotContains,
+  assertThrows,
+} from '../../../../../adt-clients/src/__tests__/helpers/assertions';
+import { isolatedRegistry } from '../../../../../adt-clients/src/__tests__/helpers/isolatedRegistry';
+import { sourceDirOf } from '../../../../../adt-clients/src/__tests__/helpers/packagePaths';
 import { gate } from '../../../../../adt-clients/tools/header-probe/capture';
 import { runCorpus } from '../../../../../adt-clients/tools/header-probe/corpusRun';
 import {
@@ -152,14 +164,15 @@ function output() {
 
 describe('the clients source, the legacy clients included', () => {
   let recorded: Awaited<ReturnType<typeof recordMembers>>;
-  beforeAll(async () => {
+  before(async () => {
     recorded = await recordMembers();
   });
   const find = (handler: string, member: string) =>
     recorded.members.find((m) => m.handler === handler && m.member === member);
 
   it("lists a legacy member it cannot record with the base member's reason", () => {
-    expect(find('legacy getClassExecutor()', 'scheduleTrace')?.skipped).toMatch(
+    assertMatch(
+      find('legacy getClassExecutor()', 'scheduleTrace')?.skipped,
       /^skipped: the server assigns/,
     );
   });
@@ -175,14 +188,15 @@ describe('the clients source, the legacy clients included', () => {
     const missing = LEGACY_PAIRS.filter(
       (pair) => !has(pair.handler, pair.member),
     ).map((pair) => `${pair.handler}.${pair.member}`);
-    expect(missing).toEqual([]);
-    expect(
+    assertEqual(missing, []);
+    assert.equal(
       recorded.members.some((m) => m.handler === 'legacy getClass()'),
-    ).toBe(true);
+      true,
+    );
   });
 
   it("takes a legacy member's pair from the legacy table", () => {
-    expect(find('legacy getClass()', 'delete')?.pair).toEqual({
+    assertEqual(find('legacy getClass()', 'delete')?.pair, {
       accept: 'application/xml',
       contentType: 'application/xml',
     });
@@ -194,14 +208,15 @@ describe('where a legacy member runs', () => {
     coverageOf({ handler, member, requests: [{ method: 'GET', path }] });
 
   it("an object handler member on the base handler's temporary object", () => {
-    expect(
+    assertEqual(
       at('legacy getClass()', 'delete', '/sap/bc/adt/deletion/delete'),
-    ).toEqual({ kind: 'object', type: 'class' });
+      { kind: 'object', type: 'class' },
+    );
   });
 
   it('what cannot be made and removed cleanly is not coverable', () => {
     const coverage = at('legacy getRequest()', 'list');
-    expect(coverage.kind).toBe('not coverable');
+    assert.equal(coverage.kind, 'not coverable');
   });
 });
 
@@ -221,15 +236,20 @@ describe('a clients run with the legacy clients', () => {
       clientOptions: async () => ({}),
       out: output().out,
     });
-    expect(result.corpus?.rows.some((r) => r.group.startsWith('legacy '))).toBe(
+    assert.equal(
+      result.corpus?.rows.some((r) => r.group.startsWith('legacy ')),
       true,
     );
-    expect(
+    assert.equal(
       result.corpus?.removals.some((r) =>
         r.label.startsWith('clients: legacy '),
       ),
-    ).toBe(false);
-    expect(result.corpus?.removals.every((r) => r.removed)).toBe(true);
+      false,
+    );
+    assert.equal(
+      result.corpus?.removals.every((r) => r.removed),
+      true,
+    );
   });
 });
 
@@ -287,18 +307,21 @@ describe('the temporary objects on a legacy system', () => {
 
   it('are removed through the legacy client: lock, delete with the handle, unlock', async () => {
     const { removals, seen, there } = await removeIt();
-    expect(removals.map((r) => r.removed)).toEqual([true]);
-    expect(there()).toBe(false);
+    assertEqual(
+      removals.map((r) => r.removed),
+      [true],
+    );
+    assert.equal(there(), false);
     const sent = seen.map((s) => `${s.method} ${s.url}`);
     const lock = sent.findIndex((s) => s.includes('_action=LOCK'));
     const del = sent.findIndex(
       (s) => s.startsWith('DELETE ') && s.includes('lockHandle=H1'),
     );
     const unlock = sent.findIndex((s) => s.includes('_action=UNLOCK'));
-    expect(lock).toBeGreaterThanOrEqual(0);
-    expect(del).toBeGreaterThan(lock);
-    expect(unlock).toBeGreaterThan(del);
-    expect(sent).not.toContain('POST /sap/bc/adt/deletion/delete');
+    assertCompare(lock, '>=', 0);
+    assertCompare(del, '>', lock);
+    assertCompare(unlock, '>', del);
+    assertNotContains(sent, 'POST /sap/bc/adt/deletion/delete');
   });
 
   it('a 200 with an empty body is absent here, present on a modern system', () => {
@@ -308,15 +331,32 @@ describe('the temporary objects on a legacy system', () => {
       headers: {},
       data,
     });
-    expect(readState(wire('')).exists).toBe(false);
-    expect(readState(wire('<ddl:ddlSource/>')).exists).toBe(true);
+    assert.equal(readState(wire('')).exists, false);
+    assert.equal(readState(wire('<ddl:ddlSource/>')).exists, true);
     // A modern run: no registered set takes the objects over.
     let modern: typeof import('../../../../../adt-clients/tools/header-probe/record') =
       undefined as never;
-    jest.isolateModules(() => {
+    isolatedRegistry(() => {
       modern = require('../../../../../adt-clients/tools/header-probe/record');
     });
-    expect(modern.readState(wire('')).exists).toBe(true);
+    assert.equal(modern.readState(wire('')).exists, true);
+  });
+});
+
+describe('the module registry of isolatedRegistry', () => {
+  // The runner's preload registers the legacy object set the probe reads
+  // with; a registry of isolatedRegistry starts without it, as Jest's
+  // isolateModules did.
+  it("holds none of the preload's registrations", () => {
+    const empty = { status: 200, statusText: '', headers: {}, data: '' };
+    assert.equal(readState(empty).exists, false);
+    let fresh: typeof import('../../../../../adt-clients/tools/header-probe/record') =
+      undefined as never;
+    isolatedRegistry(() => {
+      fresh = require('../../../../../adt-clients/tools/header-probe/record');
+    });
+    assert.notEqual(fresh.readState, readState);
+    assert.equal(fresh.readState(empty).exists, true);
   });
 });
 
@@ -336,8 +376,9 @@ describe('a clients run on a system answering 200 empty for an unknown path', ()
       clientOptions: async () => ({}),
       out: output().out,
     });
-    expect(result.corpus?.removals.length).toBeGreaterThan(0);
-    expect(result.corpus?.removals.filter((r) => r.removed !== true)).toEqual(
+    assertCompare(result.corpus?.removals.length, '>', 0);
+    assertEqual(
+      result.corpus?.removals.filter((r) => r.removed !== true),
       [],
     );
   });
@@ -390,24 +431,28 @@ describe('the legacy entry reads the overlay the live tests read', () => {
 
   it('the root alone refuses the legacy keys; the legacy entry registers them first', () => {
     withOverlay(() => {
-      jest.isolateModules(() => {
+      isolatedRegistry(() => {
         const helper = require(rootHelper);
-        expect(() => helper.loadTestConfig()).toThrow(/unknown key/);
+        assertThrows(() => helper.loadTestConfig(), /unknown key/);
       });
-      jest.isolateModules(() => {
+      isolatedRegistry(() => {
         const helper = require(rootHelper);
         require('../../helpers/legacyTestConfig');
-        expect(helper.loadTestConfig().environment.is_legacy).toBe(true);
+        assert.equal(helper.loadTestConfig().environment.is_legacy, true);
       });
     });
   });
 
   it('the entry imports that registration', () => {
     const entry = fs.readFileSync(
-      path.resolve(__dirname, '../../../../tools/header-probe/errorCorpus.ts'),
+      path.resolve(
+        sourceDirOf(__dirname),
+        '../../../../tools/header-probe/errorCorpus.ts',
+      ),
       'utf8',
     );
-    expect(entry).toContain(
+    assertContains(
+      entry,
       "import '../../src/__tests__/helpers/legacyTestConfig';",
     );
   });

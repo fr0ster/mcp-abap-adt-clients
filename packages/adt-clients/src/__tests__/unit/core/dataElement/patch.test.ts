@@ -2,7 +2,12 @@
  * `patchDataElementDocument`: each field at its path in SAP's form, every
  * other byte as SAP sent it — on both releases' measured documents.
  */
+
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import { patchDataElementDocument } from '../../../../index';
+import { assertContains, assertEqual } from '../../../helpers/assertions';
+import { each } from '../../../helpers/eachTitle';
 import {
   documentOf,
   onlyChanged,
@@ -19,21 +24,22 @@ function patched(
   return answer.document;
 }
 
-describe.each(RELEASES)('patchDataElementDocument (%s)', (release) => {
+each(describe, RELEASES)('patchDataElementDocument (%s)', (release) => {
   const shared = documentOf(release, 'data-element-shared');
   const standard = documentOf(release, 'data-element-standard');
 
   it('writes the description on blue:wbobj, the package reference untouched', () => {
     const out = patched(standard, { description: 'Company' });
-    expect(
+    assert.equal(
       onlyChanged(standard, out, [
         [
           'adtcore:description="Buchungskreis"',
           'adtcore:description="Company"',
         ],
       ]),
-    ).toBe(true);
-    expect(out).toContain('adtcore:description="FI Cross-application Objects"');
+      true,
+    );
+    assertContains(out, 'adtcore:description="FI Cross-application Objects"');
   });
 
   it('adds the description to a fresh root, never to the package reference', () => {
@@ -43,7 +49,8 @@ describe.each(RELEASES)('patchDataElementDocument (%s)', (release) => {
     );
     const out = patched(fresh, { description: 'Fresh' });
     const rootEnd = fresh.indexOf('>', fresh.indexOf('<blue:wbobj'));
-    expect(out).toBe(
+    assert.equal(
+      out,
       `${fresh.slice(0, rootEnd)} adtcore:description="Fresh"${fresh.slice(rootEnd)}`,
     );
   });
@@ -56,7 +63,7 @@ describe.each(RELEASES)('patchDataElementDocument (%s)', (release) => {
       length: 8,
       decimals: 0,
     });
-    expect(
+    assert.equal(
       onlyChanged(shared, out, [
         [
           '<dtel:typeKind>domain</dtel:typeKind>',
@@ -72,11 +79,13 @@ describe.each(RELEASES)('patchDataElementDocument (%s)', (release) => {
           '<dtel:dataTypeLength>000008</dtel:dataTypeLength>',
         ],
       ]),
-    ).toBe(true);
+      true,
+    );
   });
 
   it('writes the type name as given', () => {
-    expect(patched(shared, { typeName: 'zac_other_dom' })).toContain(
+    assertContains(
+      patched(shared, { typeName: 'zac_other_dom' }),
       '<dtel:typeName>zac_other_dom</dtel:typeName>',
     );
   });
@@ -92,7 +101,7 @@ describe.each(RELEASES)('patchDataElementDocument (%s)', (release) => {
       headingLabel: 'Head',
       headingLength: 4,
     });
-    expect(
+    assert.equal(
       onlyChanged(shared, out, [
         [
           '<dtel:shortFieldLabel/>',
@@ -127,18 +136,20 @@ describe.each(RELEASES)('patchDataElementDocument (%s)', (release) => {
           '<dtel:headingFieldLength>04</dtel:headingFieldLength>',
         ],
       ]),
-    ).toBe(true);
+      true,
+    );
   });
 
   it('never derives a label length from the label', () => {
-    expect(
+    assert.equal(
       onlyChanged(standard, patched(standard, { shortLabel: 'Company code' }), [
         [
           '<dtel:shortFieldLabel>BuKr.</dtel:shortFieldLabel>',
           '<dtel:shortFieldLabel>Company code</dtel:shortFieldLabel>',
         ],
       ]),
-    ).toBe(true);
+      true,
+    );
   });
 
   it('writes the search help, its parameter and the SET/GET parameter', () => {
@@ -147,7 +158,7 @@ describe.each(RELEASES)('patchDataElementDocument (%s)', (release) => {
       searchHelpParameter: '',
       setGetParameter: 'XYZ',
     });
-    expect(
+    assert.equal(
       onlyChanged(standard, out, [
         ['<dtel:searchHelp>C_T001</dtel:searchHelp>', '<dtel:searchHelp/>'],
         [
@@ -159,12 +170,13 @@ describe.each(RELEASES)('patchDataElementDocument (%s)', (release) => {
           '<dtel:setGetParameter>XYZ</dtel:setGetParameter>',
         ],
       ]),
-    ).toBe(true);
+      true,
+    );
   });
 
   it('refuses a document whose content is not where SAP writes it', () => {
     const elsewhere = shared.split('dtel:dataElement').join('dtel:other');
-    expect(patchDataElementDocument(elsewhere, { dataType: 'CHAR' })).toEqual({
+    assertEqual(patchDataElementDocument(elsewhere, { dataType: 'CHAR' }), {
       ok: false,
       refusal: {
         kind: 'element-missing',

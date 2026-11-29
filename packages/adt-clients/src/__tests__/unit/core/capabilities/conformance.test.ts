@@ -1,9 +1,13 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import { AdtClass } from '../../../../core/class/AdtClass';
 import { classDocuments } from '../../../../core/class/types';
 import { AdtDomain } from '../../../../core/domain/AdtDomain';
 import { domainDocuments } from '../../../../core/domain/types';
 import { AdtServiceDefinition } from '../../../../core/serviceDefinition/AdtServiceDefinition';
 import { serviceDefinitionDocuments } from '../../../../core/serviceDefinition/types';
+import { assertCompare } from '../../../helpers/assertions';
+import { each } from '../../../helpers/eachTitle';
 
 /**
  * Records session toggles AND requests in ONE ordered trace, so the test can
@@ -64,7 +68,7 @@ const cases: { name: string; make: (c: any) => ILockPair; cfg: never }[] = [
 ];
 
 describe('LockCapability conformance across handlers', () => {
-  it.each(cases)(
+  each(it, cases)(
     '$name: lock is stateful → LOCK → stateless, in order',
     async ({ make, cfg }) => {
       const conn = recordingConnection();
@@ -74,8 +78,8 @@ describe('LockCapability conformance across handlers', () => {
       const iRequest = conn.trace.findIndex((e: string) =>
         e.startsWith('request:'),
       );
-      expect(iSession).toBeGreaterThanOrEqual(0);
-      expect(iRequest).toBeGreaterThan(iSession); // stateful BEFORE the request
+      assertCompare(iSession, '>=', 0);
+      assertCompare(iRequest, '>', iSession); // stateful BEFORE the request
 
       // and stateless again after it. This used to assert the opposite — that
       // the session is "left stateful (the lock is held)" — which made every
@@ -84,13 +88,14 @@ describe('LockCapability conformance across handlers', () => {
       // stateless and carries only `lockHandle` and `corrNr`. What a request
       // takes while it runs inside the session stays with that session, which
       // is how an activation left `E_ABAP_GENPH` behind for hours.
-      expect(
+      assert.equal(
         conn.trace.filter((e: string) => e.startsWith('session:')).pop(),
-      ).toBe('session:stateless');
+        'session:stateless',
+      );
     },
   );
 
-  it.each(cases)(
+  each(it, cases)(
     '$name: unlock is stateful → UNLOCK → stateless, in order',
     async ({ make, cfg }) => {
       const conn = recordingConnection();
@@ -99,9 +104,9 @@ describe('LockCapability conformance across handlers', () => {
       const iStateful = conn.trace.indexOf('session:stateful');
       const iUnlock = conn.trace.indexOf('request:UNLOCK');
       const iStateless = conn.trace.indexOf('session:stateless');
-      expect(iStateful).toBeGreaterThanOrEqual(0);
-      expect(iUnlock).toBeGreaterThan(iStateful); // stateful BEFORE unlock (older BASIS)
-      expect(iStateless).toBeGreaterThan(iUnlock); // stateless AFTER unlock
+      assertCompare(iStateful, '>=', 0);
+      assertCompare(iUnlock, '>', iStateful); // stateful BEFORE unlock (older BASIS)
+      assertCompare(iStateless, '>', iUnlock); // stateless AFTER unlock
     },
   );
 });

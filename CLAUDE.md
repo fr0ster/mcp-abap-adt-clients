@@ -33,18 +33,19 @@ npm run format          # Format code with Biome
 # and an agent CLI supervises what its tool calls start — it stops long background
 # commands when it judges the machine short of memory, judging from the whole
 # machine rather than from this run. Measured: three runs killed that way in one
-# session while jest held 338 MB and 11 GB were free, with no OOM entry in the
-# kernel log at all. `test:detached` reparents the run to init, so it finishes on
-# its own and there is nothing left to stop. Read `test-run.log` afterwards.
+# session while the run (on Jest then) held 338 MB and 11 GB were free, with no OOM entry in the
+# kernel log at all. `test:detached` starts the run detached (its PID printed), so it
+# finishes on its own and there is nothing left to stop. Read `test-run.log` afterwards:
+# its last line is `exit: <code>`.
 npm run test:detached                             # RECOMMENDED from an agent; writes test-run.log
 npm run test:detached -- integration/core/class   # …one directory
 npm test 2>&1 | tee test-run.log                  # Interactive shell: fine, you are watching it
-npm test -- integration/class 2>&1 | tee test-run.log   # Tests for specific object type
-npm test -- e2e 2>&1 | tee test-run.log            # End-to-end tests (excluded from default run)
+npm test -- integration/core/class 2>&1 | tee test-run.log   # One directory or file: an exact path under src/__tests__, no patterns
+npm test -- --test-name-pattern "full workflow" integration/core/class   # One test by name
 npm run shared:setup 2>&1 | tee shared-setup.log   # Create shared dependencies
-DEBUG_TESTS=true npm test -- integration/class 2>&1 | tee test-run.log   # With connection debug logs
-DEBUG_ADT_TESTS=true npm test -- integration/view 2>&1 | tee test-run.log # With ADT operation logs
-# The second-session proof that each UNLOCK released its lock is the overlay's `environment.verify_lock_released` (required; true on premise, false on cloud, where a second session may land on another application server)
+DEBUG_CONNECTORS=true npm test -- integration/core/class 2>&1 | tee test-run.log   # With connection debug logs (on stderr)
+DEBUG_ADT_TESTS=true npm test -- integration/core/class 2>&1 | tee test-run.log    # With ADT operation logs (on stderr)
+# The second-session proof that each UNLOCK released its lock is the overlay's `environment.verify_lock_released` (required; true on premise; the cloud form states false). Its second session is routed (`saplb`) to the server that answered the UNLOCK, so on cloud it no longer lands where a new object is not visible yet (helpers/appServerRouting.ts, measured)
 
 # Ask SAP directly: one request to several systems, every answer printed whole
 # (status, headers, body). Targets are session files under ~/.config/mcp-abap-adt/sessions/;
@@ -57,6 +58,15 @@ npm run test:unit
 # Type-check tests without running
 npm run test:check              # All test tsconfigs
 npm run test:check:integration  # Integration tests only (runs as pretest)
+
+# The tests run on node:test (since 49.0.0): every npm test script builds .test-build/
+# (tsc) and runs tools/run-tests.mjs, every test file in a process of its own, one at a time.
+# A path is an exact source path; the runner refuses any other `--` option than
+# --test-name-pattern, --test-skip-pattern, --test-reporter(-destination); --env NAME=VALUE
+# sets a variable for setup, every file and teardown. Node 22.3.0 or later; NODE_OPTIONS
+# reaches no test file. Global setup and teardown run in the runner's process; the run's
+# session marker is .test-shared-session.json. A test file's stdout is node:test's report:
+# test output goes to stderr. Entry points and rules: docs/development/RUNNING_TESTS.md.
 ```
 
 ## Architecture
@@ -154,8 +164,7 @@ The one exception is `AdtMessageClassMessage`, where a message is a row inside i
 - **Tests never build a connection themselves.** `createTestConnection(logger)` from `src/__tests__/helpers/sessionConfig.ts` reads the target system and the authentication from config, picks the connector accordingly, opens the session, and returns it ready to use; `await connection.disconnect()` in `afterAll` releases it. `createTestConnection(logger, { ownSession: true })` opens a session of its own instead of joining the run's — the caller closes it with `closeOwnTestConnection()`; `expectLockReleased` (`helpers/lockReleased.ts`) is its one user. `reset()` is gone as of `@mcp-abap-adt/connection` 5.0.0 — it dropped the cookie locally and left the session open on the server
 - Tests are idempotent: CREATE tests delete existing objects first; other tests create missing objects
 - Only user-defined objects (Z_/Y_ prefix) can be modified in tests
-- Tests run sequentially (`maxWorkers: 1`, `maxConcurrency: 1`) to avoid conflicts with shared SAP objects; timeout is 15 minutes
-- E2E tests (`src/__tests__/e2e/`) focus on session/lock persistence and crash recovery; excluded from default test run
+- Tests run sequentially, one file at a time in a process of its own (`--test-concurrency=1`, fixed by the runner), to avoid conflicts with shared SAP objects; there is no per-test timeout
 - Test structure mirrors core: `src/__tests__/integration/core/{objectType}/`
 
 ### Running Tests with RFC (Legacy Systems)
@@ -216,19 +225,16 @@ See `docs/usage/RFC_CONNECTION.md` and `docs/development/RFC_TESTING.md` for ful
 
 Supply-chain worms (Shai-Hulud and its kind) spread through dependencies' install scripts. So:
 
-- The root `package.json` `allowScripts` lists every package in the root lockfile that has an
-  install script, each denied (`false`), and no package's `allowScripts` allows one; the root
-  `.npmrc` has `strict-allow-scripts=true`, so a new dependency with an unreviewed install script
-  fails the install. A new entry needs its reason; the default answer is deny.
+- No package in the root lockfile has an install script, so no `package.json` has `allowScripts`;
+  the root `.npmrc` has `strict-allow-scripts=true`, so a new dependency with an install script
+  fails the install. Allowing one needs an `allowScripts` entry with its reason; the default
+  answer is deny.
 - No `min-release-age`: it blocked installing a security fix while the gating audit failed CI.
 - CI and the release workflow install the repository once, at the root, with
-  `npm ci --ignore-scripts`, and `npm audit --omit=dev --audit-level=moderate` gates what the
-  packages ship. Dev dependencies are left out of the gate until the tests leave Jest (#317): the
-  picomatch advisory GHSA-fc5q-39xc-vjpf has no fixed release and reaches the tree only through
-  jest and lint-staged. Once #317 lands, the gate returns to the whole tree. An advisory in a
-  shipped dependency with no fixed release gets an `overrides` entry with its reason in the
-  CHANGELOG — never a non-gating audit.
-- Never `npx`: scripts call the installed bins (`biome`, `tsc`, `jest`, `ts-node`), shell scripts
+  `npm ci --ignore-scripts`, and `npm audit --audit-level=moderate` over the whole tree gates
+  every run. An advisory in a dependency with no fixed release gets an `overrides` entry with its
+  reason in the CHANGELOG — never a non-gating audit.
+- Never `npx`: scripts call the installed bins (`biome`, `tsc`, `ts-node`), shell scripts
   the root's `../../node_modules/.bin/…`. `src/__tests__/unit/supplyChain.test.ts` holds all of this.
 
 ## Key Dependencies

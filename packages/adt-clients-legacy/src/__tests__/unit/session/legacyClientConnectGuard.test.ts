@@ -3,14 +3,19 @@
  * the root package's `clientConnectGuard.test.ts` pins for AdtClient. The
  * stub connections are that file's.
  */
+
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import {
   ADT_SESSION_ERROR,
   type IAbapConnection,
   type IAdtWireResponse,
 } from '@mcp-abap-adt/interfaces-adt-connection';
+import {
+  assertCompare,
+  assertEqual,
+} from '../../../../../adt-clients/src/__tests__/helpers/assertions';
 import { AdtClientLegacy } from '../../../clients/AdtClientLegacy';
-
-jest.setTimeout(20_000);
 
 /** The five methods of IAbapConnection, and nothing else. */
 function baseConnection(): IAbapConnection {
@@ -57,7 +62,7 @@ describe('AdtClient connect guard', () => {
 
     // The legacy client overrides the getters of the types it serves
     // differently and of every type it lacks.
-    expect(factories.length).toBeGreaterThanOrEqual(25);
+    assertCompare(factories.length, '>=', 25);
 
     const unguarded: string[] = [];
     for (const name of factories) {
@@ -69,13 +74,13 @@ describe('AdtClient connect guard', () => {
       }
       if (code !== ADT_SESSION_ERROR.NOT_CONNECTED) unguarded.push(name);
     }
-    expect(unguarded).toEqual([]);
+    assertEqual(unguarded, []);
   });
 
   it('hands out a legacy handler once the connection reports connected', () => {
     const client = new AdtClientLegacy(sessionAware(true), undefined);
-    expect(client.getInclude()).toBeDefined();
+    assert.notEqual(client.getInclude(), undefined);
     // @ts-expect-error -- 7.40 does not serve domain; the refusal is for a caller outside the type system
-    expect(client.getDomain()).toBeDefined();
+    assert.notEqual(client.getDomain(), undefined);
   });
 });

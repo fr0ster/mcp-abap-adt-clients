@@ -26,6 +26,7 @@
 
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { describe } from 'node:test';
 import { unitTestRunId } from '@mcp-abap-adt/adt-strategies';
 import type {
   IAbapConnection,
@@ -53,12 +54,15 @@ import {
   readMethodVerdicts,
   runToCompletion,
 } from '../../../helpers/abapUnitRun';
+import { assertContains, assertEqual } from '../../../helpers/assertions';
 import {
   configuredCase,
   gate,
   missingCaseMessage,
 } from '../../../helpers/caseGate';
 import { raiseAfterCleanup } from '../../../helpers/contract';
+import { after, before } from '../../../helpers/liveHooks';
+import { sourceDirOf } from '../../../helpers/packagePaths';
 import {
   createTestAdtClient,
   createTestConnection,
@@ -82,7 +86,8 @@ import {
 const { getTimeout } = require('../../../helpers/test-helper');
 
 const envPath =
-  process.env.MCP_ENV_PATH || path.resolve(__dirname, '../../../../.env');
+  process.env.MCP_ENV_PATH ||
+  path.resolve(sourceDirOf(__dirname), '../../../../.env');
 if (fs.existsSync(envPath)) {
   dotenv.config({ path: envPath, quiet: true });
 }
@@ -99,7 +104,7 @@ describe("ABAP Unit: a CDS view's assigned tests by object target DDLS/DF (AdtEx
   let connection: IAbapConnection & ISessionLifecycleAware;
   let client: AdtClient;
 
-  beforeAll(async () => {
+  before(async () => {
     try {
       connection = await createTestConnection(connectionLogger);
       const isCloudSystem = await isCloudEnvironment(connection);
@@ -120,7 +125,7 @@ describe("ABAP Unit: a CDS view's assigned tests by object target DDLS/DF (AdtEx
     }
   });
 
-  afterAll(async () => {
+  after(async () => {
     if (connection) {
       await releaseTestConnection(connection);
     }
@@ -184,16 +189,18 @@ describe("ABAP Unit: a CDS view's assigned tests by object target DDLS/DF (AdtEx
         const executed = ranMethods(
           readMethodVerdicts(assigned.result).methods,
         );
-        expect(executed.map((m) => `${m.testClass}.${m.name}`).sort()).toEqual([
+        assertEqual(executed.map((m) => `${m.testClass}.${m.name}`).sort(), [
           `LTC_VIEW.${FAILING_TEST_METHOD}`,
           `LTC_VIEW.${PROBE_TEST_METHOD}`,
         ]);
-        expect(
+        assertEqual(
           executed.find((m) => m.name === PROBE_TEST_METHOD)?.alerts,
-        ).toEqual([]);
-        expect(
+          [],
+        );
+        assertContains(
           executed.find((m) => m.name === FAILING_TEST_METHOD)?.alerts,
-        ).toContain('failedAssertion');
+          'failedAssertion',
+        );
 
         // (b) Own tests only, no preview: a view holds none — nothing runs,
         // and the endpoint refuses nothing.
@@ -205,8 +212,8 @@ describe("ABAP Unit: a CDS view's assigned tests by object target DDLS/DF (AdtEx
             addForeignTestsAsPreview: false,
           },
         });
-        expect(own.methods).toEqual([]);
-        expect(own.alerts).toEqual([]);
+        assertEqual(own.methods, []);
+        assertEqual(own.alerts, []);
 
         // (c) Own tests only, with the preview (the library's default for
         // addForeignTestsAsPreview): both methods listed, nothing executed —
@@ -227,14 +234,15 @@ describe("ABAP Unit: a CDS view's assigned tests by object target DDLS/DF (AdtEx
         testsLogger.info?.(
           `Preview run (own tests only, addForeignTestsAsPreview): ${JSON.stringify(previewed)}`,
         );
-        expect(
+        assertEqual(
           previewed.methods.map((m) => `${m.testClass}.${m.name}`).sort(),
-        ).toEqual([
-          `LTC_VIEW.${FAILING_TEST_METHOD}`,
-          `LTC_VIEW.${PROBE_TEST_METHOD}`,
-        ]);
-        expect(previewed.methods.flatMap((m) => m.alerts)).toEqual([]);
-        expect(previewed.alerts).toEqual([]);
+          [`LTC_VIEW.${FAILING_TEST_METHOD}`, `LTC_VIEW.${PROBE_TEST_METHOD}`],
+        );
+        assertEqual(
+          previewed.methods.flatMap((m) => m.alerts),
+          [],
+        );
+        assertEqual(previewed.alerts, []);
         logTestSuccess(testsLogger, TITLE);
       } catch (error) {
         failed = { error };
@@ -247,6 +255,5 @@ describe("ABAP Unit: a CDS view's assigned tests by object target DDLS/DF (AdtEx
       logTestEnd(testsLogger, TITLE);
       raiseAfterCleanup(failed, refusals);
     },
-    getTimeout('test'),
   );
 });

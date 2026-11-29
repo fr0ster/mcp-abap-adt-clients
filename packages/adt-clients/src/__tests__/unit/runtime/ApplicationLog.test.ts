@@ -1,8 +1,12 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import {
   ApplicationLog,
   applicationLogDocuments,
 } from '../../../runtime/applicationLog/ApplicationLog';
+import { assertEqual, assertLength } from '../../helpers/assertions';
+import { each } from '../../helpers/eachTitle';
 import {
   connectionAnswering,
   NAME_CASES,
@@ -25,14 +29,14 @@ function applicationLog(answer?: { status: number; data: string }) {
 }
 
 describe('ApplicationLog.getObject', () => {
-  it.each(NAME_CASES)(
+  each(it, NAME_CASES)(
     '%j is addressed as one segment, %s',
     async (name, segment) => {
       const { log, requests } = applicationLog();
       await log.getObject(name);
-      expect(requests).toHaveLength(1);
-      expect(requests[0]?.url).toBe(`${OBJECTS}/${segment}`);
-      expect(requests[0]?.method).toBe('GET');
+      assertLength(requests, 1);
+      assert.equal(requests[0]?.url, `${OBJECTS}/${segment}`);
+      assert.equal(requests[0]?.method, 'GET');
     },
   );
 
@@ -43,18 +47,18 @@ describe('ApplicationLog.getObject', () => {
   it('sends blues.v1+xml and the properties relation by default, timeout 0, no parameter', async () => {
     const { log, requests } = applicationLog();
     await log.getObject('Z_LOG');
-    expect(requests[0]?.headers).toEqual({
+    assertEqual(requests[0]?.headers, {
       Accept: 'application/vnd.sap.adt.blues.v1+xml',
       'X-sap-adt-relation': PROPERTIES,
     });
-    expect(requests[0]?.timeout).toBe(0);
-    expect(requests[0]?.params).toEqual({});
+    assert.equal(requests[0]?.timeout, 0);
+    assertEqual(requests[0]?.params, {});
   });
 
   it("sends the caller's Accept as given", async () => {
     const { log, requests } = applicationLog();
     await log.getObject('Z_LOG', { accept: 'text/html' });
-    expect(requests[0]?.headers).toEqual({
+    assertEqual(requests[0]?.headers, {
       Accept: 'text/html',
       'X-sap-adt-relation': PROPERTIES,
     });
@@ -69,7 +73,7 @@ describe('ApplicationLog.getObject', () => {
       accessMode: 'MODIFY',
       action: 'LOCK',
     });
-    expect(requests[0]?.params).toEqual({
+    assertEqual(requests[0]?.params, {
       corrNr: 'REQ',
       lockHandle: 'LH',
       version: 'inactive',
@@ -78,7 +82,7 @@ describe('ApplicationLog.getObject', () => {
     });
   });
 
-  it.each([
+  each(it, [
     ['404', REFUSALS.notFound],
     ['406', REFUSALS.notAcceptable],
     ['the HTML 500 of a 21-character name', REFUSALS.overlongName],
@@ -89,36 +93,36 @@ describe('ApplicationLog.getObject', () => {
       const answer = await log.getObject('Z_LOG', {
         analyse: analyseException,
       });
-      expect(requests).toHaveLength(1);
-      expect(answer.ok).toBe(false);
+      assertLength(requests, 1);
+      assert.equal(answer.ok, false);
       if (answer.ok) return;
       const error = answer.getError();
-      expect(error.response?.status).toBe(refusal.status);
-      expect(error.response?.data).toBe(refusal.data);
+      assert.equal(error.response?.status, refusal.status);
+      assert.equal(error.response?.data, refusal.data);
     },
   );
 });
 
 describe('ApplicationLog.getSource', () => {
-  it.each(NAME_CASES)(
+  each(it, NAME_CASES)(
     '%j is addressed as one segment, %s',
     async (name, segment) => {
       const { log, requests } = applicationLog();
       await log.getSource(name);
-      expect(requests).toHaveLength(1);
-      expect(requests[0]?.url).toBe(`${OBJECTS}/${segment}/source/main`);
+      assertLength(requests, 1);
+      assert.equal(requests[0]?.url, `${OBJECTS}/${segment}/source/main`);
     },
   );
 
   it('sends application/json and the source relation by default, timeout 0, no parameter', async () => {
     const { log, requests } = applicationLog();
     await log.getSource('Z_LOG');
-    expect(requests[0]?.headers).toEqual({
+    assertEqual(requests[0]?.headers, {
       Accept: 'application/json',
       'X-sap-adt-relation': SOURCE,
     });
-    expect(requests[0]?.timeout).toBe(0);
-    expect(requests[0]?.params).toEqual({});
+    assert.equal(requests[0]?.timeout, 0);
+    assertEqual(requests[0]?.params, {});
   });
 
   it("sends the caller's Accept and each option, and no other parameter", async () => {
@@ -129,18 +133,18 @@ describe('ApplicationLog.getSource', () => {
       lockHandle: 'LH',
       version: 'active',
     });
-    expect(requests[0]?.headers).toEqual({
+    assertEqual(requests[0]?.headers, {
       Accept: 'text/html',
       'X-sap-adt-relation': SOURCE,
     });
-    expect(requests[0]?.params).toEqual({
+    assertEqual(requests[0]?.params, {
       corrNr: 'REQ',
       lockHandle: 'LH',
       version: 'active',
     });
   });
 
-  it.each([
+  each(it, [
     ['404', REFUSALS.notFound],
     ['406', REFUSALS.notAcceptable],
     ['the HTML 500 of a 21-character name', REFUSALS.overlongName],
@@ -151,11 +155,11 @@ describe('ApplicationLog.getSource', () => {
       const answer = await log.getSource('Z_LOG', {
         analyse: analyseException,
       });
-      expect(requests).toHaveLength(1);
-      expect(answer.ok).toBe(false);
+      assertLength(requests, 1);
+      assert.equal(answer.ok, false);
       if (answer.ok) return;
-      expect(answer.getError().response?.status).toBe(refusal.status);
-      expect(answer.getError().response?.data).toBe(refusal.data);
+      assert.equal(answer.getError().response?.status, refusal.status);
+      assert.equal(answer.getError().response?.data, refusal.data);
     },
   );
 });
@@ -164,8 +168,8 @@ describe('ApplicationLog.validateName', () => {
   it('reads the validation address with the name as a parameter', async () => {
     const { log, requests } = applicationLog();
     await log.validateName('Z_LOG');
-    expect(requests).toHaveLength(1);
-    expect(requests[0]?.url).toBe(`${OBJECTS}/validation`);
-    expect(requests[0]?.params).toEqual({ objectName: 'Z_LOG' });
+    assertLength(requests, 1);
+    assert.equal(requests[0]?.url, `${OBJECTS}/validation`);
+    assertEqual(requests[0]?.params, { objectName: 'Z_LOG' });
   });
 });

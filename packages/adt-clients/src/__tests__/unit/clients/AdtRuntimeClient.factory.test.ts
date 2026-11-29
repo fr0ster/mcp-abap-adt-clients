@@ -7,6 +7,9 @@
  * package for a research branch — how a debug session is meant to work over
  * ADT is not measured yet — and the accessors left with them.
  */
+
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import type { ILogger } from '@mcp-abap-adt/interfaces-utils';
 import { AdtRuntimeClient } from '../../../clients/AdtRuntimeClient';
@@ -25,18 +28,20 @@ import {
   profilerDocuments,
 } from '../../../runtime/traces/ProfilerDomain';
 import { St05Trace } from '../../../runtime/traces/St05Trace';
+import { assertInstanceOf } from '../../helpers/assertions';
+import { mockFn, resolves } from '../../helpers/mockFn';
 
 describe('AdtRuntimeClient factory pattern', () => {
   function createRuntimeClient() {
     const connection = {
-      makeAdtRequest: jest.fn().mockResolvedValue({ status: 200, data: '' }),
+      makeAdtRequest: resolves(mockFn(), { status: 200, data: '' }),
     } as unknown as IAbapConnection;
 
     const logger: ILogger = {
-      debug: jest.fn(),
-      info: jest.fn(),
-      warn: jest.fn(),
-      error: jest.fn(),
+      debug: mockFn(),
+      info: mockFn(),
+      warn: mockFn(),
+      error: mockFn(),
     };
 
     const client = new AdtRuntimeClient(connection, logger);
@@ -45,37 +50,36 @@ describe('AdtRuntimeClient factory pattern', () => {
 
   it('getProfiler() returns a Profiler instance', () => {
     const { client } = createRuntimeClient();
-    expect(client.getProfiler()).toBeInstanceOf(Profiler);
+    assertInstanceOf(client.getProfiler(), Profiler);
   });
 
   it('getCrossTrace() returns a CrossTrace instance', () => {
     const { client } = createRuntimeClient();
-    expect(client.getCrossTrace()).toBeInstanceOf(CrossTrace);
+    assertInstanceOf(client.getCrossTrace(), CrossTrace);
   });
 
   it('getSt05Trace() returns an St05Trace instance', () => {
     const { client } = createRuntimeClient();
-    expect(client.getSt05Trace()).toBeInstanceOf(St05Trace);
+    assertInstanceOf(client.getSt05Trace(), St05Trace);
   });
 
   it('getApplicationLog() returns an ApplicationLog instance', () => {
     const { client } = createRuntimeClient();
-    expect(client.getApplicationLog()).toBeInstanceOf(ApplicationLog);
+    assertInstanceOf(client.getApplicationLog(), ApplicationLog);
   });
 
   it('getKeywordDocumentation() returns a KeywordDocumentation instance, fresh per call', () => {
     const { client } = createRuntimeClient();
-    expect(client.getKeywordDocumentation()).toBeInstanceOf(
-      KeywordDocumentation,
-    );
-    expect(client.getKeywordDocumentation()).not.toBe(
+    assertInstanceOf(client.getKeywordDocumentation(), KeywordDocumentation);
+    assert.notEqual(
+      client.getKeywordDocumentation(),
       client.getKeywordDocumentation(),
     );
   });
 
   it('getAtcLog() returns an AtcLog instance', () => {
     const { client } = createRuntimeClient();
-    expect(client.getAtcLog()).toBeInstanceOf(AtcLog);
+    assertInstanceOf(client.getAtcLog(), AtcLog);
   });
 
   // Two neighbours with almost the same name reading the same subject from
@@ -84,33 +88,33 @@ describe('AdtRuntimeClient factory pattern', () => {
   // wired to the wrong cached field.
   it('getAtc() returns an AdtAtc instance, distinct from getAtcLog()', () => {
     const { client } = createRuntimeClient();
-    expect(client.getAtc()).toBeInstanceOf(AdtAtc);
-    expect(client.getAtc()).not.toBe(client.getAtcLog());
+    assertInstanceOf(client.getAtc(), AdtAtc);
+    assert.notEqual(client.getAtc(), client.getAtcLog());
   });
 
   it('getDdicActivation() returns a DdicActivation instance', () => {
     const { client } = createRuntimeClient();
-    expect(client.getDdicActivation()).toBeInstanceOf(DdicActivation);
+    assertInstanceOf(client.getDdicActivation(), DdicActivation);
   });
 
   it('getDumps() returns a RuntimeDumps instance', () => {
     const { client } = createRuntimeClient();
-    expect(client.getDumps()).toBeInstanceOf(RuntimeDumps);
+    assertInstanceOf(client.getDumps(), RuntimeDumps);
   });
 
   it('getFeeds() returns a FeedRepository instance', () => {
     const { client } = createRuntimeClient();
-    expect(client.getFeeds()).toBeInstanceOf(FeedRepository);
+    assertInstanceOf(client.getFeeds(), FeedRepository);
   });
 
   it('getSystemMessages() returns a SystemMessages instance', () => {
     const { client } = createRuntimeClient();
-    expect(client.getSystemMessages()).toBeInstanceOf(SystemMessages);
+    assertInstanceOf(client.getSystemMessages(), SystemMessages);
   });
 
   it('getGatewayErrorLog() returns a GatewayErrorLog instance', () => {
     const { client } = createRuntimeClient();
-    expect(client.getGatewayErrorLog()).toBeInstanceOf(GatewayErrorLog);
+    assertInstanceOf(client.getGatewayErrorLog(), GatewayErrorLog);
   });
 
   /**
@@ -122,66 +126,67 @@ describe('AdtRuntimeClient factory pattern', () => {
   describe('each call builds its own implementation, with its own readings', () => {
     it('getProfiler() is a fresh implementation per call', () => {
       const { client } = createRuntimeClient();
-      expect(client.getProfiler()).not.toBe(client.getProfiler());
+      assert.notEqual(client.getProfiler(), client.getProfiler());
     });
 
     it('getCrossTrace() is a fresh implementation per call', () => {
       const { client } = createRuntimeClient();
-      expect(client.getCrossTrace()).not.toBe(client.getCrossTrace());
+      assert.notEqual(client.getCrossTrace(), client.getCrossTrace());
     });
 
     it('getSt05Trace() is a fresh implementation per call', () => {
       const { client } = createRuntimeClient();
-      expect(client.getSt05Trace()).not.toBe(client.getSt05Trace());
+      assert.notEqual(client.getSt05Trace(), client.getSt05Trace());
     });
 
     it('getApplicationLog() is a fresh implementation per call', () => {
       const { client } = createRuntimeClient();
-      expect(client.getApplicationLog()).not.toBe(client.getApplicationLog());
+      assert.notEqual(client.getApplicationLog(), client.getApplicationLog());
     });
 
     it('getAtcLog() is a fresh implementation per call', () => {
       const { client } = createRuntimeClient();
-      expect(client.getAtcLog()).not.toBe(client.getAtcLog());
+      assert.notEqual(client.getAtcLog(), client.getAtcLog());
     });
 
     it('getAtc() is a fresh implementation per call', () => {
       const { client } = createRuntimeClient();
-      expect(client.getAtc()).not.toBe(client.getAtc());
+      assert.notEqual(client.getAtc(), client.getAtc());
     });
 
     it('getDdicActivation() is a fresh implementation per call', () => {
       const { client } = createRuntimeClient();
-      expect(client.getDdicActivation()).not.toBe(client.getDdicActivation());
+      assert.notEqual(client.getDdicActivation(), client.getDdicActivation());
     });
 
     it('getDumps() is a fresh implementation per call', () => {
       const { client } = createRuntimeClient();
-      expect(client.getDumps()).not.toBe(client.getDumps());
+      assert.notEqual(client.getDumps(), client.getDumps());
     });
 
     it('getFeeds() is a fresh implementation per call', () => {
       const { client } = createRuntimeClient();
-      expect(client.getFeeds()).not.toBe(client.getFeeds());
+      assert.notEqual(client.getFeeds(), client.getFeeds());
     });
 
     it('getSystemMessages() is a fresh implementation per call', () => {
       const { client } = createRuntimeClient();
-      expect(client.getSystemMessages()).not.toBe(client.getSystemMessages());
+      assert.notEqual(client.getSystemMessages(), client.getSystemMessages());
     });
 
     it('getGatewayErrorLog() is a fresh implementation per call', () => {
       const { client } = createRuntimeClient();
-      expect(client.getGatewayErrorLog()).not.toBe(client.getGatewayErrorLog());
+      assert.notEqual(client.getGatewayErrorLog(), client.getGatewayErrorLog());
     });
 
     it('the result set passed is the one the implementation reads with', () => {
       const { client } = createRuntimeClient();
       const readings = { ...profilerDocuments, list: () => ['read'] };
-      expect(
+      assert.equal(
         (client.getProfiler(readings) as unknown as { results: unknown })
           .results,
-      ).toBe(readings);
+        readings,
+      );
     });
   });
 
@@ -189,8 +194,8 @@ describe('AdtRuntimeClient factory pattern', () => {
     it('profiler has expected methods', () => {
       const { client } = createRuntimeClient();
       const p = client.getProfiler();
-      expect(typeof p.list).toBe('function');
-      expect(typeof p.read).toBe('function');
+      assert.equal(typeof p.list, 'function');
+      assert.equal(typeof p.read, 'function');
     });
 
     // The capabilities the narrowed return type promises, and nothing else: no
@@ -202,19 +207,19 @@ describe('AdtRuntimeClient factory pattern', () => {
     it('atc has the run steps and the readers', () => {
       const { client } = createRuntimeClient();
       const atc = client.getAtc();
-      expect(typeof atc.resolveCheckVariant).toBe('function');
-      expect(typeof atc.createWorklist).toBe('function');
-      expect(typeof atc.startRun).toBe('function');
-      expect(typeof atc.getRunStatus).toBe('function');
-      expect(typeof atc.getFindings).toBe('function');
-      expect((atc as unknown as Record<string, unknown>).run).toBeUndefined();
+      assert.equal(typeof atc.resolveCheckVariant, 'function');
+      assert.equal(typeof atc.createWorklist, 'function');
+      assert.equal(typeof atc.startRun, 'function');
+      assert.equal(typeof atc.getRunStatus, 'function');
+      assert.equal(typeof atc.getFindings, 'function');
+      assert.equal((atc as unknown as Record<string, unknown>).run, undefined);
     });
 
     it('dumps has expected methods', () => {
       const { client } = createRuntimeClient();
       const d = client.getDumps();
-      expect(typeof d.list).toBe('function');
-      expect(typeof d.getById).toBe('function');
+      assert.equal(typeof d.list, 'function');
+      assert.equal(typeof d.getById, 'function');
     });
   });
 });

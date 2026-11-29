@@ -4,11 +4,19 @@
  * `false` unless asked, read by the `objectActivation` slot. Which of the two
  * endpoints a system offers is in its discovery; the caller picks the member.
  */
+
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import type { IResultStrategy } from '@mcp-abap-adt/interfaces-adt';
 import { AdtUtils } from '../../../core/shared/AdtUtils';
 import { utilDocuments } from '../../../core/shared/utilResultSet';
 import { noopLogger } from '../../../utils/noopLogger';
 import { headersOf } from '../../helpers/adtHeaders';
+import {
+  assertContains,
+  assertEqual,
+  assertRejects,
+} from '../../helpers/assertions';
 import { CriticalSectionConnection } from '../../helpers/recordingConnection';
 
 const OBJECTS = [
@@ -37,12 +45,15 @@ describe('activateObjects', () => {
     await utils.activateObjects([...OBJECTS], undefined, {
       headers: headersOf(utils, 'activateObjects'),
     });
-    expect(connection.sent.map((r) => [r.method, r.url])).toEqual([
+    assertEqual(
+      connection.sent.map((r) => [r.method, r.url]),
       [
-        'POST',
-        '/sap/bc/adt/activation?method=activate&preauditRequested=false',
+        [
+          'POST',
+          '/sap/bc/adt/activation?method=activate&preauditRequested=false',
+        ],
       ],
-    ]);
+    );
   });
 
   it('sends preauditRequested=true when asked', async () => {
@@ -50,7 +61,8 @@ describe('activateObjects', () => {
     await utils.activateObjects([...OBJECTS], true, {
       headers: headersOf(utils, 'activateObjects'),
     });
-    expect(connection.sent[0]?.url).toBe(
+    assert.equal(
+      connection.sent[0]?.url,
       '/sap/bc/adt/activation?method=activate&preauditRequested=true',
     );
   });
@@ -65,13 +77,16 @@ describe('activateObjects', () => {
       headers: headersOf(objects.utils, 'activateObjects'),
     });
 
-    expect(group.connection.sent[0]?.url).toBe(
+    assert.equal(
+      group.connection.sent[0]?.url,
       '/sap/bc/adt/activation/runs?method=activate&preauditRequested=false',
     );
-    expect(objects.connection.sent[0]?.data).toBe(
+    assert.equal(
+      objects.connection.sent[0]?.data,
       group.connection.sent[0]?.data,
     );
-    expect(String(objects.connection.sent[0]?.data)).toContain(
+    assertContains(
+      String(objects.connection.sent[0]?.data),
       'adtcore:uri="/sap/bc/adt/functions/groups/zfg_guard/fmodules/z_fm_guard" adtcore:type="FUGR/FF" adtcore:name="Z_FM_GUARD"',
     );
   });
@@ -81,7 +96,7 @@ describe('activateObjects', () => {
     await utils.activateObjects([...OBJECTS], undefined, {
       headers: { accept: 'application/x-a', contentType: 'application/x-c' },
     });
-    expect(connection.sent[0]?.headers).toEqual({
+    assertEqual(connection.sent[0]?.headers, {
       Accept: 'application/x-a',
       'Content-Type': 'application/x-c',
     });
@@ -95,7 +110,7 @@ describe('activateObjects', () => {
     const answer = await utils.activateObjects([...OBJECTS], undefined, {
       headers: headersOf(utils, 'activateObjects'),
     });
-    expect(answer.ok && answer.getResult().value).toBe('objectActivation');
+    assert.equal(answer.ok && answer.getResult().value, 'objectActivation');
   });
 
   it('sends the activation alone after a silent checklist, and hands analyse no context (C7)', async () => {
@@ -110,22 +125,23 @@ describe('activateObjects', () => {
         return verdict;
       },
     });
-    expect(connection.events).toEqual([
+    assertEqual(connection.events, [
       'POST /sap/bc/adt/activation?method=activate&preauditRequested=false',
     ]);
-    expect(contexts).toEqual([undefined]);
+    assertEqual(contexts, [undefined]);
   });
 
   it('refuses a code the tables do not activate, without a request', async () => {
     const { connection, utils } = recording();
-    await expect(
+    await assertRejects(
       utils.activateObjects(
         // @ts-expect-error -- the tables list no activate for MSAG/N
         [{ name: 'ZGUARD', type: 'MSAG/N' }],
         false,
         { headers: headersOf(utils, 'activateObjects') },
       ),
-    ).rejects.toThrow(/list no activate/);
-    expect(connection.sent).toEqual([]);
+      /list no activate/,
+    );
+    assertEqual(connection.sent, []);
   });
 });

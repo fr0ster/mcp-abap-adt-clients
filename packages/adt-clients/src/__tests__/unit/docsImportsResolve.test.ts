@@ -12,9 +12,14 @@
  * precisely because it no longer resolves. Every other document describes the
  * current API and is held to it.
  */
+
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { describe, it } from 'node:test';
 import * as ts from 'typescript';
+import { assertCompare, assertEqual } from '../helpers/assertions';
+import { each } from '../helpers/eachTitle';
+import { sourceDirOf } from '../helpers/packagePaths';
 
 /** One named import, as `scripts/doc-imports.js` reports it. */
 interface DocImport {
@@ -27,11 +32,13 @@ interface DocImport {
 
 // A CommonJS helper, shared with `npm run check:docs` so the gate and this test
 // read documents the same way. Typed here rather than trusted as `any`.
-const { importsIn } = require('../../../scripts/doc-imports') as {
+const { importsIn } = require(
+  `${sourceDirOf(__dirname)}/../../../scripts/doc-imports`,
+) as {
   importsIn: (markdown: string) => DocImport[];
 };
 
-const REPO_ROOT = resolve(__dirname, '../../..');
+const REPO_ROOT = resolve(sourceDirOf(__dirname), '../../..');
 const PACKAGE_NAME = '@mcp-abap-adt/adt-clients';
 
 /** Names the package entry point actually exports, values and types alike. */
@@ -91,16 +98,16 @@ describe('documented imports resolve against the real public surface', () => {
 
   it('finds documentation to check', () => {
     // Guards against the check silently passing because it looked nowhere.
-    expect(files.length).toBeGreaterThan(0);
-    expect(exported.size).toBeGreaterThan(0);
+    assertCompare(files.length, '>', 0);
+    assertCompare(exported.size, '>', 0);
   });
 
-  it.each(files.map((f) => [f.replace(`${REPO_ROOT}/`, ''), f]))(
-    '%s imports only names the package exports',
-    (_label, file) => {
-      const unresolved = importedNames(file).filter((n) => !exported.has(n));
+  each(
+    it,
+    files.map((f) => [f.replace(`${REPO_ROOT}/`, ''), f]),
+  )('%s imports only names the package exports', (_label, file) => {
+    const unresolved = importedNames(file).filter((n) => !exported.has(n));
 
-      expect(unresolved).toEqual([]);
-    },
-  );
+    assertEqual(unresolved, []);
+  });
 });

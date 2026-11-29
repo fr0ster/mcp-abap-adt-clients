@@ -4,10 +4,18 @@
  * cloud, not on 7.40.
  */
 
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import {
   buildObjectUri,
   functionGroupDocuments,
 } from '@mcp-abap-adt/adt-clients';
+import {
+  assertContains,
+  assertEqual,
+  assertLength,
+} from '../../../../../../adt-clients/src/__tests__/helpers/assertions';
+import { each } from '../../../../../../adt-clients/src/__tests__/helpers/eachTitle';
 import {
   CriticalSectionConnection,
   RecordingConnection,
@@ -30,18 +38,22 @@ describe('AdtFunctionGroupLegacy.activate', () => {
       },
     );
 
-    expect(sent).toHaveLength(1);
-    expect(sent[0]?.method).toBe('POST');
-    expect(sent[0]?.url).toBe(
+    assertLength(sent, 1);
+    assert.equal(sent[0]?.method, 'POST');
+    assert.equal(
+      sent[0]?.url,
       '/sap/bc/adt/activation?method=activate&preauditRequested=true',
     );
-    expect(sent[0]?.data).toBe(`<?xml version="1.0" encoding="UTF-8"?>
+    assert.equal(
+      sent[0]?.data,
+      `<?xml version="1.0" encoding="UTF-8"?>
 <adtcore:objectReferences xmlns:adtcore="http://www.sap.com/adt/core">
   <adtcore:objectReference adtcore:uri="/sap/bc/adt/functions/groups/zfg_act" adtcore:name="ZFG_ACT"/>
-</adtcore:objectReferences>`);
+</adtcore:objectReferences>`,
+    );
   });
 
-  it.each([
+  each(it, [
     [false, 'false'],
     [true, 'true'],
   ])(
@@ -61,9 +73,10 @@ describe('AdtFunctionGroupLegacy.activate', () => {
           preauditRequested,
         },
       );
-      expect(conn.sent.map((r) => r.url)).toEqual([
-        `/sap/bc/adt/activation?method=activate&preauditRequested=${sent}`,
-      ]);
+      assertEqual(
+        conn.sent.map((r) => r.url),
+        [`/sap/bc/adt/activation?method=activate&preauditRequested=${sent}`],
+      );
     },
   );
 
@@ -85,10 +98,10 @@ describe('AdtFunctionGroupLegacy.activate', () => {
         },
       },
     );
-    expect(conn.events).toEqual([
+    assertEqual(conn.events, [
       'POST /sap/bc/adt/activation?method=activate&preauditRequested=true',
     ]);
-    expect(contexts).toEqual([undefined]);
+    assertEqual(contexts, [undefined]);
   });
 
   it('names the uri buildObjectUri builds for the group, which a caller reading the inactive list uses (C7)', async () => {
@@ -102,7 +115,8 @@ describe('AdtFunctionGroupLegacy.activate', () => {
         headers: { accept: 'application/xml', contentType: 'application/xml' },
       },
     );
-    expect(String(conn.sent[0]?.data)).toContain(
+    assertContains(
+      String(conn.sent[0]?.data),
       `adtcore:uri="${buildObjectUri('ZFG_ACT', 'FUGR/F')}"`,
     );
   });

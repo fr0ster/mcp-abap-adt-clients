@@ -1,4 +1,6 @@
+import { describe, it } from 'node:test';
 import { hrefValues, namesHanaOnDemand } from '../../../utils/scan';
+import { assertEqual } from '../../helpers/assertions';
 import { differences, inputSets } from '../../helpers/differential';
 
 /** The regexes (#304), as they were. */
@@ -33,7 +35,7 @@ describe('hrefValues answers what the href exec loop answered', () => {
   });
   for (const [name, inputs] of Object.entries(sets))
     it(`on the ${name} inputs`, () => {
-      expect(differences(inputs(), hrefOracle, hrefValues)).toEqual([]);
+      assertEqual(differences(inputs(), hrefOracle, hrefValues), []);
     });
 });
 
@@ -66,9 +68,10 @@ describe('namesHanaOnDemand answers what the host regex answered', () => {
   });
   for (const [name, inputs] of Object.entries(sets))
     it(`on the ${name} inputs`, () => {
-      expect(
+      assertEqual(
         differences(inputs(), (s) => HANA.test(s), namesHanaOnDemand),
-      ).toEqual([]);
+        [],
+      );
     });
   it('folds every BMP letter as the regex does', () => {
     const differing: string[] = [];
@@ -77,6 +80,6 @@ describe('namesHanaOnDemand answers what the host regex answered', () => {
       if (HANA.test(input) !== namesHanaOnDemand(input))
         differing.push(code.toString(16));
     }
-    expect(differing).toEqual([]);
+    assertEqual(differing, []);
   });
 });

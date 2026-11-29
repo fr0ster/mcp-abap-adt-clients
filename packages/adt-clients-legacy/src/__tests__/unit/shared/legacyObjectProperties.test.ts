@@ -4,10 +4,17 @@
  * connection is the root package's `objectProperties.test.ts`'s.
  */
 
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import { utilDocuments } from '@mcp-abap-adt/adt-clients';
 import { AdtObjectErrorCodes } from '@mcp-abap-adt/interfaces-adt';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import type { ILogger } from '@mcp-abap-adt/interfaces-utils';
+import {
+  assertContains,
+  assertEqual,
+} from '../../../../../adt-clients/src/__tests__/helpers/assertions';
+import { mockFn } from '../../../../../adt-clients/src/__tests__/helpers/mockFn';
 import { AdtUtilsLegacy } from '../../../core/shared/AdtUtilsLegacy';
 
 interface ISentRequest {
@@ -17,18 +24,18 @@ interface ISentRequest {
 }
 
 const logger = {
-  log: jest.fn(),
-  info: jest.fn(),
-  error: jest.fn(),
-  warn: jest.fn(),
-  debug: jest.fn(),
+  log: mockFn(),
+  info: mockFn(),
+  error: mockFn(),
+  warn: mockFn(),
+  debug: mockFn(),
 } as unknown as ILogger;
 
 const recording = () => {
   const requests: ISentRequest[] = [];
   const connection = {
-    setSessionType: jest.fn(),
-    makeAdtRequest: jest.fn(async (request: ISentRequest) => {
+    setSessionType: mockFn(),
+    makeAdtRequest: mockFn(async (request: ISentRequest) => {
       requests.push(request);
       return {
         status: 200,
@@ -53,16 +60,18 @@ describe('AdtUtilsLegacy.getObjectProperties', () => {
 
     const answer = await utils.getObjectProperties(SE38);
 
-    expect(answer.ok).toBe(false);
+    assert.equal(answer.ok, false);
     if (!answer.ok) {
-      expect(answer.getError().origin).toBe('refusal');
-      expect(answer.getError().code).toBe(
+      assert.equal(answer.getError().origin, 'refusal');
+      assert.equal(
+        answer.getError().code,
         AdtObjectErrorCodes.UNSUPPORTED_OPERATION,
       );
-      expect(answer.getError().message).toContain(
+      assertContains(
+        answer.getError().message,
         '/sap/bc/adt/repository/informationsystem/objectproperties/values',
       );
     }
-    expect(requests).toEqual([]);
+    assertEqual(requests, []);
   });
 });

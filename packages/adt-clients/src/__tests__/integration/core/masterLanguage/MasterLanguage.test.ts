@@ -18,8 +18,10 @@
  * Run: npm test -- integration/core/masterLanguage
  */
 
+import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { describe } from 'node:test';
 import {
   analyseActivation,
   analyseDeletion,
@@ -31,9 +33,12 @@ import * as dotenv from 'dotenv';
 import type { AdtClient } from '../../../../clients/AdtClient';
 import { isCloudEnvironment } from '../../../../utils/systemInfo';
 import { integrationHeadersOf } from '../../../helpers/adtHeaders';
+import { assertContains } from '../../../helpers/assertions';
 import { gateOn } from '../../../helpers/caseGate';
 import { expectResult, noteCleanupRefusal } from '../../../helpers/contract';
 import { judged } from '../../../helpers/judged';
+import { before } from '../../../helpers/liveHooks';
+import { sourceDirOf } from '../../../helpers/packagePaths';
 import {
   createTestAdtClient,
   createTestConnection,
@@ -48,7 +53,8 @@ const {
 } = require('../../../helpers/test-helper');
 
 const envPath =
-  process.env.MCP_ENV_PATH || path.resolve(__dirname, '../../../../.env');
+  process.env.MCP_ENV_PATH ||
+  path.resolve(sourceDirOf(__dirname), '../../../../.env');
 if (fs.existsSync(envPath)) {
   dotenv.config({ path: envPath, quiet: true });
 }
@@ -87,7 +93,7 @@ describe('Master language on create (#105)', () => {
   let transportRequest = '';
   const configured = configuredLanguage();
 
-  beforeAll(async () => {
+  before(async () => {
     if (!process.env.SAP_URL) {
       return;
     }
@@ -112,7 +118,7 @@ describe('Master language on create (#105)', () => {
       }
       return original(options);
     };
-  }, getTimeout('connection') ?? 60000);
+  });
 
   /**
    * Create the probe class through a client of `context`, run `check` on what
@@ -210,13 +216,12 @@ describe('Master language on create (#105)', () => {
         { ...systemContext, masterLanguage: undefined },
         async () => {
           const sent = sentBody ?? '';
-          expect(sent).toContain('class:abapClass');
-          expect(masterLangOf(sent)).toBeUndefined();
-          expect(languageOf(sent)).toBeUndefined();
+          assertContains(sent, 'class:abapClass');
+          assert.equal(masterLangOf(sent), undefined);
+          assert.equal(languageOf(sent), undefined);
         },
       );
     },
-    getTimeout('create') ?? 120000,
   );
 
   gateOn(() => configured !== undefined)(
@@ -227,8 +232,8 @@ describe('Master language on create (#105)', () => {
       await withProbeClass(systemContext, async (cls) => {
         const sent = sentBody ?? '';
         // 1. The create request carries the configured language.
-        expect(masterLangOf(sent)).toBe(configured);
-        expect(languageOf(sent)).toBe(configured);
+        assert.equal(masterLangOf(sent), configured);
+        assert.equal(languageOf(sent), configured);
 
         // 2. Round-trip: the persisted master language matches. A bare POST
         //    makes a repository entry with no version of anything in it, and
@@ -249,9 +254,8 @@ describe('Master language on create (#105)', () => {
           await cls.readMetadata({ className }, { analyse: analyseException }),
           'meta',
         );
-        expect(masterLangOf(String(meta ?? ''))).toBe(configured);
+        assert.equal(masterLangOf(String(meta ?? '')), configured);
       });
     },
-    getTimeout('create') ?? 120000,
   );
 });

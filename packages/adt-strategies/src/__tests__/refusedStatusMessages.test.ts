@@ -1,9 +1,17 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import {
   ADT_NO_FAILURE,
   type IAdtError,
   type IAnalyse,
 } from '@mcp-abap-adt/interfaces-adt';
 import type { IAdtWireResponse } from '@mcp-abap-adt/interfaces-adt-connection';
+import {
+  assertCompare,
+  assertContains,
+  assertMatchObject,
+} from '../../../adt-clients/src/__tests__/helpers/assertions';
+import { each } from '../../../adt-clients/src/__tests__/helpers/eachTitle';
 import {
   analyseActivation,
   analyseAny,
@@ -120,55 +128,62 @@ const ACTIVATION_ANALYSERS = [
 ] as const;
 
 describe('a check run refused with a non-2xx status gives what a 200 gives', () => {
-  it.each(CHECK_ANALYSERS)('the recorded syntax check: %s', (_n, analyse) => {
+  each(it, CHECK_ANALYSERS)('the recorded syntax check: %s', (_n, analyse) => {
     const body = recorded('refusal-syntax-check');
     const judged = on400(analyse, body);
-    expect(judged.messages).toStrictEqual(on200(analyseCheck, body).messages);
-    expect(judged.messages).toStrictEqual([SYNTAX_FINDING]);
+    assert.deepStrictEqual(judged.messages, on200(analyseCheck, body).messages);
+    assert.deepStrictEqual(judged.messages, [SYNTAX_FINDING]);
     // The library's verdict is enriched, not replaced.
-    expect(judged.message).toBe('Request failed with status code 400');
-    expect(judged.origin).toBe('refusal');
+    assert.equal(judged.message, 'Request failed with status code 400');
+    assert.equal(judged.origin, 'refusal');
   });
 
-  it.each(CHECK_ANALYSERS)('a report that did not run: %s', (_n, analyse) => {
+  each(it, CHECK_ANALYSERS)('a report that did not run: %s', (_n, analyse) => {
     const body = recorded('refusal-check-nonexistent-object');
-    expect(on400(analyse, body).messages).toStrictEqual(
+    assert.deepStrictEqual(
+      on400(analyse, body).messages,
       on200(analyseCheck, body).messages,
     );
   });
 
-  it.each(CHECK_ANALYSERS)(
+  each(it, CHECK_ANALYSERS)(
     'a warning-only report, then an error report: %s',
     (_n, analyse) => {
       const expected = on200(analyseCheck, MULTI_REPORT).messages;
-      expect(expected.map((m) => m.type)).toStrictEqual(['E']);
-      expect(on400(analyse, MULTI_REPORT).messages).toStrictEqual(expected);
+      assert.deepStrictEqual(
+        expected.map((m) => m.type),
+        ['E'],
+      );
+      assert.deepStrictEqual(on400(analyse, MULTI_REPORT).messages, expected);
     },
   );
 
-  it.each([
+  each(it, [
     ['another prefix', RENAMED_CHECKRUN],
     ['the default namespace', DEFAULT_NS_CHECKRUN],
   ])('the namespace decides, not the prefix: %s', (_label, body) => {
-    expect(on200(analyseCheck, body).messages).toStrictEqual([SYNTAX_FINDING]);
+    assert.deepStrictEqual(on200(analyseCheck, body).messages, [
+      SYNTAX_FINDING,
+    ]);
     for (const [, analyse] of CHECK_ANALYSERS) {
-      expect(on400(analyse, body).messages).toStrictEqual([SYNTAX_FINDING]);
+      assert.deepStrictEqual(on400(analyse, body).messages, [SYNTAX_FINDING]);
     }
   });
 
   it('a bare checkReport with nothing in it: what the 200 reading gives', () => {
     const expected = on200(analyseCheck, BARE_EMPTY_REPORT).messages;
-    expect(expected).toStrictEqual([
+    assert.deepStrictEqual(expected, [
       { type: 'E', text: 'Check did not run (status: unstated)', code: '' },
     ]);
     for (const [, analyse] of CHECK_ANALYSERS) {
-      expect(on400(analyse, BARE_EMPTY_REPORT).messages).toStrictEqual(
+      assert.deepStrictEqual(
+        on400(analyse, BARE_EMPTY_REPORT).messages,
         expected,
       );
     }
   });
 
-  it.each([
+  each(it, [
     ['a space', '</r:checkRunReports >'],
     ['a line break', '</r:checkRunReports\n>'],
   ])('a root closing tag with %s: read as on a 200', (_label, closing) => {
@@ -176,73 +191,83 @@ describe('a check run refused with a non-2xx status gives what a 200 gives', () 
       .replaceAll('chkrun:', 'r:')
       .replace('xmlns:chkrun=', 'xmlns:r=')
       .replace('</r:checkRunReports>', closing);
-    expect(body).toContain(closing);
-    expect(on200(analyseCheck, body).messages).toStrictEqual([SYNTAX_FINDING]);
+    assertContains(body, closing);
+    assert.deepStrictEqual(on200(analyseCheck, body).messages, [
+      SYNTAX_FINDING,
+    ]);
     for (const [, analyse] of CHECK_ANALYSERS) {
-      expect(on400(analyse, body).messages).toStrictEqual([SYNTAX_FINDING]);
+      assert.deepStrictEqual(on400(analyse, body).messages, [SYNTAX_FINDING]);
     }
   });
 
   it('a bare report whose closing tag has a space: read as on a 200', () => {
     const body = `${XML}<r:checkReport xmlns:r="${CHECKRUN_NS}" r:status="notProcessed" r:statusText="gone"></r:checkReport >`;
     const expected = on200(analyseCheck, body).messages;
-    expect(expected).toStrictEqual([
+    assert.deepStrictEqual(expected, [
       { type: 'E', text: 'gone', code: 'notProcessed' },
     ]);
     for (const [, analyse] of CHECK_ANALYSERS) {
-      expect(on400(analyse, body).messages).toStrictEqual(expected);
+      assert.deepStrictEqual(on400(analyse, body).messages, expected);
     }
   });
 
   it('an empty checkRunReports: no refusal on a 200, the verdict on a 400', () => {
-    expect(
+    assert.equal(
       analyseCheck(ADT_NO_FAILURE, served(EMPTY_REPORTS, 200).answer),
-    ).toBe(ADT_NO_FAILURE);
+      ADT_NO_FAILURE,
+    );
     for (const [, analyse] of CHECK_ANALYSERS) {
-      expect(on400(analyse, EMPTY_REPORTS).messages).toStrictEqual(FALLBACK);
+      assert.deepStrictEqual(on400(analyse, EMPTY_REPORTS).messages, FALLBACK);
     }
   });
 });
 
 describe('an activation checklist refused with a non-2xx status gives what a 200 gives', () => {
-  it.each(ACTIVATION_ANALYSERS)('the recorded refusal: %s', (_n, analyse) => {
+  each(it, ACTIVATION_ANALYSERS)('the recorded refusal: %s', (_n, analyse) => {
     const body = recorded('refusal-activation-fails');
     const expected = on200(analyseActivation, body).messages;
-    expect(expected[0]).toStrictEqual({
+    assert.deepStrictEqual(expected[0], {
       ...SYNTAX_FINDING,
       object: 'Class ZMCP_BLD_ANSCH01, Method SAY_HELLO',
     });
-    expect(on400(analyse, body).messages).toStrictEqual(expected);
+    assert.deepStrictEqual(on400(analyse, body).messages, expected);
   });
 
-  it.each(ACTIVATION_ANALYSERS)(
+  each(it, ACTIVATION_ANALYSERS)(
     'a root closing tag with a line break: %s',
     (_n, analyse) => {
       const body = recorded('refusal-activation-fails')
         .replaceAll('chkl:', 'c:')
         .replace('xmlns:chkl=', 'xmlns:c=')
         .replace('</c:messages>', '</c:messages\n>');
-      expect(body).toContain('</c:messages\n>');
-      expect(on400(analyse, body).messages).toStrictEqual(
+      assertContains(body, '</c:messages\n>');
+      assert.deepStrictEqual(
+        on400(analyse, body).messages,
         on200(analyseActivation, recorded('refusal-activation-fails')).messages,
       );
     },
   );
 
-  it.each(ACTIVATION_ANALYSERS)('another prefix: %s', (_n, analyse) => {
+  each(it, ACTIVATION_ANALYSERS)('another prefix: %s', (_n, analyse) => {
     const expected = on200(
       analyseActivation,
       recorded('refusal-activation-fails'),
     ).messages;
-    expect(on400(analyse, RENAMED_CHECKLIST).messages).toStrictEqual(expected);
+    assert.deepStrictEqual(
+      on400(analyse, RENAMED_CHECKLIST).messages,
+      expected,
+    );
   });
 
-  it.each(ACTIVATION_ANALYSERS)(
+  each(it, ACTIVATION_ANALYSERS)(
     'one warning, no activationExecuted, no inactive list: %s',
     (_n, analyse) => {
       const expected = on200(analyseActivation, WARNING_ONLY).messages;
-      expect(expected.map((m) => m.type)).toStrictEqual(['E', 'W']);
-      expect(on400(analyse, WARNING_ONLY).messages).toStrictEqual(expected);
+      assert.deepStrictEqual(
+        expected.map((m) => m.type),
+        ['E', 'W'],
+      );
+      assert.deepStrictEqual(on400(analyse, WARNING_ONLY).messages, expected);
     },
   );
 
@@ -264,9 +289,9 @@ describe('an activation checklist refused with a non-2xx status gives what a 200
     if (ok === ADT_NO_FAILURE || refused === ADT_NO_FAILURE) {
       throw new Error('expected a failure');
     }
-    expect(ok.stillInactive.length).toBeGreaterThan(0);
-    expect(refused.messages).toStrictEqual(ok.messages);
-    expect(refused.stillInactive).toStrictEqual(ok.stillInactive);
+    assertCompare(ok.stillInactive.length, '>', 0);
+    assert.deepStrictEqual(refused.messages, ok.messages);
+    assert.deepStrictEqual(refused.stillInactive, ok.stillInactive);
   });
 
   it('carries no inactive objects for a checklist that names none', () => {
@@ -276,12 +301,12 @@ describe('an activation checklist refused with a non-2xx status gives what a 200
     );
     const judged = analyseActivation(verdict, answer);
     if (judged === ADT_NO_FAILURE) throw new Error('expected a failure');
-    expect(judged.stillInactive).toStrictEqual([]);
+    assert.deepStrictEqual(judged.stillInactive, []);
   });
 });
 
 describe('a body that only looks like one keeps the 0.23.2 answer', () => {
-  it.each([
+  each(it, [
     [
       'a foreign namespace with the checklist local name',
       `${XML}<api:messages xmlns:api="urn:gateway"><msg type="E" href="/p#start=1,0"><shortText><txt>foreign</txt></shortText></msg></api:messages>`,
@@ -304,7 +329,7 @@ describe('a body that only looks like one keeps the 0.23.2 answer', () => {
     ],
   ])('%s', (_label, body) => {
     for (const [, analyse] of [...CHECK_ANALYSERS, ...ACTIVATION_ANALYSERS]) {
-      expect(on400(analyse, body).messages).toStrictEqual(FALLBACK);
+      assert.deepStrictEqual(on400(analyse, body).messages, FALLBACK);
     }
   });
 });
@@ -331,7 +356,7 @@ describe('an exception document refused with a non-2xx status', () => {
     ],
   });
 
-  it.each([
+  each(it, [
     ['analyseCheck', analyseCheck],
     ['analyseException', analyseException],
     ['analyseAny', analyseAny],
@@ -340,7 +365,7 @@ describe('an exception document refused with a non-2xx status', () => {
       recorded('refusal-object-not-found'),
       404,
     );
-    expect(analyse(verdict, answer)).toStrictEqual(expectedFor(answer));
+    assert.deepStrictEqual(analyse(verdict, answer), expectedFor(answer));
   });
 
   it('answers as 0.23.2 did: analyseActivation', () => {
@@ -348,7 +373,7 @@ describe('an exception document refused with a non-2xx status', () => {
       recorded('refusal-object-not-found'),
       404,
     );
-    expect(analyseActivation(verdict, answer)).toStrictEqual({
+    assert.deepStrictEqual(analyseActivation(verdict, answer), {
       ...expectedFor(answer),
       stillInactive: [],
     });
@@ -366,7 +391,7 @@ describe('an exception document refused with a non-2xx status', () => {
 describe('a failure from the read after a 200 checklist', () => {
   it('keeps the 0.23.2 answer', () => {
     const activation = answerFor('activation-nothing-to-activate');
-    expect(activation.status).toBe(200);
+    assert.equal(activation.status, 200);
     const read: IAdtWireResponse = {
       data: '',
       status: 500,
@@ -377,14 +402,14 @@ describe('a failure from the read after a 200 checklist', () => {
       "The activation's outcome could not be decided: SAP answered that no activation ran and gave no message, and reading the inactive objects failed: Request failed with status code 500";
     const verdict: IAdtError = { origin: 'refusal', message, response: read };
     for (const [, analyse] of ACTIVATION_ANALYSERS) {
-      expect(analyse(verdict, activation)).toMatchObject({
+      assertMatchObject(analyse(verdict, activation), {
         origin: 'refusal',
         message,
         response: read,
         messages: [{ type: 'E', text: message }],
       });
     }
-    expect(analyseActivation(verdict, activation)).toStrictEqual({
+    assert.deepStrictEqual(analyseActivation(verdict, activation), {
       origin: 'refusal',
       message,
       response: read,

@@ -14,12 +14,16 @@
 
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { describe } from 'node:test';
 import type {
   IAbapConnection,
   ISessionLifecycleAware,
 } from '@mcp-abap-adt/interfaces-adt-connection';
 import * as dotenv from 'dotenv';
+import { assertEqual } from '../../helpers/assertions';
 import { gateOn } from '../../helpers/caseGate';
+import { after, before } from '../../helpers/liveHooks';
+import { sourceDirOf } from '../../helpers/packagePaths';
 import {
   createTestConnection,
   getConnectionType,
@@ -32,7 +36,8 @@ import {
 } from '../../helpers/testLogger';
 
 const envPath =
-  process.env.MCP_ENV_PATH || path.resolve(__dirname, '../../../../.env');
+  process.env.MCP_ENV_PATH ||
+  path.resolve(sourceDirOf(__dirname), '../../../../.env');
 if (fs.existsSync(envPath)) {
   dotenv.config({ path: envPath, quiet: true });
 }
@@ -56,7 +61,7 @@ function describeToken(token?: string): string {
 describe('CSRF Token diagnostics', () => {
   let connection: IAbapConnection & ISessionLifecycleAware;
 
-  beforeAll(async () => {
+  before(async () => {
     try {
       // Already connected. The connector refuses work on a connection nobody
       // opened: when this was missing, every endpoint below answered
@@ -70,7 +75,7 @@ describe('CSRF Token diagnostics', () => {
     }
   });
 
-  afterAll(async () => {
+  after(async () => {
     if (connection) {
       await releaseTestConnection(connection);
     }
@@ -81,8 +86,8 @@ describe('CSRF Token diagnostics', () => {
     'should fetch CSRF token from available endpoints',
     async () => {
       const baseUrl = process.env.SAP_URL!;
-      console.log('\n=== CSRF Token Diagnostic ===');
-      console.log(`System: ${baseUrl}`);
+      console.error('\n=== CSRF Token Diagnostic ===');
+      console.error(`System: ${baseUrl}`);
 
       const endpoints = ['/sap/bc/adt/core/discovery', '/sap/bc/adt/discovery'];
 
@@ -92,7 +97,7 @@ describe('CSRF Token diagnostics', () => {
       const failures: string[] = [];
 
       for (const endpoint of endpoints) {
-        console.log(`\n--- Trying: ${endpoint} ---`);
+        console.error(`\n--- Trying: ${endpoint} ---`);
         let response: Awaited<ReturnType<typeof connection.makeAdtRequest>>;
         try {
           response = await connection.makeAdtRequest({
@@ -107,7 +112,7 @@ describe('CSRF Token diagnostics', () => {
         } catch (error: unknown) {
           const message =
             error instanceof Error ? error.message : String(error);
-          console.log(`  ERROR: ${message}`);
+          console.error(`  ERROR: ${message}`);
           failures.push(`${endpoint}: the request failed: ${message}`);
           continue;
         }
@@ -118,13 +123,13 @@ describe('CSRF Token diagnostics', () => {
           | string
           | undefined;
 
-        console.log(`  Status: ${status}`);
-        console.log(`  Content-Type: ${contentType}`);
+        console.error(`  Status: ${status}`);
+        console.error(`  Content-Type: ${contentType}`);
         // The value never goes to the log. This diagnostic runs against a real
         // system and its output gets pasted into issues and committed as
         // evidence — which is how live tokens reached a public repository once
         // already. What it needs to report is whether one came back.
-        console.log(`  x-csrf-token: ${describeToken(csrfToken)}`);
+        console.error(`  x-csrf-token: ${describeToken(csrfToken)}`);
 
         if (typeof status !== 'number' || status < 200 || status >= 300) {
           failures.push(`${endpoint}: answered HTTP ${String(status)}`);
@@ -139,13 +144,12 @@ describe('CSRF Token diagnostics', () => {
         }
       }
 
-      console.log(
+      console.error(
         `\n  Result: ${failures.length === 0 ? 'CSRF token from every endpoint' : failures.join('; ')}`,
       );
-      console.log('=== End Diagnostic ===\n');
+      console.error('=== End Diagnostic ===\n');
 
-      expect(failures).toEqual([]);
+      assertEqual(failures, []);
     },
-    60000,
   );
 });

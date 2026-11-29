@@ -4,14 +4,17 @@
  * exchange, the recorded refusals of the corpus, and the name cases every
  * definition member is asked with.
  */
+
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type {
   IAbapConnection,
   IAbapRequestOptions,
 } from '@mcp-abap-adt/interfaces-adt-connection';
+import { mockFn } from '../../helpers/mockFn';
+import { sourceDirOf } from '../../helpers/packagePaths';
 
-const ANSWERS = join(__dirname, '../../../../corpus/adt/answers');
+const ANSWERS = join(sourceDirOf(__dirname), '../../../../corpus/adt/answers');
 
 /** A recorded exchange's status and body, by its step's file stem. */
 export function recorded(step: string): { status: number; data: string } {
@@ -64,7 +67,7 @@ export function connectionAnswering(
 ): { connection: IAbapConnection; requests: IAbapRequestOptions[] } {
   const requests: IAbapRequestOptions[] = [];
   const connection = {
-    makeAdtRequest: jest.fn(async (options: IAbapRequestOptions) => {
+    makeAdtRequest: mockFn(async (options: IAbapRequestOptions) => {
       requests.push(options);
       const response = { ...answer, statusText: '', headers: {} };
       if (answer.status >= 200 && answer.status < 300) return response;
@@ -79,8 +82,8 @@ export function connectionAnswering(
 
 /** A logger that writes nothing. */
 export const quietLogger = {
-  info: jest.fn(),
-  warn: jest.fn(),
-  error: jest.fn(),
-  debug: jest.fn(),
+  info: mockFn(),
+  warn: mockFn(),
+  error: mockFn(),
+  debug: mockFn(),
 };

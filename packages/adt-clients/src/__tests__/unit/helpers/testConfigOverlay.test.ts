@@ -1,11 +1,30 @@
+import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
+import { afterEach, beforeEach, describe, it } from 'node:test';
 import * as yaml from 'yaml';
+import {
+  assertContains,
+  assertEqual,
+  assertInstanceOf,
+  assertNotContains,
+  assertThrows,
+  stringContaining,
+} from '../../helpers/assertions';
+import { each } from '../../helpers/eachTitle';
+import { isolatedRegistry } from '../../helpers/isolatedRegistry';
+import { sourceDirOf } from '../../helpers/packagePaths';
 
-const overlayLib = require('../../../../scripts/lib/testConfigOverlay');
-const { init } = require('../../../../scripts/test-config');
-const { check, checkNamed } = require('../../../../scripts/check-config-drift');
+const overlayLib = require(
+  `${sourceDirOf(__dirname)}/../../../../scripts/lib/testConfigOverlay`,
+);
+const { init } = require(
+  `${sourceDirOf(__dirname)}/../../../../scripts/test-config`,
+);
+const { check, checkNamed } = require(
+  `${sourceDirOf(__dirname)}/../../../../scripts/check-config-drift`,
+);
 
 const {
   ALLOWED_OVERLAY_KEYS,
@@ -17,7 +36,7 @@ const {
   migrateFullConfig,
 } = overlayLib;
 
-const HELPERS = path.resolve(__dirname, '..', '..', 'helpers');
+const HELPERS = path.resolve(sourceDirOf(__dirname), '..', '..', 'helpers');
 const MARKER = '← CHANGE';
 
 /** A base small enough to read, shaped like the real one. */
@@ -105,7 +124,7 @@ function refusal(action: () => unknown): string {
   try {
     action();
   } catch (error) {
-    expect(error).toBeInstanceOf(TestConfigError);
+    assertInstanceOf(error, TestConfigError);
     return (error as Error).message;
   }
   throw new Error('expected a TestConfigError');
@@ -124,14 +143,14 @@ describe('merging the base and the overlay', () => {
   it('lets an allowed overlay key win and leaves the rest of the base alone', () => {
     put(OVERLAY_FILE, overlayText(FULL_OVERLAY));
     const { config, source } = loadTestConfigFrom(directory);
-    expect(source).toBe('base-and-overlay');
-    expect(config.environment.default_package).toBe('ZPKG');
-    expect(config.environment.skip_cleanup).toBe(false);
-    expect(config.shared_dependencies.record_changes).toBe(true);
+    assert.equal(source, 'base-and-overlay');
+    assert.equal(config.environment.default_package, 'ZPKG');
+    assert.equal(config.environment.skip_cleanup, false);
+    assert.equal(config.shared_dependencies.record_changes, true);
     const params = config.create_package.test_cases[0].params;
-    expect(params.package_name).toBe('ZPARENT');
-    expect(params.software_component).toBe('SWC2');
-    expect(params.test_package).toBe('ZAC_INNER_PKG02');
+    assert.equal(params.package_name, 'ZPARENT');
+    assert.equal(params.software_component, 'SWC2');
+    assert.equal(params.test_package, 'ZAC_INNER_PKG02');
   });
 
   it('takes an empty string as a stated value, not as an omission', () => {
@@ -139,15 +158,16 @@ describe('merging the base and the overlay', () => {
       OVERLAY_FILE,
       overlayText({ ...FULL_OVERLAY, 'environment.default_transport': '' }),
     );
-    expect(
+    assert.equal(
       loadTestConfigFrom(directory).config.environment.default_transport,
-    ).toBe('');
+      '',
+    );
   });
 
   it('uses the base alone, and says so, when there is no overlay', () => {
     const { config, source } = loadTestConfigFrom(directory);
-    expect(source).toBe('base-only');
-    expect(config.environment.default_package).toBe('<DEV_PACKAGE>');
+    assert.equal(source, 'base-only');
+    assert.equal(config.environment.default_package, '<DEV_PACKAGE>');
   });
 
   it('refuses an overlay key that is not allowed, naming it', () => {
@@ -155,7 +175,8 @@ describe('merging the base and the overlay', () => {
       OVERLAY_FILE,
       overlayText({ ...FULL_OVERLAY, 'environment.skip_cleanup': true }),
     );
-    expect(refusal(() => loadTestConfigFrom(directory))).toContain(
+    assertContains(
+      refusal(() => loadTestConfigFrom(directory)),
       'unknown key "environment.skip_cleanup"',
     );
   });
@@ -163,7 +184,8 @@ describe('merging the base and the overlay', () => {
   it('refuses a required key the overlay omits, naming it', () => {
     const { 'shared_dependencies.package': _omitted, ...rest } = FULL_OVERLAY;
     put(OVERLAY_FILE, overlayText(rest));
-    expect(refusal(() => loadTestConfigFrom(directory))).toContain(
+    assertContains(
+      refusal(() => loadTestConfigFrom(directory)),
       'missing key "shared_dependencies.package"',
     );
   });
@@ -172,7 +194,8 @@ describe('merging the base and the overlay', () => {
     const { 'environment.transport_search_configured': _omitted, ...rest } =
       FULL_OVERLAY;
     put(OVERLAY_FILE, overlayText(rest));
-    expect(refusal(() => loadTestConfigFrom(directory))).toContain(
+    assertContains(
+      refusal(() => loadTestConfigFrom(directory)),
       'missing key "environment.transport_search_configured"',
     );
   });
@@ -185,7 +208,8 @@ describe('merging the base and the overlay', () => {
         'environment.transport_search_configured': 'yes',
       }),
     );
-    expect(refusal(() => loadTestConfigFrom(directory))).toContain(
+    assertContains(
+      refusal(() => loadTestConfigFrom(directory)),
       'environment.transport_search_configured',
     );
   });
@@ -196,7 +220,7 @@ describe('merging the base and the overlay', () => {
     for (const key of ALLOWED_OVERLAY_KEYS.filter(
       (k: { required: boolean }) => k.required,
     )) {
-      expect(message).toContain(`missing key "${key.path}"`);
+      assertContains(message, `missing key "${key.path}"`);
     }
   });
 
@@ -208,7 +232,8 @@ describe('merging the base and the overlay', () => {
         'environment.default_package': '<DEV_PACKAGE>',
       }),
     );
-    expect(refusal(() => loadTestConfigFrom(directory))).toContain(
+    assertContains(
+      refusal(() => loadTestConfigFrom(directory)),
       '"environment.default_package" is still the placeholder',
     );
   });
@@ -219,10 +244,11 @@ describe('merging the base and the overlay', () => {
       overlayText({ ...FULL_OVERLAY, environment: { system: 'cloud' } }),
     );
     const message = refusal(() => loadTestConfigFrom(directory));
-    expect(message).toContain('unknown key "environment"');
+    assertContains(message, 'unknown key "environment"');
     const nested = { ...FULL_OVERLAY, 'environment.system': { a: 1 } };
     put(OVERLAY_FILE, overlayText(nested));
-    expect(refusal(() => loadTestConfigFrom(directory))).toContain(
+    assertContains(
+      refusal(() => loadTestConfigFrom(directory)),
       '"environment.system" must be a single value',
     );
   });
@@ -231,14 +257,16 @@ describe('merging the base and the overlay', () => {
     const base = BASE.replace('"builder_transport"', '"renamed"');
     put(BASE_FILE, base);
     put(OVERLAY_FILE, overlayText(FULL_OVERLAY));
-    expect(refusal(() => loadTestConfigFrom(directory))).toContain(
+    assertContains(
+      refusal(() => loadTestConfigFrom(directory)),
       'names the case "builder_transport"',
     );
   });
 
   it('refuses an overlay that is not YAML', () => {
     put(OVERLAY_FILE, 'a: [unclosed\n');
-    expect(refusal(() => loadTestConfigFrom(directory))).toContain(
+    assertContains(
+      refusal(() => loadTestConfigFrom(directory)),
       'is not valid YAML',
     );
   });
@@ -248,7 +276,10 @@ describe('values are validated by type, not only by presence', () => {
   const ATC = 'atc_run.test_cases[adt_atc_run]';
   const refuses = (entries: Record<string, unknown>, fragment: string) => {
     put(OVERLAY_FILE, overlayText({ ...FULL_OVERLAY, ...entries }));
-    expect(refusal(() => loadTestConfigFrom(directory))).toContain(fragment);
+    assertContains(
+      refusal(() => loadTestConfigFrom(directory)),
+      fragment,
+    );
   };
 
   it('refuses an empty entry (null) for a required key, naming it', () => {
@@ -259,7 +290,8 @@ describe('values are validated by type, not only by presence', () => {
         'shared_dependencies.package:',
       ),
     );
-    expect(refusal(() => loadTestConfigFrom(directory))).toContain(
+    assertContains(
+      refusal(() => loadTestConfigFrom(directory)),
       '"shared_dependencies.package" has no value',
     );
   });
@@ -294,7 +326,7 @@ describe('values are validated by type, not only by presence', () => {
         'shared_dependencies.transport_layer': '',
       }),
     );
-    expect(() => loadTestConfigFrom(directory)).not.toThrow();
+    assert.doesNotThrow(() => loadTestConfigFrom(directory));
   });
 
   it('refuses a system outside onprem and cloud and a non-integer priority', () => {
@@ -315,8 +347,8 @@ describe('values are validated by type, not only by presence', () => {
       }),
     );
     const message = refusal(() => loadTestConfigFrom(directory));
-    expect(message).toContain('"environment.default_package"');
-    expect(message).toContain('"shared_dependencies.record_changes"');
+    assertContains(message, '"environment.default_package"');
+    assertContains(message, '"shared_dependencies.record_changes"');
   });
 });
 
@@ -329,10 +361,11 @@ describe('the merged configuration keeps no placeholder where it is read', () =>
       overlayText({ ...FULL_OVERLAY, [`${ATC}.enabled`]: true }),
     );
     const message = refusal(() => loadTestConfigFrom(directory));
-    expect(message).toContain(
+    assertContains(
+      message,
       'atc_run.test_cases[adt_atc_run].params.check_variant',
     );
-    expect(message).toContain('<CHECK_VARIANT>');
+    assertContains(message, '<CHECK_VARIANT>');
   });
 
   it('accepts the enabled case with a variant, or "" for the system\'s own', () => {
@@ -345,19 +378,20 @@ describe('the merged configuration keeps no placeholder where it is read', () =>
           [`${ATC}.params.check_variant`]: variant,
         }),
       );
-      expect(() => loadTestConfigFrom(directory)).not.toThrow();
+      assert.doesNotThrow(() => loadTestConfigFrom(directory));
     }
   });
 
   it('leaves the disabled case alone', () => {
     put(OVERLAY_FILE, overlayText(FULL_OVERLAY));
-    expect(() => loadTestConfigFrom(directory)).not.toThrow();
+    assert.doesNotThrow(() => loadTestConfigFrom(directory));
   });
 
   it('refuses a placeholder left in any enabled case of the base', () => {
     put(BASE_FILE, BASE.replace('thing: "fine"', 'thing: "<SOMETHING>"'));
     put(OVERLAY_FILE, overlayText(FULL_OVERLAY));
-    expect(refusal(() => loadTestConfigFrom(directory))).toContain(
+    assertContains(
+      refusal(() => loadTestConfigFrom(directory)),
       'other.test_cases[always_on].params.thing',
     );
   });
@@ -368,18 +402,20 @@ describe('the merged configuration keeps no placeholder where it is read', () =>
       path.join(directory, BASE_FILE),
     );
     put(OVERLAY_FILE, overlayText(FULL_OVERLAY));
-    expect(() => loadTestConfigFrom(directory)).not.toThrow();
+    assert.doesNotThrow(() => loadTestConfigFrom(directory));
   });
 });
 
 describe('the old full test-config.yaml', () => {
   it('is refused, with or without an overlay, and the words say how to migrate', () => {
     put(OLD_FULL_FILE, BASE);
-    expect(refusal(() => loadTestConfigFrom(directory))).toContain(
+    assertContains(
+      refusal(() => loadTestConfigFrom(directory)),
       'npm run test-config:migrate',
     );
     put(OVERLAY_FILE, overlayText(FULL_OVERLAY));
-    expect(refusal(() => loadTestConfigFrom(directory))).toContain(
+    assertContains(
+      refusal(() => loadTestConfigFrom(directory)),
       'npm run test-config:migrate',
     );
   });
@@ -412,7 +448,8 @@ describe('migrating the old full config', () => {
     const config = yaml.parse(oldConfig());
     delete config.environment.connection_type;
     put(OLD_FULL_FILE, yaml.stringify(config));
-    expect(() => migrateFullConfig(directory)).toThrow(
+    assertThrows(
+      () => migrateFullConfig(directory),
       'has no valid value for environment.connection_type',
     );
   });
@@ -422,7 +459,8 @@ describe('migrating the old full config', () => {
     const written: string[] = migrateFullConfig(directory);
     // The required keys, plus the optional one the old file holds with a valid
     // value (its placeholder `check_variant` is not carried).
-    expect(written.sort()).toEqual(
+    assertEqual(
+      written.sort(),
       [
         ...ALLOWED_OVERLAY_KEYS.filter(
           (k: { required: boolean }) => k.required,
@@ -431,19 +469,20 @@ describe('migrating the old full config', () => {
       ].sort(),
     );
     const text = fs.readFileSync(path.join(directory, OVERLAY_FILE), 'utf8');
-    expect(text).not.toContain(OLD_SECRET);
-    expect(text).not.toContain('skip_cleanup');
-    expect(text).not.toContain('custom_section');
+    assertNotContains(text, OLD_SECRET);
+    assertNotContains(text, 'skip_cleanup');
+    assertNotContains(text, 'custom_section');
     // The old file is the developer's to delete; the loader refuses while it is there.
     fs.rmSync(path.join(directory, OLD_FULL_FILE));
     const { config } = loadTestConfigFrom(directory);
-    expect(config.environment.default_package).toBe('ZMIGRATED');
-    expect(config.environment.skip_cleanup).toBe(false);
+    assert.equal(config.environment.default_package, 'ZMIGRATED');
+    assert.equal(config.environment.skip_cleanup, false);
   });
 
   it('returns key paths, never values', () => {
     put(OLD_FULL_FILE, oldConfig());
-    expect(JSON.stringify(migrateFullConfig(directory))).not.toContain(
+    assertNotContains(
+      JSON.stringify(migrateFullConfig(directory)),
       'ZMIGRATED',
     );
   });
@@ -452,20 +491,23 @@ describe('migrating the old full config', () => {
     put(OLD_FULL_FILE, oldConfig());
     const named = path.join(directory, 'test-config.overlay.sys.yaml');
     migrateFullConfig(directory, named);
-    expect(fs.existsSync(path.join(directory, OVERLAY_FILE))).toBe(false);
+    assert.equal(fs.existsSync(path.join(directory, OVERLAY_FILE)), false);
     fs.rmSync(path.join(directory, OLD_FULL_FILE));
-    expect(
+    assert.equal(
       loadTestConfigFrom(directory, named).config.environment.default_package,
-    ).toBe('ZMIGRATED');
+      'ZMIGRATED',
+    );
   });
 
   it('refuses to overwrite an existing overlay and leaves it untouched', () => {
     put(OLD_FULL_FILE, oldConfig());
     put(OVERLAY_FILE, 'mine: 1\n');
-    expect(refusal(() => migrateFullConfig(directory))).toContain(
+    assertContains(
+      refusal(() => migrateFullConfig(directory)),
       'not overwriting',
     );
-    expect(fs.readFileSync(path.join(directory, OVERLAY_FILE), 'utf8')).toBe(
+    assert.equal(
+      fs.readFileSync(path.join(directory, OVERLAY_FILE), 'utf8'),
       'mine: 1\n',
     );
   });
@@ -474,14 +516,16 @@ describe('migrating the old full config', () => {
     const old = yaml.parse(oldConfig());
     delete old.environment.default_master_system;
     put(OLD_FULL_FILE, yaml.stringify(old));
-    expect(refusal(() => migrateFullConfig(directory))).toContain(
+    assertContains(
+      refusal(() => migrateFullConfig(directory)),
       'environment.default_master_system',
     );
-    expect(fs.existsSync(path.join(directory, OVERLAY_FILE))).toBe(false);
+    assert.equal(fs.existsSync(path.join(directory, OVERLAY_FILE)), false);
   });
 
   it('has nothing to migrate without the old file', () => {
-    expect(refusal(() => migrateFullConfig(directory))).toContain(
+    assertContains(
+      refusal(() => migrateFullConfig(directory)),
       'Nothing to migrate',
     );
   });
@@ -525,9 +569,9 @@ describe('the allowed keys against the real template', () => {
     const required = ALLOWED_OVERLAY_KEYS.filter(
       (k: { required: boolean }) => k.required,
     ).map((k: { path: string }) => k.path);
-    for (const keyPath of required) expect(marked).toContain(keyPath);
+    for (const keyPath of required) assertContains(marked, keyPath);
     const allowed = ALLOWED_OVERLAY_KEYS.map((k: { path: string }) => k.path);
-    for (const keyPath of marked) expect(allowed).toContain(keyPath);
+    for (const keyPath of marked) assertContains(allowed, keyPath);
   });
 
   it('can set every allowed key in the template', () => {
@@ -541,15 +585,15 @@ describe('the allowed keys against the real template', () => {
       } catch (error) {
         message = (error as Error).message;
       }
-      expect(message).not.toContain(`"${keyPath}" names`);
-      expect(message).not.toContain(`"${keyPath}" is not a valid`);
-      expect(message).not.toContain('unknown key');
+      assertNotContains(message, `"${keyPath}" names`);
+      assertNotContains(message, `"${keyPath}" is not a valid`);
+      assertNotContains(message, 'unknown key');
     }
   });
 
   it('marks the shared package, the key the 2026-09-01 run lost unmarked', () => {
-    expect(markedPaths()).toContain('shared_dependencies.package');
-    expect(markedPaths()).toContain('shared_dependencies.software_component');
+    assertContains(markedPaths(), 'shared_dependencies.package');
+    assertContains(markedPaths(), 'shared_dependencies.software_component');
   });
 
   it('tracks forms whose required keys are exactly the required list and name no real value', () => {
@@ -562,15 +606,16 @@ describe('the allowed keys against the real template', () => {
         'utf8',
       );
       const parsed = yaml.parse(formText);
-      expect(Object.keys(parsed).sort()).toEqual([...required].sort());
-      expect(parsed['environment.system']).toBe(form);
+      assertEqual(Object.keys(parsed).sort(), [...required].sort());
+      assert.equal(parsed['environment.system'], form);
       // Unedited, a form is refused for its placeholders, never loaded.
       fs.writeFileSync(path.join(directory, OVERLAY_FILE), formText);
       fs.copyFileSync(
         path.join(HELPERS, BASE_FILE),
         path.join(directory, BASE_FILE),
       );
-      expect(refusal(() => loadTestConfigFrom(directory))).toContain(
+      assertContains(
+        refusal(() => loadTestConfigFrom(directory)),
         'is still the placeholder',
       );
     }
@@ -588,16 +633,18 @@ describe('npm run test:init', () => {
 
   it('copies the named form and will not overwrite the overlay', () => {
     const target = init('cloud', directory);
-    expect(fs.readFileSync(target, 'utf8')).toBe('form: 1\n');
+    assert.equal(fs.readFileSync(target, 'utf8'), 'form: 1\n');
     fs.writeFileSync(target, 'edited: 1\n');
-    expect(refusal(() => init('cloud', directory))).toContain(
+    assertContains(
+      refusal(() => init('cloud', directory)),
       'not overwriting',
     );
-    expect(fs.readFileSync(target, 'utf8')).toBe('edited: 1\n');
+    assert.equal(fs.readFileSync(target, 'utf8'), 'edited: 1\n');
   });
 
   it('does not guess the system type', () => {
-    expect(refusal(() => init(undefined, directory))).toContain(
+    assertContains(
+      refusal(() => init(undefined, directory)),
       'Say which system type',
     );
   });
@@ -605,24 +652,22 @@ describe('npm run test:init', () => {
 
 describe('npm run check:config', () => {
   it('passes a good overlay, fails a defective one, stays quiet without one', () => {
-    expect(check(directory).ok).toBe(true);
-    expect(check(directory).message).toContain(
-      'no test-config.overlay.yaml yet',
-    );
+    assert.equal(check(directory).ok, true);
+    assertContains(check(directory).message, 'no test-config.overlay.yaml yet');
     put(OVERLAY_FILE, overlayText(FULL_OVERLAY));
-    expect(check(directory)).toEqual({
+    assertEqual(check(directory), {
       ok: true,
-      message: expect.stringContaining('only allowed keys'),
+      message: stringContaining('only allowed keys'),
     });
     put(OVERLAY_FILE, overlayText({ ...FULL_OVERLAY, nonsense: 1 }));
     const bad = check(directory);
-    expect(bad.ok).toBe(false);
-    expect(bad.message).toContain('unknown key "nonsense"');
+    assert.equal(bad.ok, false);
+    assertContains(bad.message, 'unknown key "nonsense"');
   });
 
   it('fails on the old full config even without an overlay', () => {
     put(OLD_FULL_FILE, BASE);
-    expect(check(directory).ok).toBe(false);
+    assert.equal(check(directory).ok, false);
   });
 });
 
@@ -633,31 +678,31 @@ describe('npm run check:config', () => {
  */
 describe('the overlay MCP_TEST_OVERLAY names', () => {
   const { OVERLAY_VARIABLE, overlayPathFromEnv } = overlayLib;
-  const ROOT = path.resolve(__dirname, '..', '..', '..', '..');
+  const ROOT = path.resolve(sourceDirOf(__dirname), '..', '..', '..', '..');
 
   it('is MCP_TEST_OVERLAY', () => {
-    expect(OVERLAY_VARIABLE).toBe('MCP_TEST_OVERLAY');
+    assert.equal(OVERLAY_VARIABLE, 'MCP_TEST_OVERLAY');
   });
 
   it('is none when the variable is not set', () => {
-    expect(overlayPathFromEnv({})).toBeUndefined();
+    assert.equal(overlayPathFromEnv({}), undefined);
   });
 
-  it.each(['', '  '])(
+  each(it, ['', '  '])(
     'is refused when the variable is set but blank (%j)',
     (blank) => {
-      expect(
+      assertContains(
         refusal(() => overlayPathFromEnv({ MCP_TEST_OVERLAY: blank })),
-      ).toContain('MCP_TEST_OVERLAY is set but names no file');
+        'MCP_TEST_OVERLAY is set but names no file',
+      );
     },
   );
 
   it('resolves a relative name against the repository root', () => {
-    expect(
+    assert.equal(
       overlayPathFromEnv({
         MCP_TEST_OVERLAY: 'src/__tests__/helpers/test-config.overlay.sys.yaml',
       }),
-    ).toBe(
       path.join(
         ROOT,
         'src',
@@ -670,7 +715,7 @@ describe('the overlay MCP_TEST_OVERLAY names', () => {
 
   it('keeps an absolute path as it is', () => {
     const absolute = path.join(os.tmpdir(), 'elsewhere.yaml');
-    expect(overlayPathFromEnv({ MCP_TEST_OVERLAY: absolute })).toBe(absolute);
+    assert.equal(overlayPathFromEnv({ MCP_TEST_OVERLAY: absolute }), absolute);
   });
 
   it('is read in place of the default overlay', () => {
@@ -680,21 +725,22 @@ describe('the overlay MCP_TEST_OVERLAY names', () => {
       overlayText({ ...FULL_OVERLAY, 'environment.default_package': 'ZNAMED' }),
     );
     const { config, source } = loadTestConfigFrom(directory, named);
-    expect(source).toBe('base-and-overlay');
-    expect(config.environment.default_package).toBe('ZNAMED');
+    assert.equal(source, 'base-and-overlay');
+    assert.equal(config.environment.default_package, 'ZNAMED');
   });
 
   it('is refused when it does not exist, and the default is not read instead', () => {
     put(OVERLAY_FILE, overlayText(FULL_OVERLAY));
     const named = path.join(directory, 'test-config.overlay.absent.yaml');
     const message = refusal(() => loadTestConfigFrom(directory, named));
-    expect(message).toContain('MCP_TEST_OVERLAY names');
-    expect(message).toContain(named);
+    assertContains(message, 'MCP_TEST_OVERLAY names');
+    assertContains(message, named);
   });
 
   it('is named in its own refusals', () => {
     const named = put('test-config.overlay.sys.yaml', 'unknown.key: 1\n');
-    expect(refusal(() => loadTestConfigFrom(directory, named))).toContain(
+    assertContains(
+      refusal(() => loadTestConfigFrom(directory, named)),
       'test-config.overlay.sys.yaml is not usable',
     );
   });
@@ -706,31 +752,29 @@ describe('the overlay MCP_TEST_OVERLAY names', () => {
       path.join(directory, 'overlays', 'cloud.yaml'),
     );
     const named = path.join(directory, 'test-config.overlay.sys.yaml');
-    expect(init('cloud', directory, named)).toBe(named);
-    expect(fs.existsSync(named)).toBe(true);
-    expect(fs.existsSync(path.join(directory, OVERLAY_FILE))).toBe(false);
+    assert.equal(init('cloud', directory, named), named);
+    assert.equal(fs.existsSync(named), true);
+    assert.equal(fs.existsSync(path.join(directory, OVERLAY_FILE)), false);
   });
 
   it('fails check:config when set but blank, without reading the default', () => {
     put(OVERLAY_FILE, overlayText(FULL_OVERLAY));
     const result = checkNamed(directory, { MCP_TEST_OVERLAY: ' ' });
-    expect(result.ok).toBe(false);
-    expect(result.message).toContain(
-      'MCP_TEST_OVERLAY is set but names no file',
-    );
+    assert.equal(result.ok, false);
+    assertContains(result.message, 'MCP_TEST_OVERLAY is set but names no file');
   });
 
   it('is what check:config checks, and must exist', () => {
     const absent = path.join(directory, 'test-config.overlay.absent.yaml');
     const missing = check(directory, absent);
-    expect(missing.ok).toBe(false);
-    expect(missing.message).toContain('MCP_TEST_OVERLAY names');
+    assert.equal(missing.ok, false);
+    assertContains(missing.message, 'MCP_TEST_OVERLAY names');
 
     const named = put(
       'test-config.overlay.sys.yaml',
       overlayText(FULL_OVERLAY),
     );
-    expect(check(directory, named)).toEqual({
+    assertEqual(check(directory, named), {
       ok: true,
       message:
         'check:config — test-config.overlay.sys.yaml carries only allowed keys and every required one.',
@@ -771,13 +815,14 @@ describe("another package's sections and keys (an extension)", () => {
       }),
     );
     const { config } = loadTestConfigFrom(directory, named, [extension()]);
-    expect(config.environment.is_extra).toBe(true);
-    expect(config.extra_env).toEqual({ mode: 'fancy' });
-    expect(config.extra_cases.test_cases[0].enabled).toBe(true);
+    assert.equal(config.environment.is_extra, true);
+    assertEqual(config.extra_env, { mode: 'fancy' });
+    assert.equal(config.extra_cases.test_cases[0].enabled, true);
     // Without an overlay, the sections are the extension's base.
-    expect(
+    assertEqual(
       loadTestConfigFrom(directory, undefined, [extension()]).config.extra_env,
-    ).toEqual({ mode: 'plain' });
+      { mode: 'plain' },
+    );
   });
 
   it('checks its keys by their rules, as the base keys are checked', () => {
@@ -785,9 +830,10 @@ describe("another package's sections and keys (an extension)", () => {
       'test-config.overlay.sys.yaml',
       overlayText({ ...FULL_OVERLAY, 'extra_env.mode': 'other' }),
     );
-    expect(
+    assertContains(
       refusal(() => loadTestConfigFrom(directory, named, [extension()])),
-    ).toContain('"extra_env.mode" must be one of plain, fancy');
+      '"extra_env.mode" must be one of plain, fancy',
+    );
   });
 
   it('leaves its keys unknown to a load that does not name it', () => {
@@ -795,7 +841,8 @@ describe("another package's sections and keys (an extension)", () => {
       'test-config.overlay.sys.yaml',
       overlayText({ ...FULL_OVERLAY, 'extra_env.mode': 'fancy' }),
     );
-    expect(refusal(() => loadTestConfigFrom(directory, named))).toContain(
+    assertContains(
+      refusal(() => loadTestConfigFrom(directory, named)),
       'unknown key "extra_env.mode"',
     );
   });
@@ -806,22 +853,22 @@ describe("another package's sections and keys (an extension)", () => {
       baseFile: put('clash.yaml', 'environment:\n  system: "x"\n'),
       keys: [],
     };
-    expect(
+    assertContains(
       refusal(() => loadTestConfigFrom(directory, undefined, [clash])),
-    ).toContain('names the section "environment", which the base already has');
-    expect(
+      'names the section "environment", which the base already has',
+    );
+    assertContains(
       refusal(() =>
         loadTestConfigFrom(directory, undefined, [
           extension([['environment.system', {}]]),
         ]),
       ),
-    ).toContain(
       'names the overlay key "environment.system", which is already known',
     );
   });
 
   it('refuses a base file that is not there', () => {
-    expect(
+    assertContains(
       refusal(() =>
         loadTestConfigFrom(directory, undefined, [
           {
@@ -831,23 +878,24 @@ describe("another package's sections and keys (an extension)", () => {
           },
         ]),
       ),
-    ).toContain('the base of the "gone" test configuration');
+      'the base of the "gone" test configuration',
+    );
   });
 
   it('is read by every load the harness makes once registered, by name once', () => {
     put(OVERLAY_FILE, overlayText(FULL_OVERLAY));
-    jest.isolateModules(() => {
+    isolatedRegistry(() => {
       const helper = require('../../helpers/test-helper');
-      expect(helper.loadTestConfig(directory).extra_env).toBeUndefined();
+      assert.equal(helper.loadTestConfig(directory).extra_env, undefined);
       // Registering drops the cached configuration: the next load has it.
       helper.registerTestConfigExtension(extension());
-      expect(helper.loadTestConfig(directory).extra_env).toEqual({
+      assertEqual(helper.loadTestConfig(directory).extra_env, {
         mode: 'plain',
       });
       // The same name again changes nothing: added twice, its section would
       // be refused as one the base already has.
       helper.registerTestConfigExtension(extension());
-      expect(helper.loadTestConfig(directory).extra_env).toEqual({
+      assertEqual(helper.loadTestConfig(directory).extra_env, {
         mode: 'plain',
       });
     });

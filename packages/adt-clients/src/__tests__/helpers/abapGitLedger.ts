@@ -38,16 +38,20 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { sourceDirOf } from './packagePaths';
 
 export type AbapGitBackend = 'onprem' | 'cloud';
 
 /** R1's terminal run statuses (`IF_ABAPGIT_APP_LOG=>c_run_status`). */
 export const TERMINAL_STATUSES: readonly string[] = ['S', 'W', 'E', 'A'];
 
-export const LEDGER_FILE = join(__dirname, 'abapgit-live.ledger.json');
+export const LEDGER_FILE = join(
+  sourceDirOf(__dirname),
+  'abapgit-live.ledger.json',
+);
 
 /** The run lock: one suite at a time owns the ledger and its fixtures. */
-export const LOCK_FILE = join(__dirname, 'abapgit-live.lock');
+export const LOCK_FILE = join(sourceDirOf(__dirname), 'abapgit-live.lock');
 
 /** What a run lock holds: its pid and when it started. */
 export interface IRunLockContent {

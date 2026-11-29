@@ -29,6 +29,7 @@ import type {
 } from '@mcp-abap-adt/interfaces-adt';
 import type { ILogger } from '@mcp-abap-adt/interfaces-utils';
 import type { AdtClient } from '../../clients/AdtClient';
+import { lastApplicationServer, routedTo } from './appServerRouting';
 import {
   closeOwnTestConnection,
   createTestAdtClient,
@@ -106,9 +107,15 @@ export function noteLockReleaseCheckOff(what: string): void {
  * {@link factoryOf} matches.
  */
 export const openOwnSession: OpenVerifierSession = async (logger) => {
+  // The server of the answer just before the check — the UNLOCK's: on a
+  // multi-node system a session on another server may not see an object
+  // created seconds ago (appServerRouting.ts, measured), which says nothing
+  // about the lock. Read before this session answers anything itself.
+  const server = lastApplicationServer();
   const connection = await createTestConnection(createConnectionLogger(), {
     ownSession: true,
   });
+  routedTo(connection, server);
   try {
     const { client } = await createTestAdtClient(
       connection,
@@ -179,11 +186,10 @@ export async function verifyLockReleased<TConfig>(
   let failure: unknown;
   try {
     const handler = openHandler(session.client);
-    // One LOCK, read as it answers. A new session may land on another
-    // application server where an object created seconds ago is not visible
-    // yet (404, measured on an ABAP Cloud system); that is a refusal too and
-    // fails the check as inconclusive — a later attempt that succeeded would
-    // not erase it, so none is made.
+    // One LOCK, read as it answers. The session is routed to the server of
+    // the UNLOCK before it (openOwnSession), where the object is visible; a
+    // 404 is still a refusal and fails the check as inconclusive — a later
+    // attempt that succeeded would not erase it, so none is made.
     const locked = await handler.lock(config, { analyse: analyseException });
     if (!locked.ok) {
       const refusal = locked.getError();

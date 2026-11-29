@@ -15,6 +15,7 @@
  */
 
 import { join } from 'node:path';
+import { describe, it } from 'node:test';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import { AdtBatchConnection } from '../../batch';
 import { AdtAbapGitClient } from '../../clients/AdtAbapGitClient';
@@ -39,6 +40,13 @@ import {
   amdpDebuggerDocuments,
 } from '../../runtime/debugger/AmdpDebugger';
 import type { ResultValuesOf } from '../../utils/resultStrategy';
+import {
+  assertCalledTimes,
+  assertContains,
+  assertEqual,
+} from '../helpers/assertions';
+import { callsOf, mockFn } from '../helpers/mockFn';
+import { sourceDirOf } from '../helpers/packagePaths';
 import { createLibraryLogger } from '../helpers/testLogger';
 import {
   expectCarriesItsPair,
@@ -67,7 +75,7 @@ let scanned: ReturnType<typeof scanImplementations> | undefined;
 
 /** The scan of this package's `src`, made once. */
 function SCAN(): ReturnType<typeof scanImplementations> {
-  scanned ??= scanImplementations(join(__dirname, '..', '..'));
+  scanned ??= scanImplementations(join(sourceDirOf(__dirname), '..', '..'));
   return scanned;
 }
 
@@ -239,31 +247,34 @@ describe('the table covers every implementation', () => {
     const missing = SCAN().found.filter(
       (impl) => !reached.has(impl) && !(impl in NOT_A_HEADERS_MEMBER),
     );
-    expect(missing).toEqual([]);
+    assertEqual(missing, []);
   });
 
   it('every computed member name in a scanned class resolves', () => {
     const { unresolvedNames } = SCAN();
-    expect({
-      'computed member names the scan cannot resolve to a string or a symbol (make them a string literal type, or cover them)':
-        unresolvedNames,
-    }).toEqual({
-      'computed member names the scan cannot resolve to a string or a symbol (make them a string literal type, or cover them)':
-        [],
-    });
+    assertEqual(
+      {
+        'computed member names the scan cannot resolve to a string or a symbol (make them a string literal type, or cover them)':
+          unresolvedNames,
+      },
+      {
+        'computed member names the scan cannot resolve to a string or a symbol (make them a string literal type, or cover them)':
+          [],
+      },
+    );
   });
 
   it('every exclusion still names a declared method', () => {
     const declared = new Set(SCAN().found);
     for (const name of Object.keys(NOT_A_HEADERS_MEMBER)) {
-      expect(declared).toContain(name);
+      assertContains(declared, name);
     }
   });
 });
 
 describe('the batch path', () => {
   it('a member recorded on an AdtBatchConnection carries the pair in its part', async () => {
-    const send = jest.fn(async (_request: unknown) => ({
+    const send = mockFn(async (_request: unknown) => ({
       status: 202,
       statusText: 'Accepted',
       headers: {
@@ -273,8 +284,8 @@ describe('the batch path', () => {
     }));
     const connection = {
       makeAdtRequest: send,
-      setSessionType: jest.fn(),
-      connect: jest.fn(),
+      setSessionType: mockFn(),
+      connect: mockFn(),
       getBaseUrl: async () => 'https://example.test',
       getSessionId: () => 'session',
     } as unknown as IAbapConnection;
@@ -292,10 +303,9 @@ describe('the batch path', () => {
     await batch.execute();
     await pending;
 
-    expect(send).toHaveBeenCalledTimes(1);
-    const body = (send.mock.calls[0]?.[0] as { data: string } | undefined)
-      ?.data;
-    expect(body).toContain(`Accept: ${pair.accept}`);
-    expect(body).toContain(`Content-Type: ${pair.contentType}`);
+    assertCalledTimes(send, 1);
+    const body = (callsOf(send)[0]?.[0] as { data: string } | undefined)?.data;
+    assertContains(body, `Accept: ${pair.accept}`);
+    assertContains(body, `Content-Type: ${pair.contentType}`);
   });
 });

@@ -4,9 +4,12 @@
  * answer `406` to `application/xml`, `application/json` or any other.
  */
 
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import { AdtUtils } from '../../../core/shared/AdtUtils';
 import { utilDocuments } from '../../../core/shared/utilResultSet';
 import { noopLogger } from '../../../utils/noopLogger';
+import { assertLength } from '../../helpers/assertions';
 import { RecordingConnection } from '../../helpers/recordingConnection';
 
 const ACCEPT = 'application/vnd.sap.adt.elementinfo+xml';
@@ -18,17 +21,18 @@ describe('getStructureElementInfo', () => {
   it('sends one GET of the DDIC element info with the structure as path', async () => {
     const connection = new RecordingConnection();
     await utils(connection).getStructureElementInfo('ZST_X');
-    expect(connection.sent).toHaveLength(1);
+    assertLength(connection.sent, 1);
     const [request] = connection.sent;
-    expect(request?.method).toBe('GET');
-    expect(request?.url).toBe('/sap/bc/adt/ddic/elementinfo?path=zst_x');
-    expect(request?.headers?.Accept).toBe(ACCEPT);
+    assert.equal(request?.method, 'GET');
+    assert.equal(request?.url, '/sap/bc/adt/ddic/elementinfo?path=zst_x');
+    assert.equal(request?.headers?.Accept, ACCEPT);
   });
 
   it('encodes a namespaced name', async () => {
     const connection = new RecordingConnection();
     await utils(connection).getStructureElementInfo('/DMO/S_TRAVELX');
-    expect(connection.sent[0]?.url).toBe(
+    assert.equal(
+      connection.sent[0]?.url,
       '/sap/bc/adt/ddic/elementinfo?path=%2Fdmo%2Fs_travelx',
     );
   });
@@ -38,7 +42,7 @@ describe('getStructureElementInfo', () => {
     await utils(connection).getStructureElementInfo('ZST_X', {
       accept: 'application/xml',
     });
-    expect(connection.sent[0]?.headers?.Accept).toBe('application/xml');
+    assert.equal(connection.sent[0]?.headers?.Accept, 'application/xml');
   });
 });
 
@@ -46,17 +50,18 @@ describe('getServiceDefinitionElementInfo', () => {
   it('sends one GET of the SRVD element info with the definition as path', async () => {
     const connection = new RecordingConnection();
     await utils(connection).getServiceDefinitionElementInfo('ZUI_X');
-    expect(connection.sent).toHaveLength(1);
+    assertLength(connection.sent, 1);
     const [request] = connection.sent;
-    expect(request?.method).toBe('GET');
-    expect(request?.url).toBe('/sap/bc/adt/ddic/srvd/elementinfo?path=zui_x');
-    expect(request?.headers?.Accept).toBe(ACCEPT);
+    assert.equal(request?.method, 'GET');
+    assert.equal(request?.url, '/sap/bc/adt/ddic/srvd/elementinfo?path=zui_x');
+    assert.equal(request?.headers?.Accept, ACCEPT);
   });
 
   it('encodes a namespaced name', async () => {
     const connection = new RecordingConnection();
     await utils(connection).getServiceDefinitionElementInfo('/DMO/UI_AGENCY');
-    expect(connection.sent[0]?.url).toBe(
+    assert.equal(
+      connection.sent[0]?.url,
       '/sap/bc/adt/ddic/srvd/elementinfo?path=%2Fdmo%2Fui_agency',
     );
   });
@@ -66,6 +71,6 @@ describe('getServiceDefinitionElementInfo', () => {
     await utils(connection).getServiceDefinitionElementInfo('ZUI_X', {
       accept: 'application/xml',
     });
-    expect(connection.sent[0]?.headers?.Accept).toBe('application/xml');
+    assert.equal(connection.sent[0]?.headers?.Accept, 'application/xml');
   });
 });

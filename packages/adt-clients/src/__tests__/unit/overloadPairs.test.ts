@@ -16,9 +16,12 @@
 
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
+import { describe, it } from 'node:test';
 import * as ts from 'typescript';
+import { assertEqual } from '../helpers/assertions';
+import { sourceDirOf } from '../helpers/packagePaths';
 
-const SRC = join(__dirname, '../..');
+const SRC = join(sourceDirOf(__dirname), '../..');
 
 function sourceFiles(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
@@ -169,6 +172,6 @@ function findings(): string[] {
 
 describe('a member generic in its failure is the overload pair', () => {
   it('generic with analyse required, then plain, for every such member', () => {
-    expect(findings()).toEqual([]);
+    assertEqual(findings(), []);
   });
 });

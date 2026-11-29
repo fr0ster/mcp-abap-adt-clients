@@ -17,6 +17,9 @@
  * The members the legacy classes already overrode in 37.2 are not listed:
  * their types are the ones 37.2 published, unchanged here.
  */
+
+import assert from 'node:assert/strict';
+import { it } from 'node:test';
 import type {
   AdtClass,
   AdtClient,
@@ -223,5 +226,5 @@ type Checked = [
 
 it('the legacy overrides new in 37.3 type-check as the base members', () => {
   const checked: Checked | undefined = undefined;
-  expect(checked).toBeUndefined();
+  assert.equal(checked, undefined);
 });

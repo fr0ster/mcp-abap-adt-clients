@@ -6,9 +6,17 @@
  * so a `406` is the call's answer, nothing is sent again, and nothing learned
  * from it reaches a later request.
  */
+
+import assert from 'node:assert/strict';
+import { afterEach, describe, it } from 'node:test';
 import type { IAdtHeaders } from '@mcp-abap-adt/interfaces-adt';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import { AdtClient, extractSupportedAccept } from '../../index';
+import {
+  assertEqual,
+  assertLength,
+  assertNotContains,
+} from '../helpers/assertions';
 
 /**
  * SAP's own 406, as measured on an on-premise system: the exception document,
@@ -41,7 +49,7 @@ describe('extractSupportedAccept (package root)', () => {
         ),
       },
     };
-    expect(extractSupportedAccept(error)).toEqual([
+    assertEqual(extractSupportedAccept(error), [
       'application/vnd.sap.adt.foo.v2+xml',
       'application/vnd.sap.adt.foo.v1+xml',
     ]);
@@ -51,7 +59,7 @@ describe('extractSupportedAccept (package root)', () => {
     const error = {
       response: { status: 406, headers: {}, data: sap406('') },
     };
-    expect(extractSupportedAccept(error)).toEqual([]);
+    assertEqual(extractSupportedAccept(error), []);
   });
 
   it('never answers a fragment of the exception namespace', () => {
@@ -63,9 +71,9 @@ describe('extractSupportedAccept (package root)', () => {
       },
     };
     const types = extractSupportedAccept(error);
-    expect(types).toEqual(['application/vnd.sap.as+xml']);
-    expect(types).not.toContain('www.sap.com/abapxml');
-    expect(types).not.toContain('types/communicationframework');
+    assertEqual(types, ['application/vnd.sap.as+xml']);
+    assertNotContains(types, 'www.sap.com/abapxml');
+    assertNotContains(types, 'types/communicationframework');
   });
 
   it('reads no header: SAP names the types in the body only', () => {
@@ -79,11 +87,11 @@ describe('extractSupportedAccept (package root)', () => {
         data: sap406(''),
       },
     };
-    expect(extractSupportedAccept(error)).toEqual([]);
+    assertEqual(extractSupportedAccept(error), []);
   });
 
   it('answers an empty list for an error with no response', () => {
-    expect(extractSupportedAccept(new Error('boom'))).toEqual([]);
+    assertEqual(extractSupportedAccept(new Error('boom')), []);
   });
 });
 
@@ -148,16 +156,16 @@ describe('a 406 is the answer, and nothing is remembered', () => {
     };
 
     const refused = await cls.create(config, { headers: first });
-    expect(refused.ok).toBe(false);
+    assert.equal(refused.ok, false);
     // Sent once: no retry with the type the 406 named.
-    expect(sent).toHaveLength(1);
+    assertLength(sent, 1);
 
     await cls.create(config, { headers: second });
 
-    expect(sent).toHaveLength(2);
-    expect(sent[1]?.method).toBe(sent[0]?.method);
-    expect(sent[1]?.url).toBe(sent[0]?.url);
-    expect(sent[1]?.headers).toEqual({
+    assertLength(sent, 2);
+    assert.equal(sent[1]?.method, sent[0]?.method);
+    assert.equal(sent[1]?.url, sent[0]?.url);
+    assertEqual(sent[1]?.headers, {
       Accept: second.accept,
       'Content-Type': second.contentType,
     });

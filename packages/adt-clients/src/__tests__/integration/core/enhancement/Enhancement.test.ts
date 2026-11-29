@@ -6,6 +6,8 @@
  * (removed in the 32.0.0 release branch), the facts in the CHANGELOG.
  */
 
+import assert from 'node:assert/strict';
+import { describe } from 'node:test';
 import {
   analyseActivation,
   analyseDeletion,
@@ -21,6 +23,13 @@ import { isCloudEnvironment } from '../../../../utils/systemInfo';
 import { escapeXmlAttr } from '../../../../utils/xml';
 import { integrationHeadersOf } from '../../../helpers/adtHeaders';
 import {
+  any,
+  assertCompare,
+  assertContains,
+  assertEqual,
+  assertMatch,
+} from '../../../helpers/assertions';
+import {
   configuredCase,
   gate,
   isTestConfigTemplate,
@@ -34,6 +43,7 @@ import {
   releasing,
 } from '../../../helpers/contract';
 import { judged } from '../../../helpers/judged';
+import { after, before } from '../../../helpers/liveHooks';
 import { expectLockReleased } from '../../../helpers/lockReleased';
 import {
   createTestAdtClient,
@@ -59,9 +69,12 @@ const analyse = { analyse: analyseException };
 
 /** Assert the document itself, rather than a library interpretation of it. */
 function root(document: string, name: string): any {
-  expect(typeof document).toBe('string');
+  assert.equal(typeof document, 'string');
   const parsed = parser.parse(document);
-  expect(Object.keys(parsed).filter((key) => key !== '?xml')).toEqual([name]);
+  assertEqual(
+    Object.keys(parsed).filter((key) => key !== '?xml'),
+    [name],
+  );
   return parsed[name];
 }
 
@@ -71,7 +84,7 @@ describe('Enhancement family and host reads (using AdtClient)', () => {
   let hasConfig = false;
   let isCloud = false;
 
-  beforeAll(async () => {
+  before(async () => {
     try {
       if (isTestConfigTemplate()) throw new Error(MISSING_TEST_CONFIG);
       connection = await createTestConnection(createConnectionLogger());
@@ -89,7 +102,7 @@ describe('Enhancement family and host reads (using AdtClient)', () => {
     }
   });
 
-  afterAll(async () => {
+  after(async () => {
     if (connection) await releaseTestConnection(connection);
   });
 
@@ -123,7 +136,7 @@ describe('Enhancement family and host reads (using AdtClient)', () => {
   } {
     const enhancementName = required(resolver, key);
     // Only this suite's user objects may be deleted, including leftovers.
-    expect(enhancementName).toMatch(/^[ZY]/i);
+    assertMatch(enhancementName, /^[ZY]/i);
     const packageName = resolver.getPackageName();
     if (!packageName) throw new Error('default_package not configured');
     return {
@@ -148,7 +161,7 @@ describe('Enhancement family and host reads (using AdtClient)', () => {
         'delete leftover',
       );
     } else {
-      expect(existing.getError().response?.status).toBe(404);
+      assert.equal(existing.getError().response?.status, 404);
     }
   }
 
@@ -164,7 +177,7 @@ describe('Enhancement family and host reads (using AdtClient)', () => {
       await client.getEnhancement().readMetadata(object, analyse),
       'read deleted enhancement',
     );
-    expect(failure.response?.status).toBe(404);
+    assert.equal(failure.response?.status, 404);
   }
 
   async function lockWindow(
@@ -179,7 +192,7 @@ describe('Enhancement family and host reads (using AdtClient)', () => {
     // A refused body stays the step's error; a refused unlock is added to it.
     await releasing(
       async () => {
-        expect(handle).toBeTruthy();
+        assert.ok(handle);
         if (source === undefined) return;
         // Only ENHO/XHH has a source, and `update` takes it in its type.
         const { enhancementType } = object;
@@ -230,7 +243,7 @@ describe('Enhancement family and host reads (using AdtClient)', () => {
         definitionName,
         implementationName,
       ]) {
-        expect(name).toMatch(/^[ZY]/i);
+        assertMatch(name, /^[ZY]/i);
       }
       const common = {
         packageName: spot.packageName,
@@ -260,7 +273,7 @@ describe('Enhancement family and host reads (using AdtClient)', () => {
               }),
               'delete BAdI class',
             );
-          else expect(read.getError().response?.status).toBe(404);
+          else assert.equal(read.getError().response?.status, 404);
         });
         await steps.run('delete BAdI spot', () => removeLeftover(spot));
         await steps.run('delete BAdI interface', async () => {
@@ -273,7 +286,7 @@ describe('Enhancement family and host reads (using AdtClient)', () => {
               }),
               'delete BAdI interface',
             );
-          else expect(read.getError().response?.status).toBe(404);
+          else assert.equal(read.getError().response?.status, 404);
         });
       }
       async function writeDocument(
@@ -377,13 +390,14 @@ describe('Enhancement family and host reads (using AdtClient)', () => {
           ),
           'enhs:objectData',
         );
-        expect(spotMetadata['@_adtcore:version']).toBe('active');
+        assert.equal(spotMetadata['@_adtcore:version'], 'active');
         const definition =
           spotMetadata['enhs:contentSpecific']['enhs:badiTechnology'][
             'enhs:badiDefinitions'
           ]['enhs:badiDefinition'];
-        expect(definition['@_enhs:name']).toBe(definitionName);
-        expect(definition['enhs:interface']['@_adtcore:name']).toBe(
+        assert.equal(definition['@_enhs:name'], definitionName);
+        assert.equal(
+          definition['enhs:interface']['@_adtcore:name'],
           interfaceName,
         );
         expectResult(
@@ -441,18 +455,18 @@ describe('Enhancement family and host reads (using AdtClient)', () => {
           ),
           'enho:objectData',
         );
-        expect(metadata['@_adtcore:version']).toBe('active');
+        assert.equal(metadata['@_adtcore:version'], 'active');
         const implementation =
           metadata['enho:contentSpecific']['enho:badiTechnology'][
             'enho:badiImplementations'
           ]['enho:badiImplementation'];
-        expect(implementation['@_enho:name']).toBe(implementationName);
-        expect(implementation['enho:implementingClass']['@_adtcore:name']).toBe(
+        assert.equal(implementation['@_enho:name'], implementationName);
+        assert.equal(
+          implementation['enho:implementingClass']['@_adtcore:name'],
           className,
         );
       }, cleanup);
     },
-    getTimeout('test'),
   );
 
   gate('enhancement', 'enhsxsb')(
@@ -478,7 +492,8 @@ describe('Enhancement family and host reads (using AdtClient)', () => {
             await client.getEnhancement().readMetadata(object, analyse),
             'XSB metadata',
           );
-          expect(root(document, 'enhs:objectData')['@_adtcore:type']).toBe(
+          assert.equal(
+            root(document, 'enhs:objectData')['@_adtcore:type'],
             'ENHS/XSB',
           );
           await lockWindow(object);
@@ -496,7 +511,6 @@ describe('Enhancement family and host reads (using AdtClient)', () => {
         (steps) => steps.run('delete XSB', () => deleteAndVerify(object)),
       );
     },
-    getTimeout('test'),
   );
 
   gate('enhancement', 'enhoxhb')(
@@ -539,13 +553,14 @@ describe('Enhancement family and host reads (using AdtClient)', () => {
             'XHB metadata',
           );
           const metadata = root(document, 'enho:objectData');
-          expect(metadata['@_adtcore:type']).toBe('ENHO/XHB');
+          assert.equal(metadata['@_adtcore:type'], 'ENHO/XHB');
           const usages = metadata['enho:contentCommon']['enho:usages'];
-          expect(
+          assert.equal(
             usages['enhcore:referencedObject']['enhcore:objectReference'][
               '@_adtcore:name'
             ],
-          ).toBe(spot.enhancementName);
+            spot.enhancementName,
+          );
         },
         async (steps) => {
           // Attempt both deletions, in dependency order, even when one fails.
@@ -554,7 +569,6 @@ describe('Enhancement family and host reads (using AdtClient)', () => {
         },
       );
     },
-    getTimeout('test'),
   );
 
   gate('enhancement', 'enhoxhh')(
@@ -582,12 +596,12 @@ describe('Enhancement family and host reads (using AdtClient)', () => {
         'enho:option'
       ];
       const option = Array.isArray(optionNodes) ? optionNodes[0] : optionNodes;
-      expect(option).toBeDefined();
+      assert.notEqual(option, undefined);
       const enhancementOption = option['@_enhocore:full_name'];
-      expect(enhancementOption).toEqual(expect.any(String));
-      expect(enhancementOption.length).toBeGreaterThan(0);
+      assertEqual(enhancementOption, any(String));
+      assertCompare(enhancementOption.length, '>', 0);
       const mode = option['@_enho:mode'];
-      expect(['static', 'dynamic']).toContain(mode);
+      assertContains(['static', 'dynamic'], mode);
       // Wire notes (2026-10-15), “ENHO/XHH”: options say static/dynamic;
       // create rejects those words and requires the corresponding S/D code.
       const enhancementMode = mode === 'static' ? 'S' : 'D';
@@ -631,13 +645,13 @@ describe('Enhancement family and host reads (using AdtClient)', () => {
             await client.getEnhancement().read(object, 'inactive', analyse),
             'inactive XHH source',
           );
-          expect(source).toMatch(/ENHANCEMENT 1[\s\S]*ENDENHANCEMENT\./);
+          assertMatch(source, /ENHANCEMENT 1[\s\S]*ENDENHANCEMENT\./);
           const elements = expectResult(
             await program.readEnhancementElements({ programName }, analyse),
             'host elements',
           );
           root(elements, 'enh:enhancements');
-          expect(elements).toContain(object.enhancementName);
+          assertContains(elements, object.enhancementName);
           const comment = '* Integration enhancement source update';
           await lockWindow(
             object,
@@ -653,17 +667,17 @@ describe('Enhancement family and host reads (using AdtClient)', () => {
             }),
             'activate XHH',
           );
-          expect(
+          assertContains(
             expectResult(
               await client.getEnhancement().read(object, 'active', analyse),
               'active XHH source',
             ),
-          ).toContain(comment);
+            comment,
+          );
         },
         (steps) => steps.run('delete XHH', () => removeLeftover(object)),
       );
     },
-    getTimeout('test'),
   );
 
   gate('enhancement', 'class_hosts')(
@@ -688,12 +702,11 @@ describe('Enhancement family and host reads (using AdtClient)', () => {
           { className: required(resolver, 'missing_class_name') },
           analyse,
         );
-      expect(answer.ok).toBe(false);
+      assert.equal(answer.ok, false);
       const failure = expectFailure(answer, 'missing class elements');
-      expect(failure.response?.status).toBe(400);
-      expect(failure.response?.data).toContain('SEEF_BASE');
+      assert.equal(failure.response?.status, 400);
+      assertContains(failure.response?.data, 'SEEF_BASE');
     },
-    getTimeout('test'),
   );
 
   gate('enhancement', 'program_host')(
@@ -711,16 +724,17 @@ describe('Enhancement family and host reads (using AdtClient)', () => {
       );
       const elements = root(document, 'enh:enhancements');
       const implementations = elements['enh:enhancementImplementations'];
-      expect(implementations).toBeDefined();
-      expect(
+      assert.notEqual(implementations, undefined);
+      assertCompare(
         Array.isArray(implementations)
           ? implementations.length
           : implementations
             ? 1
             : 0,
-      ).toBeGreaterThan(0);
+        '>',
+        0,
+      );
     },
-    getTimeout('test'),
   );
 
   gate('enhancement', 'function_group_host')(
@@ -748,7 +762,6 @@ describe('Enhancement family and host reads (using AdtClient)', () => {
         'enho:enhancementOption',
       );
     },
-    getTimeout('test'),
   );
 
   gate('enhancement', 'include_host')(
@@ -779,7 +792,6 @@ describe('Enhancement family and host reads (using AdtClient)', () => {
         'enho:enhancementOption',
       );
     },
-    getTimeout('test'),
   );
 
   gate('enhancement', 'include_host')(
@@ -801,13 +813,12 @@ describe('Enhancement family and host reads (using AdtClient)', () => {
       );
       const listed = references['adtcore:objectReference'];
       const each = Array.isArray(listed) ? listed : [listed];
-      expect(each.length).toBeGreaterThan(0);
+      assertCompare(each.length, '>', 0);
       for (const reference of each) {
-        expect(typeof reference['@_adtcore:name']).toBe('string');
-        expect(typeof reference['@_adtcore:type']).toBe('string');
-        expect(typeof reference['@_adtcore:uri']).toBe('string');
+        assert.equal(typeof reference['@_adtcore:name'], 'string');
+        assert.equal(typeof reference['@_adtcore:type'], 'string');
+        assert.equal(typeof reference['@_adtcore:uri'], 'string');
       }
     },
-    getTimeout('test'),
   );
 });

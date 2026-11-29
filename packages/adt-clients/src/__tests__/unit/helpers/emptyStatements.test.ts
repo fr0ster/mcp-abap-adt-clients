@@ -1,9 +1,13 @@
+import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
+import { afterEach, beforeEach, describe, it } from 'node:test';
 import * as yaml from 'yaml';
+import { isolatedRegistry } from '../../helpers/isolatedRegistry';
+import { sourceDirOf } from '../../helpers/packagePaths';
 
-const HELPERS = path.resolve(__dirname, '..', '..', 'helpers');
+const HELPERS = path.resolve(sourceDirOf(__dirname), '..', '..', 'helpers');
 
 /**
  * The overlay lets `""` stand where it means something (a cloud system has no
@@ -68,7 +72,7 @@ afterEach(() => {
 });
 
 function withHelper(use: (helper: any) => void): void {
-  jest.isolateModules(() => {
+  isolatedRegistry(() => {
     const helper = require('../../helpers/test-helper');
     helper.loadTestConfig(directory); // the getters read this one
     use(helper);
@@ -78,8 +82,8 @@ function withHelper(use: (helper: any) => void): void {
 describe('an explicit "" in the overlay is kept by its consumers', () => {
   it('default_master_system is not replaced by SAP_SYSTEM_ID', () => {
     withHelper((helper) => {
-      expect(helper.getDefaultMasterSystem()).toBe('');
-      expect(helper.resolveMasterSystem(undefined)).toBe('');
+      assert.equal(helper.getDefaultMasterSystem(), '');
+      assert.equal(helper.resolveMasterSystem(undefined), '');
     });
   });
 
@@ -87,33 +91,34 @@ describe('an explicit "" in the overlay is kept by its consumers', () => {
     withHelper((helper) => {
       const config = helper.loadTestConfig();
       delete config.environment.default_master_system;
-      expect(helper.getDefaultMasterSystem()).toBe('STALE_SID');
+      assert.equal(helper.getDefaultMasterSystem(), 'STALE_SID');
     });
   });
 
   it('default_transport is not replaced by SAP_TRANSPORT', () => {
     withHelper((helper) => {
-      expect(helper.getDefaultTransport()).toBe('');
-      expect(helper.resolveTransportRequest(undefined)).toBe('');
+      assert.equal(helper.getDefaultTransport(), '');
+      assert.equal(helper.resolveTransportRequest(undefined), '');
     });
   });
 
   it('the other documented "" values reach the merged config as ""', () => {
     withHelper((helper) => {
       const config = helper.loadTestConfig();
-      expect(config.shared_dependencies.software_component).toBe('');
-      expect(config.shared_dependencies.transport_layer).toBe('');
+      assert.equal(config.shared_dependencies.software_component, '');
+      assert.equal(config.shared_dependencies.transport_layer, '');
       const pkg = config.create_package.test_cases[0].params;
-      expect(pkg.transport_layer).toBe('');
-      expect(config.create_transport.test_cases[0].params.target_system).toBe(
+      assert.equal(pkg.transport_layer, '');
+      assert.equal(
+        config.create_transport.test_cases[0].params.target_system,
         '',
       );
       const atc = config.atc_run.test_cases.find(
         (c: { name: string }) => c.name === 'adt_atc_run',
       );
-      expect(atc.params.check_variant).toBe('');
+      assert.equal(atc.params.check_variant, '');
       // The shared package is its own key: the dev package does not stand in.
-      expect(helper.getSharedPackage()).toBe('ZSHR');
+      assert.equal(helper.getSharedPackage(), 'ZSHR');
     });
   });
 });

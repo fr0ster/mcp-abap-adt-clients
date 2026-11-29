@@ -25,12 +25,22 @@
  * npm run test:detached -- integration/legacy/LegacyTransportable
  */
 
+import assert from 'node:assert/strict';
+import { it } from 'node:test';
 import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import { integrationHeadersOf } from '../../../../../adt-clients/src/__tests__/helpers/adtHeaders';
+import {
+  assertContains,
+  assertEqual,
+} from '../../../../../adt-clients/src/__tests__/helpers/assertions';
 import {
   expectFailure,
   expectResult,
 } from '../../../../../adt-clients/src/__tests__/helpers/contract';
+import {
+  after,
+  before,
+} from '../../../../../adt-clients/src/__tests__/helpers/liveHooks';
 import {
   configuredRunner,
   ENV_PACKAGE,
@@ -72,7 +82,7 @@ describeLegacyRfc('Legacy 7.40 SP04 over RFC — transportable package', () => {
   withLegacyCase('legacy_transportable', (params) => {
     const source = requestSource(configuredRunner());
     if (source.from === 'none') {
-      it.skip(`skipped: ${source.skip}`, () => {});
+      it(`skipped: ${source.skip}`, { skip: source.skip });
       return;
     }
     let session: LegacySession | undefined;
@@ -92,7 +102,7 @@ describeLegacyRfc('Legacy 7.40 SP04 over RFC — transportable package', () => {
     /** Set once this run created the program: the only thing it may delete. */
     let created = false;
 
-    beforeAll(async () => {
+    before(async () => {
       requireOwnNames('legacy_transportable', [['program', programName]]);
       session = await openLegacySession();
       if (source.from === 'owner') {
@@ -124,16 +134,16 @@ describeLegacyRfc('Legacy 7.40 SP04 over RFC — transportable package', () => {
         `create program ${programName} in ${ENV_PACKAGE}${source.from === 'owner' ? ` (request from ${REQUEST_VARIABLE})` : ''}`,
       );
       created = true;
-    }, 600000);
+    });
 
-    afterAll(async () => {
+    after(async () => {
       try {
         if (session && created)
           await removeCreated('legacy_transportable', [program]);
       } finally {
         await closeLegacySession(session);
       }
-    }, 600000);
+    });
 
     it('writes under the lock with corrNr naming the request', async () => {
       const { recorder, client } = current();
@@ -157,12 +167,15 @@ describeLegacyRfc('Legacy 7.40 SP04 over RFC — transportable package', () => {
       );
 
       const sent = sentSince(recorder, mark);
-      expect(sent.map(stepOf)).toEqual(['LOCK', 'PUT', 'UNLOCK']);
-      expect(sent.map((r) => r.status)).toEqual([200, 200, 200]);
+      assertEqual(sent.map(stepOf), ['LOCK', 'PUT', 'UNLOCK']);
+      assertEqual(
+        sent.map((r) => r.status),
+        [200, 200, 200],
+      );
       const put = sent[1];
-      expect(put && queryOf(put, 'corrNr')).toBe(request);
-      expect(put && queryOf(put, 'lockHandle')).toBeTruthy();
-    }, 120000);
+      assert.equal(put && queryOf(put, 'corrNr'), request);
+      assert.ok(put && queryOf(put, 'lockHandle'));
+    });
 
     it('the transport list and readMetadata name the request', async () => {
       const { recorder, client } = current();
@@ -184,14 +197,17 @@ describeLegacyRfc('Legacy 7.40 SP04 over RFC — transportable package', () => {
       );
 
       const sent = sentSince(recorder, mark);
-      expect(sent.map(lineOf)).toEqual([
+      assertEqual(sent.map(lineOf), [
         'GET /sap/bc/cts/transportrequests',
         'GET /sap/bc/cts/transportrequests',
       ]);
-      expect(sent.map((r) => r.status)).toEqual([200, 200]);
-      expect(list).toContain(request);
-      expect(metadata).toContain(request);
-    }, 120000);
+      assertEqual(
+        sent.map((r) => r.status),
+        [200, 200],
+      );
+      assertContains(list, request);
+      assertContains(metadata, request);
+    });
 
     it('deletes with the lock handle and corrNr; the read answers 404', async () => {
       const { recorder, client } = current();
@@ -208,15 +224,19 @@ describeLegacyRfc('Legacy 7.40 SP04 over RFC — transportable package', () => {
       );
 
       const sent = sentSince(recorder, mark);
-      expect(sent.map(stepOf)).toEqual(['LOCK', 'DELETE', 'UNLOCK']);
-      expect(sent.map((r) => r.status)).toEqual([200, 200, 200]);
+      assertEqual(sent.map(stepOf), ['LOCK', 'DELETE', 'UNLOCK']);
+      assertEqual(
+        sent.map((r) => r.status),
+        [200, 200, 200],
+      );
       const del = sent[1];
-      expect(del && queryOf(del, 'corrNr')).toBe(request);
-      expect(
+      assert.equal(del && queryOf(del, 'corrNr'), request);
+      assert.equal(
         del !== undefined &&
           queryOf(del, 'lockHandle') ===
             (sent[2] && queryOf(sent[2], 'lockHandle')),
-      ).toBe(true);
+        true,
+      );
       const read = expectFailure(
         await handler.readMetadata(
           { programName },
@@ -224,7 +244,7 @@ describeLegacyRfc('Legacy 7.40 SP04 over RFC — transportable package', () => {
         ),
         'read after the delete',
       );
-      expect(read.response?.status).toBe(404);
-    }, 120000);
+      assert.equal(read.response?.status, 404);
+    });
   });
 });

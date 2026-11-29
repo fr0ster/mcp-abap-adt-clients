@@ -12,9 +12,16 @@
  * npm run test:detached -- integration/legacy/LegacyTransports
  */
 
+import assert from 'node:assert/strict';
+import { it } from 'node:test';
 import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import type { IAdtResponse } from '@mcp-abap-adt/interfaces-adt';
+import { assertEqual } from '../../../../../adt-clients/src/__tests__/helpers/assertions';
 import { expectResult } from '../../../../../adt-clients/src/__tests__/helpers/contract';
+import {
+  after,
+  before,
+} from '../../../../../adt-clients/src/__tests__/helpers/liveHooks';
 import {
   closeLegacySession,
   type LegacySession,
@@ -32,11 +39,11 @@ describeLegacyRfc('Legacy 7.40 SP04 over RFC — transports', () => {
     let session: LegacySession | undefined;
     const current = () => session as LegacySession;
 
-    beforeAll(async () => {
+    before(async () => {
       session = await openLegacySession();
-    }, 120000);
+    });
 
-    afterAll(async () => {
+    after(async () => {
       await closeLegacySession(session);
     });
 
@@ -64,10 +71,10 @@ describeLegacyRfc('Legacy 7.40 SP04 over RFC — transports', () => {
         const value = expectResult(await call(current()), member);
 
         const sent = sentSince(recorder, mark);
-        expect(sent.map(lineOf)).toEqual([LIST]);
-        expect(sent[0]?.status).toBe(200);
-        expect(String(value ?? '')).not.toBe('');
-      }, 120000);
+        assertEqual(sent.map(lineOf), [LIST]);
+        assert.equal(sent[0]?.status, 200);
+        assert.notEqual(String(value ?? ''), '');
+      });
     }
   });
 });

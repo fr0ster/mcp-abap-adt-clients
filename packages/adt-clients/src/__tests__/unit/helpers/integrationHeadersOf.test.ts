@@ -1,6 +1,8 @@
+import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, sep } from 'node:path';
+import { describe, it } from 'node:test';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import { AdtAbapGitClient } from '../../../clients/AdtAbapGitClient';
 import { AdtClient } from '../../../clients/AdtClient';
@@ -28,6 +30,13 @@ import {
   integrationHeadersOf,
   TEST_HEADERS,
 } from '../../helpers/adtHeaders';
+import {
+  assertCompare,
+  assertEqual,
+  assertThrows,
+} from '../../helpers/assertions';
+import { mockFn, returns } from '../../helpers/mockFn';
+import { sourceDirOf } from '../../helpers/packagePaths';
 import { resolverOffenders } from './resolverScan';
 
 /**
@@ -88,8 +97,8 @@ function connection(): IAbapConnection & { sent: number } {
       conn.sent++;
       return { status: 200, data: '' };
     },
-    setSessionType: jest.fn(),
-    getSessionId: jest.fn().mockReturnValue('session'),
+    setSessionType: mockFn(),
+    getSessionId: returns(mockFn(), 'session'),
   };
   return conn as unknown as IAbapConnection & { sent: number };
 }
@@ -180,29 +189,32 @@ function everyHeaderMember(conn: IAbapConnection): {
 describe('integrationHeadersOf', () => {
   it('throws for a member with no recorded pair, naming handler.member', () => {
     const cls = new AdtClient(connection(), logger).getClass();
-    expect(() => integrationHeadersOf(cls, 'noSuchMember')).toThrow(
+    assertThrows(
+      () => integrationHeadersOf(cls, 'noSuchMember'),
       'AdtClass.noSuchMember',
     );
     // It says where a pair goes: the table here, or another package's seam.
-    expect(() => integrationHeadersOf(cls, 'noSuchMember')).toThrow(
+    assertThrows(
+      () => integrationHeadersOf(cls, 'noSuchMember'),
       /SENT_BEFORE_36 .*registerHeaderPairs/,
     );
     // A member the class has, but which takes no headers, has no pair either.
-    expect(() => integrationHeadersOf(cls, 'read')).toThrow('AdtClass.read');
+    assertThrows(() => integrationHeadersOf(cls, 'read'), 'AdtClass.read');
     // The unit-test resolver keeps its fallback for the same call.
-    expect(headersOf(cls, 'noSuchMember')).toBe(TEST_HEADERS);
+    assert.equal(headersOf(cls, 'noSuchMember'), TEST_HEADERS);
   });
 
   it('throws for a plain object no registered check recognises', () => {
     const handler = { create: async () => undefined };
-    expect(() => integrationHeadersOf(handler, 'create')).toThrow(
+    assertThrows(
+      () => integrationHeadersOf(handler, 'create'),
       'Object.create',
     );
   });
 
   it('resolves a real pair for every header member of every modern handler', () => {
     const { modern } = everyHeaderMember(connection());
-    expect(modern.length).toBeGreaterThan(150);
+    assertCompare(modern.length, '>', 150);
     const missing = modern
       .filter(([, handler, member]) => {
         try {
@@ -212,11 +224,14 @@ describe('integrationHeadersOf', () => {
         }
       })
       .map(([label]) => label);
-    expect(missing).toEqual([]);
+    assertEqual(missing, []);
   });
 
   it('is the only resolver in tests that reach SAP', () => {
-    expect(resolverOffenders(join(__dirname, '..', '..'))).toEqual([]);
+    assertEqual(
+      resolverOffenders(join(sourceDirOf(__dirname), '..', '..')),
+      [],
+    );
   });
 
   it('reports every re-export of helpers/adtHeaders and every other import', () => {
@@ -261,7 +276,8 @@ describe('integrationHeadersOf', () => {
         mkdirSync(join(root, file, '..'), { recursive: true });
         writeFileSync(join(root, file), text);
       }
-      expect(resolverOffenders(root).sort()).toEqual(
+      assertEqual(
+        resolverOffenders(root).sort(),
         [
           'admin/typeOnly.ts: re-exports helpers/adtHeaders',
           'integration/adtHeaders.ts: re-exports helpers/adtHeaders',

@@ -1,0 +1,39 @@
+{
+  "unit": {
+    "default": ["src/__tests__"],
+    "exclude": ["src/__tests__/integration", "src/__tests__/admin"],
+    "accept": ["src/__tests__"],
+    "refuse": ["src/__tests__/integration", "src/__tests__/admin"]
+  },
+  "live": {
+    "default": ["src/__tests__/integration/legacy"],
+    "accept": ["src/__tests__/integration/legacy"],
+    "refuse": ["src/__tests__/admin"],
+    "setup": "src/__tests__/helpers/legacyGlobalSetup.ts",
+    "teardown": "src/__tests__/helpers/legacyGlobalTeardown.ts"
+  },
+  "legacy-setup": {
+    "default": ["src/__tests__/admin/legacy-env/setup.test.ts"],
+    "paths": false,
+    "setup": "src/__tests__/helpers/legacyGlobalSetup.ts",
+    "teardown": "src/__tests__/helpers/legacyGlobalTeardown.ts"
+  },
+  "legacy-status": {
+    "default": ["src/__tests__/admin/legacy-env/status.test.ts"],
+    "paths": false,
+    "setup": "src/__tests__/helpers/legacyGlobalSetup.ts",
+    "teardown": "src/__tests__/helpers/legacyGlobalTeardown.ts"
+  },
+  "legacy-teardown": {
+    "default": ["src/__tests__/admin/legacy-env/teardown.test.ts"],
+    "paths": false,
+    "setup": "src/__tests__/helpers/legacyGlobalSetup.ts",
+    "teardown": "src/__tests__/helpers/legacyGlobalTeardown.ts"
+  },
+  "legacy-uninstall": {
+    "default": ["src/__tests__/admin/legacy-env/uninstall.test.ts"],
+    "paths": false,
+    "setup": "src/__tests__/helpers/legacyGlobalSetup.ts",
+    "teardown": "src/__tests__/helpers/legacyGlobalTeardown.ts"
+  }
+}

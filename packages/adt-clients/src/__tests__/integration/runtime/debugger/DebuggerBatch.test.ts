@@ -1,10 +1,12 @@
 /** Measurement only: whole exchanges survive Jest forceExit in the system temp directory. */
 
+import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import * as fs from 'node:fs';
 import { tmpdir } from 'node:os';
 import * as path from 'node:path';
 import { performance } from 'node:perf_hooks';
+import { afterEach, describe } from 'node:test';
 import {
   analyseDebuggeeEnd,
   analyseException,
@@ -41,6 +43,7 @@ import {
 } from '../../../../runtime/debugger/abap';
 import { createRequestId } from '../../../../runtime/debugger/batchPayload';
 import { integrationHeadersOf } from '../../../helpers/adtHeaders';
+import { assertCompare, assertLength } from '../../../helpers/assertions';
 import { assertBatchStatuses } from '../../../helpers/batchStatuses';
 import { configuredCase, gate } from '../../../helpers/caseGate';
 import { CleanupSteps } from '../../../helpers/cleanupSteps';
@@ -50,6 +53,8 @@ import {
   markerLines,
   sharedSource,
 } from '../../../helpers/debuggerTargets';
+import { after, before } from '../../../helpers/liveHooks';
+import { sourceDirOf } from '../../../helpers/packagePaths';
 import { settleRun } from '../../../helpers/runSettlement';
 import {
   closeOwnTestConnection,
@@ -63,7 +68,8 @@ import {
 import { logTestStep } from '../../../helpers/testProgressLogger';
 
 const envPath =
-  process.env.MCP_ENV_PATH || path.resolve(__dirname, '../../../../../.env');
+  process.env.MCP_ENV_PATH ||
+  path.resolve(sourceDirOf(__dirname), '../../../../../.env');
 if (fs.existsSync(envPath)) {
   dotenv.config({ path: envPath, quiet: true });
 }
@@ -231,13 +237,13 @@ describe('Debugger batch wire measurements', () => {
     });
     const caught = await listener;
     const document = documentOf(caught);
-    expect(caught.ok).toBe(true);
+    assert.equal(caught.ok, true);
     const debuggeeId = tag(document, 'DEBUGGEE_ID');
     needs(
       debuggeeId,
       `a debuggee in the listener's answer: ${document.slice(0, 300)}`,
     );
-    expect(tag(document, 'DBGEE_KIND')).toBe('DEBUGGEE');
+    assert.equal(tag(document, 'DBGEE_KIND'), 'DEBUGGEE');
     // The debuggee's application server, which the attach is routed to.
     return {
       debuggeeId: debuggeeId as string,
@@ -277,7 +283,7 @@ describe('Debugger batch wire measurements', () => {
     return top;
   }
 
-  beforeAll(async () => {
+  before(async () => {
     for (const name of [
       'stepInto',
       'stepOver',
@@ -344,9 +350,9 @@ describe('Debugger batch wire measurements', () => {
         ),
       ].map((m) => m[1]),
     );
-  }, STEP_TIMEOUT);
+  });
 
-  afterAll(async () => {
+  after(async () => {
     // Debugger state only: the probe is shared and stays. Every step runs,
     // every session this file opened is logged off, and every failure is
     // reported at the end.
@@ -400,7 +406,7 @@ describe('Debugger batch wire measurements', () => {
       await steps.run(name, () => report());
     }
     steps.finish();
-  }, STEP_TIMEOUT);
+  });
 
   async function startAtBreakpoint(): Promise<void> {
     const { debuggeeId, server } = await catchRun(asClass, {
@@ -434,7 +440,7 @@ describe('Debugger batch wire measurements', () => {
       await settleRun(run, 15_000, 'the run', 'completed-or-terminated');
       run = undefined;
     }
-  }, STEP_TIMEOUT);
+  });
 
   // Keep Eclipse's spelling, header spacing and closing empty line verbatim.
   function inner(query: string, body?: string, contentType?: string): string {
@@ -503,9 +509,9 @@ describe('Debugger batch wire measurements', () => {
     testsLogger.info?.(
       `Debugger batch ${label}: ${statuses.join('; ')}; exchange: ${file}`,
     );
-    expect(response.status).toBeGreaterThanOrEqual(200);
-    expect(response.status).toBeLessThan(300);
-    expect(parts).toHaveLength(requests.length);
+    assertCompare(response.status, '>=', 200);
+    assertCompare(response.status, '<', 300);
+    assertLength(parts, requests.length);
     assertBatchStatuses(response, file);
   }
 
@@ -558,7 +564,7 @@ describe('Debugger batch wire measurements', () => {
   function compareMeasurementHistories(): void {
     const completed = completedMeasurements();
     for (const name of completed.slice(1)) {
-      expect(histories[name]).toBe(histories[completed[0]]);
+      assert.equal(histories[name], histories[completed[0]]);
     }
   }
 
@@ -783,10 +789,10 @@ describe('Debugger batch wire measurements', () => {
           }
         }
         for (const { response, expected: count } of envelopes) {
-          expect(response.status).toBeGreaterThanOrEqual(200);
-          expect(response.status).toBeLessThan(300);
+          assertCompare(response.status, '>=', 200);
+          assertCompare(response.status, '<', 300);
           const parts = parseBatchResponse(response);
-          expect(parts).toHaveLength(count);
+          assertLength(parts, count);
           for (const [index, part] of parts.entries()) {
             if (part.status !== 200)
               throw new Error(
@@ -801,7 +807,8 @@ describe('Debugger batch wire measurements', () => {
             );
           }
         }
-        expect(envelopesSent).toBe(
+        assert.equal(
+          envelopesSent,
           name === 'multi_step_variables_direct'
             ? 2 * steps + 1
             : name === 'loop_client_per_step'
@@ -809,7 +816,7 @@ describe('Debugger batch wire measurements', () => {
               : 1,
         );
         if (name === 'multi_step_variables_direct')
-          expect(answers).toHaveLength(2 * steps + 1);
+          assertLength(answers, 2 * steps + 1);
         if (name !== 'multi_step_variables') {
           for (const [index, answer] of answers.entries()) {
             needs(
@@ -836,7 +843,7 @@ describe('Debugger batch wire measurements', () => {
         ].join('\n');
         fs.appendFileSync(file, `\nVARIABLE HISTORY\n${table}\n`);
         testsLogger.info?.(`${name}\n${table}\nexchange: ${file}`);
-        expect(values).toHaveLength(steps + 1);
+        assertLength(values, steps + 1);
         needs(
           values.every((row) => ids.some((id) => row[id] !== undefined)),
           `at least one requested variable visible in every read; exchange: ${file}`,
@@ -852,7 +859,6 @@ describe('Debugger batch wire measurements', () => {
         }
         histories[name] = table;
       },
-      STEP_TIMEOUT,
     );
   }
 
@@ -877,7 +883,6 @@ describe('Debugger batch wire measurements', () => {
         }
         await measure(method, [inner(`method=${method}`), stackRequest()]);
       },
-      STEP_TIMEOUT,
     );
   }
 
@@ -907,7 +912,6 @@ describe('Debugger batch wire measurements', () => {
         ),
       ]);
     },
-    STEP_TIMEOUT,
   );
 
   gate('debugger_batch', 'stack_children')(
@@ -923,7 +927,6 @@ describe('Debugger batch wire measurements', () => {
         ),
       ]);
     },
-    STEP_TIMEOUT,
   );
   gate('batch', 'debugger_client')(
     'recording client: step + stack + variables',
@@ -960,8 +963,7 @@ describe('Debugger batch wire measurements', () => {
       ];
       await batch.execute();
       for (const answer of await Promise.all(pending))
-        expect(answer.ok).toBe(true);
+        assert.equal(answer.ok, true);
     },
-    STEP_TIMEOUT,
   );
 });

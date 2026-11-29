@@ -4,16 +4,20 @@
  * handle, so the caller publishes and has nothing to unlock. Without the
  * strategy the same answer is a refusal.
  */
+
+import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { describe, it } from 'node:test';
 import { analysePublicationLock } from '@mcp-abap-adt/adt-strategies';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import type { ILogger } from '@mcp-abap-adt/interfaces-utils';
 import { AdtClient } from '../../../../clients/AdtClient';
+import { sourceDirOf } from '../../../helpers/packagePaths';
 
 const HELD = fs.readFileSync(
   path.resolve(
-    __dirname,
+    sourceDirOf(__dirname),
     '../../../../../corpus/adt/answers/refusal-lock-held-by-other--01-lock.body.xml',
   ),
   'utf8',
@@ -44,12 +48,12 @@ describe('a binding lock someone is editing', () => {
       { bindingName: 'ZSB_X' },
       { analyse: analysePublicationLock },
     );
-    expect(answer.ok).toBe(true);
-    expect(answer.ok && answer.getResult().value).toBe('');
+    assert.equal(answer.ok, true);
+    assert.equal(answer.ok && answer.getResult().value, '');
   });
 
   it('is a refusal without it', async () => {
     const answer = await binding().lock({ bindingName: 'ZSB_X' });
-    expect(answer.ok).toBe(false);
+    assert.equal(answer.ok, false);
   });
 });

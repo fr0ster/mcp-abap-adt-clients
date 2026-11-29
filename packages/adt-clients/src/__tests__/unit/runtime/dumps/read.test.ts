@@ -1,3 +1,6 @@
+import assert from 'node:assert/strict';
+import type { Mock } from 'node:test';
+import { describe, it } from 'node:test';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import {
   buildDumpIdPrefix,
@@ -6,27 +9,37 @@ import {
   listRuntimeDumps,
   listRuntimeDumpsByUser,
 } from '../../../../runtime/dumps/read';
+import {
+  assertCalledWith,
+  assertNotContains,
+  assertNthCalledWith,
+  objectContaining,
+  stringContaining,
+} from '../../../helpers/assertions';
+import { callsOf, mockFn, resolves } from '../../../helpers/mockFn';
 
 describe('runtime/dumps/read', () => {
   function createConnectionMock() {
     return {
-      makeAdtRequest: jest.fn().mockResolvedValue({ status: 200, data: '' }),
+      makeAdtRequest: resolves(mockFn(), { status: 200, data: '' }),
     } as unknown as IAbapConnection;
   }
 
   it('buildDumpIdPrefix composes prefix from components', () => {
-    expect(buildDumpIdPrefix('20260331215347', 'HOSTNAME', 'SID', '00')).toBe(
+    assert.equal(
+      buildDumpIdPrefix('20260331215347', 'HOSTNAME', 'SID', '00'),
       '20260331215347HOSTNAME_SID_00',
     );
   });
 
   it('buildRuntimeDumpsUserQuery returns undefined when user is not provided', () => {
-    expect(buildRuntimeDumpsUserQuery(undefined)).toBeUndefined();
-    expect(buildRuntimeDumpsUserQuery('   ')).toBeUndefined();
+    assert.equal(buildRuntimeDumpsUserQuery(undefined), undefined);
+    assert.equal(buildRuntimeDumpsUserQuery('   '), undefined);
   });
 
   it('buildRuntimeDumpsUserQuery builds user filter query', () => {
-    expect(buildRuntimeDumpsUserQuery('DEVELOPER')).toBe(
+    assert.equal(
+      buildRuntimeDumpsUserQuery('DEVELOPER'),
       'and( equals( user, DEVELOPER ) )',
     );
   });
@@ -36,8 +49,9 @@ describe('runtime/dumps/read', () => {
 
     await listRuntimeDumps(connection);
 
-    expect(connection.makeAdtRequest).toHaveBeenCalledWith(
-      expect.objectContaining({
+    assertCalledWith(
+      connection.makeAdtRequest,
+      objectContaining({
         url: '/sap/bc/adt/runtime/dumps',
         method: 'GET',
       }),
@@ -53,14 +67,16 @@ describe('runtime/dumps/read', () => {
       top: 10,
     });
 
-    expect(connection.makeAdtRequest).toHaveBeenCalledWith(
-      expect.objectContaining({
-        url: expect.stringContaining('from=20260401000000'),
+    assertCalledWith(
+      connection.makeAdtRequest,
+      objectContaining({
+        url: stringContaining('from=20260401000000'),
       }),
     );
-    expect(connection.makeAdtRequest).toHaveBeenCalledWith(
-      expect.objectContaining({
-        url: expect.stringContaining('to=20260402235959'),
+    assertCalledWith(
+      connection.makeAdtRequest,
+      objectContaining({
+        url: stringContaining('to=20260402235959'),
       }),
     );
   });
@@ -70,9 +86,11 @@ describe('runtime/dumps/read', () => {
 
     await listRuntimeDumps(connection, { top: 5 });
 
-    const call = (connection.makeAdtRequest as jest.Mock).mock.calls[0][0];
-    expect(call.url).not.toContain('from=');
-    expect(call.url).not.toContain('to=');
+    const call = callsOf(
+      connection.makeAdtRequest as Mock<(...args: any[]) => any>,
+    )[0][0];
+    assertNotContains(call.url, 'from=');
+    assertNotContains(call.url, 'to=');
   });
 
   it('listRuntimeDumpsByUser falls back to all dumps when user is missing', async () => {
@@ -80,8 +98,9 @@ describe('runtime/dumps/read', () => {
 
     await listRuntimeDumpsByUser(connection, undefined, { top: 50 });
 
-    expect(connection.makeAdtRequest).toHaveBeenCalledWith(
-      expect.objectContaining({
+    assertCalledWith(
+      connection.makeAdtRequest,
+      objectContaining({
         url: '/sap/bc/adt/runtime/dumps?%24top=50',
         method: 'GET',
       }),
@@ -96,8 +115,9 @@ describe('runtime/dumps/read', () => {
       top: 50,
     });
 
-    expect(connection.makeAdtRequest).toHaveBeenCalledWith(
-      expect.objectContaining({
+    assertCalledWith(
+      connection.makeAdtRequest,
+      objectContaining({
         url: '/sap/bc/adt/runtime/dumps?%24query=and%28+equals%28+user%2C+DEVELOPER+%29+%29&%24inlinecount=allpages&%24top=50',
         method: 'GET',
       }),
@@ -109,8 +129,9 @@ describe('runtime/dumps/read', () => {
 
     await getRuntimeDumpById(connection, 'ABCDEF1234567890');
 
-    expect(connection.makeAdtRequest).toHaveBeenCalledWith(
-      expect.objectContaining({
+    assertCalledWith(
+      connection.makeAdtRequest,
+      objectContaining({
         url: '/sap/bc/adt/runtime/dump/ABCDEF1234567890',
         method: 'GET',
       }),
@@ -127,16 +148,18 @@ describe('runtime/dumps/read', () => {
       view: 'formatted',
     });
 
-    expect(connection.makeAdtRequest).toHaveBeenNthCalledWith(
+    assertNthCalledWith(
+      connection.makeAdtRequest,
       1,
-      expect.objectContaining({
+      objectContaining({
         url: '/sap/bc/adt/runtime/dump/ABCDEF1234567890/summary',
         method: 'GET',
       }),
     );
-    expect(connection.makeAdtRequest).toHaveBeenNthCalledWith(
+    assertNthCalledWith(
+      connection.makeAdtRequest,
       2,
-      expect.objectContaining({
+      objectContaining({
         url: '/sap/bc/adt/runtime/dump/ABCDEF1234567890/formatted',
         method: 'GET',
       }),

@@ -22,9 +22,11 @@
  * Run: npm test -- src/__tests__/integration/runtime/debugger/MemorySnapshots.test.ts
  */
 
+import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { describe } from 'node:test';
 import {
   analyseDebuggeeEnd,
   analyseException,
@@ -51,6 +53,11 @@ import {
 } from '../../../../runtime/memory/MemorySnapshots';
 import { integrationHeadersOf } from '../../../helpers/adtHeaders';
 import {
+  assertCompare,
+  assertContains,
+  assertLength,
+} from '../../../helpers/assertions';
+import {
   configuredCase,
   gate,
   gateAll,
@@ -63,6 +70,8 @@ import {
   markerLines,
   sharedSource,
 } from '../../../helpers/debuggerTargets';
+import { after, before } from '../../../helpers/liveHooks';
+import { sourceDirOf } from '../../../helpers/packagePaths';
 import { settleRun } from '../../../helpers/runSettlement';
 import {
   createTestConnection,
@@ -75,7 +84,8 @@ import {
 import { logTestStep } from '../../../helpers/testProgressLogger';
 
 const envPath =
-  process.env.MCP_ENV_PATH || path.resolve(__dirname, '../../../../../.env');
+  process.env.MCP_ENV_PATH ||
+  path.resolve(sourceDirOf(__dirname), '../../../../../.env');
 if (fs.existsSync(envPath)) {
   dotenv.config({ path: envPath, quiet: true });
 }
@@ -172,12 +182,41 @@ describe('Memory under the debugger (AbapDebugger, MemorySnapshots)', () => {
   const stops: Partial<Record<'before' | 'after', IStop>> = {};
   /** Snapshot ids by stop, once the list has them. */
   const ids: Partial<Record<'before' | 'after', string>> = {};
+  /**
+   * The snapshots the user's list held before this run took its own: a
+   * snapshot's file name repeats across runs (`abDbgMemory_<wp>_<n>`, measured
+   * on cloud: two listed per name), so the run's snapshot is the one of that
+   * name whose id this list does not hold.
+   */
+  let listedBefore: ReadonlySet<string> | undefined;
+
+  /** The user's snapshots as listed: each one's id and file name. */
+  async function listedSnapshots(): Promise<
+    Array<{ id: string; file: string }>
+  > {
+    const snapshots = new MemorySnapshots(triggerConnection as Connection, {
+      logger: connectionLogger,
+      results: memorySnapshotsDocuments,
+    });
+    const list = await snapshots.list({
+      analyse: analyseException,
+      user: identity.requestUser,
+    });
+    expectResult(list, 'the snapshot list');
+    return documentOf(list)
+      .split('</mi:snapshot>')
+      .map((entry) => ({
+        id: tag(entry, 'id') ?? '',
+        file: tag(entry, 'fileName') ?? '',
+      }))
+      .filter((e) => e.id !== '');
+  }
 
   function needs(condition: unknown, what: string): void {
     if (!condition) throw new Error(`not reached: ${what}`);
   }
 
-  beforeAll(async () => {
+  before(async () => {
     if (!testCase) {
       throw new Error(
         missingCaseMessage('runtime_debugger', 'adt_memory_debugger'),
@@ -225,9 +264,9 @@ describe('Memory under the debugger (AbapDebugger, MemorySnapshots)', () => {
     );
     logTestStep(`probe ${CLASS_NAME} active`, testsLogger);
     listenerConnection.setSessionType('stateful');
-  }, STEP_TIMEOUT);
+  });
 
-  afterAll(async () => {
+  after(async () => {
     if (!listenerConnection) return;
     // Debugger state only: the probe is shared and stays. Every session this
     // file opened is logged off, and every failure is reported.
@@ -267,83 +306,87 @@ describe('Memory under the debugger (AbapDebugger, MemorySnapshots)', () => {
     await steps.logOff('the trigger session', triggerConnection);
     await steps.logOff('the listener session', listenerConnection);
     steps.finish();
-  }, STEP_TIMEOUT);
+  });
 
-  debuggerCase(
-    'stops before the table is filled',
-    async () => {
-      const set = await listenerApi.setBreakpoints(
-        identity,
-        [
-          { kind: 'line', uri: `${SOURCE_URI}#start=${LINE.before}` },
-          { kind: 'line', uri: `${SOURCE_URI}#start=${LINE.after}` },
-        ],
-        {
-          analyse: analyseException,
-          headers: integrationHeadersOf(listenerApi, 'setBreakpoints'),
-        },
-      );
-      expect(set.ok).toBe(true);
-      for (const m of documentOf(set).matchAll(/\bid="([^"]*)"/g))
-        armed.push(m[1]);
-      expect(armed).toHaveLength(2);
-
-      const listener = listenerApi.listen(identity, {
+  debuggerCase('stops before the table is filled', async () => {
+    const set = await listenerApi.setBreakpoints(
+      identity,
+      [
+        { kind: 'line', uri: `${SOURCE_URI}#start=${LINE.before}` },
+        { kind: 'line', uri: `${SOURCE_URI}#start=${LINE.after}` },
+      ],
+      {
         analyse: analyseException,
-        holdSeconds: 60,
-      });
-      const early = await Promise.race([
-        listener,
-        new Promise<undefined>((r) => setTimeout(() => r(undefined), 2000)),
-      ]);
-      if (early && !early.ok) {
-        throw new Error(
-          `the listener was refused: another debugger holds ${identity.requestUser}'s debugging — close it and run again`,
-        );
-      }
-      needs(triggerConnection, 'the trigger connection');
-      run = new ClassExecutor(triggerConnection as Connection, {
-        logger: connectionLogger,
-        results: classExecutorDocuments,
-      }).run({ className: CLASS_NAME }, { analyse: analyseException });
-      const caught = documentOf(await listener);
-      const debuggeeId = tag(caught, 'DEBUGGEE_ID');
-      needs(debuggeeId, `a debuggee: ${caught.slice(0, 300)}`);
+        headers: integrationHeadersOf(listenerApi, 'setBreakpoints'),
+      },
+    );
+    assert.equal(set.ok, true);
+    for (const m of documentOf(set).matchAll(/\bid="([^"]*)"/g))
+      armed.push(m[1]);
+    assertLength(armed, 2);
 
-      sessionConnection = await createTestConnection(connectionLogger, {
-        ownSession: true,
-      });
-      sessionConnection.setSessionType('stateful');
-      debuggerApi = new AbapDebugger(sessionConnection, {
-        logger: connectionLogger,
-        results: abapDebuggerDocuments,
-      });
-      const attach = await debuggerApi.attach(identity, debuggeeId as string, {
-        analyse: analyseException,
-        server: tag(caught, 'INSTANCE_NAME'),
-      });
-      expect(attach.ok).toBe(true);
-      attached = attach.ok;
-      const stack = documentOf(
-        await debuggerApi.getStack({ analyse: analyseException }),
+    const listener = listenerApi.listen(identity, {
+      analyse: analyseException,
+      holdSeconds: 60,
+    });
+    const early = await Promise.race([
+      listener,
+      new Promise<undefined>((r) => setTimeout(() => r(undefined), 2000)),
+    ]);
+    if (early && !early.ok) {
+      throw new Error(
+        `the listener was refused: another debugger holds ${identity.requestUser}'s debugging — close it and run again`,
       );
-      expect(Number(attr(stack, 'line'))).toBe(LINE.before);
-    },
-    STEP_TIMEOUT,
-  );
+    }
+    needs(triggerConnection, 'the trigger connection');
+    run = new ClassExecutor(triggerConnection as Connection, {
+      logger: connectionLogger,
+      results: classExecutorDocuments,
+    }).run({ className: CLASS_NAME }, { analyse: analyseException });
+    const caught = documentOf(await listener);
+    const debuggeeId = tag(caught, 'DEBUGGEE_ID');
+    needs(debuggeeId, `a debuggee: ${caught.slice(0, 300)}`);
+
+    sessionConnection = await createTestConnection(connectionLogger, {
+      ownSession: true,
+    });
+    sessionConnection.setSessionType('stateful');
+    debuggerApi = new AbapDebugger(sessionConnection, {
+      logger: connectionLogger,
+      results: abapDebuggerDocuments,
+    });
+    const attach = await debuggerApi.attach(identity, debuggeeId as string, {
+      analyse: analyseException,
+      server: tag(caught, 'INSTANCE_NAME'),
+    });
+    assert.equal(attach.ok, true);
+    attached = attach.ok;
+    const stack = documentOf(
+      await debuggerApi.getStack({ analyse: analyseException }),
+    );
+    assert.equal(Number(attr(stack, 'line')), LINE.before);
+  });
 
   async function atStop(stop: 'before' | 'after'): Promise<void> {
     needs(attached, 'the debug session');
     const sizes = await debuggerApi.getMemorySizes({
       analyse: analyseException,
     });
-    expect(sizes.ok).toBe(true);
+    assert.equal(sizes.ok, true);
+    if (listedBefore === undefined) {
+      const before = await listedSnapshots();
+      listedBefore = new Set(before.map((e) => e.id));
+      logTestStep(
+        `listed before this run's snapshots: ${before.length} (${before.map((e) => e.id).join(', ')})`,
+        testsLogger,
+      );
+    }
     const snapshot = await debuggerApi.createMemorySnapshot({
       analyse: analyseException,
     });
     const answer = documentOf(snapshot);
-    expect(snapshot.ok).toBe(true);
-    expect(attr(answer, 'isError')).toBe('false');
+    assert.equal(snapshot.ok, true);
+    assert.equal(attr(answer, 'isError'), 'false');
     const file = attr(answer, 'data')?.split(',').pop();
     needs(file, `the snapshot's file: ${answer.slice(0, 300)}`);
     stops[stop] = { sizes: documentOf(sizes), file: file as string };
@@ -355,7 +398,6 @@ describe('Memory under the debugger (AbapDebugger, MemorySnapshots)', () => {
     async () => {
       await atStop('before');
     },
-    STEP_TIMEOUT,
   );
 
   debuggerCase(
@@ -365,71 +407,77 @@ describe('Memory under the debugger (AbapDebugger, MemorySnapshots)', () => {
       const moved = await debuggerApi.step('stepContinue', {
         analyse: analyseException,
       });
-      expect(moved.ok).toBe(true);
+      assert.equal(moved.ok, true);
       const stack = documentOf(
         await debuggerApi.getStack({ analyse: analyseException }),
       );
-      expect(Number(attr(stack, 'line'))).toBe(LINE.after);
+      assert.equal(Number(attr(stack, 'line')), LINE.after);
       await atStop('after');
       // The table holds ROWS strings of over a hundred characters.
-      expect(
+      assertCompare(
         totalOf(stops.after?.sizes ?? '') - totalOf(stops.before?.sizes ?? ''),
-      ).toBeGreaterThan(ROWS * 100);
+        '>',
+        ROWS * 100,
+      );
     },
-    STEP_TIMEOUT,
   );
 
-  debuggerCase(
-    'the program runs to its end',
-    async () => {
-      needs(run, 'the run');
-      // Continuing to the end is answered 500 debuggeeEnded; analyseDebuggeeEnd
-      // reads it as the step having worked (ERRATA.md).
-      const toEnd = await debuggerApi.step('stepContinue', {
-        analyse: analyseDebuggeeEnd,
-      });
-      expect(toEnd.ok).toBe(true);
-      expect(documentOf(toEnd)).toContain('debuggeeEnded');
-      attached = false;
-      const ran = (await run) as IAdtResponse<unknown>;
-      expect(ran.ok).toBe(true);
-      expect(documentOf(ran)).toContain(`rows ${ROWS}`);
-    },
-    STEP_TIMEOUT,
-  );
+  debuggerCase('the program runs to its end', async () => {
+    needs(run, 'the run');
+    // Continuing to the end is answered 500 debuggeeEnded; analyseDebuggeeEnd
+    // reads it as the step having worked (ERRATA.md).
+    const toEnd = await debuggerApi.step('stepContinue', {
+      analyse: analyseDebuggeeEnd,
+    });
+    assert.equal(toEnd.ok, true);
+    assertContains(documentOf(toEnd), 'debuggeeEnded');
+    attached = false;
+    const ran = (await run) as IAdtResponse<unknown>;
+    assert.equal(ran.ok, true);
+    assertContains(documentOf(ran), `rows ${ROWS}`);
+  });
 
   // --- read back ------------------------------------------------------------------
 
-  snapshotsCase(
-    'both snapshots reach the list',
-    async () => {
-      needs(stops.after, 'both snapshots written');
-      const snapshots = new MemorySnapshots(triggerConnection as Connection, {
-        logger: connectionLogger,
-        results: memorySnapshotsDocuments,
-      });
-      const deadline = Date.now() + LIST_WAIT_SECONDS * 1000;
-      for (;;) {
-        const list = await snapshots.list({
-          analyse: analyseException,
-          user: identity.requestUser,
-        });
-        expectResult(list, 'the snapshot list');
-        for (const entry of documentOf(list).split('</mi:snapshot>')) {
-          const file = tag(entry, 'fileName') ?? '';
-          for (const stop of ['before', 'after'] as const) {
-            if (file.endsWith(`/${stops[stop]?.file}`))
-              ids[stop] = tag(entry, 'id');
-          }
-        }
-        if ((ids.before && ids.after) || Date.now() > deadline) break;
-        await new Promise((r) => setTimeout(r, 30_000));
+  snapshotsCase('both snapshots reach the list', async () => {
+    needs(stops.after, 'both snapshots written');
+    const known = listedBefore ?? new Set<string>();
+    const deadline = Date.now() + LIST_WAIT_SECONDS * 1000;
+    const named = { before: 0, after: 0 };
+    // What the rule before this one took (the last listed of that name), for the log.
+    const lastOfName: Partial<Record<'before' | 'after', string>> = {};
+    for (;;) {
+      const listed = await listedSnapshots();
+      for (const stop of ['before', 'after'] as const) {
+        const ofName = listed.filter((e) =>
+          e.file.endsWith(`/${stops[stop]?.file}`),
+        );
+        named[stop] = ofName.length;
+        lastOfName[stop] = ofName.at(-1)?.id;
+        // The run's own: of that name, and not listed before it took its
+        // snapshots. One of an earlier run with the same name is not it.
+        const own = ofName.filter((e) => !known.has(e.id));
+        if (own.length === 1) ids[stop] = own[0]?.id;
+        assert.ok(
+          own.length <= 1,
+          `${stop}: ${own.length} snapshots named ${stops[stop]?.file} that were not listed before this run`,
+        );
       }
-      expect(ids.before).toBeDefined();
-      expect(ids.after).toBeDefined();
-    },
-    LIST_WAIT_SECONDS * 1000 + STEP_TIMEOUT,
-  );
+      logTestStep(
+        `listed: before ${ids.before} (${named.before} of that name, the last ${lastOfName.before}), after ${ids.after} (${named.after} of that name, the last ${lastOfName.after})`,
+        testsLogger,
+      );
+      if ((ids.before && ids.after) || Date.now() > deadline) break;
+      await new Promise((r) => setTimeout(r, 30_000));
+    }
+    for (const stop of ['before', 'after'] as const) {
+      assert.notEqual(
+        ids[stop],
+        undefined,
+        `${stop}: no snapshot this run wrote is listed — ${named[stop]} named ${stops[stop]?.file}, each listed before the run took its snapshots`,
+      );
+    }
+  });
 
   snapshotsCase(
     'reads a snapshot, its overview, ranking list and references, and the delta',
@@ -446,20 +494,20 @@ describe('Memory under the debugger (AbapDebugger, MemorySnapshots)', () => {
         analyse: analyseException,
       });
       expectResult(header, 'the snapshot');
-      expect(tag(documentOf(header), 'fileName')).toContain(stops.after?.file);
+      assertContains(tag(documentOf(header), 'fileName'), stops.after?.file);
 
       const overview = await snapshots.getOverview(after, {
         analyse: analyseException,
       });
       expectResult(overview, 'the overview');
-      expect(documentOf(overview)).toContain('abapDynMemObjectsUsed');
+      assertContains(documentOf(overview), 'abapDynMemObjectsUsed');
 
       const ranking = await snapshots.getRankingList(after, {
         analyse: analyseException,
         maxNumberOfObjects: 5,
       });
       expectResult(ranking, 'the ranking list');
-      expect(documentOf(ranking)).toContain('memoryObject');
+      assertContains(documentOf(ranking), 'memoryObject');
 
       // The delta puts the filled table first, as an object added.
       const delta = await snapshots.getDeltaRankingList(before, after, {
@@ -467,23 +515,31 @@ describe('Memory under the debugger (AbapDebugger, MemorySnapshots)', () => {
         maxNumberOfObjects: 5,
       });
       expectResult(delta, 'the delta ranking list');
-      const first = documentOf(delta).split('</mi:memoryObject>')[0];
-      expect(tag(first, 'text')).toContain('LT_ROWS');
-      expect(tag(first, 'deltaSegment')).toBe('added');
+      const objects = documentOf(delta).split('</mi:memoryObject>');
+      logTestStep(
+        `delta ${before} -> ${after}: ${objects
+          .slice(0, 3)
+          .map((o) => `${tag(o, 'text')} (${tag(o, 'deltaSegment')})`)
+          .join(', ')}`,
+        testsLogger,
+      );
+      const first = objects[0];
+      assertContains(tag(first, 'text'), 'LT_ROWS');
+      assert.equal(tag(first, 'deltaSegment'), 'added');
       const key = tag(first, 'key') as string;
 
       const deltaOverview = await snapshots.getDeltaOverview(before, after, {
         analyse: analyseException,
       });
       expectResult(deltaOverview, 'the delta overview');
-      expect(documentOf(deltaOverview)).toContain('<mi:delta>');
+      assertContains(documentOf(deltaOverview), '<mi:delta>');
 
       const references = await snapshots.getReferences(after, key, {
         analyse: analyseException,
         maxNumberOfReferences: 5,
       });
       expectResult(references, 'the references');
-      expect(documentOf(references)).toContain('LT_ROWS');
+      assertContains(documentOf(references), 'LT_ROWS');
 
       const deltaReferences = await snapshots.getDeltaReferences(
         before,
@@ -511,9 +567,8 @@ describe('Memory under the debugger (AbapDebugger, MemorySnapshots)', () => {
         '00000000000000000000000000000000',
         { analyse: analyseException },
       );
-      expect(missing.ok).toBe(false);
-      if (!missing.ok) expect(missing.getError().response?.status).toBe(404);
+      assert.equal(missing.ok, false);
+      if (!missing.ok) assert.equal(missing.getError().response?.status, 404);
     },
-    STEP_TIMEOUT,
   );
 });

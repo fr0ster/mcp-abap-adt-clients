@@ -19,6 +19,7 @@
  * These are compile-time assertions. If they type-check, they pass; the runtime
  * body only exists so jest reports the file.
  */
+import { describe, it } from 'node:test';
 import type {
   IAdtRunnable,
   ICdsTestDoubleCheckable,
@@ -31,6 +32,7 @@ import type {
   ClassTestRunner,
   IClassTestRunTarget,
 } from '../../executors/class/ClassTestRunner';
+import { assertEqual } from '../helpers/assertions';
 
 /** Compile error unless `T` is assignable to `Expected`. */
 type Satisfies<T extends Expected, Expected> = T;
@@ -82,6 +84,6 @@ const managingStaysOut: [_NoCreate, _NoUpdate, _NoDelete, _NoLock] = [
 describe('ABAP Unit contract conformance', () => {
   it('the runner runs and answers about runs — and manages nothing', () => {
     // The assertions above are the test; reaching here means they compiled.
-    expect(managingStaysOut).toEqual([true, true, true, true]);
+    assertEqual(managingStaysOut, [true, true, true, true]);
   });
 });

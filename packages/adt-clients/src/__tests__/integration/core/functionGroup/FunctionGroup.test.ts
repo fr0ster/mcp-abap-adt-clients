@@ -10,8 +10,10 @@
  * Run: npm test -- --testPathPatterns=functionGroup/FunctionGroup
  */
 
+import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { afterEach, beforeEach, describe } from 'node:test';
 import {
   analyseDeletion,
   analyseException,
@@ -35,7 +37,9 @@ import {
   overTheLimit,
 } from '../../../helpers/descriptionLimit';
 import { judged } from '../../../helpers/judged';
+import { after, before } from '../../../helpers/liveHooks';
 import { presenceOf } from '../../../helpers/objectPresence';
+import { sourceDirOf } from '../../../helpers/packagePaths';
 import { patchedDocument } from '../../../helpers/patchedDocument';
 import { readRootDescription } from '../../../helpers/rootDescription';
 import {
@@ -65,7 +69,8 @@ const {
 } = require('../../../helpers/test-helper');
 
 const envPath =
-  process.env.MCP_ENV_PATH || path.resolve(__dirname, '../../../../.env');
+  process.env.MCP_ENV_PATH ||
+  path.resolve(sourceDirOf(__dirname), '../../../../.env');
 if (fs.existsSync(envPath)) {
   dotenv.config({ path: envPath, quiet: true });
 }
@@ -89,7 +94,7 @@ describe('FunctionGroup (using AdtClient)', () => {
   let isCloudSystem = false;
   let tester: BaseTester<IFunctionGroupConfig>;
 
-  beforeAll(async () => {
+  before(async () => {
     try {
       connection = await createTestConnection(connectionLogger);
       isCloudSystem = await isCloudEnvironment(connection);
@@ -217,7 +222,7 @@ describe('FunctionGroup (using AdtClient)', () => {
     }
   });
 
-  afterAll(() => tester?.afterAll()());
+  after(() => tester?.afterAll()());
 
   describe('Full workflow', () => {
     beforeEach(() => tester?.beforeEach()());
@@ -255,7 +260,7 @@ describe('FunctionGroup (using AdtClient)', () => {
               ),
             );
             const stored = await group.read();
-            expect(readRootDescription(stored)).toBe(description);
+            assert.equal(readRootDescription(stored), description);
             expectDescriptionRefused(
               await group.attempt(
                 patchedDocument(
@@ -271,7 +276,7 @@ describe('FunctionGroup (using AdtClient)', () => {
                 values: [config.functionGroupName.toUpperCase(), '40'],
               },
             );
-            expect(readRootDescription(await group.read())).toBe(description);
+            assert.equal(readRootDescription(await group.read()), description);
           },
           updateConfig: {
             functionGroupName: config.functionGroupName,
@@ -281,7 +286,6 @@ describe('FunctionGroup (using AdtClient)', () => {
           },
         });
       },
-      getTimeout('test'),
     );
   });
 
@@ -312,8 +316,8 @@ describe('FunctionGroup (using AdtClient)', () => {
           const resultState = await tester.readTest({
             functionGroupName: standardFunctionGroupName,
           });
-          expect(resultState).toBeDefined();
-          expect(resultState).toBeDefined();
+          assert.notEqual(resultState, undefined);
+          assert.notEqual(resultState, undefined);
           // FunctionGroup read returns function group config - check if functionGroupName is present
           const functionGroupConfig = resultState;
           if (
@@ -321,7 +325,8 @@ describe('FunctionGroup (using AdtClient)', () => {
             typeof functionGroupConfig === 'object' &&
             'functionGroupName' in functionGroupConfig
           ) {
-            expect((functionGroupConfig as any).functionGroupName).toBe(
+            assert.equal(
+              (functionGroupConfig as any).functionGroupName,
               standardFunctionGroupName,
             );
           }
@@ -338,7 +343,6 @@ describe('FunctionGroup (using AdtClient)', () => {
           logTestEnd(testsLogger, 'FunctionGroup - read standard object');
         }
       },
-      getTimeout('test'),
     );
   });
 });

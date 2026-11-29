@@ -5,10 +5,20 @@
  * answered by the facts reading unless the caller's result set names its own.
  */
 
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import { abapGitFacts } from '@mcp-abap-adt/adt-strategies';
 import { ADT_NO_FAILURE } from '@mcp-abap-adt/interfaces-adt';
 import { AdtAbapGitClient } from '../../../../clients/AdtAbapGitClient';
 import { abapGitDocuments } from '../../../../clients/abapGit/types';
+import {
+  assertContains,
+  assertEqual,
+  assertLength,
+  assertMatchObject,
+  assertNotContains,
+} from '../../../helpers/assertions';
+import { each } from '../../../helpers/eachTitle';
 import {
   externalRepo,
   gitClient,
@@ -39,7 +49,7 @@ describe('the requests of the new members', () => {
   it('listReposQuiet: GET /repos, Accept repos.v2', async () => {
     const connection = new ScriptedConnection(() => ok(repos));
     await gitClient(connection).listReposQuiet();
-    expect(connection.sent).toEqual([
+    assertEqual(connection.sent, [
       {
         method: 'GET',
         url: '/sap/bc/adt/abapgit/repos',
@@ -61,7 +71,7 @@ describe('the requests of the new members', () => {
       },
       { headers: HEADERS, credentials: null },
     );
-    expect(connection.sent).toEqual([
+    assertEqual(connection.sent, [
       {
         method: 'POST',
         url: '/sap/bc/adt/abapgit/repos',
@@ -89,7 +99,7 @@ describe('the requests of the new members', () => {
       },
       { headers: HEADERS },
     );
-    expect(connection.sent).toEqual([
+    assertEqual(connection.sent, [
       {
         method: 'POST',
         url: '/sap/bc/adt/abapgit/repos/A%2FB/pull',
@@ -110,7 +120,7 @@ describe('the requests of the new members', () => {
       { key: '000001', branchName: 'refs/heads/main' },
       { headers: HEADERS },
     );
-    expect(connection.sent[0]).toMatchObject({
+    assertMatchObject(connection.sent[0], {
       method: 'POST',
       url: '/sap/bc/adt/abapgit/repos/000001/pull/v2',
       headers: PAIR,
@@ -121,7 +131,7 @@ describe('the requests of the new members', () => {
   it('getModifiedObjects: GET …/pull/modifiedobjects, its exact Accept', async () => {
     const connection = new ScriptedConnection(() => ok(modifiedObjects));
     await gitClient(connection).getModifiedObjects({ key: '000001' });
-    expect(connection.sent).toEqual([
+    assertEqual(connection.sent, [
       {
         method: 'GET',
         url: '/sap/bc/adt/abapgit/repos/000001/pull/modifiedobjects',
@@ -136,7 +146,7 @@ describe('the requests of the new members', () => {
   it('getStatus: GET …/status with Content-Type repos.v2', async () => {
     const connection = new ScriptedConnection(() => ok('DEMO STATUS'));
     await gitClient(connection).getStatus({ key: '000001' });
-    expect(connection.sent).toEqual([
+    assertEqual(connection.sent, [
       {
         method: 'GET',
         url: '/sap/bc/adt/abapgit/repos/000001/status',
@@ -149,7 +159,7 @@ describe('the requests of the new members', () => {
   it('getRunLog: GET …/log/{appLogKey}', async () => {
     const connection = new ScriptedConnection(() => ok(objectResults));
     await gitClient(connection).getRunLog({ key: '000001', appLogKey: 'L 1' });
-    expect(connection.sent).toEqual([
+    assertEqual(connection.sent, [
       {
         method: 'GET',
         url: '/sap/bc/adt/abapgit/repos/000001/log/L%201',
@@ -162,7 +172,7 @@ describe('the requests of the new members', () => {
   it('getStaging: GET …/stage, Accept stage.v1', async () => {
     const connection = new ScriptedConnection(() => ok(staging));
     await gitClient(connection).getStaging({ key: '000001' });
-    expect(connection.sent).toEqual([
+    assertEqual(connection.sent, [
       {
         method: 'GET',
         url: '/sap/bc/adt/abapgit/repos/000001/stage',
@@ -200,7 +210,7 @@ describe('the requests of the new members', () => {
         committer: { name: 'Carl', email: 'carl@example.invalid' },
       },
     });
-    expect(connection.sent).toEqual([
+    assertEqual(connection.sent, [
       {
         method: 'POST',
         url: '/sap/bc/adt/abapgit/repos/000001/push',
@@ -233,7 +243,7 @@ describe('the requests of the new members', () => {
   it('checkRepo: POST …/checks, no body', async () => {
     const connection = new ScriptedConnection();
     await gitClient(connection).checkRepo({ key: '000001' });
-    expect(connection.sent).toEqual([
+    assertEqual(connection.sent, [
       {
         method: 'POST',
         url: '/sap/bc/adt/abapgit/repos/000001/checks',
@@ -250,7 +260,7 @@ describe('the requests of the new members', () => {
       filename: 'zcl_demo.clas.abap',
       version: 'local',
     });
-    expect(connection.sent).toEqual([
+    assertEqual(connection.sent, [
       {
         method: 'GET',
         url: '/sap/bc/adt/abapgit/repos/000001/files',
@@ -268,7 +278,7 @@ describe('the requests of the new members', () => {
       { url: 'https://git.example.invalid/r' },
       { headers: HEADERS, credentials: null },
     );
-    expect(connection.sent).toEqual([
+    assertEqual(connection.sent, [
       {
         method: 'POST',
         url: '/sap/bc/adt/abapgit/externalrepoinfo',
@@ -292,7 +302,7 @@ describe('the requests of the new members', () => {
       },
       { headers: HEADERS },
     );
-    expect(connection.sent).toEqual([
+    assertEqual(connection.sent, [
       {
         method: 'POST',
         url: '/sap/bc/adt/abapgit/externalrepoinfo/branchinfo',
@@ -308,7 +318,7 @@ describe('the requests of the new members', () => {
     ]);
   });
 
-  it.each([
+  each(it, [
     [true, { create: 'true' }],
     [false, undefined],
   ])(
@@ -320,7 +330,7 @@ describe('the requests of the new members', () => {
         branch: 'refs/heads/dev',
         create,
       });
-      expect(connection.sent).toEqual([
+      assertEqual(connection.sent, [
         {
           method: 'POST',
           url: '/sap/bc/adt/abapgit/repos/000001/branches/refs%2Fheads%2Fdev',
@@ -348,7 +358,7 @@ function pull(
 }
 
 describe('the selection R6 answers, fed back to a pull', () => {
-  it.each(['pullRepo', 'pullRepoInDialog'] as const)(
+  each(it, ['pullRepo', 'pullRepoInDialog'] as const)(
     '%s writes the pull.req.v1 document with exactly its entries',
     async (member) => {
       const read = new ScriptedConnection(() => ok(modifiedObjects));
@@ -369,26 +379,30 @@ describe('the selection R6 answers, fed back to a pull', () => {
       // `ABAPGIT_ST_REPO_SELECTIVE_PULL` L5, L42, L55 and
       // `ABAPGIT_ST_PULL_MODIFIED_OBJS` L46, L52 (Code, cloud): the lists,
       // their entries and `action` are in R6's namespace, not the request's.
-      expect(
+      assert.equal(
         data.startsWith(
           `${XML}<abapgitpullrequest:abapgitpullrequest xmlns:abapgitpullrequest="http://www.sap.com/adt/abapgit/abapgitpullrequest" xmlns:agitpullmodifiedobjects="http://www.sap.com/adt/abapgit/agitpullmodifiedobjects" xmlns:adtcore="http://www.sap.com/adt/core">`,
         ),
-      ).toBe(true);
-      expect(data).not.toContain('abapgitpullrequest:overwriteObjects');
-      expect(data).not.toContain('abapgitpullrequest:abapgitobjects');
+        true,
+      );
+      assertNotContains(data, 'abapgitpullrequest:overwriteObjects');
+      assertNotContains(data, 'abapgitpullrequest:abapgitobjects');
       const overwrite = data
         .split('<agitpullmodifiedobjects:overwriteObjects>')[1]
         ?.split('</agitpullmodifiedobjects:overwriteObjects>')[0];
       const warning = data
         .split('<agitpullmodifiedobjects:packageWarningObjects>')[1]
         ?.split('</agitpullmodifiedobjects:packageWarningObjects>')[0];
-      expect(overwrite).toBe(
+      assert.equal(
+        overwrite,
         '<agitpullmodifiedobjects:abapgitobjects adtcore:uri="/sap/bc/adt/oo/classes/zcl_demo" adtcore:type="CLAS/OC" adtcore:name="ZCL_DEMO" adtcore:packageName="ZPKG" agitpullmodifiedobjects:action="2"/>',
       );
-      expect(warning).toBe(
+      assert.equal(
+        warning,
         '<agitpullmodifiedobjects:abapgitobjects adtcore:uri="/sap/bc/adt/programs/programs/zdemo" adtcore:type="PROG/P" adtcore:name="ZDEMO" adtcore:packageName="ZOTHER" agitpullmodifiedobjects:action="3"/>',
       );
-      expect(data).toContain(
+      assertContains(
+        data,
         '<abapgitpullrequest:branchName>refs/heads/main</abapgitpullrequest:branchName>',
       );
     },
@@ -396,7 +410,7 @@ describe('the selection R6 answers, fed back to a pull', () => {
 });
 
 describe('the answers of the new members', () => {
-  it.each([
+  each(it, [
     ['pullRepo (cloud: the job accepted)', 'pullRepo'],
     ['pullRepoInDialog (finished in the request)', 'pullRepoInDialog'],
   ] as const)(
@@ -407,8 +421,8 @@ describe('the answers of the new members', () => {
         key: '000001',
         branchName: 'refs/heads/main',
       });
-      expect(connection.sent).toHaveLength(1);
-      expect(answer.ok && answer.getResult().value.status).toBe(202);
+      assertLength(connection.sent, 1);
+      assert.equal(answer.ok && answer.getResult().value.status, 202);
     },
   );
 
@@ -423,8 +437,8 @@ describe('the answers of the new members', () => {
         committer: { name: 'c', email: 'c@x.invalid' },
       },
     });
-    expect(connection.sent).toHaveLength(1);
-    expect(answer.ok && answer.getResult().value).toEqual({
+    assertLength(connection.sent, 1);
+    assertEqual(answer.ok && answer.getResult().value, {
       status: 202,
       facts: {},
     });
@@ -436,27 +450,28 @@ describe('the answers of the new members', () => {
       { key: '000001', branchName: 'refs/heads/main' },
       { headers: HEADERS },
     );
-    expect(answer.ok && answer.getResult().value).toEqual(
+    assertEqual(
+      answer.ok && answer.getResult().value,
       abapGitFacts.repoPulled(ok(objectResults)),
     );
   });
 
-  it.each([404, 500])(
+  each(it, [404, 500])(
     'a %s without an analyser is the error',
     async (status) => {
       // A readable staging document: the status alone makes it a failure.
       const connection = new ScriptedConnection(() => ok(staging, status));
       const answer = await gitClient(connection).getStaging({ key: '000001' });
-      expect(answer.ok).toBe(false);
+      assert.equal(answer.ok, false);
       if (answer.ok) throw new Error('expected a failure');
-      expect(answer.getError().facts.status).toBe(status);
+      assert.equal(answer.getError().facts.status, status);
     },
   );
 
   it('a 2xx without an analyser is a success', async () => {
     const connection = new ScriptedConnection(() => ok(staging, 200));
     const answer = await gitClient(connection).getStaging({ key: '000001' });
-    expect(answer.ok).toBe(true);
+    assert.equal(answer.ok, true);
   });
 
   it('getFile: the content with the filename and version asked for', async () => {
@@ -466,7 +481,7 @@ describe('the answers of the new members', () => {
       filename: 'zcl_demo.clas.abap',
       version: 'remote',
     });
-    expect(answer.ok && answer.getResult().value).toEqual({
+    assertEqual(answer.ok && answer.getResult().value, {
       status: 200,
       facts: {
         filename: 'zcl_demo.clas.abap',
@@ -493,8 +508,8 @@ describe('the answers of the new members', () => {
       },
     });
 
-    expect(answer.ok && answer.getResult().value).toBe(1);
-    expect(seen).toEqual([abapGitFacts.reposFacts(ok(repos))]);
+    assert.equal(answer.ok && answer.getResult().value, 1);
+    assertEqual(seen, [abapGitFacts.reposFacts(ok(repos))]);
     const count: number = answer.ok ? answer.getResult().value : 0;
     void count;
   });
@@ -505,7 +520,7 @@ describe('the answers of the new members', () => {
       { key: '000001' },
       { analyse: () => ADT_NO_FAILURE },
     );
-    expect(answer.ok).toBe(false);
+    assert.equal(answer.ok, false);
   });
 });
 
@@ -527,12 +542,13 @@ describe('review of #326: the run log key, the pull media types', () => {
       appLogKey: entry.appLogKey,
     });
 
-    expect(connection.sent[0]?.url).toBe(
+    assert.equal(
+      connection.sent[0]?.url,
       '/sap/bc/adt/abapgit/repos/000001/log/A%2FB',
     );
   });
 
-  it.each([
+  each(it, [
     ['repo.v3', 'application/abapgit.adt.repo.v3+xml'],
     ['pull.req.v1', 'application/abapgit.adt.repo.pull.req.v1+xml'],
   ])(
@@ -551,9 +567,10 @@ describe('review of #326: the run log key, the pull media types', () => {
       await git.pullRepoInDialog({ key: 'K', branchName: 'main' }, { headers });
 
       for (const request of connection.sent)
-        expect(
+        assert.equal(
           (request.headers as Record<string, string>)['Content-Type'],
-        ).toBe(contentType);
+          contentType,
+        );
     },
   );
 });
@@ -582,11 +599,12 @@ describe('push: wbkey and version only when they are not empty', () => {
       },
     });
     const data = String(connection.sent[0]?.data);
-    expect(data).toContain(
+    assertContains(
+      data,
       '<abapgitstaging:abapgitobject adtcore:uri="/sap/bc/adt/oo/classes/zcl_demo"',
     );
-    expect(data).not.toContain('wbkey');
-    expect(data).not.toContain('abapgitstaging:version');
+    assertNotContains(data, 'wbkey');
+    assertNotContains(data, 'abapgitstaging:version');
   });
 });
 
@@ -620,11 +638,13 @@ describe('push and the selective pull: an empty attribute is not written', () =>
       },
     });
     const data = String(connection.sent[0]?.data);
-    expect(data).not.toContain('=""');
-    expect(data).toContain(
+    assertNotContains(data, '=""');
+    assertContains(
+      data,
       '<abapgitstaging:abapgitobject adtcore:name="ZIF_DEMO"><abapgitstaging:abapgitfile/></abapgitstaging:abapgitobject>',
     );
-    expect(data).toContain(
+    assertContains(
+      data,
       '<abapgitstaging:abapgit_comment><abapgitstaging:author/><abapgitstaging:committer/></abapgitstaging:abapgit_comment>',
     );
   });
@@ -647,7 +667,8 @@ describe('push and the selective pull: an empty attribute is not written', () =>
         committer: { name: 'c', email: 'c@x.invalid' },
       },
     });
-    expect(String(connection.sent[0]?.data)).toContain(
+    assertContains(
+      String(connection.sent[0]?.data),
       '<abapgitstaging:abapgitfile abapgitstaging:name="n" abapgitstaging:path="/p/" abapgitstaging:localState="A" abapgitstaging:remoteState="M"/>',
     );
   });
@@ -667,7 +688,8 @@ describe('push and the selective pull: an empty attribute is not written', () =>
       },
       { headers: HEADERS },
     );
-    expect(String(connection.sent[0]?.data)).toContain(
+    assertContains(
+      String(connection.sent[0]?.data),
       '<agitpullmodifiedobjects:abapgitobjects adtcore:name="ZIF_DEMO" agitpullmodifiedobjects:action="2"/>',
     );
   });

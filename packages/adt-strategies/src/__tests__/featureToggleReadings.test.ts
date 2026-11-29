@@ -1,4 +1,8 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import type { IAdtWireResponse } from '@mcp-abap-adt/interfaces-adt-connection';
+import { assertEqual } from '../../../adt-clients/src/__tests__/helpers/assertions';
+import { each } from '../../../adt-clients/src/__tests__/helpers/eachTitle';
 import {
   featureToggleCheckState,
   featureToggleRuntimeState,
@@ -18,7 +22,7 @@ const answer = (data: string): IAdtWireResponse => ({
 
 describe('featureToggleRuntimeState', () => {
   it('reads the states, normalising anything unknown to undefined', () => {
-    expect(
+    assertEqual(
       featureToggleRuntimeState(
         answer(
           JSON.stringify({
@@ -32,21 +36,22 @@ describe('featureToggleRuntimeState', () => {
           }),
         ),
       ),
-    ).toEqual({
-      name: 'ZFTG',
-      clientState: 'on',
-      userState: 'undefined',
-      clientChangedBy: undefined,
-      clientChangedOn: undefined,
-      clientStates: [{ client: '100', description: undefined, state: 'off' }],
-      userStates: [{ user: 'DEV', state: 'on' }],
-    });
+      {
+        name: 'ZFTG',
+        clientState: 'on',
+        userState: 'undefined',
+        clientChangedBy: undefined,
+        clientChangedOn: undefined,
+        clientStates: [{ client: '100', description: undefined, state: 'off' }],
+        userStates: [{ user: 'DEV', state: 'on' }],
+      },
+    );
   });
 });
 
 describe('featureToggleCheckState', () => {
   it('reads the current state and the transport it would need', () => {
-    expect(
+    assertEqual(
       featureToggleCheckState(
         answer(
           JSON.stringify({
@@ -58,16 +63,17 @@ describe('featureToggleCheckState', () => {
           }),
         ),
       ),
-    ).toEqual({
-      currentState: 'off',
-      transportPackage: 'ZPKG',
-      transportUri: undefined,
-      customizingTransportAllowed: true,
-    });
+      {
+        currentState: 'off',
+        transportPackage: 'ZPKG',
+        transportUri: undefined,
+        customizingTransportAllowed: true,
+      },
+    );
   });
 
   it('an empty answer reads as an unknown state, not a throw', () => {
-    expect(featureToggleCheckState(answer('')).currentState).toBe('undefined');
+    assert.equal(featureToggleCheckState(answer('')).currentState, 'undefined');
   });
 });
 
@@ -80,7 +86,7 @@ describe('a body that is no JSON', () => {
     data: '{"STATES": BODY_MARKER_NEVER_IN_AN_ERROR',
   };
 
-  it.each([
+  each(it, [
     ['featureToggleRuntimeState', featureToggleRuntimeState],
     ['featureToggleCheckState', featureToggleCheckState],
   ])('%s refuses it in fixed words, nothing of the body', (_name, read) => {
@@ -90,6 +96,6 @@ describe('a body that is no JSON', () => {
     } catch (error) {
       said = error instanceof Error ? error.message : String(error);
     }
-    expect(said).toBe('featureToggle: the answer is no JSON document');
+    assert.equal(said, 'featureToggle: the answer is no JSON document');
   });
 });

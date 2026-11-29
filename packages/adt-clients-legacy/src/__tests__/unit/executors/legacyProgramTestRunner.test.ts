@@ -4,6 +4,8 @@
  * package's `programTestRunner.test.ts`'s.
  */
 
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import {
   classTestRunnerDocuments,
   programTestRunnerDocuments,
@@ -13,6 +15,12 @@ import type {
   IAbapConnection,
   IAdtWireResponse,
 } from '@mcp-abap-adt/interfaces-adt-connection';
+import {
+  assertContains,
+  assertEqual,
+  assertInstanceOf,
+  assertLength,
+} from '../../../../../adt-clients/src/__tests__/helpers/assertions';
 import { expectFailure } from '../../../../../adt-clients/src/__tests__/helpers/contract';
 import { createLibraryLogger } from '../../../../../adt-clients/src/__tests__/helpers/testLogger';
 import { AdtExecutorLegacy } from '../../../clients/AdtExecutorLegacy';
@@ -44,7 +52,8 @@ describe('ProgramTestRunner', () => {
   it('the legacy executor hands out the legacy one', () => {
     const { conn } = makeConn();
 
-    expect(new AdtExecutorLegacy(conn).getProgramTestRunner()).toBeInstanceOf(
+    assertInstanceOf(
+      new AdtExecutorLegacy(conn).getProgramTestRunner(),
       ProgramTestRunnerLegacy,
     );
   });
@@ -67,17 +76,19 @@ describe('ProgramTestRunnerLegacy', () => {
     // @ts-expect-error -- 7.40 does not serve this operation; the refusal is for a caller outside the type system
     const result = expectFailure(await runner.getResult(), 'result');
 
-    expect(status).toEqual(
+    assertEqual(
+      status,
       // @ts-expect-error -- 7.40 does not serve this operation; the refusal is for a caller outside the type system
       expectFailure(await classRunner.getStatus(), 'class status'),
     );
-    expect(result).toEqual(
+    assertEqual(
+      result,
       // @ts-expect-error -- 7.40 does not serve this operation; the refusal is for a caller outside the type system
       expectFailure(await classRunner.getResult(), 'class result'),
     );
-    expect(status.origin).toBe('refusal');
-    expect(status.code).toBe(AdtObjectErrorCodes.UNSUPPORTED_OPERATION);
-    expect(calls).toHaveLength(0);
+    assert.equal(status.origin, 'refusal');
+    assert.equal(status.code, AdtObjectErrorCodes.UNSUPPORTED_OPERATION);
+    assertLength(calls, 0);
   });
 
   it('run is one POST to /testruns, not /runs: on 7.40 that POST is the run', async () => {
@@ -88,9 +99,9 @@ describe('ProgramTestRunnerLegacy', () => {
       results: programTestRunnerDocuments,
     }).run('ZR_REPORT');
 
-    expect(calls).toHaveLength(1);
-    expect(calls[0].method).toBe('POST');
-    expect(calls[0].url).toBe('/sap/bc/adt/abapunit/testruns');
-    expect(String(calls[0].data)).toContain('<options>');
+    assertLength(calls, 1);
+    assert.equal(calls[0].method, 'POST');
+    assert.equal(calls[0].url, '/sap/bc/adt/abapunit/testruns');
+    assertContains(String(calls[0].data), '<options>');
   });
 });

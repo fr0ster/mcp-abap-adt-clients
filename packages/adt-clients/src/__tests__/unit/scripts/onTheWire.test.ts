@@ -6,6 +6,8 @@
  * recording nothing on the wire, with no sign of it.
  */
 
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import type {
   IAdtTransport,
   IAdtTransportRequest,
@@ -15,6 +17,7 @@ import type {
   IAdtWireResponse,
 } from '@mcp-abap-adt/interfaces-adt-connection';
 import { onTheWire, runCalls } from '../../../../tools/header-probe/capture';
+import { assertEqual, assertThrows } from '../../helpers/assertions';
 import { RecordingConnection } from '../../helpers/recordingConnection';
 
 /** A recording connection that sends every request through its transport, as the connector does. */
@@ -43,7 +46,8 @@ class WiredConnection extends RecordingConnection {
 
 describe('onTheWire', () => {
   it('throws on a connection without the transport seam', () => {
-    expect(() => onTheWire(new RecordingConnection())).toThrow(
+    assertThrows(
+      () => onTheWire(new RecordingConnection()),
       /no transport seam/,
     );
   });
@@ -74,14 +78,14 @@ describe('onTheWire', () => {
       onBatch: () => connection,
     });
 
-    expect(connection.onTransport.map((r) => r.url)).toEqual([
-      '/sap/bc/adt/x',
-      '/sap/bc/adt/y',
-    ]);
-    expect(captures[0]?.onWire).toEqual([
+    assertEqual(
+      connection.onTransport.map((r) => r.url),
+      ['/sap/bc/adt/x', '/sap/bc/adt/y'],
+    );
+    assertEqual(captures[0]?.onWire, [
       { accept: 'application/xml', contentType: 'text/plain' },
     ]);
     // A CSRF token fetch is left out.
-    expect(captures[1]?.onWire).toBeUndefined();
+    assert.equal(captures[1]?.onWire, undefined);
   });
 });

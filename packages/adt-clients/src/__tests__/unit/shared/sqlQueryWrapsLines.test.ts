@@ -13,6 +13,8 @@
  * measured) sends its statement as given.
  */
 
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import type {
   IAbapConnection,
   IAbapRequestOptions,
@@ -20,12 +22,15 @@ import type {
 import { AdtUtils } from '../../../core/shared/AdtUtils';
 import { utilDocuments } from '../../../core/shared/utilResultSet';
 import { headersOf } from '../../helpers/adtHeaders';
+import { any, assertEqual, assertLength } from '../../helpers/assertions';
+import { each } from '../../helpers/eachTitle';
+import { mockFn } from '../../helpers/mockFn';
 
 const logger = {
-  debug: jest.fn(),
-  info: jest.fn(),
-  warn: jest.fn(),
-  error: jest.fn(),
+  debug: mockFn(),
+  info: mockFn(),
+  warn: mockFn(),
+  error: mockFn(),
 };
 
 /** SAP's measured answer to a statement with a `"` inside a literal. */
@@ -48,8 +53,8 @@ function sapRefusal(): Error {
 function recordingConnection(refuse = false) {
   const sent: IAbapRequestOptions[] = [];
   const connection = {
-    setSessionType: jest.fn(),
-    makeAdtRequest: jest.fn(async (request: IAbapRequestOptions) => {
+    setSessionType: mockFn(),
+    makeAdtRequest: mockFn(async (request: IAbapRequestOptions) => {
       sent.push(request);
       if (refuse) throw sapRefusal();
       return { status: 200, statusText: 'OK', data: '', headers: {} };
@@ -65,7 +70,7 @@ async function sentFor(statement: string): Promise<IAbapRequestOptions> {
     { sql_query: statement, row_number: 5 },
     { headers: headersOf(utils, 'getSqlQuery') },
   );
-  expect(sent).toHaveLength(1);
+  assertLength(sent, 1);
   const request = sent[0];
   if (request === undefined) throw new Error('no request was sent');
   return request;
@@ -88,16 +93,17 @@ describe('getSqlQuery sends a line longer than 255 wrapped', () => {
   it("sends #363's statement of 77 as given", async () => {
     const statement =
       "SELECT TABNAME, TABCLASS FROM DD02L WHERE TABNAME = 'MARA' AND AS4LOCAL = 'A'";
-    expect(statement).toHaveLength(77);
+    assertLength(statement, 77);
     const request = await sentFor(statement);
-    expect(request.data).toBe(statement);
+    assert.equal(request.data, statement);
   });
 
   it("sends #350's statement wrapped, each item whole", async () => {
-    expect(ISSUE).toHaveLength(299);
-    expect(ISSUE.indexOf(`'${ITEMS[6]}'`)).toBe(244);
+    assertLength(ISSUE, 299);
+    assert.equal(ISSUE.indexOf(`'${ITEMS[6]}'`), 244);
     const request = await sentFor(ISSUE);
-    expect(request.data).toBe(
+    assert.equal(
+      request.data,
       [
         `SELECT devclass FROM tdevc WHERE devclass IN (${ITEMS.slice(0, 6)
           .map((item) => `'${item}'`)
@@ -109,14 +115,15 @@ describe('getSqlQuery sends a line longer than 255 wrapped', () => {
 
   it('sends the condition past 255 on a line of its own', async () => {
     const statement = tailPast255();
-    expect(statement.indexOf(' AND ')).toBe(255);
+    assert.equal(statement.indexOf(' AND '), 255);
     const request = await sentFor(statement);
-    expect(request.data).toBe(
+    assert.equal(
+      request.data,
       [statement.slice(0, 255), "AND devclass = 'NOPE'"].join('\n'),
     );
   });
 
-  it.each([
+  each(it, [
     ["'", 30],
     ['`', 30],
   ])(
@@ -126,7 +133,8 @@ describe('getSqlQuery sends a line longer than 255 wrapped', () => {
       const request = await sentFor(
         `SELECT devclass FROM tdevc WHERE devclass IN ('$TMP', ${literal}, 'X')`,
       );
-      expect(request.data).toBe(
+      assert.equal(
+        request.data,
         [
           "SELECT devclass FROM tdevc WHERE devclass IN ('$TMP',",
           `${literal},`,
@@ -143,33 +151,34 @@ describe('getSqlQuery sends a line longer than 255 wrapped', () => {
       { sql_query: statement, row_number: 5 },
       { headers: headersOf(utils, 'getSqlQuery') },
     );
-    expect(sent).toHaveLength(1);
-    expect(sent[0]?.data).toBe(
+    assertLength(sent, 1);
+    assert.equal(
+      sent[0]?.data,
       [
         'SELECT devclass FROM tdevc WHERE devclass =',
         `'A"B, ${'word, '.repeat(45)}'`,
         "OR devclass = '$TMP'",
       ].join('\n'),
     );
-    expect(answer.ok).toBe(false);
+    assert.equal(answer.ok, false);
     if (answer.ok) throw new Error('expected a failure');
-    expect(answer.getError().response?.status).toBe(400);
+    assert.equal(answer.getError().response?.status, 400);
   });
 
   it('sends a statement that fits as given', async () => {
     const statement = 'SELECT * FROM T000';
     const request = await sentFor(statement);
-    expect(request.data).toBe(statement);
+    assert.equal(request.data, statement);
   });
 
   it('keeps the request otherwise as it was', async () => {
     const request = await sentFor(ISSUE);
-    expect(request.url).toBe('/sap/bc/adt/datapreview/freestyle?rowNumber=5');
-    expect(request.method).toBe('POST');
-    expect(request.timeout).toBe(0);
-    expect(request.headers).toEqual({
-      Accept: expect.any(String),
-      'Content-Type': expect.any(String),
+    assert.equal(request.url, '/sap/bc/adt/datapreview/freestyle?rowNumber=5');
+    assert.equal(request.method, 'POST');
+    assert.equal(request.timeout, 0);
+    assertEqual(request.headers, {
+      Accept: any(String),
+      'Content-Type': any(String),
     });
   });
 
@@ -180,7 +189,7 @@ describe('getSqlQuery sends a line longer than 255 wrapped', () => {
       { table_name: 'TDEVC', sql_query: statement },
       { headers: headersOf(utils, 'getTableContents') },
     );
-    expect(sent).toHaveLength(1);
-    expect(sent[0]?.data).toBe(statement);
+    assertLength(sent, 1);
+    assert.equal(sent[0]?.data, statement);
   });
 });

@@ -7,9 +7,15 @@
  * path (test-only source in this repository).
  */
 
+import assert from 'node:assert/strict';
 import type { IAdtHeaders } from '@mcp-abap-adt/interfaces-adt';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import { headersOf } from '../helpers/adtHeaders';
+import {
+  assertCompare,
+  assertEqual,
+  assertLength,
+} from '../helpers/assertions';
 import { HANDLERS, type HandlerEntry } from './capabilities/manifest';
 import {
   CHAIN_MAIN_WRITE,
@@ -147,18 +153,18 @@ export async function expectIfMatchExactlyWhenGiven(
 
   if (given.owner === '(own property)' || sendsNoRequest.has(key)) {
     // A refusal: it answers before any request is built.
-    expect(given.calls).toEqual([]);
-    expect(absent.calls).toEqual([]);
+    assertEqual(given.calls, []);
+    assertEqual(absent.calls, []);
     return;
   }
 
   // Without `ifMatch`, no request carries the header.
-  expect(absent.calls.length).toBeGreaterThan(0);
-  expect(absent.calls.flatMap(ifMatchOf)).toEqual([]);
+  assertCompare(absent.calls.length, '>', 0);
+  assertEqual(absent.calls.flatMap(ifMatchOf), []);
 
   if (key in NOT_A_DOCUMENT_WRITE) {
-    expect(given.calls.length).toBeGreaterThan(0);
-    expect(given.calls.flatMap(ifMatchOf)).toEqual([]);
+    assertCompare(given.calls.length, '>', 0);
+    assertEqual(given.calls.flatMap(ifMatchOf), []);
     return;
   }
 
@@ -167,11 +173,11 @@ export async function expectIfMatchExactlyWhenGiven(
   const main = mainVerb
     ? given.calls.filter((c) => c.method === mainVerb)
     : given.calls;
-  expect(main).toHaveLength(1);
+  assertLength(main, 1);
   const [write] = main;
-  expect(write?.method).toBe('PUT');
-  expect(write === undefined ? [] : ifMatchOf(write)).toEqual([etag]);
-  expect(given.calls.filter((c) => c !== write).flatMap(ifMatchOf)).toEqual([]);
+  assert.equal(write?.method, 'PUT');
+  assertEqual(write === undefined ? [] : ifMatchOf(write), [etag]);
+  assertEqual(given.calls.filter((c) => c !== write).flatMap(ifMatchOf), []);
 }
 
 /**
@@ -197,7 +203,7 @@ export async function expectNoIfMatchOutsideUpdates(
   } catch {
     // A refusal sent nothing, which is what is asserted.
   }
-  expect(calls.flatMap(ifMatchOf)).toEqual([]);
+  assertEqual(calls.flatMap(ifMatchOf), []);
   return calls;
 }
 
@@ -265,7 +271,7 @@ export async function expectGuardedContentType(
     given.owner === '(own property)' ||
     sendsNoRequest.has(key)
   ) {
-    expect(given.calls).toEqual([]);
+    assertEqual(given.calls, []);
     return 'no request';
   }
 
@@ -276,15 +282,13 @@ export async function expectGuardedContentType(
   const unguarded = writeOf(absent.calls);
 
   // Without `ifMatch`: the caller's pair, byte for byte.
-  expect(unguarded === undefined ? [] : contentTypeOf(unguarded)).toEqual([
+  assertEqual(unguarded === undefined ? [] : contentTypeOf(unguarded), [
     pair.contentType,
   ]);
 
   const dropped = withoutCharset(pair.contentType);
   const strips = dropsCharsetWhenGuarded(key) && dropped !== pair.contentType;
   const expected = strips ? dropped : pair.contentType;
-  expect(guarded === undefined ? [] : contentTypeOf(guarded)).toEqual([
-    expected,
-  ]);
+  assertEqual(guarded === undefined ? [] : contentTypeOf(guarded), [expected]);
   return strips ? 'stripped' : 'as given';
 }

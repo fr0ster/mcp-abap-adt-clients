@@ -1,22 +1,31 @@
+import assert from 'node:assert/strict';
+import type { Mock } from 'node:test';
+import { describe, it } from 'node:test';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import {
   GatewayErrorLog,
   gatewayErrorLogDocuments,
 } from '../../../runtime/gatewayErrorLog/GatewayErrorLog';
+import {
+  assertCalledWith,
+  assertMatch,
+  objectContaining,
+} from '../../helpers/assertions';
+import { callsOf, mockFn, resolves } from '../../helpers/mockFn';
 
 describe('GatewayErrorLog', () => {
   function createConnectionMock() {
     return {
-      makeAdtRequest: jest.fn().mockResolvedValue({ status: 200, data: '' }),
+      makeAdtRequest: resolves(mockFn(), { status: 200, data: '' }),
     } as unknown as IAbapConnection;
   }
 
   function createLogger() {
     return {
-      debug: jest.fn(),
-      info: jest.fn(),
-      warn: jest.fn(),
-      error: jest.fn(),
+      debug: mockFn(),
+      info: mockFn(),
+      warn: mockFn(),
+      error: mockFn(),
     } as any;
   }
 
@@ -29,8 +38,9 @@ describe('GatewayErrorLog', () => {
 
     await gwLog.list();
 
-    expect(connection.makeAdtRequest).toHaveBeenCalledWith(
-      expect.objectContaining({
+    assertCalledWith(
+      connection.makeAdtRequest,
+      objectContaining({
         url: '/sap/bc/adt/gw/errorlog',
         method: 'GET',
       }),
@@ -46,8 +56,10 @@ describe('GatewayErrorLog', () => {
 
     await gwLog.list({ maxResults: 20 });
 
-    const call = (connection.makeAdtRequest as jest.Mock).mock.calls[0][0];
-    expect(call.url).toMatch(/%24top=20|\$top=20/);
+    const call = callsOf(
+      connection.makeAdtRequest as Mock<(...args: any[]) => any>,
+    )[0][0];
+    assertMatch(call.url, /%24top=20|\$top=20/);
   });
 
   it('getById() encodes error type in URL', async () => {
@@ -59,11 +71,14 @@ describe('GatewayErrorLog', () => {
 
     await gwLog.getById('Frontend Error', '66BF65D1A9DD1FD18D97D52042DF3925');
 
-    const call = (connection.makeAdtRequest as jest.Mock).mock.calls[0][0];
-    expect(call.url).toBe(
+    const call = callsOf(
+      connection.makeAdtRequest as Mock<(...args: any[]) => any>,
+    )[0][0];
+    assert.equal(
+      call.url,
       '/sap/bc/adt/gw/errorlog/Frontend%20Error/66BF65D1A9DD1FD18D97D52042DF3925',
     );
-    expect(call.method).toBe('GET');
+    assert.equal(call.method, 'GET');
   });
 
   it('getById() works with simple error type', async () => {
@@ -75,8 +90,9 @@ describe('GatewayErrorLog', () => {
 
     await gwLog.getById('BackendError', 'ABC123');
 
-    expect(connection.makeAdtRequest).toHaveBeenCalledWith(
-      expect.objectContaining({
+    assertCalledWith(
+      connection.makeAdtRequest,
+      objectContaining({
         url: '/sap/bc/adt/gw/errorlog/BackendError/ABC123',
         method: 'GET',
       }),

@@ -1,3 +1,5 @@
+import type { Mock } from 'node:test';
+import { describe, it } from 'node:test';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import {
   getSnapshot,
@@ -11,11 +13,19 @@ import {
   getSnapshotReferences,
   listSnapshots,
 } from '../../../../runtime/memory/snapshots';
+import {
+  assertCalledWith,
+  assertContains,
+  assertNthCalledWith,
+  objectContaining,
+} from '../../../helpers/assertions';
+import { each } from '../../../helpers/eachTitle';
+import { callsOf, mockFn, resolves } from '../../../helpers/mockFn';
 
 describe('runtime/memory/snapshots', () => {
   function createConnectionMock() {
     return {
-      makeAdtRequest: jest.fn().mockResolvedValue({ status: 200, data: '' }),
+      makeAdtRequest: resolves(mockFn(), { status: 200, data: '' }),
     } as unknown as IAbapConnection;
   }
 
@@ -25,16 +35,18 @@ describe('runtime/memory/snapshots', () => {
     await listSnapshots(connection);
     await listSnapshots(connection, 'DEVELOPER', 'BATCH_USER');
 
-    expect(connection.makeAdtRequest).toHaveBeenNthCalledWith(
+    assertNthCalledWith(
+      connection.makeAdtRequest,
       1,
-      expect.objectContaining({
+      objectContaining({
         url: '/sap/bc/adt/runtime/memory/snapshots',
         method: 'GET',
       }),
     );
-    expect(connection.makeAdtRequest).toHaveBeenNthCalledWith(
+    assertNthCalledWith(
+      connection.makeAdtRequest,
       2,
-      expect.objectContaining({
+      objectContaining({
         url: '/sap/bc/adt/runtime/memory/snapshots?user=DEVELOPER&originalUser=BATCH_USER',
         method: 'GET',
       }),
@@ -48,8 +60,9 @@ describe('runtime/memory/snapshots', () => {
 
     await listSnapshots(connection, 'Developer', 'batch_user');
 
-    expect(connection.makeAdtRequest).toHaveBeenCalledWith(
-      expect.objectContaining({
+    assertCalledWith(
+      connection.makeAdtRequest,
+      objectContaining({
         url: '/sap/bc/adt/runtime/memory/snapshots?user=DEVELOPER&originalUser=BATCH_USER',
       }),
     );
@@ -60,8 +73,9 @@ describe('runtime/memory/snapshots', () => {
 
     await getSnapshot(connection, 'SNAP1');
 
-    expect(connection.makeAdtRequest).toHaveBeenCalledWith(
-      expect.objectContaining({
+    assertCalledWith(
+      connection.makeAdtRequest,
+      objectContaining({
         url: '/sap/bc/adt/runtime/memory/snapshots/SNAP1',
         method: 'GET',
       }),
@@ -79,8 +93,9 @@ describe('runtime/memory/snapshots', () => {
       groupByParentType: false,
     });
 
-    expect(connection.makeAdtRequest).toHaveBeenCalledWith(
-      expect.objectContaining({
+    assertCalledWith(
+      connection.makeAdtRequest,
+      objectContaining({
         url: '/sap/bc/adt/runtime/memory/snapshots/SNAP1/rankinglist?maxNumberOfObjects=5&excludeAbapType=CLAS&excludeAbapType=INTF&sortAscending=true&sortByColumnName=size&groupByParentType=false',
         method: 'GET',
       }),
@@ -95,8 +110,9 @@ describe('runtime/memory/snapshots', () => {
       sortAscending: false,
     });
 
-    expect(connection.makeAdtRequest).toHaveBeenCalledWith(
-      expect.objectContaining({
+    assertCalledWith(
+      connection.makeAdtRequest,
+      objectContaining({
         url: '/sap/bc/adt/runtime/memory/snapdelta/rankinglist?uri1=%2Fsap%2Fbc%2Fadt%2Fruntime%2Fmemory%2Fsnapshots%2FSNAP1&uri2=%2Fsap%2Fbc%2Fadt%2Fruntime%2Fmemory%2Fsnapshots%2FSNAP2&maxNumberOfObjects=10&sortAscending=false',
       }),
     );
@@ -117,15 +133,17 @@ describe('runtime/memory/snapshots', () => {
       sortByColumnName: 'size',
     });
 
-    expect(connection.makeAdtRequest).toHaveBeenNthCalledWith(
+    assertNthCalledWith(
+      connection.makeAdtRequest,
       1,
-      expect.objectContaining({
+      objectContaining({
         url: '/sap/bc/adt/runtime/memory/snapshots/SNAP1/children?parentKey=NODE1&maxNumberOfObjects=20&sortAscending=true&sortByColumnName=name',
       }),
     );
-    expect(connection.makeAdtRequest).toHaveBeenNthCalledWith(
+    assertNthCalledWith(
+      connection.makeAdtRequest,
       2,
-      expect.objectContaining({
+      objectContaining({
         url: '/sap/bc/adt/runtime/memory/snapdelta/children?uri1=%2Fsap%2Fbc%2Fadt%2Fruntime%2Fmemory%2Fsnapshots%2FSNAP1&uri2=%2Fsap%2Fbc%2Fadt%2Fruntime%2Fmemory%2Fsnapshots%2FSNAP2&parentKey=NODE1&maxNumberOfObjects=7&sortAscending=false&sortByColumnName=size',
       }),
     );
@@ -142,15 +160,17 @@ describe('runtime/memory/snapshots', () => {
       maxNumberOfReferences: 11,
     });
 
-    expect(connection.makeAdtRequest).toHaveBeenNthCalledWith(
+    assertNthCalledWith(
+      connection.makeAdtRequest,
       1,
-      expect.objectContaining({
+      objectContaining({
         url: '/sap/bc/adt/runtime/memory/snapshots/SNAP1/references?objectKey=OBJ1&maxNumberOfReferences=42',
       }),
     );
-    expect(connection.makeAdtRequest).toHaveBeenNthCalledWith(
+    assertNthCalledWith(
+      connection.makeAdtRequest,
       2,
-      expect.objectContaining({
+      objectContaining({
         url: '/sap/bc/adt/runtime/memory/snapdelta/references?uri1=%2Fsap%2Fbc%2Fadt%2Fruntime%2Fmemory%2Fsnapshots%2FSNAP1&uri2=%2Fsap%2Fbc%2Fadt%2Fruntime%2Fmemory%2Fsnapshots%2FSNAP2&objectKey=OBJ1&maxNumberOfReferences=11',
       }),
     );
@@ -163,15 +183,17 @@ describe('runtime/memory/snapshots', () => {
 
     await getSnapshotDeltaOverview(connection, 'SNAP1', 'SNAP2');
 
-    expect(connection.makeAdtRequest).toHaveBeenNthCalledWith(
+    assertNthCalledWith(
+      connection.makeAdtRequest,
       1,
-      expect.objectContaining({
+      objectContaining({
         url: '/sap/bc/adt/runtime/memory/snapshots/SNAP1/overview',
       }),
     );
-    expect(connection.makeAdtRequest).toHaveBeenNthCalledWith(
+    assertNthCalledWith(
+      connection.makeAdtRequest,
       2,
-      expect.objectContaining({
+      objectContaining({
         url: '/sap/bc/adt/runtime/memory/snapdelta/overview?uri1=%2Fsap%2Fbc%2Fadt%2Fruntime%2Fmemory%2Fsnapshots%2FSNAP1&uri2=%2Fsap%2Fbc%2Fadt%2Fruntime%2Fmemory%2Fsnapshots%2FSNAP2',
       }),
     );
@@ -179,7 +201,7 @@ describe('runtime/memory/snapshots', () => {
 
   // Each view answers 406 to application/xml and names the one type it serves
   // (measured on the cloud, 2026-10-09).
-  it.each([
+  each(it, [
     ['list', () => listSnapshots, [], 'snapshots'],
     ['snapshot', () => getSnapshot, ['S'], 'snapshot'],
     ['overview', () => getSnapshotOverview, ['S'], 'overview'],
@@ -223,8 +245,9 @@ describe('runtime/memory/snapshots', () => {
   ] as const)('%s asks for its own type', async (_label, fn, args, type) => {
     const connection = createConnectionMock();
     await (fn() as any)(connection, ...args);
-    expect(connection.makeAdtRequest).toHaveBeenCalledWith(
-      expect.objectContaining({
+    assertCalledWith(
+      connection.makeAdtRequest,
+      objectContaining({
         headers: {
           Accept: `application/vnd.sap.adt.runtime.memory.${type}.v1+xml`,
         },
@@ -237,8 +260,10 @@ describe('runtime/memory/snapshots', () => {
     await getSnapshotReferences(connection, 'S', 'K', {
       maxNumberOfReferences: 3,
     });
-    expect(
-      (connection.makeAdtRequest as jest.Mock).mock.calls[0][0].url,
-    ).toContain('maxNumberOfReferences=3');
+    assertContains(
+      callsOf(connection.makeAdtRequest as Mock<(...args: any[]) => any>)[0][0]
+        .url,
+      'maxNumberOfReferences=3',
+    );
   });
 });

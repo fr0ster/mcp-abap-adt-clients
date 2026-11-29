@@ -1,5 +1,7 @@
+import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { describe, it } from 'node:test';
 import type {
   IAdtEnhancementHost,
   IAdtIncludeEnhancementHost,
@@ -7,6 +9,16 @@ import type {
 } from '@mcp-abap-adt/interfaces-adt';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import { AdtClient } from '../../../clients/AdtClient';
+import {
+  anything,
+  assertCalledTimes,
+  assertCalledWith,
+  assertContains,
+  assertNotCalled,
+  objectContaining,
+} from '../../helpers/assertions';
+import { callsOf, mockFn, rejectsOnce } from '../../helpers/mockFn';
+import { sourceDirOf } from '../../helpers/packagePaths';
 
 const hosts = [
   ['getClass', 'className', '/sap/bc/adt/oo/classes'],
@@ -18,7 +30,7 @@ const hosts = [
 // Verbatim responses from an on-premise system recorded on 2026-10-15; keep whitespace and base64 intact.
 const recorded = (name: string) =>
   readFileSync(
-    join(__dirname, '../../fixtures/enhancementHosts', name),
+    join(sourceDirOf(__dirname), '../../fixtures/enhancementHosts', name),
     'utf8',
   );
 const elements = recorded('elements-empty-class-200.xml');
@@ -29,13 +41,13 @@ const optionsContentType =
   'application/vnd.sap.adt.enhancementoptions.v2+xml; charset=utf-8';
 
 function fixture(data = elements, contentType = elementsContentType) {
-  const makeAdtRequest = jest.fn(async () => ({
+  const makeAdtRequest = mockFn(async () => ({
     status: 200,
     statusText: 'OK',
     headers: { 'content-type': contentType },
     data,
   }));
-  const setSessionType = jest.fn();
+  const setSessionType = mockFn();
   const connection = {
     makeAdtRequest,
     setSessionType,
@@ -80,19 +92,20 @@ for (const [factory, nameKey, base] of hosts) {
               never
             >
           )()[member]({ [nameKey]: name });
-          expect(answer.ok).toBe(true);
+          assert.equal(answer.ok, true);
           if (answer.ok) {
-            expect(answer.getResult().value).toBe(body);
+            assert.equal(answer.getResult().value, body);
           }
-          expect(makeAdtRequest).toHaveBeenCalledTimes(1);
-          expect(makeAdtRequest).toHaveBeenCalledWith(
-            expect.objectContaining({
+          assertCalledTimes(makeAdtRequest, 1);
+          assertCalledWith(
+            makeAdtRequest,
+            objectContaining({
               url: `${base}/${encoded}${suffix}`,
               method: 'GET',
               headers: { Accept: accept },
             }),
           );
-          expect(setSessionType).not.toHaveBeenCalled();
+          assertNotCalled(setSessionType);
         });
       }
     }
@@ -117,8 +130,9 @@ for (const [factory, nameKey, base] of hosts) {
                 : context === 'SAPLSVIM'
                   ? '?context=%2Fsap%2Fbc%2Fadt%2Fprograms%2Fprograms%2Fsaplsvim'
                   : '?context=%2Fsap%2Fbc%2Fadt%2Fprograms%2Fprograms%2F%252Fabc%252Fzmain';
-            expect(makeAdtRequest).toHaveBeenCalledWith(
-              expect.objectContaining({
+            assertCalledWith(
+              makeAdtRequest,
+              objectContaining({
                 url: `${base}/zhost${suffix}${query}`,
               }),
             );
@@ -136,9 +150,9 @@ describe('recorded enhancement-host answers', () => {
     const answer = await client.getProgram().readEnhancementElements({
       programName: 'SAPMV45A',
     });
-    expect(answer.ok).toBe(true);
+    assert.equal(answer.ok, true);
     if (!answer.ok) throw new Error('expected the recorded document');
-    expect(answer.getResult().value).toBe(body);
+    assert.equal(answer.getResult().value, body);
   });
 
   for (const withAnalyse of [true, false]) {
@@ -151,43 +165,45 @@ describe('recorded enhancement-host answers', () => {
         data: body,
       };
       const { client, makeAdtRequest, setSessionType } = fixture();
-      makeAdtRequest.mockRejectedValueOnce(
+      rejectsOnce(
+        makeAdtRequest,
         Object.assign(new Error('Request failed with status code 400'), {
           response,
         }),
       );
-      const analyse = jest.fn<ReturnType<IAnalyse>, Parameters<IAnalyse>>(
-        (failure) => failure,
-      );
+      const analyse = mockFn<
+        (...args: Parameters<IAnalyse>) => ReturnType<IAnalyse>
+      >((failure) => failure);
       const answer = await client
         .getClass()
         .readEnhancementElements(
           { className: 'ZCL_DOES_NOT_EXIST_X' },
           withAnalyse ? { analyse } : undefined,
         );
-      expect(answer.ok).toBe(false);
+      assert.equal(answer.ok, false);
       if (answer.ok) throw new Error('expected the recorded refusal');
-      expect(answer.getError().response).toBe(response);
-      expect(answer.getError().response?.data).toBe(body);
-      expect(body).toContain('<type id="EnhancementError"/>');
-      expect(body).toContain('<entry key="T100KEY-ID">SEEF_BASE</entry>');
-      expect(body).toContain('<entry key="T100KEY-NO">104</entry>');
+      assert.equal(answer.getError().response, response);
+      assert.equal(answer.getError().response?.data, body);
+      assertContains(body, '<type id="EnhancementError"/>');
+      assertContains(body, '<entry key="T100KEY-ID">SEEF_BASE</entry>');
+      assertContains(body, '<entry key="T100KEY-NO">104</entry>');
       if (withAnalyse) {
-        expect(analyse).toHaveBeenCalledTimes(1);
-        expect(analyse).toHaveBeenCalledWith(expect.anything(), response);
-        expect(analyse.mock.calls[0][1]).toBe(response);
+        assertCalledTimes(analyse, 1);
+        assertCalledWith(analyse, anything(), response);
+        assert.equal(callsOf(analyse)[0][1], response);
       } else {
-        expect(analyse).not.toHaveBeenCalled();
+        assertNotCalled(analyse);
       }
-      expect(makeAdtRequest).toHaveBeenCalledTimes(1);
-      expect(makeAdtRequest).toHaveBeenCalledWith(
-        expect.objectContaining({
+      assertCalledTimes(makeAdtRequest, 1);
+      assertCalledWith(
+        makeAdtRequest,
+        objectContaining({
           url: '/sap/bc/adt/oo/classes/zcl_does_not_exist_x/source/main/enhancements/elements',
           method: 'GET',
           headers: { Accept: 'application/vnd.sap.adt.enhancements.v3+xml' },
         }),
       );
-      expect(setSessionType).not.toHaveBeenCalled();
+      assertNotCalled(setSessionType);
     });
   }
 });

@@ -1,3 +1,5 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import type {
   IAbapConnection,
   IAdtWireResponse,
@@ -7,7 +9,17 @@ import { messageDocuments } from '../../core/messageClass/types';
 import { parseMessageClass } from '../../core/messageClass/xml';
 import { noopLogger } from '../../utils/noopLogger';
 import { headersOf } from '../helpers/adtHeaders';
+import {
+  assertContains,
+  assertContainsEqual,
+  assertEqual,
+  assertLength,
+  assertMatch,
+  assertNotMatch,
+  objectContaining,
+} from '../helpers/assertions';
 import { expectResult } from '../helpers/contract';
+import { each } from '../helpers/eachTitle';
 
 // Two-message class: 001 + 002. Both are needed for the delete test so we can
 // assert 001 moves to <mc:deletedmessages> while 002 stays in <mc:messages>.
@@ -73,21 +85,22 @@ describe('AdtMessageClassMessage', () => {
       await m.read({ className: 'ZT', msgno: '001' }),
       'read message 001',
     );
-    expect(parseMessageClass(document).messages).toContainEqual(
-      expect.objectContaining({ msgno: '001', msgtext: 'T1' }),
+    assertContainsEqual(
+      parseMessageClass(document).messages,
+      objectContaining({ msgno: '001', msgtext: 'T1' }),
     );
   });
 
   it('update is one PUT of the full class, under both handles', async () => {
     const { m, calls } = handler();
     await m.update({ className: 'ZT', msgno: '001', msgtext: 'NEW' }, under(m));
-    expect(calls).toHaveLength(1);
+    assertLength(calls, 1);
     const [put] = calls;
-    expect(put.method).toBe('PUT');
-    expect(put.url).toContain('lockHandle=CH');
-    expect(String(put.data)).toContain('mc:msgtext="NEW"');
-    expect(String(put.data)).toContain('mc:lockhandle="MH"');
-    expect(String(put.data)).toContain('mc:msgno="002"');
+    assert.equal(put.method, 'PUT');
+    assertContains(put.url, 'lockHandle=CH');
+    assertContains(String(put.data), 'mc:msgtext="NEW"');
+    assertContains(String(put.data), 'mc:lockhandle="MH"');
+    assertContains(String(put.data), 'mc:msgno="002"');
   });
 
   it('appends &corrNr= on the class PUT when transportRequest is set', async () => {
@@ -101,7 +114,7 @@ describe('AdtMessageClassMessage', () => {
       },
       under(m),
     );
-    expect(calls[0].url).toContain('&corrNr=DEVK900001');
+    assertContains(calls[0].url, '&corrNr=DEVK900001');
   });
 
   it('a removal appends &corrNr= too', async () => {
@@ -115,7 +128,7 @@ describe('AdtMessageClassMessage', () => {
       },
       under(m),
     );
-    expect(calls[0].url).toContain('&corrNr=DEVK900001');
+    assertContains(calls[0].url, '&corrNr=DEVK900001');
   });
 
   it('a removal puts the message in <mc:deletedmessages> with its handle, keeps the others, and sends no DELETE', async () => {
@@ -124,13 +137,16 @@ describe('AdtMessageClassMessage', () => {
       { className: 'ZT', msgno: '001', removeMessage: true },
       under(m),
     );
-    expect(calls).toHaveLength(1);
+    assertLength(calls, 1);
     const body = String(calls[0].data);
-    expect(body).toMatch(/<mc:deletedmessages[^>]*mc:msgno="001"/);
-    expect(body).toMatch(/<mc:deletedmessages[^>]*mc:lockhandle="MH"/);
-    expect(body).toMatch(/<mc:messages[^>]*mc:msgno="002"/);
-    expect(body).not.toMatch(/<mc:deletedmessages[^>]*mc:msgno="002"/);
-    expect(calls.some((c) => c.method === 'DELETE')).toBe(false);
+    assertMatch(body, /<mc:deletedmessages[^>]*mc:msgno="001"/);
+    assertMatch(body, /<mc:deletedmessages[^>]*mc:lockhandle="MH"/);
+    assertMatch(body, /<mc:messages[^>]*mc:msgno="002"/);
+    assertNotMatch(body, /<mc:deletedmessages[^>]*mc:msgno="002"/);
+    assert.equal(
+      calls.some((c) => c.method === 'DELETE'),
+      false,
+    );
   });
 
   it('carries no method for what a single message cannot do', () => {
@@ -147,7 +163,7 @@ describe('AdtMessageClassMessage', () => {
       'getVersions',
       'getVersionSource',
     ]) {
-      expect(name in m).toBe(false);
+      assert.equal(name in m, false);
     }
   });
 
@@ -164,8 +180,8 @@ describe('AdtMessageClassMessage', () => {
       under(m),
     );
     const body = String(calls[0].data);
-    expect(body).toContain('mc:selfexplainatory="true"');
-    expect(body).toContain('adtcore:description="X"');
+    assertContains(body, 'mc:selfexplainatory="true"');
+    assertContains(body, 'adtcore:description="X"');
   });
 
   it('keeps an existing selfExplanatory and description it is not told to change', async () => {
@@ -175,9 +191,9 @@ describe('AdtMessageClassMessage', () => {
       under(m, CLASS_XML_WITH_FLAGS),
     );
     const body = String(calls[0].data);
-    expect(body).toContain('mc:msgtext="UPDATED"');
-    expect(body).toContain('mc:selfexplainatory="true"');
-    expect(body).toContain('adtcore:description="D1"');
+    assertContains(body, 'mc:msgtext="UPDATED"');
+    assertContains(body, 'mc:selfexplainatory="true"');
+    assertContains(body, 'adtcore:description="D1"');
   });
 
   it('adds a new message with its fields', async () => {
@@ -193,23 +209,29 @@ describe('AdtMessageClassMessage', () => {
       under(m),
     );
     const body = String(calls[0].data);
-    expect(body).toContain('mc:msgno="003"');
-    expect(body).toContain('mc:selfexplainatory="false"');
-    expect(body).toContain('adtcore:description="New message desc"');
+    assertContains(body, 'mc:msgno="003"');
+    assertContains(body, 'mc:selfexplainatory="false"');
+    assertContains(body, 'adtcore:description="New message desc"');
   });
 });
 
 describe('the lock members carry the caller deadline (#333 review)', () => {
   const address = { className: 'ZT', msgno: '001' };
-  it.each(['lockMessage', 'lockClassForMessage', 'unlockMessages'] as const)(
+  each(it, ['lockMessage', 'lockClassForMessage', 'unlockMessages'] as const)(
     '%s sends options.timeout on its request, and 0 (no deadline) without it',
     async (member) => {
       const timed = handler();
       await timed.m[member](address, { timeout: 1234 });
-      expect(timed.calls.map((c) => c.timeout)).toEqual([1234]);
+      assertEqual(
+        timed.calls.map((c) => c.timeout),
+        [1234],
+      );
       const untimed = handler();
       await untimed.m[member](address);
-      expect(untimed.calls.map((c) => c.timeout)).toEqual([0]);
+      assertEqual(
+        untimed.calls.map((c) => c.timeout),
+        [0],
+      );
     },
   );
 });
@@ -232,7 +254,7 @@ describe('a removal is read by the deleted strategy (#333 review)', () => {
       { className: 'ZT', msgno: '001', msgtext: 'x' },
       under(m),
     );
-    expect(removed.ok && removed.getResult().value).toBe('D');
-    expect(written.ok && written.getResult().value).toBe('W');
+    assert.equal(removed.ok && removed.getResult().value, 'D');
+    assert.equal(written.ok && written.getResult().value, 'W');
   });
 });

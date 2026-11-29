@@ -5,14 +5,21 @@
  * this package's tests. Library code is both packages' `src` outside their
  * tests: the root's, which this package's tests compile from, and this one's.
  */
+
 import { join } from 'node:path';
+import { describe, it } from 'node:test';
+import {
+  assertContains,
+  assertEqual,
+} from '../../../../../adt-clients/src/__tests__/helpers/assertions';
+import { sourceDirOf } from '../../../../../adt-clients/src/__tests__/helpers/packagePaths';
 import {
   callsWithoutHeaders,
   filesUnder,
   type IHeadersScan,
 } from '../../../../../adt-clients/src/__tests__/unit/helpers/headersPassedScan';
 
-const TESTS = join(__dirname, '..', '..');
+const TESTS = join(sourceDirOf(__dirname), '..', '..');
 const PACKAGE = join(TESTS, '..', '..');
 const ROOT_PACKAGE = join(PACKAGE, '..', 'adt-clients');
 const SCAN: IHeadersScan = {
@@ -27,7 +34,7 @@ describe('header members are called with headers', () => {
     const files = ['integration', 'admin', 'helpers'].flatMap((dir) =>
       filesUnder(join(TESTS, dir)),
     );
-    expect(files).toContain(join(TESTS, 'helpers', 'legacyEnv.ts'));
-    expect(callsWithoutHeaders(SCAN, files)).toEqual([]);
+    assertContains(files, join(TESTS, 'helpers', 'legacyEnv.ts'));
+    assertEqual(callsWithoutHeaders(SCAN, files), []);
   });
 });

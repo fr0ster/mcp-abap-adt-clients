@@ -38,12 +38,20 @@
  * time.
  */
 
+import assert from 'node:assert/strict';
 import { execSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { describe, it } from 'node:test';
 import * as ts from 'typescript';
+import {
+  assertCompare,
+  assertContains,
+  assertEqual,
+} from '../helpers/assertions';
+import { sourceDirOf } from '../helpers/packagePaths';
 
-const ROOT = path.resolve(__dirname, '../../..');
+const ROOT = path.resolve(sourceDirOf(__dirname), '../../..');
 
 /** The word, in lower case. */
 const WORD = ['leg', 'acy'].join('');
@@ -200,18 +208,21 @@ function textFiles(): string[] {
 describe('the root package carries no 7.40 classes', () => {
   it('no configuration or fixture file under src carries the word or the 7.40 CTS endpoint', () => {
     const files = textFiles();
-    expect(files).toContain('src/__tests__/helpers/test-config.yaml.template');
-    expect(files).toContain('src/__tests__/helpers/overlays/onprem.yaml');
-    expect(files.some((file) => file.endsWith('.xml'))).toBe(true);
+    assertContains(files, 'src/__tests__/helpers/test-config.yaml.template');
+    assertContains(files, 'src/__tests__/helpers/overlays/onprem.yaml');
+    assert.equal(
+      files.some((file) => file.endsWith('.xml')),
+      true,
+    );
     const found = files.flatMap((file) =>
       textFindings(file, fs.readFileSync(path.join(ROOT, file), 'utf8')),
     );
-    expect(found).toEqual([]);
+    assertEqual(found, []);
   });
 
   it('reads such a file as text, comments included', () => {
     const file = 'src/__tests__/helpers/overlays/onprem.yaml';
-    expect(
+    assertEqual(
       textFindings(
         file,
         [
@@ -222,18 +233,19 @@ describe('the root package carries no 7.40 classes', () => {
           '  available_in: ["onprem"]',
         ].join('\n'),
       ).map((line) => line.split('  ')[0]),
-    ).toEqual([`${file}:1`, `${file}:2`, `${file}:3`, `${file}:4`]);
+      [`${file}:1`, `${file}:2`, `${file}:3`, `${file}:4`],
+    );
   });
 
   it('no source file names one, loads one, or addresses the 7.40 CTS endpoint', () => {
     const files = sourceFiles();
-    expect(files.length).toBeGreaterThan(300);
-    expect(files).toContain('src/__tests__/helpers/test-helper.js');
-    expect(files).toContain('src/__tests__/helpers/sessionConfig.ts');
+    assertCompare(files.length, '>', 300);
+    assertContains(files, 'src/__tests__/helpers/test-helper.js');
+    assertContains(files, 'src/__tests__/helpers/sessionConfig.ts');
     const found = files.flatMap((file) =>
       findings(file, fs.readFileSync(path.join(ROOT, file), 'utf8')),
     );
-    expect(found).toEqual([]);
+    assertEqual(found, []);
   });
 
   describe('the check itself', () => {
@@ -248,7 +260,7 @@ describe('the root package carries no 7.40 classes', () => {
         `const ${UPPER}_MODE = 1;`,
         `new AdtClass${L}();`,
       ].join('\n');
-      expect(findings(MAIN, text)).toEqual([
+      assertEqual(findings(MAIN, text), [
         `${MAIN}:1  module ./AdtClass${L}`,
         `${MAIN}:1  identifier AdtClass${L}`,
         `${MAIN}:2  identifier is${L}`,
@@ -267,7 +279,7 @@ describe('the root package carries no 7.40 classes', () => {
         `const lazy = () => import('./AdtClass${L}');`,
         "import { AdtClass } from './AdtClass';",
       ].join('\n');
-      expect(findings(MAIN, text)).toEqual([
+      assertEqual(findings(MAIN, text), [
         `${MAIN}:1  module ./AdtClass${L}`,
         `${MAIN}:2  module ./AdtClass${L}`,
         `${MAIN}:3  module ../shared/refusal${L}`,
@@ -285,7 +297,7 @@ describe('the root package carries no 7.40 classes', () => {
         `let shape: import('../shared/delete${L}').Shape;`,
         "const plain = require('./AdtClass');",
       ].join('\n');
-      expect(findings(MAIN, text)).toEqual([
+      assertEqual(findings(MAIN, text), [
         `${MAIN}:1  module ./AdtClass${L}`,
         `${MAIN}:2  module ../shared/refusal${L}`,
         `${MAIN}:3  module ./AdtClass${L}`,
@@ -300,13 +312,13 @@ describe('the root package carries no 7.40 classes', () => {
         `const b = \`\${base}.${L}\`;`,
         "const c = 'modern';",
       ].join('\n');
-      expect(findings(MAIN, text)).toEqual([
+      assertEqual(findings(MAIN, text), [
         `${MAIN}:1  literal is_${WORD}`,
         `${MAIN}:2  literal a ${WORD} system`,
         `${MAIN}:3  literal \${}.${L}`,
       ]);
       const js = 'src/__tests__/helpers/test-helper.js';
-      expect(findings(js, `const k = config.environment.is_${WORD};`)).toEqual([
+      assertEqual(findings(js, `const k = config.environment.is_${WORD};`), [
         `${js}:1  identifier is_${WORD}`,
       ]);
     });
@@ -318,11 +330,10 @@ describe('the root package carries no 7.40 classes', () => {
         `const c = \`\${'${CTS}'}/\${name}\`;`,
         "const d = '/sap/bc/adt/cts/transportrequests';",
       ].join('\n');
-      expect(findings(MAIN, text).map((f) => f.split('  ')[0])).toEqual([
-        `${MAIN}:1`,
-        `${MAIN}:2`,
-        `${MAIN}:3`,
-      ]);
+      assertEqual(
+        findings(MAIN, text).map((f) => f.split('  ')[0]),
+        [`${MAIN}:1`, `${MAIN}:2`, `${MAIN}:3`],
+      );
     });
 
     it('does not read comments', () => {
@@ -331,7 +342,7 @@ describe('the root package carries no 7.40 classes', () => {
         `/** a ${WORD} system */`,
         'const x = 1;',
       ].join('\n');
-      expect(findings(MAIN, text)).toEqual([]);
+      assertEqual(findings(MAIN, text), []);
     });
 
     it('allows nothing anywhere: a barrel, a factory, a test, the harness', () => {
@@ -342,7 +353,7 @@ describe('the root package carries no 7.40 classes', () => {
         'src/__tests__/unit/capabilities/behaviour.test.ts',
         'src/__tests__/helpers/sessionConfig.ts',
       ])
-        expect(findings(file, text)).toEqual([
+        assertEqual(findings(file, text), [
           `${file}:1  module ./AdtClient${L}`,
           `${file}:1  identifier AdtClient${L}`,
         ]);

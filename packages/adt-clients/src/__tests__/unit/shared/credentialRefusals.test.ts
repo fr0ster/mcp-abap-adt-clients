@@ -14,12 +14,22 @@
  * shape it really has.
  */
 
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import { AuthRefusedError, WireLogonError } from '@mcp-abap-adt/connection';
 import type { IAdtError } from '@mcp-abap-adt/interfaces-adt';
 import { ADT_NO_FAILURE } from '@mcp-abap-adt/interfaces-adt';
 import type { IAdtWireResponse } from '@mcp-abap-adt/interfaces-adt-connection';
 import { answering, orThrow } from '../../../utils/adtResponse';
 import { rawDocument } from '../../../utils/resultStrategy';
+import {
+  assertEqual,
+  assertLength,
+  assertNotCalled,
+  rejectionOf,
+} from '../../helpers/assertions';
+import { each } from '../../helpers/eachTitle';
+import { mockFn } from '../../helpers/mockFn';
 
 const unauthorized: IAdtWireResponse = {
   data: '',
@@ -49,51 +59,63 @@ describe('answering a refused credential', () => {
   it('rejects with the same object when SAP was never asked', async () => {
     const thrown = refused(new Error('the provider gave up'));
 
-    await expect(
-      answering(async () => {
-        throw thrown;
-      }, rawDocument),
-    ).rejects.toBe(thrown);
+    assert.equal(
+      await rejectionOf(
+        answering(async () => {
+          throw thrown;
+        }, rawDocument),
+      ),
+      thrown,
+    );
   });
 
   it('rejects when the refusal carries no cause at all', async () => {
     const thrown = refused();
 
-    await expect(
-      answering(async () => {
-        throw thrown;
-      }, rawDocument),
-    ).rejects.toBe(thrown);
+    assert.equal(
+      await rejectionOf(
+        answering(async () => {
+          throw thrown;
+        }, rawDocument),
+      ),
+      thrown,
+    );
   });
 
   it('asks neither analyse nor the reading when SAP was never asked', async () => {
-    const analyse = jest.fn(() => ADT_NO_FAILURE);
-    const read = jest.fn(rawDocument);
+    const analyse = mockFn(() => ADT_NO_FAILURE);
+    const read = mockFn(rawDocument);
     const thrown = refused(new Error('the provider gave up'));
 
-    await expect(
-      answering(
-        async () => {
-          throw thrown;
-        },
-        read,
-        analyse,
+    assert.equal(
+      await rejectionOf(
+        answering(
+          async () => {
+            throw thrown;
+          },
+          read,
+          analyse,
+        ),
       ),
-    ).rejects.toBe(thrown);
-    expect(analyse).not.toHaveBeenCalled();
-    expect(read).not.toHaveBeenCalled();
+      thrown,
+    );
+    assertNotCalled(analyse);
+    assertNotCalled(read);
   });
 
   it('passes through orThrow as the same object', async () => {
     const thrown = refused(new Error('the provider gave up'));
 
-    await expect(
-      orThrow(
-        answering(async () => {
-          throw thrown;
-        }, rawDocument),
+    assert.equal(
+      await rejectionOf(
+        orThrow(
+          answering(async () => {
+            throw thrown;
+          }, rawDocument),
+        ),
       ),
-    ).rejects.toBe(thrown);
+      thrown,
+    );
   });
 
   it("answers SAP's 401 as a failure carrying that response", async () => {
@@ -104,16 +126,16 @@ describe('answering a refused credential', () => {
       throw thrown;
     }, rawDocument);
 
-    expect(answer.ok).toBe(false);
+    assert.equal(answer.ok, false);
     if (answer.ok) throw new Error('expected a failure');
     const error = answer.getError();
-    expect(error.origin).toBe('connection');
-    expect(error.response?.status).toBe(401);
+    assert.equal(error.origin, 'connection');
+    assert.equal(error.response?.status, 401);
     // connection 25 keeps a copy of the cause (`failureCopy`): SAP's answer
     // field by field, and nothing of the request the wire threw with.
-    expect(error.response).toEqual(unauthorized);
-    expect(error.request).toBeUndefined();
-    expect(error.message).toBe(thrown.message);
+    assertEqual(error.response, unauthorized);
+    assert.equal(error.request, undefined);
+    assert.equal(error.message, thrown.message);
   });
 
   it('does not let analyse clear a 401 SAP refused the credential with', async () => {
@@ -125,9 +147,9 @@ describe('answering a refused credential', () => {
       () => ADT_NO_FAILURE,
     );
 
-    expect(answer.ok).toBe(false);
+    assert.equal(answer.ok, false);
     if (answer.ok) throw new Error('expected a failure');
-    expect(answer.getError().response?.status).toBe(401);
+    assert.equal(answer.getError().response?.status, 401);
   });
 
   it('hands analyse the failure with the status, so a strategy can word it', async () => {
@@ -143,8 +165,8 @@ describe('answering a refused credential', () => {
       },
     );
 
-    expect(seen).toHaveLength(1);
-    expect(seen[0]?.response?.status).toBe(401);
+    assertLength(seen, 1);
+    assert.equal(seen[0]?.response?.status, 401);
   });
 
   it('reads the logon cause the same way (a refused logon SAP answered)', async () => {
@@ -156,9 +178,9 @@ describe('answering a refused credential', () => {
       throw thrown;
     }, rawDocument);
 
-    expect(answer.ok).toBe(false);
+    assert.equal(answer.ok, false);
     if (answer.ok) throw new Error('expected a failure');
-    expect(answer.getError().response?.status).toBe(401);
+    assert.equal(answer.getError().response?.status, 401);
   });
 
   it("rejects when the provider's own throw carries an identity provider's 400", async () => {
@@ -170,11 +192,14 @@ describe('answering a refused credential', () => {
     });
     const thrown = refused(cause);
 
-    await expect(
-      answering(async () => {
-        throw thrown;
-      }, rawDocument),
-    ).rejects.toBe(thrown);
+    assert.equal(
+      await rejectionOf(
+        answering(async () => {
+          throw thrown;
+        }, rawDocument),
+      ),
+      thrown,
+    );
   });
 
   it('answers a failure when the provider-thrown cause carries status 401', async () => {
@@ -187,19 +212,22 @@ describe('answering a refused credential', () => {
       throw thrown;
     }, rawDocument);
 
-    expect(answer.ok).toBe(false);
+    assert.equal(answer.ok, false);
     if (answer.ok) throw new Error('expected a failure');
-    expect(answer.getError().response?.status).toBe(401);
+    assert.equal(answer.getError().response?.status, 401);
   });
 
   it('looks one level down only: a cause wrapping the 401 is not SAP answering', async () => {
     const thrown = refused(new WireLogonError(wireError(), 401));
 
-    await expect(
-      answering(async () => {
-        throw thrown;
-      }, rawDocument),
-    ).rejects.toBe(thrown);
+    assert.equal(
+      await rejectionOf(
+        answering(async () => {
+          throw thrown;
+        }, rawDocument),
+      ),
+      thrown,
+    );
   });
 });
 
@@ -209,7 +237,7 @@ describe('what is not a refused credential', () => {
       throw new WireLogonError(wireError(), 401);
     }, rawDocument);
 
-    expect(answer.ok).toBe(false);
+    assert.equal(answer.ok, false);
   });
 
   it('a plain network failure is a connection failure, not a rejection', async () => {
@@ -219,9 +247,9 @@ describe('what is not a refused credential', () => {
       });
     }, rawDocument);
 
-    expect(answer.ok).toBe(false);
+    assert.equal(answer.ok, false);
     if (answer.ok) throw new Error('expected a failure');
-    expect(answer.getError().origin).toBe('connection');
+    assert.equal(answer.getError().origin, 'connection');
   });
 
   it("a SAP 401 the transport threw is SAP's answer, as before", async () => {
@@ -229,9 +257,9 @@ describe('what is not a refused credential', () => {
       throw wireError();
     }, rawDocument);
 
-    expect(answer.ok).toBe(false);
+    assert.equal(answer.ok, false);
     if (answer.ok) throw new Error('expected a failure');
-    expect(answer.getError().response?.status).toBe(401);
+    assert.equal(answer.getError().response?.status, 401);
   });
 
   it('a refusal shape that also carries a response is a transport failure', async () => {
@@ -239,10 +267,10 @@ describe('what is not a refused credential', () => {
       throw Object.assign(refused(), { response: unauthorized });
     }, rawDocument);
 
-    expect(answer.ok).toBe(false);
+    assert.equal(answer.ok, false);
   });
 
-  it.each([
+  each(it, [
     ['no refusal', { at: 'request' }],
     ['a refusal without kind', { at: 'request', refusal: { reason: 'r' } }],
     ['a refusal without reason', { at: 'request', refusal: { kind: 'k' } }],
@@ -253,11 +281,11 @@ describe('what is not a refused credential', () => {
       throw Object.assign(new Error('x'), value);
     }, rawDocument);
 
-    expect(answer.ok).toBe(false);
+    assert.equal(answer.ok, false);
   });
 
   it('never runs a getter to decide', async () => {
-    const getter = jest.fn(() => ({ kind: 'k', reason: 'r' }));
+    const getter = mockFn(() => ({ kind: 'k', reason: 'r' }));
     const value = Object.defineProperty(
       Object.assign(new Error('x'), { at: 'request' }),
       'refusal',
@@ -268,8 +296,8 @@ describe('what is not a refused credential', () => {
       throw value;
     }, rawDocument);
 
-    expect(answer.ok).toBe(false);
-    expect(getter).not.toHaveBeenCalled();
+    assert.equal(answer.ok, false);
+    assertNotCalled(getter);
   });
 
   it('a refusal inherited, not own, is not recognised', async () => {
@@ -282,6 +310,6 @@ describe('what is not a refused credential', () => {
       throw value;
     }, rawDocument);
 
-    expect(answer.ok).toBe(false);
+    assert.equal(answer.ok, false);
   });
 });

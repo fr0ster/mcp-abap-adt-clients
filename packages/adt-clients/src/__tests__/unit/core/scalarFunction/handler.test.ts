@@ -1,3 +1,5 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import { analyseUnsupportedStatus } from '@mcp-abap-adt/adt-strategies';
 import { AdtObjectErrorCodes } from '@mcp-abap-adt/interfaces-adt';
 import type {
@@ -7,6 +9,11 @@ import type {
 import { AdtScalarFunction } from '../../../../core/scalarFunction/AdtScalarFunction';
 import { scalarFunctionDocuments } from '../../../../core/scalarFunction/types';
 import { headersOf } from '../../../helpers/adtHeaders';
+import {
+  assertContains,
+  assertEqual,
+  assertLength,
+} from '../../../helpers/assertions';
 import { expectFailure, expectResult } from '../../../helpers/contract';
 
 type Call = { url: string; method?: string };
@@ -49,9 +56,9 @@ describe('AdtScalarFunction handler', () => {
       },
       { headers: headersOf(sf, 'create') },
     );
-    expect(calls).toHaveLength(1);
-    expect(calls[0].method).toBe('POST');
-    expect(calls[0].url).toBe('/sap/bc/adt/ddic/dsfd/sources');
+    assertLength(calls, 1);
+    assert.equal(calls[0].method, 'POST');
+    assert.equal(calls[0].url, '/sap/bc/adt/ddic/dsfd/sources');
   });
 
   it('read() answers a failure on 404', async () => {
@@ -67,7 +74,7 @@ describe('AdtScalarFunction handler', () => {
       await sf.read({ scalarFunctionName: 'ZOK_F' }),
       'read a scalar function that is not there',
     );
-    expect(failure.origin).toBe('connection');
+    assert.equal(failure.origin, 'connection');
   });
 
   it('validate() answers a missing resource as it came, and a strategy names it', async () => {
@@ -84,7 +91,7 @@ describe('AdtScalarFunction handler', () => {
       await sf.validate({ scalarFunctionName: 'ZOK_F' }),
       'validate where the resource is absent',
     );
-    expect(plain.code).not.toBe(AdtObjectErrorCodes.UNSUPPORTED_OPERATION);
+    assert.notEqual(plain.code, AdtObjectErrorCodes.UNSUPPORTED_OPERATION);
     // ...and a caller who wants it named passes the reading that names it.
     const named = expectFailure(
       await sf.validate(
@@ -98,8 +105,8 @@ describe('AdtScalarFunction handler', () => {
       ),
       'validate where the resource is absent, read by the strategy',
     );
-    expect(named.code).toBe(AdtObjectErrorCodes.UNSUPPORTED_OPERATION);
-    expect(named.message).toContain('405');
+    assert.equal(named.code, AdtObjectErrorCodes.UNSUPPORTED_OPERATION);
+    assertContains(named.message, '405');
   });
 
   it('validate() reports non-unsupported errors as themselves (e.g. 403)', async () => {
@@ -117,8 +124,8 @@ describe('AdtScalarFunction handler', () => {
       'validate refused with 403',
     );
 
-    expect(failure.message).toContain('forbidden');
-    expect(failure.code).toBeUndefined();
+    assertContains(failure.message, 'forbidden');
+    assert.equal(failure.code, undefined);
   });
 
   it('public unlock() resets session to stateless even when the unlock is refused', async () => {
@@ -136,10 +143,10 @@ describe('AdtScalarFunction handler', () => {
       'unlock the server refused',
     );
 
-    expect(failure.message).toContain('unlock boom');
+    assertContains(failure.message, 'unlock boom');
     // The session is what this case is about: a refused unlock that left the
     // client stateful poisons every later request on it.
-    expect(sessionTypes[sessionTypes.length - 1]).toBe('stateless');
+    assert.equal(sessionTypes[sessionTypes.length - 1], 'stateless');
   });
 
   it('update() is the PUT, and it carries the handle it was given', async () => {
@@ -157,10 +164,10 @@ describe('AdtScalarFunction handler', () => {
       },
     );
 
-    expect(calls).toHaveLength(1);
-    expect(calls[0].method).toBe('PUT');
-    expect(calls[0].url).toContain('/source/main');
-    expect(calls[0].url).toContain('lockHandle=LOCK_HANDLE_42');
-    expect(sessionTypes).toEqual([]);
+    assertLength(calls, 1);
+    assert.equal(calls[0].method, 'PUT');
+    assertContains(calls[0].url, '/source/main');
+    assertContains(calls[0].url, 'lockHandle=LOCK_HANDLE_42');
+    assertEqual(sessionTypes, []);
   });
 });

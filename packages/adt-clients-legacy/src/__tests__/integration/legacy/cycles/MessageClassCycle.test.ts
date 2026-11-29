@@ -28,6 +28,8 @@
  * npm run test:live -- integration/legacy/cycles/MessageClassCycle
  */
 
+import assert from 'node:assert/strict';
+import { it } from 'node:test';
 import {
   analyseDeletion,
   analyseException,
@@ -39,11 +41,16 @@ import type {
 } from '@mcp-abap-adt/interfaces-adt';
 import { AdtObjectErrorCodes } from '@mcp-abap-adt/interfaces-adt';
 import { integrationHeadersOf } from '../../../../../../adt-clients/src/__tests__/helpers/adtHeaders';
+import { assertContains } from '../../../../../../adt-clients/src/__tests__/helpers/assertions';
 import {
   expectFailure,
   expectResult,
 } from '../../../../../../adt-clients/src/__tests__/helpers/contract';
 import { judged } from '../../../../../../adt-clients/src/__tests__/helpers/judged';
+import {
+  after,
+  before,
+} from '../../../../../../adt-clients/src/__tests__/helpers/liveHooks';
 import { writeMessage } from '../../../../../../adt-clients/src/__tests__/helpers/messageWrite';
 import {
   cycleObject,
@@ -87,14 +94,14 @@ describeLegacyRfc(
       /** The same connection, behind a recorder that keeps each answer's body. */
       let session: LegacySession | undefined;
 
-      beforeAll(async () => {
+      before(async () => {
         opened = await openLegacySession();
         session = await legacyClientsOn(opened.connection, {
           keepAnswers: true,
         });
-      }, 120000);
+      });
 
-      afterAll(async () => {
+      after(async () => {
         await closeLegacySession(opened);
       });
 
@@ -140,14 +147,14 @@ describeLegacyRfc(
             mark,
             messageWrite,
           );
-          expect(queryOf(lockMessage, 'accessMode')).toBe('MODIFY');
-          expect(queryOf(lockClass, 'accessMode')).toBe('MODIFY');
-          expect(queryOf(lockClass, 'msgNo')).toBe(MSGNO);
-          expect(queryOf(lockClass, 'onSave')).toBe('X');
+          assert.equal(queryOf(lockMessage, 'accessMode'), 'MODIFY');
+          assert.equal(queryOf(lockClass, 'accessMode'), 'MODIFY');
+          assert.equal(queryOf(lockClass, 'msgNo'), MSGNO);
+          assert.equal(queryOf(lockClass, 'onSave'), 'X');
           const handle = lockHandleIn(lockClass?.answer);
-          expect(handle).not.toBe('');
-          expect(queryOf(put, 'lockHandle') === handle).toBe(true);
-          expect(queryOf(unlock, 'lockHandle') === handle).toBe(true);
+          assert.notEqual(handle, '');
+          assert.equal(queryOf(put, 'lockHandle') === handle, true);
+          assert.equal(queryOf(unlock, 'lockHandle') === handle, true);
         };
 
         await runCycle(CASE, [msag], async () => {
@@ -194,7 +201,7 @@ describeLegacyRfc(
           );
           // B4 r2-m3-readMetadata.
           expectSent(recorder, mark, [[`GET ${uri}`, 200]]);
-          expect(String(metadata).toUpperCase()).toContain(`"${name}"`);
+          assertContains(String(metadata).toUpperCase(), `"${name}"`);
 
           mark = at();
           // B4 r2-m2-updateMetadata: 400 ExceptionInvalidData — refused,
@@ -239,7 +246,8 @@ describeLegacyRfc(
 
           let read = await readMessage('read message 001');
           // B4 r2-m6-msg-read.
-          expect(String(expectResult(read.answer, read.what))).toContain(
+          assertContains(
+            String(expectResult(read.answer, read.what)),
             FIRST_TEXT,
           );
 
@@ -260,7 +268,8 @@ describeLegacyRfc(
 
           read = await readMessage('read message 001 after the update');
           // B4 r2-m8-msg-read.
-          expect(String(expectResult(read.answer, read.what))).toContain(
+          assertContains(
+            String(expectResult(read.answer, read.what)),
             SECOND_TEXT,
           );
 
@@ -285,10 +294,8 @@ describeLegacyRfc(
           // (the strategy's reading of the 7.40 document; the cycle passed on
           // 7.40 SP04, T6-20261027).
           const absent = expectFailure(read.answer, read.what);
-          expect(absent.code).toBe(AdtObjectErrorCodes.OBJECT_NOT_FOUND);
-          expect(absent.message).toContain(
-            `Message ${MSGNO} not found in class`,
-          );
+          assert.equal(absent.code, AdtObjectErrorCodes.OBJECT_NOT_FOUND);
+          assertContains(absent.message, `Message ${MSGNO} not found in class`);
 
           mark = at();
           expectResult(await msag.lock(), 'lock message class for delete');
@@ -312,7 +319,7 @@ describeLegacyRfc(
             [`DELETE ${uri}`, 200],
             [`POST ${uri} UNLOCK`, 200],
           ]);
-          expect(queryOf(deleted, 'lockHandle') === handle).toBe(true);
+          assert.equal(queryOf(deleted, 'lockHandle') === handle, true);
 
           mark = at();
           const after = expectResult(
@@ -323,9 +330,9 @@ describeLegacyRfc(
           );
           // B4 r2-m12-read404: 200 with an empty body, as measured.
           expectSent(recorder, mark, [[`GET ${uri}`, 200]]);
-          expect(String(after ?? '').trim()).toBe('');
+          assert.equal(String(after ?? '').trim(), '');
         });
-      }, 900000);
+      });
     });
   },
 );

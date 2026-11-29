@@ -11,8 +11,10 @@
  * Run: npm test -- --testPathPatterns=unitTest/UnitTest
  */
 
+import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { describe } from 'node:test';
 import {
   analyseActivation,
   analyseDeletion,
@@ -33,11 +35,14 @@ import { classTestRunnerDocuments } from '../../../../executors/class/ClassTestR
 import { isCloudEnvironment } from '../../../../utils/systemInfo';
 import { readRunResult, runToCompletion } from '../../../helpers/abapUnitRun';
 import { integrationHeadersOf } from '../../../helpers/adtHeaders';
+import { assertCompare, assertEqual } from '../../../helpers/assertions';
 import { configuredCase, gate } from '../../../helpers/caseGate';
 import { expectResult, releasing } from '../../../helpers/contract';
 import { judged } from '../../../helpers/judged';
+import { after, before } from '../../../helpers/liveHooks';
 import { expectLockReleased } from '../../../helpers/lockReleased';
 import { presenceOf } from '../../../helpers/objectPresence';
+import { sourceDirOf } from '../../../helpers/packagePaths';
 import {
   createTestAdtClient,
   createTestConnection,
@@ -66,7 +71,8 @@ const {
 } = require('../../../helpers/test-helper');
 
 const envPath =
-  process.env.MCP_ENV_PATH || path.resolve(__dirname, '../../../../.env');
+  process.env.MCP_ENV_PATH ||
+  path.resolve(sourceDirOf(__dirname), '../../../../.env');
 if (fs.existsSync(envPath)) {
   dotenv.config({ path: envPath, quiet: true });
 }
@@ -85,7 +91,7 @@ describe('ABAP Unit on a class (AdtClient + AdtExecutor)', () => {
   let client: AdtClient;
   let isCloudSystem = false;
 
-  beforeAll(async () => {
+  before(async () => {
     try {
       connection = await createTestConnection(connectionLogger);
       isCloudSystem = await isCloudEnvironment(connection);
@@ -106,7 +112,7 @@ describe('ABAP Unit on a class (AdtClient + AdtExecutor)', () => {
     }
   });
 
-  afterAll(async () => {
+  after(async () => {
     if (connection) {
       await releaseTestConnection(connection);
     }
@@ -346,7 +352,7 @@ describe('ABAP Unit on a class (AdtClient + AdtExecutor)', () => {
               }),
             'readState',
           );
-          expect(readState).toBeDefined();
+          assert.notEqual(readState, undefined);
           testsLogger.info?.('Tests read back from the container class');
 
           const metadataState = expectResult(
@@ -358,7 +364,7 @@ describe('ABAP Unit on a class (AdtClient + AdtExecutor)', () => {
             ),
             'metadataState',
           );
-          expect(metadataState).toBeDefined();
+          assert.notEqual(metadataState, undefined);
 
           // Step 6: Run the tests. Needs no create and no update — they are in
           // the class already, which is the whole point of the two being apart.
@@ -370,7 +376,7 @@ describe('ABAP Unit on a class (AdtClient + AdtExecutor)', () => {
             }),
             'start unit test run',
           );
-          expect(runId).toBeDefined();
+          assert.notEqual(runId, undefined);
           testsLogger.info?.('Unit test run started, run ID:', runId);
 
           // Step 7: Ask about the run — a different concern from running it,
@@ -384,7 +390,7 @@ describe('ABAP Unit on a class (AdtClient + AdtExecutor)', () => {
             ),
             'statusResponse',
           );
-          expect(statusResponse).toBeDefined();
+          assert.notEqual(statusResponse, undefined);
 
           // Log detailed status information
           if (statusResponse) {
@@ -432,22 +438,22 @@ describe('ABAP Unit on a class (AdtClient + AdtExecutor)', () => {
             }),
             'resultResponse',
           );
-          expect(resultResponse).toBeDefined();
+          assert.notEqual(resultResponse, undefined);
           // The explicit run's verdict, on every system: its tests ran, and
           // none raised an alert.
           const explicitRun = readRunResult(
             String(resultResponse),
             unitTestResult.format || 'abapunit',
           );
-          expect(explicitRun.methods.length).toBeGreaterThan(0);
-          expect(explicitRun.alerts).toEqual([]);
+          assertCompare(explicitRun.methods.length, '>', 0);
+          assertEqual(explicitRun.alerts, []);
 
           // Step 9: The same tests run the way Eclipse runs a class — by its
           // name, every test class in it.
           logTestStep('run by class name', testsLogger);
           const byName = await runToCompletion(unitTest, containerClass);
-          expect(byName.methods.length).toBeGreaterThan(0);
-          expect(byName.alerts).toEqual([]);
+          assertCompare(byName.methods.length, '>', 0);
+          assertEqual(byName.alerts, []);
 
           // Log detailed result information
           if (resultResponse) {
@@ -518,7 +524,6 @@ describe('ABAP Unit on a class (AdtClient + AdtExecutor)', () => {
           logTestEnd(testsLogger, 'UnitTest - run unit test');
         }
       },
-      getTimeout('test'),
     );
   });
 });

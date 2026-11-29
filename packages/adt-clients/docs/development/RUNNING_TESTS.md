@@ -6,6 +6,42 @@ Every test here talks to a real SAP system. A full run is about **27 minutes** a
 Every command on this page runs in `packages/adt-clients`. At the repository
 root, `npm test` runs only the unit suites of every package and needs no system.
 
+## The entry points
+
+The tests run on node:test, through `tools/run-tests.mjs`: each npm script builds
+the test tree (`.test-build/`, compiled from `src/`) and runs the runner, which
+starts every test file in a process of its own, one after another.
+
+| Script | Without a path | Paths it takes | Global setup and teardown |
+|---|---|---|---|
+| `npm test` | `src/__tests__` without `admin/` | under `src/__tests__`, `admin/` refused | yes |
+| `npm run test:unit` | `src/__tests__/unit` | under `unit/` only | no |
+| `npm run shared:setup` / `shared:teardown` / `shared:check` | exactly `admin/shared-deps/<name>.test.ts` | none | yes |
+| `npm run test:detached` | as `npm test` | as `npm test` | as `npm test` |
+| `npm run test:sequential` | `npm test` once per group directory, continuing after a failure | none | per group |
+| `npm run test:module -- <name>` | `integration/core/<name>` (or `integration/shared`) | the name only | yes |
+
+- **A path** is a source path, `src/__tests__/…` or relative to `src/__tests__`
+  (`npm test -- integration/core/class`), a file or a directory. It replaces the
+  default set; one the script does not take is refused, and so is a path that
+  does not exist or holds no test. There are no Jest-style patterns.
+- **Options** the runner passes to node:test: `--test-name-pattern`,
+  `--test-skip-pattern`, `--test-reporter` and `--test-reporter-destination`;
+  `--env NAME=VALUE` sets a variable for setup, every test file and teardown.
+  Anything else is refused: isolation, concurrency and timeouts are the runner's.
+- **Node 22.3.0 or later** is needed (`mock.module`); the runner refuses an older
+  Node.
+- **`NODE_OPTIONS` reaches no test file:** the runner's children start without
+  it (and without `NODE_TEST_CONTEXT`), so a flag set there cannot turn the
+  per-file isolation off.
+- **Global setup and teardown** run in the runner's own process, before and after
+  the test files. Setup opens the run's one session (the marker
+  `.test-shared-session.json`), and skips when every selected file is under
+  `unit/`, when no system is configured, or under `SKIP_SAP_PREFLIGHT=1`.
+  Teardown runs whatever the outcome once setup ran, and ends the session.
+- **Output:** a test file's stdout carries its report to the runner, so the test
+  loggers and the progress lines write to stderr.
+
 ## From an agent CLI — use the detached run
 
 ```bash
@@ -17,13 +53,15 @@ tail -f test-run.log                              # the output goes only here
 **Why this is not a preference.** An agent CLI supervises the processes its tool
 calls start, and stops long-running ones when it judges the machine short of
 memory — judging from the whole machine, not from the run. Measured in one
-session: three full runs killed that way while jest was holding **338 MB** and
+session: three full runs killed that way while the run (on Jest then) held **338 MB** and
 **11 GB were free**, and `journalctl -k` had no OOM entry at all. The kernel had
 not killed anything; the supervisor had.
 
-`test:detached` runs under `nohup` and reparents the run to init, so it finishes
-on its own and the supervisor has nothing to stop. The output goes to a file
-because there is no terminal left to write to.
+`test:detached` (`scripts/run-detached.mjs`) starts `npm test` detached, so it
+finishes on its own and the supervisor has nothing to stop, prints the run's PID
+and returns. The output goes to `test-run.log` (or `DETACHED_LOG`) because there
+is no terminal left to write to; when the run ends, the log's last line is
+`exit: <code>`, the run's exit status.
 
 The same applies to anything else that takes minutes — `shared:setup` included.
 
@@ -53,9 +91,10 @@ objects that are not there yet.
 
 A run holds a session on the target system, and a trial ABAP Cloud account grants **two**.
 Two runs at once will take the third and be refused — and worse, they will fight
-over the same shared objects. Do not edit `src/` while a run is in flight either:
-jest reads each test file when it reaches it, so an edit half-way through means
-the run is testing two different versions of the code.
+over the same shared objects. Do not rebuild the test tree while a run is in
+flight either: the run executes `.test-build/`, compiled when it started, and a
+second `npm test` or `npm run test:build` replaces it under the files still to
+run, so the run would test two versions of the code.
 
 ## Proving an UNLOCK released the lock
 
@@ -83,9 +122,12 @@ and this one — and the check always closes its own before it returns, so the
 two are never exceeded. Whether the check is made is the system's configuration,
 `environment.verify_lock_released` (required, no default, no environment
 variable). On, any refusal — a 404 included — fails the test. Off, no LOCK is
-sent and the run logs a line naming the key. The cloud form states `false`: a
-second session can land on another application server where a new object is
-not visible yet, and its LOCK answers 404 (measured).
+sent and the run logs a line naming the key. On a multi-node system the second
+session could land on another application server, where an object created
+seconds ago was not visible yet and its LOCK answered 404 (measured on ABAP
+Cloud); it is now routed (`saplb`) to the server that answered the UNLOCK
+(`helpers/appServerRouting.ts`), and on cloud the check ran green with it. The
+cloud form of the overlay still states `false`.
 
 ## Reading the traffic
 

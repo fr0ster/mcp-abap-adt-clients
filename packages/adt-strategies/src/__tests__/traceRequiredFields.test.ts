@@ -5,7 +5,15 @@
  * against the casting code and passes after; the complete documents beside
  * them read exactly as before.
  */
+
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import type { IAdtWireResponse } from '@mcp-abap-adt/interfaces-adt-connection';
+import {
+  assertEqual,
+  assertThrows,
+} from '../../../adt-clients/src/__tests__/helpers/assertions';
+import { each } from '../../../adt-clients/src/__tests__/helpers/eachTitle';
 import {
   profilerDbAccesses,
   profilerHitList,
@@ -64,7 +72,7 @@ const feed = (entry: string) =>
 describe('a trace entry that lacks a required field', () => {
   it('reads a complete entry as before', () => {
     // Captured from the reading before D2 (f845e00c^) over this same feed.
-    expect(profilerTraceEntries(feed(entryWithout()))).toEqual([
+    assertEqual(profilerTraceEntries(feed(entryWithout())), [
       {
         id: 'ABCDEF0123456789ABCD',
         recordedAt: '2026-08-28T10:00:00Z',
@@ -92,7 +100,8 @@ describe('a trace entry that lacks a required field', () => {
 
   for (const field of Object.keys(PARTS)) {
     it(`throws naming ${field}`, () => {
-      expect(() => profilerTraceEntries(feed(entryWithout(field)))).toThrow(
+      assertThrows(
+        () => profilerTraceEntries(feed(entryWithout(field))),
         `traces: ${field} is missing`,
       );
     });
@@ -181,13 +190,13 @@ describe('a view row that lacks a required field', () => {
   ];
   for (const [field, read] of cases) {
     it(`throws naming ${field}`, () => {
-      expect(read).toThrow(`traces: ${field} is missing`);
+      assertThrows(read, `traces: ${field} is missing`);
     });
   }
 });
 
 describe('a program reference without a name or uri (measured, #333)', () => {
-  it.each([
+  each(it, [
     [
       'no uri',
       '<trc:entry trc:index="1"><trc:callingProgram adtcore:name="ZCL_X"/></trc:entry>',
@@ -206,6 +215,6 @@ describe('a program reference without a name or uri (measured, #333)', () => {
         `<?xml version="1.0"?><trc:hitlist xmlns:trc="x" xmlns:adtcore="y">${entry}</trc:hitlist>`,
       ),
     ).entries;
-    expect(row?.callingProgram).toBeDefined();
+    assert.notEqual(row?.callingProgram, undefined);
   });
 });

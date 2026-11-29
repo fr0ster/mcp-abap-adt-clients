@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { IAdtWireResponse } from '@mcp-abap-adt/interfaces-adt-connection';
+import { CORPUS } from './paths';
 
 /**
  * The recorded answers, loaded as the wire responses they were.
@@ -8,7 +9,6 @@ import type { IAdtWireResponse } from '@mcp-abap-adt/interfaces-adt-connection';
  * A strategy is a function of an answer, so testing one against a fixture is
  * the whole test: no SAP, no mock, no invented document.
  */
-const CORPUS = join(__dirname, '../../../adt-clients/corpus/adt');
 
 /** The folders a case may be recorded in: the answers, the debugger's and discovery. */
 const FOLDERS = ['answers', 'debugger', 'discovery'].map((folder) =>

@@ -22,10 +22,18 @@
  * working and sending it there was never measured at all.
  */
 
+import assert from 'node:assert/strict';
+import { beforeEach, describe, it } from 'node:test';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import type { ILogger } from '@mcp-abap-adt/interfaces-utils';
 import { AdtClient } from '../../../../clients/AdtClient';
 import { headersOf } from '../../../helpers/adtHeaders';
+import {
+  assertContains,
+  assertEqual,
+  assertLength,
+  assertRejects,
+} from '../../../helpers/assertions';
 
 interface Issued {
   url: string;
@@ -68,9 +76,9 @@ describe('the publication job', () => {
       { headers: headersOf(binding(), 'update') },
     );
 
-    expect(issued).toHaveLength(1);
-    expect(issued[0].url).toContain('/businessservices/odatav2/publishjobs');
-    expect(issued[0].params).toEqual({
+    assertLength(issued, 1);
+    assertContains(issued[0].url, '/businessservices/odatav2/publishjobs');
+    assertEqual(issued[0].params, {
       servicename: 'ZSB_X_SRV',
       serviceversion: '0001',
     });
@@ -88,9 +96,9 @@ describe('the publication job', () => {
       { headers: headersOf(binding(), 'update') },
     );
 
-    expect(issued[0].url).toContain('/businessservices/odatav2/unpublishjobs');
+    assertContains(issued[0].url, '/businessservices/odatav2/unpublishjobs');
     // Upper-cased on the wire, as the name is in the repository.
-    expect(issued[0].params).toEqual({
+    assertEqual(issued[0].params, {
       servicename: 'ZSB_X_SRV',
       serviceversion: '0002',
     });
@@ -106,9 +114,9 @@ describe('the publication job', () => {
       { headers: headersOf(binding(), 'update') },
     );
 
-    expect(issued).toHaveLength(1);
-    expect(issued[0].url).toContain('/businessservices/odatav4/publishjobs');
-    expect(issued[0].params).toBeUndefined();
+    assertLength(issued, 1);
+    assertContains(issued[0].url, '/businessservices/odatav4/publishjobs');
+    assert.equal(issued[0].params, undefined);
   });
 
   it('refuses a V2 publication that cannot name its service, before the wire', async () => {
@@ -116,7 +124,7 @@ describe('the publication job', () => {
     // `desiredPublicationState: 'unchanged'`. A call that cannot be made is a
     // caller error, and the type says so first; this is the runtime half for a
     // consumer who reached it through `as never` or plain JavaScript.
-    await expect(
+    await assertRejects(
       binding().update(
         {
           bindingName: 'ZSB_X',
@@ -125,9 +133,10 @@ describe('the publication job', () => {
         } as never,
         { headers: headersOf(binding(), 'update') },
       ),
-    ).rejects.toThrow(/needs serviceName and serviceVersion/);
+      /needs serviceName and serviceVersion/,
+    );
 
     // Refused here, not by the server answering that an unnamed service is absent.
-    expect(issued).toHaveLength(0);
+    assertLength(issued, 0);
   });
 });

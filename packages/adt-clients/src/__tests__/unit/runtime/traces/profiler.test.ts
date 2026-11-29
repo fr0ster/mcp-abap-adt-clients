@@ -1,3 +1,5 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import {
   buildTraceParametersXml,
@@ -13,21 +15,29 @@ import {
   normalizeProfilerTraceId,
 } from '../../../../runtime/traces/profiler';
 import { headersFor } from '../../../helpers/adtHeaders';
+import {
+  assertCalledWith,
+  assertContains,
+  assertNthCalledWith,
+  objectContaining,
+} from '../../../helpers/assertions';
+import { mockFn, resolves } from '../../../helpers/mockFn';
 
 describe('runtime/traces/profiler', () => {
   function createConnectionMock() {
     return {
-      makeAdtRequest: jest.fn().mockResolvedValue({ status: 200, data: '' }),
+      makeAdtRequest: resolves(mockFn(), { status: 200, data: '' }),
     } as unknown as IAbapConnection;
   }
 
   it('normalizeProfilerTraceId supports plain IDs and ADT URIs', () => {
-    expect(normalizeProfilerTraceId('TRACE123')).toBe('TRACE123');
-    expect(
+    assert.equal(normalizeProfilerTraceId('TRACE123'), 'TRACE123');
+    assert.equal(
       normalizeProfilerTraceId(
         '/sap/bc/adt/runtime/traces/abaptraces/ABCD1234EFGH5678/hitlist',
       ),
-    ).toBe('ABCD1234EFGH5678');
+      'ABCD1234EFGH5678',
+    );
   });
 
   it('buildTraceParametersXml merges defaults and escapes description', () => {
@@ -36,9 +46,10 @@ describe('runtime/traces/profiler', () => {
       sqlTrace: false,
       maxTimeForTracing: 12.9,
     });
-    expect(xml).toContain('<trc:sqlTrace value="false"/>');
-    expect(xml).toContain('<trc:maxTimeForTracing value="12"/>');
-    expect(xml).toContain(
+    assertContains(xml, '<trc:sqlTrace value="false"/>');
+    assertContains(xml, '<trc:maxTimeForTracing value="12"/>');
+    assertContains(
+      xml,
       '<trc:description value="a &quot;b&quot; &amp; &lt;c&gt;"/>',
     );
   });
@@ -52,11 +63,12 @@ describe('runtime/traces/profiler', () => {
       { aggregate: true },
     );
 
-    expect(connection.makeAdtRequest).toHaveBeenCalledWith(
-      expect.objectContaining({
+    assertCalledWith(
+      connection.makeAdtRequest,
+      objectContaining({
         url: '/sap/bc/adt/runtime/traces/abaptraces/parameters',
         method: 'POST',
-        headers: expect.objectContaining({
+        headers: objectContaining({
           Accept: 'application/xml',
           'Content-Type': 'application/xml',
         }),
@@ -82,23 +94,26 @@ describe('runtime/traces/profiler', () => {
       withSystemEvents: false,
     });
 
-    expect(connection.makeAdtRequest).toHaveBeenNthCalledWith(
+    assertNthCalledWith(
+      connection.makeAdtRequest,
       1,
-      expect.objectContaining({
+      objectContaining({
         url: '/sap/bc/adt/runtime/traces/abaptraces/ABCDEF1234567890/hitlist?withSystemEvents=true',
         method: 'GET',
       }),
     );
-    expect(connection.makeAdtRequest).toHaveBeenNthCalledWith(
+    assertNthCalledWith(
+      connection.makeAdtRequest,
       2,
-      expect.objectContaining({
+      objectContaining({
         url: '/sap/bc/adt/runtime/traces/abaptraces/ABCDEF1234567890/statements?id=3&withDetails=false&autoDrillDownThreshold=10.7&withSystemEvents=true',
         method: 'GET',
       }),
     );
-    expect(connection.makeAdtRequest).toHaveBeenNthCalledWith(
+    assertNthCalledWith(
+      connection.makeAdtRequest,
       3,
-      expect.objectContaining({
+      objectContaining({
         url: '/sap/bc/adt/runtime/traces/abaptraces/ABCDEF1234567890/dbAccesses?withSystemEvents=false',
         method: 'GET',
       }),
@@ -110,8 +125,9 @@ describe('runtime/traces/profiler', () => {
 
     await getTraceRequestsByUri(connection, '/sap/bc/adt/oo/classes/zcl_test');
 
-    expect(connection.makeAdtRequest).toHaveBeenCalledWith(
-      expect.objectContaining({
+    assertCalledWith(
+      connection.makeAdtRequest,
+      objectContaining({
         url: '/sap/bc/adt/runtime/traces/abaptraces/requests?uri=%2Fsap%2Fbc%2Fadt%2Foo%2Fclasses%2Fzcl_test',
         method: 'GET',
       }),
@@ -126,27 +142,31 @@ describe('runtime/traces/profiler', () => {
     await listObjectTypes(connection);
     await listProcessTypes(connection);
 
-    expect(connection.makeAdtRequest).toHaveBeenNthCalledWith(
+    assertNthCalledWith(
+      connection.makeAdtRequest,
       1,
-      expect.objectContaining({
+      objectContaining({
         url: '/sap/bc/adt/runtime/traces/abaptraces',
       }),
     );
-    expect(connection.makeAdtRequest).toHaveBeenNthCalledWith(
+    assertNthCalledWith(
+      connection.makeAdtRequest,
       2,
-      expect.objectContaining({
+      objectContaining({
         url: '/sap/bc/adt/runtime/traces/abaptraces/requests',
       }),
     );
-    expect(connection.makeAdtRequest).toHaveBeenNthCalledWith(
+    assertNthCalledWith(
+      connection.makeAdtRequest,
       3,
-      expect.objectContaining({
+      objectContaining({
         url: '/sap/bc/adt/runtime/traces/abaptraces/objecttypes',
       }),
     );
-    expect(connection.makeAdtRequest).toHaveBeenNthCalledWith(
+    assertNthCalledWith(
+      connection.makeAdtRequest,
       4,
-      expect.objectContaining({
+      objectContaining({
         url: '/sap/bc/adt/runtime/traces/abaptraces/processtypes',
       }),
     );

@@ -6,12 +6,20 @@
  * library's members do. (The function-group route has its own cases in
  * functionGroupRoute.test.ts.)
  */
-jest.mock('../../helpers/adtHeaders', () => ({
+
+import type { Mock } from 'node:test';
+import { describe, it } from 'node:test';
+import { assertNotCalled, assertRejects } from '../../helpers/assertions';
+import { mockFn } from '../../helpers/mockFn';
+import { mockAdtHeaders } from '../../helpers/moduleMocks/adtHeaders';
+
+// The modules the code under test must see replaced, before it loads.
+mockAdtHeaders({
   integrationHeadersOf: () => ({
     accept: 'text/plain',
     contentType: 'text/plain',
   }),
-}));
+});
 
 import { ADT_NO_FAILURE } from '@mcp-abap-adt/interfaces-adt';
 import { runToCompletion } from '../../helpers/abapUnitRun';
@@ -32,7 +40,7 @@ const ok = (value: unknown = '') => ({
 
 /** A member answering `data` in a 200, honouring the analyse it is passed. */
 function honouring(data: string, value: unknown = data) {
-  return jest.fn(async (...args: unknown[]) => {
+  return mockFn(async (...args: unknown[]) => {
     const options = args.find(
       (a) => a !== null && typeof a === 'object' && 'analyse' in a,
     ) as { analyse?: (v: unknown, w: unknown) => unknown } | undefined;
@@ -47,62 +55,69 @@ function honouring(data: string, value: unknown = data) {
 
 describe('lock targets', () => {
   it('fail a leftover lookup answered with an exception document, deleting nothing', async () => {
-    const del = jest.fn(async () => ok());
+    const del = mockFn(async () => ok());
     const client = {
       getDataElement: () => ({
         readMetadata: honouring(EXCEPTION),
         delete: del,
       }),
     };
-    await expect(
+    await assertRejects(
       removeLeftoverDataElement(
         client as never,
         {
           dataElementName: 'ZX',
         } as never,
       ),
-    ).rejects.toThrow(/look for leftover .*No authorization/);
-    expect(del).not.toHaveBeenCalled();
+      /look for leftover .*No authorization/,
+    );
+    assertNotCalled(del);
   });
 
   it('fail a delete answered with an exception document', async () => {
     const client = {
       getDomain: () => ({ delete: honouring(EXCEPTION, '') }),
     };
-    await expect(
+    await assertRejects(
       deleteDomain(client as never, { domainName: 'ZX' } as never),
-    ).rejects.toThrow(/No authorization/);
+      /No authorization/,
+    );
   });
 });
 
 describe('runToCompletion', () => {
-  const runner = (status: jest.Mock, result: jest.Mock) => ({
-    run: jest.fn(async () => ok('RUN1')),
+  const runner = (
+    status: Mock<(...args: any[]) => any>,
+    result: Mock<(...args: any[]) => any>,
+  ) => ({
+    run: mockFn(async () => ok('RUN1')),
     getStatus: status,
     getResult: result,
   });
 
   it('fails a poll answered with an exception document, though the result reads fine', async () => {
-    await expect(
+    await assertRejects(
       runToCompletion(
         runner(
           honouring(EXCEPTION, ''),
-          jest.fn(async () => ok(RESULT)),
+          mockFn(async () => ok(RESULT)),
         ) as never,
         'ZCL_X',
       ),
-    ).rejects.toThrow(/poll the run failed .*No authorization/);
+      /poll the run failed .*No authorization/,
+    );
   });
 
   it('fails a result fetch answered with an exception document', async () => {
-    await expect(
+    await assertRejects(
       runToCompletion(
         runner(
-          jest.fn(async () => ok('')),
+          mockFn(async () => ok('')),
           honouring(EXCEPTION, RESULT),
         ) as never,
         'ZCL_X',
       ),
-    ).rejects.toThrow(/fetch the run result failed .*No authorization/);
+      /fetch the run result failed .*No authorization/,
+    );
   });
 });

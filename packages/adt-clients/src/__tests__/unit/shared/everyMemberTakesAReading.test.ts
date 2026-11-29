@@ -1,9 +1,18 @@
+import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { describe, it } from 'node:test';
 import type { IUtilResults } from '@mcp-abap-adt/interfaces-adt';
 import { type AdtUtilResults, AdtUtils } from '../../../core/shared/AdtUtils';
 import { utilDocuments } from '../../../core/shared/utilResultSet';
 import { rawDocument } from '../../../utils/resultStrategy';
+import {
+  assertCompare,
+  assertContains,
+  assertEqual,
+  assertNotContains,
+} from '../../helpers/assertions';
+import { sourceDirOf } from '../../helpers/packagePaths';
 
 /**
  * The invariant 19.0.0 is built on: a member answers the contract, and what the
@@ -17,12 +26,12 @@ import { rawDocument } from '../../../utils/resultStrategy';
  */
 describe('AdtUtils readings', () => {
   const source = readFileSync(
-    join(__dirname, '../../../core/shared/AdtUtils.ts'),
+    join(sourceDirOf(__dirname), '../../../core/shared/AdtUtils.ts'),
     'utf-8',
   );
 
   it('pins no member result to a document', () => {
-    expect(source).not.toContain('Promise<IAdtResponse<string>>');
+    assertNotContains(source, 'Promise<IAdtResponse<string>>');
   });
 
   /**
@@ -51,7 +60,7 @@ describe('AdtUtils readings', () => {
             /^\s+(rawDocument|nothing|util[A-Z]\w*)[,)]/.test(line),
           ),
       );
-    expect(fixed).toEqual([]);
+    assertEqual(fixed, []);
   });
 
   it('the member awaiting its slot answers the document, and only it', () => {
@@ -62,7 +71,7 @@ describe('AdtUtils readings', () => {
         member.split('\n').some((line) => /^\s{6}rawDocument[,)]/.test(line)),
       )
       .map((member) => member.slice(0, member.indexOf('<')));
-    expect(awaiting).toEqual(AWAITING_ITS_SLOT);
+    assertEqual(awaiting, AWAITING_ITS_SLOT);
   });
 
   it('names a slot for each of the twenty-four members that make a request', () => {
@@ -70,26 +79,26 @@ describe('AdtUtils readings', () => {
       [...source.matchAll(/this\.results\.(\w+)/g)].map((m) => m[1]),
     );
 
-    expect([...named].sort()).toEqual(Object.keys(utilDocuments).sort());
-    expect(named.size).toBe(24);
+    assertEqual([...named].sort(), Object.keys(utilDocuments).sort());
+    assert.equal(named.size, 24);
   });
 
   it('ships a default for every slot', () => {
     const shipped = Object.values(utilDocuments);
     for (const reading of shipped) {
-      expect(typeof reading).toBe('function');
+      assert.equal(typeof reading, 'function');
     }
     // Every default is the document. The parses that were defaults — search
     // hits, the type catalogue, the tree level, the inactive list, the run id —
     // are strategies in adt-strategies a caller passes.
     for (const reading of shipped) {
-      expect(reading).toBe(rawDocument);
+      assert.equal(reading, rawDocument);
     }
     // `satisfies`, so the shipped set is assignable to the contract it fills.
     const asContract: IUtilResults = utilDocuments;
     const asTaken: AdtUtilResults = utilDocuments;
-    expect(asTaken.navigationTarget).toBe(rawDocument);
-    expect(asContract.activation).toBe(utilDocuments.activation);
+    assert.equal(asTaken.navigationTarget, rawDocument);
+    assert.equal(asContract.activation, utilDocuments.activation);
   });
 
   it("hands every answer to the caller's error strategy", () => {
@@ -97,10 +106,10 @@ describe('AdtUtils readings', () => {
     // `analyse` through — a member that dropped it would judge the answer by
     // the library's verdict alone, with no way for the caller to say otherwise.
     const calls = source.split('return answering(').slice(1);
-    expect(calls.length).toBeGreaterThan(0);
+    assertCompare(calls.length, '>', 0);
     for (const call of calls) {
       const body = call.slice(0, call.indexOf('\n    );'));
-      expect(body).toContain('options?.analyse');
+      assertContains(body, 'options?.analyse');
     }
   });
 
@@ -111,7 +120,7 @@ describe('AdtUtils readings', () => {
       'supportsSourceCode',
       'getObjectSourceUri',
     ]) {
-      expect(typeof surface[name]).toBe('function');
+      assert.equal(typeof surface[name], 'function');
     }
   });
 });

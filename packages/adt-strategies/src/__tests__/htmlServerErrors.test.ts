@@ -9,8 +9,17 @@
  * consumer gets SAP's page, SAP's text inside it, unchanged. Nothing is added
  * to the failure path for it.
  */
+
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import type { IAdtError } from '@mcp-abap-adt/interfaces-adt';
 import type { IAdtWireResponse } from '@mcp-abap-adt/interfaces-adt-connection';
+import {
+  assertContains,
+  assertEqual,
+  objectContaining,
+} from '../../../adt-clients/src/__tests__/helpers/assertions';
+import { each } from '../../../adt-clients/src/__tests__/helpers/eachTitle';
 import { analyseException } from '../refusals/analyse';
 import { stepTagged } from './corpus';
 
@@ -38,11 +47,11 @@ const CASES = [
 ] as const;
 
 describe('analyseException on an HTML 500', () => {
-  it.each(CASES)(
+  each(it, CASES)(
     '%s (%s): the verdict, the status and the page kept whole',
     (name, tag, text) => {
       const answer: IAdtWireResponse = stepTagged(name, tag);
-      expect(answer.status).toBe(500);
+      assert.equal(answer.status, 500);
       const verdict: IAdtError = {
         origin: 'refusal',
         message: 'Request failed with status code 500',
@@ -52,16 +61,17 @@ describe('analyseException on an HTML 500', () => {
       if (judged === undefined || typeof judged !== 'object') {
         throw new Error('expected a failure');
       }
-      expect(judged).toEqual(
-        expect.objectContaining({
+      assertEqual(
+        judged,
+        objectContaining({
           message: 'Request failed with status code 500',
         }),
       );
       const response = (judged as IAdtError).response as IAdtWireResponse;
-      expect(response.status).toBe(500);
-      expect(response.data).toBe(answer.data);
-      expect(String(response.data)).toContain(text);
-      expect(String(response.data)).toContain('Application Server Error');
+      assert.equal(response.status, 500);
+      assert.equal(response.data, answer.data);
+      assertContains(String(response.data), text);
+      assertContains(String(response.data), 'Application Server Error');
     },
   );
 });

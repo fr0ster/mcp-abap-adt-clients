@@ -8,6 +8,9 @@
  * as it arrived (`unlink`: nothing).
  */
 
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import { assertEqual } from '../../../helpers/assertions';
 import { gitClient, ok, ScriptedConnection } from './abapGitHelpers';
 
 const HEADERS = {
@@ -36,7 +39,7 @@ describe('the deprecated abapGit forms, as 46.1.0 sent and answered them', () =>
       { headers: HEADERS },
     );
 
-    expect(connection.sent).toEqual([
+    assertEqual(connection.sent, [
       {
         method: 'POST',
         url: '/sap/bc/adt/abapgit/repos/000001/pull',
@@ -51,7 +54,7 @@ describe('the deprecated abapGit forms, as 46.1.0 sent and answered them', () =>
           '</abapgitrepo:repository>',
       },
     ]);
-    expect(answer.ok && answer.getResult()).toEqual({ value: '<pulled/>' });
+    assertEqual(answer.ok && answer.getResult(), { value: '<pulled/>' });
   });
 
   it('refuses the old form of link and checkExternalRepo (C4 of #304)', () => {
@@ -68,7 +71,7 @@ describe('the deprecated abapGit forms, as 46.1.0 sent and answered them', () =>
         { headers: HEADERS },
       );
     };
-    expect(typeof _refused).toBe('function');
+    assert.equal(typeof _refused, 'function');
   });
 
   it('listRepos', async () => {
@@ -76,7 +79,7 @@ describe('the deprecated abapGit forms, as 46.1.0 sent and answered them', () =>
 
     const answer = await gitClient(connection).listRepos();
 
-    expect(connection.sent).toEqual([
+    assertEqual(connection.sent, [
       {
         method: 'GET',
         url: '/sap/bc/adt/abapgit/repos',
@@ -84,7 +87,7 @@ describe('the deprecated abapGit forms, as 46.1.0 sent and answered them', () =>
         headers: { Accept: 'application/abapgit.adt.repos.v2+xml' },
       },
     ]);
-    expect(answer.ok && answer.getResult()).toEqual({ value: '<repos/>' });
+    assertEqual(answer.ok && answer.getResult(), { value: '<repos/>' });
   });
 
   it('unlink', async () => {
@@ -95,7 +98,7 @@ describe('the deprecated abapGit forms, as 46.1.0 sent and answered them', () =>
       transportRequest: 'DEVK900001',
     });
 
-    expect(connection.sent).toEqual([
+    assertEqual(connection.sent, [
       {
         method: 'DELETE',
         url: '/sap/bc/adt/abapgit/repos/A%2FB',
@@ -103,7 +106,7 @@ describe('the deprecated abapGit forms, as 46.1.0 sent and answered them', () =>
         params: { corrNr: 'DEVK900001' },
       },
     ]);
-    expect(answer.ok && answer.getResult()).toEqual({ value: undefined });
+    assertEqual(answer.ok && answer.getResult(), { value: undefined });
   });
 
   it('getErrorLog', async () => {
@@ -113,7 +116,7 @@ describe('the deprecated abapGit forms, as 46.1.0 sent and answered them', () =>
       '/sap/bc/adt/abapgit/repos/000001/log/L1',
     );
 
-    expect(connection.sent).toEqual([
+    assertEqual(connection.sent, [
       {
         method: 'GET',
         url: '/sap/bc/adt/abapgit/repos/000001/log/L1',
@@ -121,7 +124,7 @@ describe('the deprecated abapGit forms, as 46.1.0 sent and answered them', () =>
         headers: { Accept: 'application/abapgit.adt.repo.object.v2+xml' },
       },
     ]);
-    expect(answer.ok && answer.getResult()).toEqual({ value: '<log/>' });
+    assertEqual(answer.ok && answer.getResult(), { value: '<log/>' });
   });
 
   it('a deprecated form’s failure is SAP’s answer with its text, as before', async () => {
@@ -129,8 +132,8 @@ describe('the deprecated abapGit forms, as 46.1.0 sent and answered them', () =>
 
     const answer = await gitClient(connection).listRepos();
 
-    expect(answer.ok).toBe(false);
+    assert.equal(answer.ok, false);
     if (answer.ok) throw new Error('expected a failure');
-    expect(answer.getError().response?.data).toBe('<exc/>');
+    assert.equal(answer.getError().response?.data, '<exc/>');
   });
 });

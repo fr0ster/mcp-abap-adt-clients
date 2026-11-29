@@ -1,0 +1,5 @@
+{
+  "src/__tests__/admin/shared-deps/setup.test.ts": [
+    "Admin: Setup shared dependencies should create all shared dependencies in order"
+  ]
+}

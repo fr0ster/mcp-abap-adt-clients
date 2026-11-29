@@ -1,8 +1,11 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import type {
   IAbapConnection,
   IAdtWireResponse,
 } from '@mcp-abap-adt/interfaces-adt-connection';
 import { getInterfaceVersions } from '../../core/interface/versions';
+import { assertContains, rejectionOf } from '../helpers/assertions';
 
 const FEED = `<?xml version="1.0"?><atom:feed xmlns:atom="http://www.w3.org/2005/Atom"><atom:title>Version List of ZIF (INTF)</atom:title><atom:entry><atom:content type="text/plain" src="/sap/bc/adt/oo/interfaces/zif/source/main/versions/1/00000/content"/><atom:id>00000</atom:id></atom:entry></atom:feed>`;
 
@@ -18,10 +21,13 @@ describe('getInterfaceVersions', () => {
       return { data: FEED, status: 200, headers: {} } as IAdtWireResponse;
     });
     const answer = await getInterfaceVersions(c, { interfaceName: 'ZIF' });
-    expect(seen.url).toBe('/sap/bc/adt/oo/interfaces/zif/source/main/versions');
-    expect(seen.headers.Accept).toContain('application/atom+xml;type=feed');
+    assert.equal(
+      seen.url,
+      '/sap/bc/adt/oo/interfaces/zif/source/main/versions',
+    );
+    assertContains(seen.headers.Accept, 'application/atom+xml;type=feed');
     // The feed as it arrived — `objectVersions` in adt-strategies reads it.
-    expect(answer.data).toBe(FEED);
+    assert.equal(answer.data, FEED);
   });
 
   it('lets a 406 through as the transport raised it, not as a library error', async () => {
@@ -32,8 +38,9 @@ describe('getInterfaceVersions', () => {
     });
     // A system without the resource said so; the member hands that to the
     // caller's analyse (`analyseUnsupportedStatus([404, 406], …)` names it).
-    await expect(
-      getInterfaceVersions(c, { interfaceName: 'ZIF' }),
-    ).rejects.toBe(err);
+    assert.equal(
+      await rejectionOf(getInterfaceVersions(c, { interfaceName: 'ZIF' })),
+      err,
+    );
   });
 });

@@ -30,7 +30,7 @@ import {
 import { refuseWhileRunOwnsSession } from '../src/__tests__/helpers/sharedSession';
 import { createConnectionLogger } from '../src/__tests__/helpers/testLogger';
 
-// A script has no jest bootstrap to load this for it.
+// A script has no test setup to load this for it.
 const envPath =
   process.env.MCP_ENV_PATH || path.resolve(__dirname, '..', '.env');
 if (fs.existsSync(envPath)) {

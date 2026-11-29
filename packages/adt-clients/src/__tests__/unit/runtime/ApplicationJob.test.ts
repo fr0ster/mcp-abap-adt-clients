@@ -1,9 +1,13 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import {
   ApplicationJobCatalog,
   ApplicationJobTemplate,
   applicationJobDocuments,
 } from '../../../runtime/applicationJob/ApplicationJob';
+import { assertEqual, assertLength } from '../../helpers/assertions';
+import { each } from '../../helpers/eachTitle';
 import {
   connectionAnswering,
   NAME_CASES,
@@ -26,7 +30,7 @@ const KINDS = [
   ],
 ] as const;
 
-describe.each(KINDS)('%s', (_name, collection, Reads, kind) => {
+each(describe, KINDS)('%s', (_name, collection, Reads, kind) => {
   function reads(answer?: { status: number; data: string }) {
     const { connection, requests } = connectionAnswering(answer);
     const handler = new Reads(connection, {
@@ -37,10 +41,10 @@ describe.each(KINDS)('%s', (_name, collection, Reads, kind) => {
   }
 
   it('says which resource it is', () => {
-    expect(reads().handler.kind).toBe(kind);
+    assert.equal(reads().handler.kind, kind);
   });
 
-  describe.each([
+  each(describe, [
     ['getObject', '', 'application/vnd.sap.adt.blues.v2+xml'],
     ['getSource', '/source/main', 'application/json'],
   ] as const)('%s', (member, suffix, accept) => {
@@ -53,33 +57,33 @@ describe.each(KINDS)('%s', (_name, collection, Reads, kind) => {
         ? handler.getObject(name, options)
         : handler.getSource(name, options);
 
-    it.each(NAME_CASES)(
+    each(it, NAME_CASES)(
       '%j is addressed as one segment, %s',
       async (name, segment) => {
         const { handler, requests } = reads();
         await call(handler, name);
-        expect(requests).toHaveLength(1);
-        expect(requests[0]?.method).toBe('GET');
-        expect(requests[0]?.url).toBe(`${collection}/${segment}${suffix}`);
+        assertLength(requests, 1);
+        assert.equal(requests[0]?.method, 'GET');
+        assert.equal(requests[0]?.url, `${collection}/${segment}${suffix}`);
       },
     );
 
     it(`sends ${accept} by default, timeout 0, no parameter`, async () => {
       const { handler, requests } = reads();
       await call(handler, 'Z_JOB');
-      expect(requests[0]?.headers).toEqual({ Accept: accept });
-      expect(requests[0]?.timeout).toBe(0);
-      expect(requests[0]?.params).toEqual({});
+      assertEqual(requests[0]?.headers, { Accept: accept });
+      assert.equal(requests[0]?.timeout, 0);
+      assertEqual(requests[0]?.params, {});
     });
 
     it("sends the caller's Accept and version, and no other parameter", async () => {
       const { handler, requests } = reads();
       await call(handler, 'Z_JOB', { accept: 'text/html', version: 'active' });
-      expect(requests[0]?.headers).toEqual({ Accept: 'text/html' });
-      expect(requests[0]?.params).toEqual({ version: 'active' });
+      assertEqual(requests[0]?.headers, { Accept: 'text/html' });
+      assertEqual(requests[0]?.params, { version: 'active' });
     });
 
-    it.each([
+    each(it, [
       ['404', REFUSALS.notFound],
       ['406', REFUSALS.notAcceptable],
       ['an HTML 500', REFUSALS.overlongName],
@@ -90,11 +94,11 @@ describe.each(KINDS)('%s', (_name, collection, Reads, kind) => {
         const answer = await call(handler, 'Z_JOB', {
           analyse: analyseException,
         });
-        expect(requests).toHaveLength(1);
-        expect(answer.ok).toBe(false);
+        assertLength(requests, 1);
+        assert.equal(answer.ok, false);
         if (answer.ok) return;
-        expect(answer.getError().response?.status).toBe(refusal.status);
-        expect(answer.getError().response?.data).toBe(refusal.data);
+        assert.equal(answer.getError().response?.status, refusal.status);
+        assert.equal(answer.getError().response?.data, refusal.data);
       },
     );
   });

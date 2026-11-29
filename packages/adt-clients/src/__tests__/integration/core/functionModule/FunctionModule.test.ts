@@ -10,8 +10,10 @@
  * Run: npm test -- --testPathPatterns=functionModule/FunctionModule
  */
 
+import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { afterEach, beforeEach, describe } from 'node:test';
 import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import type { ILogger } from '@mcp-abap-adt/interfaces-utils';
@@ -22,7 +24,9 @@ import { isCloudEnvironment } from '../../../../utils/systemInfo';
 import { BaseTester } from '../../../helpers/BaseTester';
 import { gate, gateStandardObject } from '../../../helpers/caseGate';
 import { ensureFunctionGroupFor } from '../../../helpers/functionGroupRoute';
+import { after, before } from '../../../helpers/liveHooks';
 import { presenceOf } from '../../../helpers/objectPresence';
+import { sourceDirOf } from '../../../helpers/packagePaths';
 import {
   createTestAdtClient,
   createTestConnection,
@@ -50,7 +54,8 @@ const {
 } = require('../../../helpers/test-helper');
 
 const envPath =
-  process.env.MCP_ENV_PATH || path.resolve(__dirname, '../../../../.env');
+  process.env.MCP_ENV_PATH ||
+  path.resolve(sourceDirOf(__dirname), '../../../../.env');
 if (fs.existsSync(envPath)) {
   dotenv.config({ path: envPath, quiet: true });
 }
@@ -72,7 +77,7 @@ describe('FunctionModule (using AdtClient)', () => {
   let systemContext: Awaited<ReturnType<typeof resolveSystemContext>>;
   let tester: BaseTester<IFunctionModuleConfig>;
 
-  beforeAll(async () => {
+  before(async () => {
     try {
       connection = await createTestConnection(connectionLogger);
       isCloudSystem = await isCloudEnvironment(connection);
@@ -161,7 +166,7 @@ describe('FunctionModule (using AdtClient)', () => {
     }
   });
 
-  afterAll(() => tester?.afterAll()());
+  after(() => tester?.afterAll()());
 
   describe('Full workflow', () => {
     beforeEach(async () => {
@@ -206,7 +211,6 @@ describe('FunctionModule (using AdtClient)', () => {
           },
         });
       },
-      getTimeout('test'),
     );
   });
 
@@ -245,7 +249,7 @@ describe('FunctionModule (using AdtClient)', () => {
           // `readTest` unwraps the contract, so this is the document itself —
           // the `.data` fallback beside it was reaching into an envelope that
           // no longer arrives.
-          expect(typeof resultState).toBe('string');
+          assert.equal(typeof resultState, 'string');
 
           logTestSuccess(testsLogger, 'FunctionModule - read standard object');
         } catch (error: any) {
@@ -259,7 +263,6 @@ describe('FunctionModule (using AdtClient)', () => {
           logTestEnd(testsLogger, 'FunctionModule - read standard object');
         }
       },
-      getTimeout('test'),
     );
   });
 });

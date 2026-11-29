@@ -14,6 +14,8 @@
  * codeString `RFC_CLOSED`, group 4, code 6.
  */
 
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import {
   analyseDebuggerFreed,
   analyseException,
@@ -29,6 +31,8 @@ import { AdtSAPError } from '../../../utils/adtErrors';
 import { answering } from '../../../utils/adtResponse';
 import { noopLogger } from '../../../utils/noopLogger';
 import { rawDocument } from '../../../utils/resultStrategy';
+import { assertEqual } from '../../helpers/assertions';
+import { each } from '../../helpers/eachTitle';
 
 /** The failure `answering` makes of what the request threw. */
 async function failureOf(thrown: unknown) {
@@ -55,9 +59,9 @@ describe('a connection failure carries the RFC SDK fields', () => {
   it('copies the four fields of a well-formed rfc', async () => {
     const failure = await failureOf(rfcError(closedFields()));
 
-    expect(failure.origin).toBe('connection');
-    expect(failure.message).toBe('the RFC call failed');
-    expect(failure.rfc).toEqual({
+    assert.equal(failure.origin, 'connection');
+    assert.equal(failure.message, 'the RFC call failed');
+    assertEqual(failure.rfc, {
       key: 'RFC_CLOSED',
       group: 4,
       code: 6,
@@ -65,12 +69,12 @@ describe('a connection failure carries the RFC SDK fields', () => {
     });
   });
 
-  it.each(RFC_RCS)('takes every listed return code: %s', async (name) => {
+  each(it, RFC_RCS)('takes every listed return code: %s', async (name) => {
     const failure = await failureOf(
       rfcError({ key: 'K', group: 1, code: 0, codeString: name }),
     );
 
-    expect(failure.rfc?.codeString).toBe(name);
+    assert.equal(failure.rfc?.codeString, name);
   });
 
   it('copies a fresh object of exactly the four fields', async () => {
@@ -81,13 +85,14 @@ describe('a connection failure carries the RFC SDK fields', () => {
     };
     const failure = await failureOf(rfcError(own));
 
-    expect(failure.rfc).not.toBe(own);
-    expect(failure.rfc).toEqual(closedFields());
-    expect(Object.keys(failure.rfc ?? {}).sort()).toEqual(
+    assert.notEqual(failure.rfc, own);
+    assertEqual(failure.rfc, closedFields());
+    assertEqual(
+      Object.keys(failure.rfc ?? {}).sort(),
       ['code', 'codeString', 'group', 'key'].sort(),
     );
     own.key = 'changed later';
-    expect(failure.rfc?.key).toBe('RFC_CLOSED');
+    assert.equal(failure.rfc?.key, 'RFC_CLOSED');
   });
 
   it('keeps every other field, connectionCause included', async () => {
@@ -99,7 +104,7 @@ describe('a connection failure carries the RFC SDK fields', () => {
 
     const failure = await failureOf(thrown);
 
-    expect(failure).toEqual({
+    assertEqual(failure, {
       origin: 'connection',
       message: 'the RFC call failed',
       response: undefined,
@@ -115,9 +120,9 @@ describe('a connection failure carries the RFC SDK fields', () => {
 
     const failure = await failureOf(thrown);
 
-    expect(failure.origin).toBe('connection');
-    expect(failure.response).toBe(response);
-    expect(failure.rfc).toEqual(closedFields());
+    assert.equal(failure.origin, 'connection');
+    assert.equal(failure.response, response);
+    assertEqual(failure.rfc, closedFields());
   });
 
   it('carries no rfc for an HTTP failure that carries none', async () => {
@@ -127,25 +132,25 @@ describe('a connection failure carries the RFC SDK fields', () => {
 
     const failure = await failureOf(thrown);
 
-    expect(failure.origin).toBe('connection');
-    expect('rfc' in failure).toBe(false);
+    assert.equal(failure.origin, 'connection');
+    assert.equal('rfc' in failure, false);
   });
 
   it('carries no rfc when nothing carries one', async () => {
     const failure = await failureOf(new Error('the socket failed'));
 
-    expect('rfc' in failure).toBe(false);
+    assert.equal('rfc' in failure, false);
   });
 
-  it.each([
+  each(it, [
     ['a string', 'the RFC call failed'],
     ['undefined', undefined],
     ['null', null],
   ])('carries no rfc when the thrown value is %s', async (_, thrown) => {
     const failure = await failureOf(thrown);
 
-    expect(failure.origin).toBe('connection');
-    expect('rfc' in failure).toBe(false);
+    assert.equal(failure.origin, 'connection');
+    assert.equal('rfc' in failure, false);
   });
 
   it('carries no rfc for a refusal, whatever the error carries', async () => {
@@ -161,8 +166,8 @@ describe('a connection failure carries the RFC SDK fields', () => {
 
     const failure = await failureOf(refusal);
 
-    expect(failure.origin).toBe('refusal');
-    expect('rfc' in failure).toBe(false);
+    assert.equal(failure.origin, 'refusal');
+    assert.equal('rfc' in failure, false);
   });
 
   it('carries no rfc for the credential SAP refused with a 401', async () => {
@@ -184,25 +189,25 @@ describe('a connection failure carries the RFC SDK fields', () => {
 
     const failure = await failureOf(thrown);
 
-    expect(failure.origin).toBe('connection');
-    expect(failure.response).toBe(unauthorized);
-    expect('rfc' in failure).toBe(false);
+    assert.equal(failure.origin, 'connection');
+    assert.equal(failure.response, unauthorized);
+    assert.equal('rfc' in failure, false);
   });
 
   describe('a malformed rfc is no rfc, and nothing throws', () => {
     async function expectNoRfc(thrown: unknown) {
       const failure = await failureOf(thrown);
-      expect(failure.origin).toBe('connection');
-      expect('rfc' in failure).toBe(false);
+      assert.equal(failure.origin, 'connection');
+      assert.equal('rfc' in failure, false);
     }
 
-    it.each(FIELDS)('%s missing', async (field) => {
+    each(it, FIELDS)('%s missing', async (field) => {
       const rfc = closedFields();
       delete rfc[field];
       await expectNoRfc(rfcError(rfc));
     });
 
-    it.each([
+    each(it, [
       ['key a number', 'key', 1],
       ['key null', 'key', null],
       ['group a string', 'group', '4'],
@@ -222,7 +227,7 @@ describe('a connection failure carries the RFC SDK fields', () => {
       await expectNoRfc(rfcError({ ...closedFields(), [field]: value }));
     });
 
-    it.each([
+    each(it, [
       ['a string', 'RFC_CLOSED'],
       ['a number', 6],
       ['null', null],
@@ -231,7 +236,7 @@ describe('a connection failure carries the RFC SDK fields', () => {
       await expectNoRfc(rfcError(rfc));
     });
 
-    it.each(FIELDS)(
+    each(it, FIELDS)(
       '%s inherited while the other three are own',
       async (field) => {
         const fields = closedFields();
@@ -249,7 +254,7 @@ describe('a connection failure carries the RFC SDK fields', () => {
       await expectNoRfc(thrown);
     });
 
-    it.each(FIELDS)('never runs a getter for %s', async (field) => {
+    each(it, FIELDS)('never runs a getter for %s', async (field) => {
       let read = 0;
       const rfc = closedFields();
       delete rfc[field];
@@ -262,7 +267,7 @@ describe('a connection failure carries the RFC SDK fields', () => {
       });
 
       await expectNoRfc(rfcError(rfc));
-      expect(read).toBe(0);
+      assert.equal(read, 0);
     });
 
     it('never runs a getter for rfc itself', async () => {
@@ -276,7 +281,7 @@ describe('a connection failure carries the RFC SDK fields', () => {
       });
 
       await expectNoRfc(thrown);
-      expect(read).toBe(0);
+      assert.equal(read, 0);
     });
 
     it('a thrown value whose trap throws for rfc', async () => {
@@ -289,11 +294,11 @@ describe('a connection failure carries the RFC SDK fields', () => {
 
       const failure = await failureOf(thrown);
 
-      expect(failure.message).toBe('x');
-      expect('rfc' in failure).toBe(false);
+      assert.equal(failure.message, 'x');
+      assert.equal('rfc' in failure, false);
     });
 
-    it.each(FIELDS)('an rfc whose trap throws for %s', async (field) => {
+    each(it, FIELDS)('an rfc whose trap throws for %s', async (field) => {
       const rfc = new Proxy(closedFields(), {
         getOwnPropertyDescriptor(target, key) {
           if (key === field) throw new Error('a trap that refuses');
@@ -328,27 +333,27 @@ describe('a member answers the RFC fields of the call that failed', () => {
   // original verdict stands, rfc included.
   const clearsEverything: IAnalyse = () => ADT_NO_FAILURE;
 
-  it.each([
+  each(it, [
     ['analyseDebuggerFreed', analyseDebuggerFreed],
     ['analyseException', analyseException],
     ['a consumer analyser answering ADT_NO_FAILURE', clearsEverything],
   ])('terminateDebugger through %s keeps rfc', async (_, analyse) => {
     const answer = await closedDebugger().terminateDebugger({ analyse });
 
-    expect(answer.ok).toBe(false);
+    assert.equal(answer.ok, false);
     if (answer.ok) throw new Error('expected a failure');
-    expect(answer.getError().origin).toBe('connection');
-    expect(answer.getError().rfc?.codeString).toBe('RFC_CLOSED');
-    expect(answer.getError().rfc).toEqual(closedFields());
+    assert.equal(answer.getError().origin, 'connection');
+    assert.equal(answer.getError().rfc?.codeString, 'RFC_CLOSED');
+    assertEqual(answer.getError().rfc, closedFields());
   });
 
   it('terminateDebugger: the system closed the conversation', async () => {
     const answer = await closedDebugger().terminateDebugger();
 
-    expect(answer.ok).toBe(false);
+    assert.equal(answer.ok, false);
     if (answer.ok) throw new Error('expected a failure');
-    expect(answer.getError().origin).toBe('connection');
-    expect(answer.getError().rfc?.codeString).toBe('RFC_CLOSED');
-    expect(answer.getError().rfc).toEqual(closedFields());
+    assert.equal(answer.getError().origin, 'connection');
+    assert.equal(answer.getError().rfc?.codeString, 'RFC_CLOSED');
+    assertEqual(answer.getError().rfc, closedFields());
   });
 });

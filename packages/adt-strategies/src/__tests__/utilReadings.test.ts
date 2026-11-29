@@ -1,4 +1,12 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import type { IAdtWireResponse } from '@mcp-abap-adt/interfaces-adt-connection';
+import {
+  assertEqual,
+  assertLength,
+  assertThrows,
+} from '../../../adt-clients/src/__tests__/helpers/assertions';
+import { each } from '../../../adt-clients/src/__tests__/helpers/eachTitle';
 import {
   ACTIVATION_RUNS_COLLECTION,
   extractRunId,
@@ -55,8 +63,8 @@ const UNPREFIXED = `<?xml version="1.0" encoding="UTF-8"?>
 describe('utilSearchHits', () => {
   it('reads namespace-prefixed attributes', () => {
     const hits = utilSearchHits(wire(PREFIXED));
-    expect(hits).toHaveLength(2);
-    expect(hits[0]).toEqual({
+    assertLength(hits, 2);
+    assertEqual(hits[0], {
       name: 'Z',
       type: 'DEVC/K',
       description: 'gcek development',
@@ -69,15 +77,15 @@ describe('utilSearchHits', () => {
   // reading accepts both and dropping the case would leave that untested.
   it('also reads unprefixed attributes and a single hit', () => {
     const hits = readSearchHits(UNPREFIXED);
-    expect(hits).toHaveLength(1);
-    expect(hits[0].name).toBe('ZCL_A');
-    expect(hits[0].type).toBe('CLAS/OC');
+    assertLength(hits, 1);
+    assert.equal(hits[0].name, 'ZCL_A');
+    assert.equal(hits[0].type, 'CLAS/OC');
   });
 
   it('reports an absent description as an empty string, not undefined', () => {
     const hits = readSearchHits(PREFIXED);
-    expect(hits[1].description).toBe('');
-    expect(hits[1].packageName).toBe('Z_RAG_PRO1');
+    assert.equal(hits[1].description, '');
+    assert.equal(hits[1].packageName, 'Z_RAG_PRO1');
   });
 
   it('drops a reference with no name or no type', () => {
@@ -86,14 +94,17 @@ describe('utilSearchHits', () => {
       <objectReference name="ZCL_OK" type="CLAS/OC"/>
       <objectReference name="ZCL_NO_TYPE"/>
     </objectReferences>`;
-    expect(readSearchHits(partial).map((h) => h.name)).toEqual(['ZCL_OK']);
+    assertEqual(
+      readSearchHits(partial).map((h) => h.name),
+      ['ZCL_OK'],
+    );
   });
 
   it('answers no hits for a payload with none, and for a document it does not recognise', () => {
-    expect(readSearchHits('<objectReferences/>')).toEqual([]);
-    expect(readSearchHits('<somethingElse/>')).toEqual([]);
-    expect(utilSearchHits(wire(''))).toEqual([]);
-    expect(utilSearchHits(wire(EXCEPTION))).toEqual([]);
+    assertEqual(readSearchHits('<objectReferences/>'), []);
+    assertEqual(readSearchHits('<somethingElse/>'), []);
+    assertEqual(utilSearchHits(wire('')), []);
+    assertEqual(utilSearchHits(wire(EXCEPTION)), []);
   });
 });
 
@@ -128,7 +139,7 @@ const NODE_XML =
 describe('utilNodeContents', () => {
   it('keeps each child node id with the type it holds, leading zeros intact', () => {
     const contents = utilNodeContents(wire(NODE_XML));
-    expect(contents.childNodes).toEqual([
+    assertEqual(contents.childNodes, [
       { type: 'PROG/I', nodeId: '000010' },
       { type: 'CLAS/OC', nodeId: '000020' },
     ]);
@@ -136,7 +147,7 @@ describe('utilNodeContents', () => {
 
   it('answers a node without OBJECT_URI in incompleteObjects (since 0.28.1)', () => {
     const contents = utilNodeContents(wire(NODE_XML));
-    expect(contents.objects).toEqual([
+    assertEqual(contents.objects, [
       {
         type: 'PROG/P',
         objectName: 'ZMY_PROGRAM',
@@ -144,13 +155,13 @@ describe('utilNodeContents', () => {
         objectUri: '/sap/bc/adt/programs/programs/zmy_program',
       },
     ]);
-    expect(contents.incompleteObjects).toEqual([
+    assertEqual(contents.incompleteObjects, [
       { type: 'PROG/I', objectName: 'ZBROKEN', techName: 'ZBROKEN' },
     ]);
   });
 
   it('answers an empty level for an empty document', () => {
-    expect(utilNodeContents(wire(''))).toEqual({
+    assertEqual(utilNodeContents(wire('')), {
       objects: [],
       childNodes: [],
     });
@@ -162,14 +173,14 @@ describe('utilNodeContents', () => {
     // "empty" is the error strategy's (analyseException / analyseAny), which
     // runs before a reading is asked; the reading says what it found.
     const empty = { objects: [], childNodes: [] };
-    expect(utilNodeContents(wire(EXCEPTION))).toEqual(empty);
-    expect(utilNodeContents(wire(LOGON))).toEqual(empty);
+    assertEqual(utilNodeContents(wire(EXCEPTION)), empty);
+    assertEqual(utilNodeContents(wire(LOGON)), empty);
   });
 
   it('hands the raw nodes to a caller walking the tree', () => {
     const { nodes, objectTypes } = readNodeStructure(NODE_XML);
-    expect(nodes).toHaveLength(2);
-    expect(objectTypes).toHaveLength(2);
+    assertLength(nodes, 2);
+    assertLength(objectTypes, 2);
   });
 });
 
@@ -193,13 +204,13 @@ const TYPES_XML =
 describe('utilNamedItems', () => {
   // Since 0.28.0 an absent description stays absent (it was `''`).
   it('keeps the name verbatim and a missing description absent', () => {
-    expect(utilNamedItems(wire(TYPES_XML))).toEqual([
+    assertEqual(utilNamedItems(wire(TYPES_XML)), [
       { name: 'CLAS/OC', description: 'Class' },
       { name: 'PROG/P' },
     ]);
     const second = utilNamedItems(wire(TYPES_XML))[1];
     // A present `description: undefined` is refused too.
-    expect(second !== undefined && 'description' in second).toBe(false);
+    assert.equal(second !== undefined && 'description' in second, false);
   });
 
   it('reads a single entry the parser does not wrap in an array', () => {
@@ -208,16 +219,16 @@ describe('utilNamedItems', () => {
       '<nameditem:namedItem><nameditem:name>TABL/DT</nameditem:name>' +
       '<nameditem:description>Table</nameditem:description>' +
       '</nameditem:namedItem></nameditem:namedItemList>';
-    expect(readNamedItems(one)).toEqual([
+    assertEqual(readNamedItems(one), [
       { name: 'TABL/DT', description: 'Table' },
     ]);
   });
 
   it('answers no items for an empty document, and for one that is not this one', () => {
     // Formerly a throw, for the reason given on utilNodeContents above.
-    expect(readNamedItems('')).toEqual([]);
-    expect(utilNamedItems(wire(EXCEPTION))).toEqual([]);
-    expect(utilNamedItems(wire(LOGON))).toEqual([]);
+    assertEqual(readNamedItems(''), []);
+    assertEqual(utilNamedItems(wire(EXCEPTION)), []);
+    assertEqual(utilNamedItems(wire(LOGON)), []);
   });
 });
 
@@ -234,7 +245,7 @@ const INACTIVE_XML =
 
 describe('utilInactiveObjects', () => {
   it('reads each entry into a reference activateObjectsGroup takes', () => {
-    expect(utilInactiveObjects(wire(INACTIVE_XML))).toEqual({
+    assertEqual(utilInactiveObjects(wire(INACTIVE_XML)), {
       objects: [
         { type: 'CLAS/OC', name: 'ZCL_A', uri: '/sap/bc/adt/oo/classes/zcl_a' },
         { type: 'TABL/DT', name: 'ZT', uri: '/sap/bc/adt/ddic/tables/zt' },
@@ -245,17 +256,20 @@ describe('utilInactiveObjects', () => {
   // Since 0.28.0 a document that is no listing is refused, not read as empty:
   // an activation is confirmed off this list.
   it('answers no objects for an empty listing, and refuses a document that is not one', () => {
-    expect(
+    assertEqual(
       utilInactiveObjects(
         wire(
           '<ioc:inactiveObjects xmlns:ioc="http://www.sap.com/abapxml/inactiveCtsObjects"/>',
         ),
       ),
-    ).toEqual({ objects: [] });
-    expect(() => utilInactiveObjects(wire(''))).toThrow(
+      { objects: [] },
+    );
+    assertThrows(
+      () => utilInactiveObjects(wire('')),
       'utilInactiveObjects: the answer is no inactive-objects list',
     );
-    expect(() => utilInactiveObjects(wire(EXCEPTION))).toThrow(
+    assertThrows(
+      () => utilInactiveObjects(wire(EXCEPTION)),
       'utilInactiveObjects: the answer is no inactive-objects list',
     );
   });
@@ -280,15 +294,15 @@ describe('utilWhereUsedReferences', () => {
   for (const prefix of ['usagereferences', 'usageReferences']) {
     it(`reads the result regardless of the "${prefix}:" namespace prefix`, () => {
       const result = utilWhereUsedReferences(wire(resultWith(prefix)));
-      expect(result.totalReferences).toBe(2);
-      expect(result.resultDescription).toBe('References for: VBAK');
-      expect(result.references).toHaveLength(2);
+      assert.equal(result.totalReferences, 2);
+      assert.equal(result.resultDescription, 'References for: VBAK');
+      assertLength(result.references, 2);
       const append = result.references.find((r) => r.type === 'TABL/DS');
-      expect(append?.name).toBe('ZAPPEND_VBAK');
-      expect(append?.packageName).toBe('ZPKG');
-      expect(append?.responsible).toBe('DEV');
-      expect(append?.parentUri).toBe('/p');
-      expect(append?.usageInformation).toBe('gradeDirect');
+      assert.equal(append?.name, 'ZAPPEND_VBAK');
+      assert.equal(append?.packageName, 'ZPKG');
+      assert.equal(append?.responsible, 'DEV');
+      assert.equal(append?.parentUri, '/p');
+      assert.equal(append?.usageInformation, 'gradeDirect');
     });
   }
 
@@ -300,18 +314,19 @@ describe('utilWhereUsedReferences', () => {
       `<u:referencedObjects><u:referencedObject uri="/p">` +
       `<u:adtObject adtcore:name="ZPKG" adtcore:type="DEVC/K" xmlns:adtcore="http://www.sap.com/adt/core"/>` +
       `</u:referencedObject></u:referencedObjects></u:usageReferenceResult>`;
-    expect(
+    assertEqual(
       utilWhereUsedReferences(wire(withPackage)).references.map((r) => [
         r.kind,
         r.name,
       ]),
-    ).toEqual([['package', 'ZPKG']]);
+      [['package', 'ZPKG']],
+    );
   });
 
   it('answers an empty reading for a document it does not recognise', () => {
     const result = utilWhereUsedReferences(wire('<html>logon</html>'));
-    expect(result.totalReferences).toBe(0);
-    expect(result.references).toEqual([]);
+    assert.equal(result.totalReferences, 0);
+    assertEqual(result.references, []);
   });
 });
 
@@ -321,26 +336,28 @@ describe('utilActivationRunId', () => {
   const RUN_ID = 'ACT0000000042';
 
   it('reads the id out of Location, whichever case the transport used', () => {
-    expect(
+    assert.equal(
       utilActivationRunId(
         wire('', { location: `/sap/bc/adt/activation/runs/${RUN_ID}` }),
       ),
-    ).toBe(RUN_ID);
-    expect(
+      RUN_ID,
+    );
+    assert.equal(
       utilActivationRunId(
         wire('', { Location: [`/sap/bc/adt/activation/runs/${RUN_ID}`] }),
       ),
-    ).toBe(RUN_ID);
+      RUN_ID,
+    );
   });
 
   it('answers empty when no header carried an id — not a verdict', () => {
-    expect(utilActivationRunId(wire(''))).toBe('');
+    assert.equal(utilActivationRunId(wire('')), '');
   });
 
   it('exports the header helper a caller composes with', () => {
-    expect(extractRunId(`/sap/bc/adt/activation/runs/${RUN_ID}`)).toBe(RUN_ID);
-    expect(extractRunId('/sap/bc/adt/somewhere/else')).toBeNull();
-    expect(extractRunId(undefined)).toBeNull();
+    assert.equal(extractRunId(`/sap/bc/adt/activation/runs/${RUN_ID}`), RUN_ID);
+    assert.equal(extractRunId('/sap/bc/adt/somewhere/else'), null);
+    assert.equal(extractRunId(undefined), null);
   });
 });
 
@@ -348,27 +365,27 @@ describe('utilDiscoveryCollections', () => {
   const collections = (caseName: string): ReadonlySet<string> =>
     utilDiscoveryCollections(stepTagged(caseName, 'discovery'));
 
-  it.each(['system-description-s4-2025', 'system-description-abap-cloud'])(
+  each(it, ['system-description-s4-2025', 'system-description-abap-cloud'])(
     '%s lists /activation/runs',
     (caseName) => {
       const found = collections(caseName);
-      expect(found.has(ACTIVATION_RUNS_COLLECTION)).toBe(true);
-      expect(found.has('/sap/bc/adt/activation')).toBe(true);
+      assert.equal(found.has(ACTIVATION_RUNS_COLLECTION), true);
+      assert.equal(found.has('/sap/bc/adt/activation'), true);
     },
   );
 
-  it.each(['system-description-basis-740', 'system-description-751-partial'])(
+  each(it, ['system-description-basis-740', 'system-description-751-partial'])(
     '%s does not list /activation/runs',
     (caseName) => {
       const found = collections(caseName);
-      expect(found.has(ACTIVATION_RUNS_COLLECTION)).toBe(false);
-      expect(found.has('/sap/bc/adt/activation')).toBe(true);
-      expect(found.has('/sap/bc/adt/activation/inactiveobjects')).toBe(true);
+      assert.equal(found.has(ACTIVATION_RUNS_COLLECTION), false);
+      assert.equal(found.has('/sap/bc/adt/activation'), true);
+      assert.equal(found.has('/sap/bc/adt/activation/inactiveobjects'), true);
     },
   );
 
   it('names the constant for the exact path', () => {
-    expect(ACTIVATION_RUNS_COLLECTION).toBe('/sap/bc/adt/activation/runs');
+    assert.equal(ACTIVATION_RUNS_COLLECTION, '/sap/bc/adt/activation/runs');
   });
 
   const service = (...hrefs: string[]): string =>
@@ -380,8 +397,8 @@ describe('utilDiscoveryCollections', () => {
     const found = utilDiscoveryCollections(
       wire(service('/sap/bc/adt/activation', '/sap/bc/adt/activation/runsx')),
     );
-    expect(found.has('/sap/bc/adt/activation/runsx')).toBe(true);
-    expect(found.has(ACTIVATION_RUNS_COLLECTION)).toBe(false);
+    assert.equal(found.has('/sap/bc/adt/activation/runsx'), true);
+    assert.equal(found.has(ACTIVATION_RUNS_COLLECTION), false);
   });
 
   it('skips an absolute href', () => {
@@ -393,7 +410,7 @@ describe('utilDiscoveryCollections', () => {
         ),
       ),
     );
-    expect([...found]).toEqual(['/sap/bc/adt/activation']);
+    assertEqual([...found], ['/sap/bc/adt/activation']);
   });
 
   it('reads the collections of every workspace', () => {
@@ -402,18 +419,18 @@ describe('utilDiscoveryCollections', () => {
       '<app:workspace><app:collection href="/a"/></app:workspace>' +
       '<app:workspace><app:collection href="/b"/><app:collection href="/c"/></app:workspace>' +
       '</app:service>';
-    expect([...utilDiscoveryCollections(wire(two))].sort()).toEqual([
+    assertEqual([...utilDiscoveryCollections(wire(two))].sort(), [
       '/a',
       '/b',
       '/c',
     ]);
   });
 
-  it.each([
+  each(it, [
     ['an exception document', EXCEPTION],
     ['a logon page', LOGON],
     ['an empty body', ''],
   ])('%s gives the empty set', (_what, data) => {
-    expect(utilDiscoveryCollections(wire(data)).size).toBe(0);
+    assert.equal(utilDiscoveryCollections(wire(data)).size, 0);
   });
 });

@@ -9,11 +9,16 @@
  * Each case asserts the whole URL (or the request params, for the reads that
  * pass the version that way), so a second `?` or a dropped parameter fails.
  */
+
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import type { AdtReadVersion } from '@mcp-abap-adt/interfaces-adt';
 import { AdtClientOnPrem } from '../../../clients/AdtClientVariants';
 import { AdtRuntimeClient } from '../../../clients/AdtRuntimeClient';
 import { getBehaviorImplementationImplementations } from '../../../core/behaviorImplementation/read';
 import { noopLogger } from '../../../utils/noopLogger';
+import { assertEqual, assertLength } from '../../helpers/assertions';
+import { each } from '../../helpers/eachTitle';
 import { RecordingConnection } from '../../helpers/recordingConnection';
 
 /** What each version sends: the query after the address, `''` for none. */
@@ -227,48 +232,50 @@ async function sentUrl(
 ): Promise<string | undefined> {
   const connection = new RecordingConnection();
   await read.read(new AdtClientOnPrem(connection, noopLogger), version);
-  expect(connection.sent).toHaveLength(1);
+  assertLength(connection.sent, 1);
   return connection.sent[0]?.url;
 }
 
-describe.each(READS)('$kind source read', (read) => {
-  it.each(VERSIONS)('version %s', async (version) => {
-    expect(await sentUrl(read, version)).toBe(
+each(describe, READS)('$kind source read', (read) => {
+  each(it, VERSIONS)('version %s', async (version) => {
+    assert.equal(
+      await sentUrl(read, version),
       `${read.url}${read.queries[version]}`,
     );
   });
 
   it('no version', async () => {
-    expect(await sentUrl(read, undefined)).toBe(
+    assert.equal(
+      await sentUrl(read, undefined),
       `${read.url}${read.queries.none}`,
     );
   });
 });
 
 describe('the generic source address', () => {
-  it.each(VERSIONS)(
+  each(it, VERSIONS)(
     'an enhancement source address carries %s as given',
     (version) => {
       const utils = new AdtClientOnPrem(
         new RecordingConnection(),
         noopLogger,
       ).getUtils();
-      expect(
+      assert.equal(
         utils.getObjectSourceUri('ENHO/XHH', 'ZENH_V', undefined, version),
-      ).toBe(
         `/sap/bc/adt/enhancements/enhoxhh/zenh_v/source/main?version=${version}`,
       );
     },
   );
 
-  it.each(VERSIONS)('getObjectSourceUri builds version %s', (version) => {
+  each(it, VERSIONS)('getObjectSourceUri builds version %s', (version) => {
     const utils = new AdtClientOnPrem(
       new RecordingConnection(),
       noopLogger,
     ).getUtils();
-    expect(
+    assert.equal(
       utils.getObjectSourceUri('CLAS/OC', 'ZCL_V', undefined, version),
-    ).toBe(`/sap/bc/adt/oo/classes/zcl_v/source/main?version=${version}`);
+      `/sap/bc/adt/oo/classes/zcl_v/source/main?version=${version}`,
+    );
   });
 });
 
@@ -284,43 +291,46 @@ describe('reads that pass the version as request params', () => {
   ): Promise<{ url?: string; params?: unknown }> {
     const connection = new RecordingConnection();
     await read(new AdtClientOnPrem(connection, noopLogger));
-    expect(connection.sent).toHaveLength(1);
+    assertLength(connection.sent, 1);
     return { url: connection.sent[0]?.url, params: connection.sent[0]?.params };
   }
 
-  it.each(VERSIONS)('feature toggle read sends %s', async (version) => {
-    expect(
+  each(it, VERSIONS)('feature toggle read sends %s', async (version) => {
+    assertEqual(
       await sent((c) =>
         c.getFeatureToggle().read({ featureToggleName: 'ZFT_V' }, version),
       ),
-    ).toEqual({
-      url: '/sap/bc/adt/sfw/featuretoggles/zft_v',
-      params: { version },
-    });
+      {
+        url: '/sap/bc/adt/sfw/featuretoggles/zft_v',
+        params: { version },
+      },
+    );
   });
 
-  it.each(VERSIONS)('feature toggle source sends %s', async (version) => {
-    expect(
+  each(it, VERSIONS)('feature toggle source sends %s', async (version) => {
+    assertEqual(
       await sent((c) =>
         c
           .getFeatureToggle()
           .readSource({ featureToggleName: 'ZFT_V' }, version),
       ),
-    ).toEqual({
-      url: '/sap/bc/adt/sfw/featuretoggles/zft_v/source/main',
-      params: { version },
-    });
+      {
+        url: '/sap/bc/adt/sfw/featuretoggles/zft_v/source/main',
+        params: { version },
+      },
+    );
   });
 
-  it.each(VERSIONS)('service binding read sends %s', async (version) => {
-    expect(
+  each(it, VERSIONS)('service binding read sends %s', async (version) => {
+    assertEqual(
       await sent((c) =>
         c.getServiceBinding().read({ bindingName: 'ZSB_V' }, version),
       ),
-    ).toEqual({
-      url: '/sap/bc/adt/businessservices/bindings/zsb_v',
-      params: { version },
-    });
+      {
+        url: '/sap/bc/adt/businessservices/bindings/zsb_v',
+        params: { version },
+      },
+    );
   });
 });
 
@@ -330,38 +340,41 @@ describe('the application log passes the version as request params', () => {
   ): Promise<{ url?: string; params?: unknown }> {
     const connection = new RecordingConnection();
     await read(new AdtRuntimeClient(connection, noopLogger));
-    expect(connection.sent).toHaveLength(1);
+    assertLength(connection.sent, 1);
     return { url: connection.sent[0]?.url, params: connection.sent[0]?.params };
   }
 
-  it.each(VERSIONS)('object sends %s', async (version) => {
-    expect(
+  each(it, VERSIONS)('object sends %s', async (version) => {
+    assertEqual(
       await sent((r) => r.getApplicationLog().getObject('ZLOG_V', { version })),
-    ).toEqual({
-      url: '/sap/bc/adt/applicationlog/objects/ZLOG_V',
-      params: { version },
-    });
+      {
+        url: '/sap/bc/adt/applicationlog/objects/ZLOG_V',
+        params: { version },
+      },
+    );
   });
 
-  it.each(VERSIONS)('source sends %s', async (version) => {
-    expect(
+  each(it, VERSIONS)('source sends %s', async (version) => {
+    assertEqual(
       await sent((r) => r.getApplicationLog().getSource('ZLOG_V', { version })),
-    ).toEqual({
-      url: '/sap/bc/adt/applicationlog/objects/ZLOG_V/source/main',
-      params: { version },
-    });
+      {
+        url: '/sap/bc/adt/applicationlog/objects/ZLOG_V/source/main',
+        params: { version },
+      },
+    );
   });
 });
 
 describe('the behaviour implementation include sends the version it is given', () => {
-  it.each(VERSIONS)('%s', async (version) => {
+  each(it, VERSIONS)('%s', async (version) => {
     const connection = new RecordingConnection();
     await getBehaviorImplementationImplementations(
       connection,
       'ZBP_V',
       version,
     );
-    expect(connection.sent[0]?.url).toBe(
+    assert.equal(
+      connection.sent[0]?.url,
       `/sap/bc/adt/oo/classes/zbp_v/includes/implementations?version=${version}`,
     );
   });
@@ -369,29 +382,32 @@ describe('the behaviour implementation include sends the version it is given', (
   it('none: no version, as before', async () => {
     const connection = new RecordingConnection();
     await getBehaviorImplementationImplementations(connection, 'ZBP_V');
-    expect(connection.sent[0]?.url).toBe(
+    assert.equal(
+      connection.sent[0]?.url,
       '/sap/bc/adt/oo/classes/zbp_v/includes/implementations',
     );
   });
 });
 
 describe('a message class message read sends the version it is given', () => {
-  it.each(VERSIONS)('read %s', async (version) => {
+  each(it, VERSIONS)('read %s', async (version) => {
     const connection = new RecordingConnection();
     await new AdtClientOnPrem(connection, noopLogger)
       .getMessageClassMessage()
       .read({ className: 'ZMC_V', msgno: '001' }, version);
-    expect(connection.sent[0]?.url).toBe(
+    assert.equal(
+      connection.sent[0]?.url,
       `/sap/bc/adt/messageclass/zmc_v?version=${version}`,
     );
   });
 
-  it.each(VERSIONS)('readMetadata %s', async (version) => {
+  each(it, VERSIONS)('readMetadata %s', async (version) => {
     const connection = new RecordingConnection();
     await new AdtClientOnPrem(connection, noopLogger)
       .getMessageClassMessage()
       .readMetadata({ className: 'ZMC_V', msgno: '001' }, { version });
-    expect(connection.sent[0]?.url).toBe(
+    assert.equal(
+      connection.sent[0]?.url,
       `/sap/bc/adt/messageclass/zmc_v?version=${version}`,
     );
   });
@@ -401,7 +417,7 @@ describe('a message class message read sends the version it is given', () => {
     await new AdtClientOnPrem(connection, noopLogger)
       .getMessageClassMessage()
       .read({ className: 'ZMC_V', msgno: '001' });
-    expect(connection.sent[0]?.url).toBe('/sap/bc/adt/messageclass/zmc_v');
+    assert.equal(connection.sent[0]?.url, '/sap/bc/adt/messageclass/zmc_v');
   });
 });
 
@@ -411,7 +427,7 @@ describe('the feature toggle sends no version when none is named', () => {
     await new AdtClientOnPrem(connection, noopLogger)
       .getFeatureToggle()
       .read({ featureToggleName: 'ZFT_V' });
-    expect(connection.sent[0]?.params).toBeUndefined();
+    assert.equal(connection.sent[0]?.params, undefined);
   });
 
   it('readSource', async () => {
@@ -419,6 +435,6 @@ describe('the feature toggle sends no version when none is named', () => {
     await new AdtClientOnPrem(connection, noopLogger)
       .getFeatureToggle()
       .readSource({ featureToggleName: 'ZFT_V' });
-    expect(connection.sent[0]?.params).toBeUndefined();
+    assert.equal(connection.sent[0]?.params, undefined);
   });
 });

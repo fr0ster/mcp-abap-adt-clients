@@ -10,8 +10,10 @@
  * Run: npm test -- src/__tests__/integration/runtime/feeds/FeedRepository.test.ts
  */
 
+import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { describe } from 'node:test';
 import {
   analyseException,
   feedDescriptors,
@@ -35,6 +37,8 @@ import {
   missingCaseMessage,
 } from '../../../helpers/caseGate';
 import { expectResult } from '../../../helpers/contract';
+import { after, before } from '../../../helpers/liveHooks';
+import { sourceDirOf } from '../../../helpers/packagePaths';
 import {
   createTestConnection,
   releaseTestConnection,
@@ -60,7 +64,8 @@ const {
 } = require('../../../helpers/test-helper');
 
 const envPath =
-  process.env.MCP_ENV_PATH || path.resolve(__dirname, '../../../../../.env');
+  process.env.MCP_ENV_PATH ||
+  path.resolve(sourceDirOf(__dirname), '../../../../../.env');
 if (fs.existsSync(envPath)) {
   dotenv.config({ path: envPath, quiet: true });
 }
@@ -85,7 +90,7 @@ describe('FeedRepository (using AdtRuntimeClient)', () => {
   // entries, so they construct it with the Atom readings.
   let feeds: FeedRepository<ResultValuesOf<typeof feedReading>>;
 
-  beforeAll(async () => {
+  before(async () => {
     try {
       connection = await createTestConnection(connectionLogger);
       feeds = new FeedRepository(connection, {
@@ -99,7 +104,7 @@ describe('FeedRepository (using AdtRuntimeClient)', () => {
     }
   });
 
-  afterAll(async () => {
+  after(async () => {
     if (connection) {
       await releaseTestConnection(connection);
     }
@@ -126,7 +131,7 @@ describe('FeedRepository (using AdtRuntimeClient)', () => {
           await feeds.list({ analyse: analyseException }),
           'feed catalog',
         );
-        expect(Array.isArray(catalog)).toBe(true);
+        assert.equal(Array.isArray(catalog), true);
 
         logTestSuccess(testsLogger, testName);
       } catch (error) {
@@ -146,96 +151,87 @@ describe('FeedRepository (using AdtRuntimeClient)', () => {
         logTestEnd(testsLogger, testName);
       }
     },
-    getTimeout('test'),
   );
 
-  gate('runtime_feeds', 'adt_feeds')(
-    'should list feed variants',
-    async () => {
-      const testName = 'FeedRepository - variants';
-      const testCase = configuredCase('runtime_feeds', 'adt_feeds');
+  gate('runtime_feeds', 'adt_feeds')('should list feed variants', async () => {
+    const testName = 'FeedRepository - variants';
+    const testCase = configuredCase('runtime_feeds', 'adt_feeds');
 
-      logTestStart(testsLogger, testName, {
-        name: 'adt_feeds',
-        params: testCase?.params || {},
-      });
+    logTestStart(testsLogger, testName, {
+      name: 'adt_feeds',
+      params: testCase?.params || {},
+    });
 
-      if (!testCase) {
-        throw new Error(missingCaseMessage('runtime_feeds', 'adt_feeds'));
-      }
+    if (!testCase) {
+      throw new Error(missingCaseMessage('runtime_feeds', 'adt_feeds'));
+    }
 
-      try {
-        logTestStep('list feed variants', testsLogger);
-        // The endpoint requires a category; a run without one answers 400 and
-        // this test used to call that a skip.
-        // No cast since `@mcp-abap-adt/interfaces@26.0.0` — `IFeedRepository`
-        // declares the parameter, so the contract and the endpoint agree.
-        const variants = expectResult(
-          await feeds.variants('dumps', { analyse: analyseException }),
-          'feed variants',
-        );
-        expect(Array.isArray(variants)).toBe(true);
+    try {
+      logTestStep('list feed variants', testsLogger);
+      // The endpoint requires a category; a run without one answers 400 and
+      // this test used to call that a skip.
+      // No cast since `@mcp-abap-adt/interfaces@26.0.0` — `IFeedRepository`
+      // declares the parameter, so the contract and the endpoint agree.
+      const variants = expectResult(
+        await feeds.variants('dumps', { analyse: analyseException }),
+        'feed variants',
+      );
+      assert.equal(Array.isArray(variants), true);
 
-        logTestSuccess(testsLogger, testName);
-      } catch (error) {
-        const status = (error as any)?.response?.status;
-        // 400 is no longer skipped. It meant one thing and the comment here
-        // named it correctly — the missing `category` — and skipping on it left
-        // the method broken and the note unread. Measured on premise (BASIS 816): without a
-        // category the endpoint answers 400 SADT_RESOURCE/017, with one it
-        // answers 200. If a 400 comes back now, it is news.
-        logTestError(testsLogger, testName, error);
-        throw error;
-      } finally {
-        logTestEnd(testsLogger, testName);
-      }
-    },
-    getTimeout('test'),
-  );
+      logTestSuccess(testsLogger, testName);
+    } catch (error) {
+      const status = (error as any)?.response?.status;
+      // 400 is no longer skipped. It meant one thing and the comment here
+      // named it correctly — the missing `category` — and skipping on it left
+      // the method broken and the note unread. Measured on premise (BASIS 816): without a
+      // category the endpoint answers 400 SADT_RESOURCE/017, with one it
+      // answers 200. If a 400 comes back now, it is news.
+      logTestError(testsLogger, testName, error);
+      throw error;
+    } finally {
+      logTestEnd(testsLogger, testName);
+    }
+  });
 
-  gate('runtime_feeds', 'adt_feeds')(
-    'should get dumps via feed',
-    async () => {
-      const testName = 'FeedRepository - dumps';
-      const testCase = configuredCase('runtime_feeds', 'adt_feeds');
+  gate('runtime_feeds', 'adt_feeds')('should get dumps via feed', async () => {
+    const testName = 'FeedRepository - dumps';
+    const testCase = configuredCase('runtime_feeds', 'adt_feeds');
 
-      logTestStart(testsLogger, testName, {
-        name: 'adt_feeds',
-        params: testCase?.params || {},
-      });
+    logTestStart(testsLogger, testName, {
+      name: 'adt_feeds',
+      params: testCase?.params || {},
+    });
 
-      if (!testCase) {
-        throw new Error(missingCaseMessage('runtime_feeds', 'adt_feeds'));
-      }
+    if (!testCase) {
+      throw new Error(missingCaseMessage('runtime_feeds', 'adt_feeds'));
+    }
 
-      try {
-        logTestStep('get dumps via feed', testsLogger);
-        const entries = expectResult(
-          await feeds.dumps({ analyse: analyseException }),
-          'dumps feed',
-        );
-        expect(Array.isArray(entries)).toBe(true);
+    try {
+      logTestStep('get dumps via feed', testsLogger);
+      const entries = expectResult(
+        await feeds.dumps({ analyse: analyseException }),
+        'dumps feed',
+      );
+      assert.equal(Array.isArray(entries), true);
 
-        logTestSuccess(testsLogger, testName);
-      } catch (error) {
-        if ((error as any)?.response?.status === 406) {
-          if (isHttpStatusAllowed(406, testCase)) {
-            logTestSkip(
-              testsLogger,
-              testName,
-              'HTTP 406 Not Acceptable is allowed for this test case',
-            );
-            return;
-          }
+      logTestSuccess(testsLogger, testName);
+    } catch (error) {
+      if ((error as any)?.response?.status === 406) {
+        if (isHttpStatusAllowed(406, testCase)) {
+          logTestSkip(
+            testsLogger,
+            testName,
+            'HTTP 406 Not Acceptable is allowed for this test case',
+          );
+          return;
         }
-        logTestError(testsLogger, testName, error);
-        throw error;
-      } finally {
-        logTestEnd(testsLogger, testName);
       }
-    },
-    getTimeout('test'),
-  );
+      logTestError(testsLogger, testName, error);
+      throw error;
+    } finally {
+      logTestEnd(testsLogger, testName);
+    }
+  });
 
   gate('runtime_feeds', 'adt_feeds')(
     'should fetch arbitrary feed by URL',
@@ -260,7 +256,7 @@ describe('FeedRepository (using AdtRuntimeClient)', () => {
           }),
           'feed by URL',
         );
-        expect(Array.isArray(entries)).toBe(true);
+        assert.equal(Array.isArray(entries), true);
 
         logTestSuccess(testsLogger, testName);
       } catch (error) {
@@ -280,6 +276,5 @@ describe('FeedRepository (using AdtRuntimeClient)', () => {
         logTestEnd(testsLogger, testName);
       }
     },
-    getTimeout('test'),
   );
 });

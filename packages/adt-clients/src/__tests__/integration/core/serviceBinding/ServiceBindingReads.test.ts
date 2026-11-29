@@ -10,8 +10,10 @@
  * Run: npm test -- src/__tests__/integration/core/serviceBinding/ServiceBindingReads.test.ts
  */
 
+import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { describe } from 'node:test';
 import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import type { ILogger } from '@mcp-abap-adt/interfaces-utils';
@@ -19,8 +21,11 @@ import * as dotenv from 'dotenv';
 import type { AdtServiceBinding } from '../../../../core/service/AdtService';
 import type { serviceDocuments } from '../../../../core/service/types';
 import type { ResultValuesOf } from '../../../../utils/resultStrategy';
+import { assertContains } from '../../../helpers/assertions';
 import { gateOn } from '../../../helpers/caseGate';
 import { expectResult } from '../../../helpers/contract';
+import { after, before } from '../../../helpers/liveHooks';
+import { sourceDirOf } from '../../../helpers/packagePaths';
 import {
   createTestAdtClient,
   createTestConnection,
@@ -37,7 +42,8 @@ import { logTestStep } from '../../../helpers/testProgressLogger';
 const { getSharedDependenciesConfig } = require('../../../helpers/test-helper');
 
 const envPath =
-  process.env.MCP_ENV_PATH || path.resolve(__dirname, '../../../../../.env');
+  process.env.MCP_ENV_PATH ||
+  path.resolve(sourceDirOf(__dirname), '../../../../../.env');
 if (fs.existsSync(envPath)) {
   dotenv.config({ path: envPath, quiet: true });
 }
@@ -65,7 +71,7 @@ describe('Service binding reads (getServiceBinding contract)', () => {
   let bindings: AdtServiceBinding<ResultValuesOf<typeof serviceDocuments>>;
   let shared: ISharedBinding | undefined;
 
-  beforeAll(async () => {
+  before(async () => {
     shared = sharedBinding();
     if (!shared) throw new Error('no shared service binding configured');
     try {
@@ -78,7 +84,7 @@ describe('Service binding reads (getServiceBinding contract)', () => {
     bindings = client.getServiceBinding();
   });
 
-  afterAll(async () => {
+  after(async () => {
     if (connection) await releaseTestConnection(connection);
   });
 
@@ -96,7 +102,7 @@ describe('Service binding reads (getServiceBinding contract)', () => {
       `binding types: ${[...new Set(names)].join(', ')}`,
       testsLogger,
     );
-    expect(names).toContain('ODATA');
+    assertContains(names, 'ODATA');
   });
 
   readsBinding(
@@ -132,9 +138,9 @@ describe('Service binding reads (getServiceBinding contract)', () => {
           'service group',
         ),
       );
-      expect(group).toContain(`${serviceType}:serviceGroup`);
-      expect(group).toContain(`adtcore:name="${binding.name}"`);
-      expect(/:published="(true|false)"/.test(group)).toBe(true);
+      assertContains(group, `${serviceType}:serviceGroup`);
+      assertContains(group, `adtcore:name="${binding.name}"`);
+      assert.equal(/:published="(true|false)"/.test(group), true);
     },
   );
 });

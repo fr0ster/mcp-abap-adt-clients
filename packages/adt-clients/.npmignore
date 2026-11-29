@@ -10,8 +10,6 @@ __tests__/
 dist/__tests__/
 *.test.ts
 *.test.js
-jest.config.js
-jest.setup.js
 test-*.js
 tests/
 

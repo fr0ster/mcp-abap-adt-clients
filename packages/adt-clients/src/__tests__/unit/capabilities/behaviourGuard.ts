@@ -7,12 +7,14 @@
  * repository).
  */
 
+import assert from 'node:assert/strict';
 import type {
   IAbapConnection,
   IAdtWireResponse,
 } from '@mcp-abap-adt/interfaces-adt-connection';
 import { AdtClient } from '../../../clients/AdtClient';
 import { headersOf } from '../../helpers/adtHeaders';
+import { assertEqual } from '../../helpers/assertions';
 import { createLibraryLogger } from '../../helpers/testLogger';
 import type { HandlerEntry, RequestSpec } from './manifest';
 
@@ -549,7 +551,7 @@ export function assertIssuesItsRequest(
   if (key in VERB_NOT_REACHED) {
     // Listed as unreachable: it must still be unreachable, or the
     // list is stale and says the check covers less than it does.
-    expect(issued).toBe(false);
+    assert.equal(issued, false);
     return;
   }
   if (!issued) {
@@ -603,14 +605,17 @@ export function assertIssuesItsRequest(
   // release, and what 61 other members did before the chains came
   // out, so the count is the invariant this whole change is about.
   if (!(key in EXTRA_REQUESTS)) {
-    expect({
-      member: key,
-      issued: calls.map((c) => `${c.method} ${c.url.split('?')[0]}`),
-    }).toEqual({
-      member: key,
-      issued: calls
-        .slice(0, resource.all.length)
-        .map((c) => `${c.method} ${c.url.split('?')[0]}`),
-    });
+    assertEqual(
+      {
+        member: key,
+        issued: calls.map((c) => `${c.method} ${c.url.split('?')[0]}`),
+      },
+      {
+        member: key,
+        issued: calls
+          .slice(0, resource.all.length)
+          .map((c) => `${c.method} ${c.url.split('?')[0]}`),
+      },
+    );
   }
 }

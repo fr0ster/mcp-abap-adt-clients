@@ -1,3 +1,5 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import {
   compareRecordedAt,
   profilerHitList,
@@ -8,7 +10,18 @@ import {
   Profiler,
   profilerDocuments,
 } from '../../../runtime/traces/ProfilerDomain';
+import {
+  assertCalledWith,
+  assertContains,
+  assertEqual,
+  assertMatchObject,
+  assertRejects,
+  assertThrows,
+  objectContaining,
+  stringContaining,
+} from '../../helpers/assertions';
 import { expectResult } from '../../helpers/contract';
+import { mockFn, resolves } from '../../helpers/mockFn';
 
 /** A profiler that reads its feed into entries — the reading a caller passes. */
 const parsing = { ...profilerDocuments, list: profilerTraceEntries };
@@ -26,7 +39,7 @@ describe('Profiler', () => {
 
   function createConnectionMock() {
     return {
-      makeAdtRequest: jest.fn(async (request: any) => {
+      makeAdtRequest: mockFn(async (request: any) => {
         const url = String(request?.url ?? '');
         if (url.includes('/hitlist')) {
           return { status: 200, data: HITLIST, headers: {} };
@@ -44,10 +57,10 @@ describe('Profiler', () => {
 
   function createLogger() {
     return {
-      log: jest.fn(),
-      error: jest.fn(),
-      warn: jest.fn(),
-      debug: jest.fn(),
+      log: mockFn(),
+      error: mockFn(),
+      warn: mockFn(),
+      debug: mockFn(),
     } as any;
   }
 
@@ -72,9 +85,11 @@ describe('Profiler', () => {
       <atom:entry><atom:id>/sap/bc/adt/runtime/traces/abaptraces/BBBBBBBBBBBBBBBBBBBB</atom:id><atom:published>2026-08-28T09:00:00Z</atom:published>${extended}</atom:entry>
     </atom:feed>`;
     const connection = {
-      makeAdtRequest: jest
-        .fn()
-        .mockResolvedValue({ status: 200, data: feed, headers: {} }),
+      makeAdtRequest: resolves(mockFn(), {
+        status: 200,
+        data: feed,
+        headers: {},
+      }),
     } as unknown as IAbapConnection;
 
     const entries = expectResult(
@@ -89,7 +104,7 @@ describe('Profiler', () => {
     const newest = entries.length
       ? entries.reduce((a, b) => (compareRecordedAt(a, b) > 0 ? a : b))
       : undefined;
-    expect(newest?.id).toBe('BBBBBBBBBBBBBBBBBBBB');
+    assert.equal(newest?.id, 'BBBBBBBBBBBBBBBBBBBB');
   });
 
   it('the migration answers undefined on an empty feed, as latestTraceId() did', async () => {
@@ -99,7 +114,7 @@ describe('Profiler', () => {
     // `TypeError` on `[]`. A migration that turns "nothing yet" into a crash is
     // not the same method by another name.
     const connection = {
-      makeAdtRequest: jest.fn().mockResolvedValue({
+      makeAdtRequest: resolves(mockFn(), {
         status: 200,
         data: '<?xml version="1.0"?><atom:feed xmlns:atom="http://www.w3.org/2005/Atom"/>',
         headers: {},
@@ -113,18 +128,19 @@ describe('Profiler', () => {
       }).list(),
       'entries',
     );
-    expect(entries).toEqual([]);
+    assertEqual(entries, []);
 
     const newest = entries.length
       ? entries.reduce((a, b) => (compareRecordedAt(a, b) > 0 ? a : b))
       : undefined;
-    expect(newest).toBeUndefined();
+    assert.equal(newest, undefined);
 
     // And the unguarded form is why the guard is published: this is what a
     // reader who copies `reduce` alone would get.
-    expect(() =>
-      entries.reduce((a, b) => (compareRecordedAt(a, b) > 0 ? a : b)),
-    ).toThrow(TypeError);
+    assertThrows(
+      () => entries.reduce((a, b) => (compareRecordedAt(a, b) > 0 ? a : b)),
+      TypeError,
+    );
   });
 
   it('answers the feed as it came unless a reading is given', async () => {
@@ -133,7 +149,7 @@ describe('Profiler', () => {
       logger: createLogger(),
       results: profilerDocuments,
     }).list();
-    expect(expectResult(answer, 'list')).toBe(FEED);
+    assert.equal(expectResult(answer, 'list'), FEED);
   });
 
   it('read() answers each view through its own strategy', async () => {
@@ -142,7 +158,7 @@ describe('Profiler', () => {
       logger: createLogger(),
       results: profilerDocuments,
     }).read('T1', 'hitlist', {});
-    expect(expectResult(raw, 'hitlist')).toBe(HITLIST);
+    assert.equal(expectResult(raw, 'hitlist'), HITLIST);
 
     const parsed = await new Profiler(connection, {
       logger: createLogger(),
@@ -151,7 +167,7 @@ describe('Profiler', () => {
         hitlist: profilerHitList,
       },
     }).read('T1', 'hitlist', {});
-    expect(expectResult(parsed, 'hitlist')).toEqual({ entries: [] });
+    assertEqual(expectResult(parsed, 'hitlist'), { entries: [] });
   });
 
   it("passes the caller's analyse through, so the verdict is theirs", async () => {
@@ -162,8 +178,8 @@ describe('Profiler', () => {
     }).delete('T1', {
       analyse: () => ({ origin: 'refusal', message: 'not wanted' }),
     });
-    expect(answer.ok).toBe(false);
-    if (!answer.ok) expect(answer.getError().message).toBe('not wanted');
+    assert.equal(answer.ok, false);
+    if (!answer.ok) assert.equal(answer.getError().message, 'not wanted');
   });
 
   it('delete() sends DELETE to the trace itself', async () => {
@@ -175,8 +191,9 @@ describe('Profiler', () => {
 
     await profiler.delete('T1');
 
-    expect(connection.makeAdtRequest).toHaveBeenCalledWith(
-      expect.objectContaining({
+    assertCalledWith(
+      connection.makeAdtRequest,
+      objectContaining({
         url: '/sap/bc/adt/runtime/traces/abaptraces/T1',
         method: 'DELETE',
       }),
@@ -192,8 +209,9 @@ describe('Profiler', () => {
       results: profilerDocuments,
     }).delete('/sap/bc/adt/runtime/traces/abaptraces/ABCDEF0123456789ABCD');
 
-    expect(connection.makeAdtRequest).toHaveBeenCalledWith(
-      expect.objectContaining({
+    assertCalledWith(
+      connection.makeAdtRequest,
+      objectContaining({
         url: '/sap/bc/adt/runtime/traces/abaptraces/ABCDEF0123456789ABCD',
         method: 'DELETE',
       }),
@@ -209,8 +227,9 @@ describe('Profiler', () => {
 
     await profiler.list();
 
-    expect(connection.makeAdtRequest).toHaveBeenCalledWith(
-      expect.objectContaining({
+    assertCalledWith(
+      connection.makeAdtRequest,
+      objectContaining({
         url: '/sap/bc/adt/runtime/traces/abaptraces',
         method: 'GET',
       }),
@@ -226,9 +245,10 @@ describe('Profiler', () => {
 
     await profiler.read('T1', 'statements', { withDetails: true });
 
-    expect(connection.makeAdtRequest).toHaveBeenCalledWith(
-      expect.objectContaining({
-        url: expect.stringContaining(
+    assertCalledWith(
+      connection.makeAdtRequest,
+      objectContaining({
+        url: stringContaining(
           '/sap/bc/adt/runtime/traces/abaptraces/T1/statements',
         ),
         method: 'GET',
@@ -245,50 +265,51 @@ describe('Profiler', () => {
 
     // The compiler rejects this; JavaScript callers reach it, so it throws
     // rather than silently requesting a URL that cannot answer.
-    await expect(
+    await assertRejects(
       // @ts-expect-error 'callGraph' is not a view of this family
       profiler.read('T1', 'callGraph'),
-    ).rejects.toThrow(/Unknown trace view/);
+      /Unknown trace view/,
+    );
   });
 
   it('buildParametersXml() returns XML string with default parameters', () => {
     const profiler = new Profiler({} as unknown as IAbapConnection, {
       logger: {
-        log: jest.fn(),
-        error: jest.fn(),
-        warn: jest.fn(),
-        debug: jest.fn(),
+        log: mockFn(),
+        error: mockFn(),
+        warn: mockFn(),
+        debug: mockFn(),
       } as any,
       results: profilerDocuments,
     });
 
     const xml = profiler.buildParametersXml();
 
-    expect(typeof xml).toBe('string');
-    expect(xml).toContain('<?xml version="1.0"');
-    expect(xml).toContain('trc:parameters');
+    assert.equal(typeof xml, 'string');
+    assertContains(xml, '<?xml version="1.0"');
+    assertContains(xml, 'trc:parameters');
   });
 
   it('getDefaultParameters() returns a copy of default profiler parameters', () => {
     const profiler = new Profiler({} as unknown as IAbapConnection, {
       logger: {
-        log: jest.fn(),
-        error: jest.fn(),
-        warn: jest.fn(),
-        debug: jest.fn(),
+        log: mockFn(),
+        error: mockFn(),
+        warn: mockFn(),
+        debug: mockFn(),
       } as any,
       results: profilerDocuments,
     });
 
     const defaults = profiler.getDefaultParameters();
 
-    expect(defaults).toMatchObject({
+    assertMatchObject(defaults, {
       allProceduralUnits: true,
       sqlTrace: true,
       allDbEvents: true,
       amdpTrace: true,
     });
     // Must be a copy, not the same reference
-    expect(defaults).not.toBe(profiler.getDefaultParameters());
+    assert.notEqual(defaults, profiler.getDefaultParameters());
   });
 });

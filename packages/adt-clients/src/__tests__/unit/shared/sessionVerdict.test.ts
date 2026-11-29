@@ -19,6 +19,8 @@
  * `sessionLost`. Unit-only: no live run here provokes a session replacement.
  */
 
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import { analyseDebuggerFreed } from '@mcp-abap-adt/adt-strategies';
 import {
   ADT_NO_FAILURE,
@@ -43,6 +45,9 @@ import {
   rawDocument,
   wireItself,
 } from '../../../utils/resultStrategy';
+import { assertEqual, assertNotCalled } from '../../helpers/assertions';
+import { each } from '../../helpers/eachTitle';
+import { mockFn } from '../../helpers/mockFn';
 
 const REPLACED = ADT_SESSION_ERROR.SESSION_REPLACED;
 
@@ -102,16 +107,16 @@ function markedLayered(): ReturnType<typeof refusal> {
 }
 
 describe('a connection failure carries the session code', () => {
-  it.each(Object.values(ADT_SESSION_ERROR))('carries %s', async (code) => {
+  each(it, Object.values(ADT_SESSION_ERROR))('carries %s', async (code) => {
     const failure = await failureOf(sessionError(code));
 
-    expect(failure.origin).toBe('connection');
-    expect(failure.sessionError).toBe(code);
-    expect('connectionCause' in failure).toBe(false);
-    expect(failure.message).toBe('the session failed');
+    assert.equal(failure.origin, 'connection');
+    assert.equal(failure.sessionError, code);
+    assert.equal('connectionCause' in failure, false);
+    assert.equal(failure.message, 'the session failed');
   });
 
-  it.each([
+  each(it, [
     'ADT_SOMETHING_ELSE',
     'adt_not_connected',
     ' ADT_NOT_CONNECTED',
@@ -121,8 +126,8 @@ describe('a connection failure carries the session code', () => {
   ])('carries none for a code off the list: %j', async (code) => {
     const failure = await failureOf(sessionError(code));
 
-    expect(failure.origin).toBe('connection');
-    expect('sessionError' in failure).toBe(false);
+    assert.equal(failure.origin, 'connection');
+    assert.equal('sessionError' in failure, false);
   });
 
   it('carries none for an inherited code', async () => {
@@ -130,18 +135,18 @@ describe('a connection failure carries the session code', () => {
 
     const failure = await failureOf(thrown);
 
-    expect('sessionError' in failure).toBe(false);
+    assert.equal('sessionError' in failure, false);
   });
 
   it('carries none for a code behind a getter, and runs no getter', async () => {
-    const getter = jest.fn(() => ADT_SESSION_ERROR.NOT_CONNECTED);
+    const getter = mockFn(() => ADT_SESSION_ERROR.NOT_CONNECTED);
     const thrown = new Error('the session failed');
     Object.defineProperty(thrown, 'code', { get: getter });
 
     const failure = await failureOf(thrown);
 
-    expect('sessionError' in failure).toBe(false);
-    expect(getter).not.toHaveBeenCalled();
+    assert.equal('sessionError' in failure, false);
+    assertNotCalled(getter);
   });
 
   it('carries none when inspecting code throws', async () => {
@@ -154,8 +159,8 @@ describe('a connection failure carries the session code', () => {
 
     const failure = await failureOf(thrown);
 
-    expect(failure.origin).toBe('connection');
-    expect('sessionError' in failure).toBe(false);
+    assert.equal(failure.origin, 'connection');
+    assert.equal('sessionError' in failure, false);
   });
 });
 
@@ -165,11 +170,11 @@ describe('a refusal carries the sessionLost mark', () => {
 
     const failure = await failureOf(thrown);
 
-    expect(failure.sessionLost).toBe(REPLACED);
-    expect(failure.response).toBe(thrown.response);
-    expect(failure.message).toBe('Request failed with status code 400');
-    expect(failure.request).toEqual(thrown.request);
-    expect('sessionError' in failure).toBe(false);
+    assert.equal(failure.sessionLost, REPLACED);
+    assert.equal(failure.response, thrown.response);
+    assert.equal(failure.message, 'Request failed with status code 400');
+    assertEqual(failure.request, thrown.request);
+    assert.equal('sessionError' in failure, false);
   });
 
   it('marked from above a frozen refusal', async () => {
@@ -177,10 +182,10 @@ describe('a refusal carries the sessionLost mark', () => {
 
     const failure = await failureOf(thrown);
 
-    expect(failure.sessionLost).toBe(REPLACED);
-    expect(failure.response?.status).toBe(400);
-    expect(failure.message).toBe('Request failed with status code 400');
-    expect(failure.request).toEqual({
+    assert.equal(failure.sessionLost, REPLACED);
+    assert.equal(failure.response?.status, 400);
+    assert.equal(failure.message, 'Request failed with status code 400');
+    assertEqual(failure.request, {
       method: 'GET',
       url: '/sap/bc/adt/oo/classes/zcl_x',
     });
@@ -189,10 +194,10 @@ describe('a refusal carries the sessionLost mark', () => {
   it('none for an unmarked refusal', async () => {
     const failure = await failureOf(refusal());
 
-    expect('sessionLost' in failure).toBe(false);
+    assert.equal('sessionLost' in failure, false);
   });
 
-  it.each([
+  each(it, [
     ['another session code', ADT_SESSION_ERROR.NOT_CONNECTED],
     ['a word', 'lost'],
     ['a flag', true],
@@ -201,7 +206,7 @@ describe('a refusal carries the sessionLost mark', () => {
 
     const failure = await failureOf(thrown);
 
-    expect('sessionLost' in failure).toBe(false);
+    assert.equal('sessionLost' in failure, false);
   });
 
   it('none for an inherited mark only', async () => {
@@ -209,18 +214,18 @@ describe('a refusal carries the sessionLost mark', () => {
 
     const failure = await failureOf(thrown);
 
-    expect('sessionLost' in failure).toBe(false);
+    assert.equal('sessionLost' in failure, false);
   });
 
   it('none for a mark behind a getter, and runs no getter', async () => {
-    const getter = jest.fn(() => REPLACED);
+    const getter = mockFn(() => REPLACED);
     const thrown = refusal();
     Object.defineProperty(thrown, 'sessionLost', { get: getter });
 
     const failure = await failureOf(thrown);
 
-    expect('sessionLost' in failure).toBe(false);
-    expect(getter).not.toHaveBeenCalled();
+    assert.equal('sessionLost' in failure, false);
+    assertNotCalled(getter);
   });
 
   it('none when inspecting sessionLost throws, and classifies the rest', async () => {
@@ -233,10 +238,10 @@ describe('a refusal carries the sessionLost mark', () => {
 
     const failure = await failureOf(thrown);
 
-    expect(failure.origin).toBe('connection');
-    expect('sessionLost' in failure).toBe(false);
-    expect(failure.response?.status).toBe(400);
-    expect(failure.message).toBe('Request failed with status code 400');
+    assert.equal(failure.origin, 'connection');
+    assert.equal('sessionLost' in failure, false);
+    assert.equal(failure.response?.status, 400);
+    assert.equal(failure.message, 'Request failed with status code 400');
   });
 });
 
@@ -244,8 +249,8 @@ describe('EPIPE is a connection cause', () => {
   it('a write to a reset socket names EPIPE', async () => {
     const failure = await failureOf(sessionError('EPIPE', 'write EPIPE'));
 
-    expect(failure.connectionCause).toBe('EPIPE');
-    expect('sessionError' in failure).toBe(false);
+    assert.equal(failure.connectionCause, 'EPIPE');
+    assert.equal('sessionError' in failure, false);
   });
 });
 
@@ -270,7 +275,7 @@ describe('the debugger stop on a spent connection', () => {
     });
   }
 
-  it.each([
+  each(it, [
     ['no analyser', undefined],
     ['analyseDebuggerFreed', analyseDebuggerFreed],
   ])(
@@ -280,9 +285,10 @@ describe('the debugger stop on a spent connection', () => {
         analyse === undefined ? undefined : { analyse },
       );
 
-      expect(answer.ok).toBe(false);
+      assert.equal(answer.ok, false);
       if (answer.ok) throw new Error('expected a failure');
-      expect(answer.getError().sessionError).toBe(
+      assert.equal(
+        answer.getError().sessionError,
         ADT_SESSION_ERROR.NOT_CONNECTED,
       );
     },
@@ -294,9 +300,10 @@ describe('the debugger stop on a spent connection', () => {
       analyse: clearsEverything,
     });
 
-    expect(answer.ok).toBe(false);
+    assert.equal(answer.ok, false);
     if (answer.ok) throw new Error('expected a failure');
-    expect(answer.getError().sessionError).toBe(
+    assert.equal(
+      answer.getError().sessionError,
       ADT_SESSION_ERROR.NOT_CONNECTED,
     );
   });
@@ -325,8 +332,8 @@ describe("a refusal read from a 2xx document carries the answer's mark", () => {
       ),
     );
 
-    expect(failure.origin).toBe('refusal');
-    expect(failure.sessionLost).toBe(REPLACED);
+    assert.equal(failure.origin, 'refusal');
+    assert.equal(failure.sessionLost, REPLACED);
   });
 
   it('AdtSAPError on an unmarked answer', async () => {
@@ -341,7 +348,7 @@ describe("a refusal read from a 2xx document carries the answer's mark", () => {
       ),
     );
 
-    expect('sessionLost' in failure).toBe(false);
+    assert.equal('sessionLost' in failure, false);
   });
 
   it('a marked 401 thrown as itself takes the connection branch', async () => {
@@ -349,9 +356,9 @@ describe("a refusal read from a 2xx document carries the answer's mark", () => {
 
     const failure = await failureOf(thrown);
 
-    expect(failure.origin).toBe('connection');
-    expect(failure.response?.status).toBe(401);
-    expect(failure.sessionLost).toBe(REPLACED);
+    assert.equal(failure.origin, 'connection');
+    assert.equal(failure.response?.status, 401);
+    assert.equal(failure.sessionLost, REPLACED);
   });
 });
 
@@ -366,17 +373,22 @@ describe('a success carries the mark of the answer it was read from', () => {
   }
 
   it('whatever the reading: rawDocument', async () => {
-    expect((await successOf(markedWire(), rawDocument)).sessionLost).toBe(
+    assert.equal(
+      (await successOf(markedWire(), rawDocument)).sessionLost,
       REPLACED,
     );
   });
 
   it('whatever the reading: nothing', async () => {
-    expect((await successOf(markedWire(), nothing)).sessionLost).toBe(REPLACED);
+    assert.equal(
+      (await successOf(markedWire(), nothing)).sessionLost,
+      REPLACED,
+    );
   });
 
   it('whatever the reading: wireItself', async () => {
-    expect((await successOf(markedWire(), wireItself)).sessionLost).toBe(
+    assert.equal(
+      (await successOf(markedWire(), wireItself)).sessionLost,
       REPLACED,
     );
   });
@@ -385,8 +397,8 @@ describe('a success carries the mark of the answer it was read from', () => {
     const { sessionLost: _, ...unmarked } = markedWire();
     const result = await successOf(unmarked, rawDocument);
 
-    expect(result).toEqual({ value: '<document/>' });
-    expect('sessionLost' in result).toBe(false);
+    assertEqual(result, { value: '<document/>' });
+    assert.equal('sessionLost' in result, false);
   });
 
   it('a cleared verdict on a marked refusal: the success carries its mark', async () => {
@@ -399,10 +411,10 @@ describe('a success carries the mark of the answer it was read from', () => {
       clearsEverything,
     );
 
-    expect(answer.ok).toBe(true);
+    assert.equal(answer.ok, true);
     if (!answer.ok) throw new Error('expected a success');
-    expect(answer.getResult().value).toBe('<exc:exception/>');
-    expect(answer.getResult().sessionLost).toBe(REPLACED);
+    assert.equal(answer.getResult().value, '<exc:exception/>');
+    assert.equal(answer.getResult().sessionLost, REPLACED);
   });
 
   it('a cleared verdict on a layered refusal: the success carries its mark', async () => {
@@ -416,7 +428,7 @@ describe('a success carries the mark of the answer it was read from', () => {
     );
 
     if (!answer.ok) throw new Error('expected a success');
-    expect(answer.getResult().sessionLost).toBe(REPLACED);
+    assert.equal(answer.getResult().sessionLost, REPLACED);
   });
 });
 
@@ -439,15 +451,16 @@ describe("a verdict a consumer's strategy answers is answered as it came", () =>
       replaces,
     );
 
-    expect(answer.ok).toBe(false);
+    assert.equal(answer.ok, false);
     if (answer.ok) throw new Error('expected a failure');
-    expect(answer.getError()).toBe(own);
-    expect(Object.getPrototypeOf(answer.getError())).toBe(
+    assert.equal(answer.getError(), own);
+    assert.equal(
+      Object.getPrototypeOf(answer.getError()),
       ConsumerFailure.prototype,
     );
     const error = answer.getError();
     if (!(error instanceof ConsumerFailure))
       throw new Error('expected the consumer failure');
-    expect(error.describe()).toBe('the consumer says no');
+    assert.equal(error.describe(), 'the consumer says no');
   });
 });

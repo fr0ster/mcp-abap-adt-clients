@@ -8,12 +8,17 @@
  * on-premise system, 2026-10-19). `validate` takes no `options.headers`
  * (`IAdtValidatable`), so the type is the member's.
  */
+
+import assert from 'node:assert/strict';
+import { it } from 'node:test';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import { AdtFeatureToggle } from '../../../core/featureToggle/AdtFeatureToggle';
 import { featureToggleDocuments } from '../../../core/featureToggle/types';
+import { assertCalledTimes, assertEqual } from '../../helpers/assertions';
+import { callsOf, mockFn, resolves } from '../../helpers/mockFn';
 
 it('validate sends exactly Accept application/vnd.sap.as+xml', async () => {
-  const request = jest.fn().mockResolvedValue({
+  const request = resolves(mockFn(), {
     status: 200,
     data: '<asx:abap><asx:values><DATA><CHECK_RESULT>X</CHECK_RESULT></DATA></asx:values></asx:abap>',
     headers: {},
@@ -31,14 +36,14 @@ it('validate sends exactly Accept application/vnd.sap.as+xml', async () => {
     description: 'Probe',
   });
 
-  expect(request).toHaveBeenCalledTimes(1);
-  const sent = request.mock.calls[0][0];
-  expect(sent.method).toBe('POST');
-  expect(sent.url).toBe('/sap/bc/adt/sfw/featuretoggles/validation');
-  expect(sent.params).toEqual({
+  assertCalledTimes(request, 1);
+  const sent = callsOf(request)[0][0];
+  assert.equal(sent.method, 'POST');
+  assert.equal(sent.url, '/sap/bc/adt/sfw/featuretoggles/validation');
+  assertEqual(sent.params, {
     objname: 'ZFT_PROBE',
     packagename: '$TMP',
     description: 'Probe',
   });
-  expect(sent.headers).toEqual({ Accept: 'application/vnd.sap.as+xml' });
+  assertEqual(sent.headers, { Accept: 'application/vnd.sap.as+xml' });
 });

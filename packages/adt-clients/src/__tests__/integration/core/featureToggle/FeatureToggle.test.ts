@@ -15,8 +15,10 @@
  * Run: npm test -- --testPathPatterns=featureToggle/FeatureToggle
  */
 
+import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { beforeEach, describe } from 'node:test';
 import {
   analyseDeletion,
   analyseException,
@@ -33,16 +35,21 @@ import type { AdtClient } from '../../../../clients/AdtClient';
 import { featureToggleDocuments } from '../../../../core/featureToggle/types';
 import { isCloudEnvironment } from '../../../../utils/systemInfo';
 import { integrationHeadersOf } from '../../../helpers/adtHeaders';
+import { assertContains } from '../../../helpers/assertions';
 import { BaseTester } from '../../../helpers/BaseTester';
 import {
   configuredCase,
   gate,
   gateAll,
   missingCaseMessage,
+  registered,
+  skipping,
 } from '../../../helpers/caseGate';
 import { expectResult, failureOf } from '../../../helpers/contract';
 import { judged } from '../../../helpers/judged';
+import { after, before } from '../../../helpers/liveHooks';
 import { presenceOf } from '../../../helpers/objectPresence';
+import { sourceDirOf } from '../../../helpers/packagePaths';
 import {
   createTestAdtClient,
   createTestConnection,
@@ -78,7 +85,8 @@ const {
 } = require('../../../helpers/test-helper');
 
 const envPath =
-  process.env.MCP_ENV_PATH || path.resolve(__dirname, '../../../../.env');
+  process.env.MCP_ENV_PATH ||
+  path.resolve(sourceDirOf(__dirname), '../../../../.env');
 if (fs.existsSync(envPath)) {
   dotenv.config({ path: envPath, quiet: true });
 }
@@ -105,7 +113,7 @@ describe('FeatureToggle (using AdtClient)', () => {
   let hasConfig = false;
   let isCloudSystem = false;
 
-  beforeAll(async () => {
+  before(async () => {
     try {
       connection = await createTestConnection(connectionLogger);
       isCloudSystem = await isCloudEnvironment(connection);
@@ -127,7 +135,7 @@ describe('FeatureToggle (using AdtClient)', () => {
     }
   });
 
-  afterAll(async () => {
+  after(async () => {
     if (connection) {
       await releaseTestConnection(connection);
     }
@@ -385,7 +393,6 @@ describe('FeatureToggle (using AdtClient)', () => {
           logTestEnd(testsLogger, 'FeatureToggle - full workflow');
         }
       },
-      getTimeout('test'),
     );
   });
 
@@ -432,10 +439,9 @@ describe('FeatureToggle (using AdtClient)', () => {
           ),
           'getRuntimeState',
         );
-        expect(state.name).toBe(featureToggleName.toUpperCase());
-        expect(['on', 'off', 'undefined']).toContain(state.clientState);
+        assert.equal(state.name, featureToggleName.toUpperCase());
+        assertContains(['on', 'off', 'undefined'], state.clientState);
       },
-      getTimeout('test'),
     );
 
     gate('create_feature_toggle', 'adt_feature_toggle')(
@@ -454,9 +460,8 @@ describe('FeatureToggle (using AdtClient)', () => {
           }),
           'checkState',
         );
-        expect(typeof state.customizingTransportAllowed).toBe('boolean');
+        assert.equal(typeof state.customizingTransportAllowed, 'boolean');
       },
-      getTimeout('test'),
     );
 
     gate('create_feature_toggle', 'adt_feature_toggle')(
@@ -477,9 +482,8 @@ describe('FeatureToggle (using AdtClient)', () => {
           }),
           'readSource',
         );
-        expect(typeof source).toBe('string');
+        assert.equal(typeof source, 'string');
       },
-      getTimeout('test'),
     );
 
     // Switch on/off requires a transport request. The ABAP Cloud system has no transport
@@ -487,63 +491,63 @@ describe('FeatureToggle (using AdtClient)', () => {
     const resolvedTransport = resolveTransportRequest();
     const switchIt = gateAll(
       gate('create_feature_toggle', 'adt_feature_toggle'),
-      resolvedTransport ? it : it.skip,
+      resolvedTransport
+        ? registered
+        : skipping('no transport request is configured for the switch'),
     );
-    switchIt(
-      'should switch toggle on/off',
-      async () => {
-        if (setupError || !featureToggleName) {
-          throw notReady(setupError ?? 'feature_toggle_name not configured');
-        }
-        const transportRequest = resolveTransportRequest(
-          testCase?.params?.transport_request,
-        );
-        // The states are JSON documents; the readings that build the shapes
-        // asserted below are strategies the test passes.
-        const handler = client.getFeatureToggle(featureToggleReadings);
-        // The switch answers the toggle's own response; the runtime state is a
-        // second request, and the test makes it because the library no longer
-        // makes it for the caller.
-        expectResult(
-          await handler.switchOn(
-            { featureToggleName },
-            { transportRequest },
-            { analyse: analyseException },
-          ),
-          'switchOn',
-        );
-        const onState = expectResult(
-          await handler.getRuntimeState(
-            { featureToggleName },
-            { analyse: analyseException },
-          ),
-          'onState',
-        );
-        expect(
-          onState?.clientState === 'on' || onState?.clientState === 'undefined',
-        ).toBe(true);
+    switchIt('should switch toggle on/off', async () => {
+      if (setupError || !featureToggleName) {
+        throw notReady(setupError ?? 'feature_toggle_name not configured');
+      }
+      const transportRequest = resolveTransportRequest(
+        testCase?.params?.transport_request,
+      );
+      // The states are JSON documents; the readings that build the shapes
+      // asserted below are strategies the test passes.
+      const handler = client.getFeatureToggle(featureToggleReadings);
+      // The switch answers the toggle's own response; the runtime state is a
+      // second request, and the test makes it because the library no longer
+      // makes it for the caller.
+      expectResult(
+        await handler.switchOn(
+          { featureToggleName },
+          { transportRequest },
+          { analyse: analyseException },
+        ),
+        'switchOn',
+      );
+      const onState = expectResult(
+        await handler.getRuntimeState(
+          { featureToggleName },
+          { analyse: analyseException },
+        ),
+        'onState',
+      );
+      assert.equal(
+        onState?.clientState === 'on' || onState?.clientState === 'undefined',
+        true,
+      );
 
-        expectResult(
-          await handler.switchOff(
-            { featureToggleName },
-            { transportRequest },
-            { analyse: analyseException },
-          ),
-          'switchOff',
-        );
-        const offState = expectResult(
-          await handler.getRuntimeState(
-            { featureToggleName },
-            { analyse: analyseException },
-          ),
-          'offState',
-        );
-        expect(
-          offState?.clientState === 'off' ||
-            offState?.clientState === 'undefined',
-        ).toBe(true);
-      },
-      getTimeout('test'),
-    );
+      expectResult(
+        await handler.switchOff(
+          { featureToggleName },
+          { transportRequest },
+          { analyse: analyseException },
+        ),
+        'switchOff',
+      );
+      const offState = expectResult(
+        await handler.getRuntimeState(
+          { featureToggleName },
+          { analyse: analyseException },
+        ),
+        'offState',
+      );
+      assert.equal(
+        offState?.clientState === 'off' ||
+          offState?.clientState === 'undefined',
+        true,
+      );
+    });
   });
 });

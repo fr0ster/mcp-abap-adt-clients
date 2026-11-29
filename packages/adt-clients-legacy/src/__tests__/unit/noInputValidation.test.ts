@@ -1,6 +1,13 @@
 import { execSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import * as path from 'node:path';
+import { describe, it } from 'node:test';
+import {
+  assertCompare,
+  assertNotMatch,
+} from '../../../../adt-clients/src/__tests__/helpers/assertions';
+import { each } from '../../../../adt-clients/src/__tests__/helpers/eachTitle';
+import { sourceDirOf } from '../../../../adt-clients/src/__tests__/helpers/packagePaths';
 
 /**
  * The server is the authority on its own requests — the root package's rule
@@ -9,7 +16,7 @@ import * as path from 'node:path';
  * before a request exists.
  */
 describe('production code', () => {
-  const PACKAGE = path.resolve(__dirname, '../../..');
+  const PACKAGE = path.resolve(sourceDirOf(__dirname), '../../..');
   const files = execSync('git ls-files src', {
     cwd: PACKAGE,
     encoding: 'utf8',
@@ -18,11 +25,11 @@ describe('production code', () => {
     .filter((f) => f.endsWith('.ts') && !f.includes('__tests__'));
 
   it('finds the files to check', () => {
-    expect(files.length).toBeGreaterThan(20);
+    assertCompare(files.length, '>', 20);
   });
 
-  it.each(files)('%s validates no input', (file) => {
+  each(it, files)('%s validates no input', (file) => {
     const source = readFileSync(path.join(PACKAGE, file), 'utf8');
-    expect(source).not.toMatch(/throw new \w*Error\([`'"][^`'"]*is required/i);
+    assertNotMatch(source, /throw new \w*Error\([`'"][^`'"]*is required/i);
   });
 });

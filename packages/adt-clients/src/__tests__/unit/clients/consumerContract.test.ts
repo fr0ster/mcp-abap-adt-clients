@@ -11,7 +11,9 @@
 
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { describe, it } from 'node:test';
 import type { AdtClient } from '../../../clients/AdtClient';
+import { assertEqual } from '../../helpers/assertions';
 import type {
   IConsumerClass,
   IConsumerClient,
@@ -19,6 +21,7 @@ import type {
   IConsumerProgram,
   IConsumerUtils,
 } from '../../helpers/consumerClientContract';
+import { sourceDirOf } from '../../helpers/packagePaths';
 
 // ── An object written by hand satisfies it ────────────────────────────────
 
@@ -84,15 +87,18 @@ const handWritten: IConsumerClient = {
 describe('the consumer client contract', () => {
   it('imports from @mcp-abap-adt/interfaces-adt alone', () => {
     const source = fs.readFileSync(
-      path.join(__dirname, '../../helpers/consumerClientContract.ts'),
+      path.join(
+        sourceDirOf(__dirname),
+        '../../helpers/consumerClientContract.ts',
+      ),
       'utf8',
     );
     const specifiers = [...source.matchAll(/from '([^']+)'/g)].map((m) => m[1]);
-    expect(specifiers).toEqual(['@mcp-abap-adt/interfaces-adt']);
+    assertEqual(specifiers, ['@mcp-abap-adt/interfaces-adt']);
   });
 
   it('is satisfied by an object written by hand', () => {
-    expect(Object.keys(handWritten).sort()).toEqual([
+    assertEqual(Object.keys(handWritten).sort(), [
       'getClass',
       'getMessageClassMessage',
       'getProgram',

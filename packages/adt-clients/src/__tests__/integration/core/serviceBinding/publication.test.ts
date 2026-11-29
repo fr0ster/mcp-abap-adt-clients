@@ -48,6 +48,8 @@
  * ```
  */
 
+import assert from 'node:assert/strict';
+import { describe } from 'node:test';
 import {
   analyseException,
   analysePublication,
@@ -61,12 +63,18 @@ import type { ILogger } from '@mcp-abap-adt/interfaces-utils';
 import type { AdtClient } from '../../../../clients/AdtClient';
 import { integrationHeadersOf } from '../../../helpers/adtHeaders';
 import {
+  assertContains,
+  assertLength,
+  assertNotContains,
+} from '../../../helpers/assertions';
+import {
   configuredCase,
   gate,
   missingCaseMessage,
 } from '../../../helpers/caseGate';
 import { expectResult } from '../../../helpers/contract';
 import { judged } from '../../../helpers/judged';
+import { after, before } from '../../../helpers/liveHooks';
 import {
   createTestAdtClient,
   createTestConnection,
@@ -177,7 +185,7 @@ describe('Service binding publication (deliberate runs)', () => {
    */
   const requests: { method: string; url: string }[] = [];
 
-  beforeAll(async () => {
+  before(async () => {
     try {
       connection = await createTestConnection(testsLogger);
       const { client: resolved } = await createTestAdtClient(
@@ -197,9 +205,9 @@ describe('Service binding publication (deliberate runs)', () => {
     } catch (error) {
       skipUnlessConfigured(error, testsLogger);
     }
-  }, 120000);
+  });
 
-  afterAll(async () => {
+  after(async () => {
     if (connection) await releaseTestConnection(connection);
   });
 
@@ -295,13 +303,14 @@ describe('Service binding publication (deliberate runs)', () => {
       `the write issued ${issued.length} request(s): ${issued.map((r) => `${r.method} ${r.url}`).join(', ')}`,
       testsLogger,
     );
-    expect(issued).toHaveLength(1);
-    expect(issued[0].method).toBe('POST');
-    expect(issued[0].url).toContain(
+    assertLength(issued, 1);
+    assert.equal(issued[0].method, 'POST');
+    assertContains(
+      issued[0].url,
       `/${desired === 'published' ? 'publish' : 'unpublish'}jobs`,
     );
     // No query string: Eclipse sends none, and the job answers `OK` without one.
-    expect(issued[0].url).not.toContain('?');
+    assertNotContains(issued[0].url, '?');
 
     if (answer.ok) {
       logTestStep(`the job answered OK after ${spent}s`, testsLogger);
@@ -337,7 +346,7 @@ describe('Service binding publication (deliberate runs)', () => {
     );
     reportFor(c, state, baseUrl);
 
-    expect(state.published).toBe(target);
+    assert.equal(state.published, target);
   }
 
   // Disabled by default: a deliberate run changes the state of the system.
@@ -349,7 +358,6 @@ describe('Service binding publication (deliberate runs)', () => {
         'published',
       );
     },
-    1_500_000,
   );
 
   gate('unpublish_service_binding', 'unpublish_binding')(
@@ -360,6 +368,5 @@ describe('Service binding publication (deliberate runs)', () => {
         'unpublished',
       );
     },
-    1_500_000,
   );
 });

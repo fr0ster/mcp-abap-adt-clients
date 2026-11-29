@@ -1,5 +1,8 @@
 import { execSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
+import { describe, it } from 'node:test';
+import { assertCompare, assertNotMatch } from '../helpers/assertions';
+import { each } from '../helpers/eachTitle';
 
 /**
  * The server is the authority on its own requests.
@@ -23,7 +26,7 @@ describe('production code', () => {
     .filter((f) => f.endsWith('.ts') && !f.includes('__tests__'));
 
   it('finds the files to check', () => {
-    expect(files.length).toBeGreaterThan(100);
+    assertCompare(files.length, '>', 100);
   });
 
   /**
@@ -38,8 +41,8 @@ describe('production code', () => {
   const PACKAGE_ON_CREATE =
     /packageName is required for create: SAP creates nothing without one/;
 
-  it.each(files)('%s validates no input', (file) => {
+  each(it, files)('%s validates no input', (file) => {
     const source = readFileSync(file, 'utf8').replace(PACKAGE_ON_CREATE, '');
-    expect(source).not.toMatch(/throw new \w*Error\([`'"][^`'"]*is required/i);
+    assertNotMatch(source, /throw new \w*Error\([`'"][^`'"]*is required/i);
   });
 });

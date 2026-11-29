@@ -18,6 +18,9 @@
  * given, the behaviour implementation lowercases it — so the expectations are
  * spelled out rather than shared.
  */
+
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import { getBehaviorImplementationImplementations } from '../../../core/behaviorImplementation/read';
 import {
@@ -26,16 +29,18 @@ import {
   getClassMacrosInclude,
   getClassTestClassesInclude,
 } from '../../../core/class/read';
+import { assertLength, assertNotContains } from '../../helpers/assertions';
+import { mockFn } from '../../helpers/mockFn';
 
 function fakeConn(): { conn: IAbapConnection; calls: { url: string }[] } {
   const calls: { url: string }[] = [];
   return {
     conn: {
-      makeAdtRequest: jest.fn(async (req: { url: string }) => {
+      makeAdtRequest: mockFn(async (req: { url: string }) => {
         calls.push(req);
         return { status: 200, data: '' };
       }),
-      setSessionType: jest.fn(),
+      setSessionType: mockFn(),
     } as unknown as IAbapConnection,
     calls,
   };
@@ -56,8 +61,9 @@ describe('class include reads carry withLongPolling when asked', () => {
         withLongPolling: true,
       });
 
-      expect(calls).toHaveLength(1);
-      expect(calls[0].url).toBe(
+      assertLength(calls, 1);
+      assert.equal(
+        calls[0].url,
         `/sap/bc/adt/oo/classes/ztest_cls/includes/${kind}?version=active&withLongPolling=true`,
       );
     });
@@ -66,7 +72,7 @@ describe('class include reads carry withLongPolling when asked', () => {
       const { conn, calls } = fakeConn();
       await read(conn, 'ZTEST_CLS', 'active');
 
-      expect(calls[0].url).not.toContain('withLongPolling');
+      assertNotContains(calls[0].url, 'withLongPolling');
     });
   }
 });
@@ -85,7 +91,8 @@ describe('the behaviour implementation include read', () => {
       },
     );
 
-    expect(calls[0].url).toBe(
+    assert.equal(
+      calls[0].url,
       '/sap/bc/adt/oo/classes/ztest_bp/includes/implementations?version=inactive&withLongPolling=true',
     );
   });
@@ -101,7 +108,8 @@ describe('the behaviour implementation include read', () => {
       },
     );
 
-    expect(calls[0].url).toBe(
+    assert.equal(
+      calls[0].url,
       '/sap/bc/adt/oo/classes/ztest_bp/includes/implementations?withLongPolling=true',
     );
   });

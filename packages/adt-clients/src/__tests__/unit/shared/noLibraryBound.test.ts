@@ -14,6 +14,8 @@
  * What is asserted is the URL the connection received — the request boundary.
  */
 
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import type {
   IAbapConnection,
   IAbapRequestOptions,
@@ -21,19 +23,22 @@ import type {
 import { AdtUtils } from '../../../core/shared/AdtUtils';
 import { utilDocuments } from '../../../core/shared/utilResultSet';
 import { headersOf } from '../../helpers/adtHeaders';
+import { assertLength } from '../../helpers/assertions';
+import { each } from '../../helpers/eachTitle';
+import { mockFn } from '../../helpers/mockFn';
 
 const logger = {
-  debug: jest.fn(),
-  info: jest.fn(),
-  warn: jest.fn(),
-  error: jest.fn(),
+  debug: mockFn(),
+  info: mockFn(),
+  warn: mockFn(),
+  error: mockFn(),
 };
 
 function recording() {
   const sent: IAbapRequestOptions[] = [];
   const connection = {
-    setSessionType: jest.fn(),
-    makeAdtRequest: jest.fn(async (request: IAbapRequestOptions) => {
+    setSessionType: mockFn(),
+    makeAdtRequest: mockFn(async (request: IAbapRequestOptions) => {
       sent.push(request);
       return { status: 200, statusText: 'OK', data: '', headers: {} };
     }),
@@ -43,7 +48,7 @@ function recording() {
 }
 
 function onlyUrl(sent: IAbapRequestOptions[]): string {
-  expect(sent).toHaveLength(1);
+  assertLength(sent, 1);
   const request = sent[0];
   if (request === undefined) throw new Error('no request was sent');
   return String(request.url);
@@ -56,10 +61,10 @@ describe('getSqlQuery sends the row bound as given, and none when none is given'
       { sql_query: 'SELECT * FROM T' },
       { headers: headersOf(utils, 'getSqlQuery') },
     );
-    expect(onlyUrl(sent)).toBe('/sap/bc/adt/datapreview/freestyle');
+    assert.equal(onlyUrl(sent), '/sap/bc/adt/datapreview/freestyle');
   });
 
-  it.each([0, 5, 2147483646])(
+  each(it, [0, 5, 2147483646])(
     'row_number %p goes out as given',
     async (given) => {
       const { utils, sent } = recording();
@@ -67,7 +72,8 @@ describe('getSqlQuery sends the row bound as given, and none when none is given'
         { sql_query: 'SELECT * FROM T', row_number: given },
         { headers: headersOf(utils, 'getSqlQuery') },
       );
-      expect(onlyUrl(sent)).toBe(
+      assert.equal(
+        onlyUrl(sent),
         `/sap/bc/adt/datapreview/freestyle?rowNumber=${given}`,
       );
     },
@@ -79,15 +85,17 @@ describe('search sends maxResults as given, and none when none is given', () => 
     const { utils, sent } = recording();
     await utils.search({ query: 'Z*' });
     const url = onlyUrl(sent);
-    expect(url).toBe(
+    assert.equal(
+      url,
       '/sap/bc/adt/repository/informationsystem/search?operation=quickSearch&query=Z*',
     );
   });
 
-  it.each([0, 7])('maxResults %p goes out as given', async (given) => {
+  each(it, [0, 7])('maxResults %p goes out as given', async (given) => {
     const { utils, sent } = recording();
     await utils.search({ query: 'Z*', maxResults: given });
-    expect(onlyUrl(sent)).toBe(
+    assert.equal(
+      onlyUrl(sent),
       `/sap/bc/adt/repository/informationsystem/search?operation=quickSearch&query=Z*&maxResults=${given}`,
     );
   });
@@ -97,15 +105,17 @@ describe('getAllTypes sends maxItemCount as given, and none when none is given',
   it('without maxItemCount the URL carries none', async () => {
     const { utils, sent } = recording();
     await utils.getAllTypes();
-    expect(onlyUrl(sent)).toBe(
+    assert.equal(
+      onlyUrl(sent),
       '/sap/bc/adt/repository/informationsystem/objecttypes?name=*&data=usedByProvider',
     );
   });
 
-  it.each([0, 7])('maxItemCount %p goes out as given', async (given) => {
+  each(it, [0, 7])('maxItemCount %p goes out as given', async (given) => {
     const { utils, sent } = recording();
     await utils.getAllTypes(given);
-    expect(onlyUrl(sent)).toBe(
+    assert.equal(
+      onlyUrl(sent),
       `/sap/bc/adt/repository/informationsystem/objecttypes?maxItemCount=${given}&name=*&data=usedByProvider`,
     );
   });
@@ -120,16 +130,20 @@ describe('getTableContents sends max_rows as given, and none when none is given'
       { table_name: 't', sql_query: 'SELECT * FROM T' },
       { headers: headersOf(utils, 'getTableContents') },
     );
-    expect(onlyUrl(sent)).toBe('/sap/bc/adt/datapreview/ddic?ddicEntityName=T');
+    assert.equal(
+      onlyUrl(sent),
+      '/sap/bc/adt/datapreview/ddic?ddicEntityName=T',
+    );
   });
 
-  it.each([0, 5])('max_rows %p goes out as given', async (given) => {
+  each(it, [0, 5])('max_rows %p goes out as given', async (given) => {
     const { utils, sent } = recording();
     await utils.getTableContents(
       { table_name: 't', sql_query: 'SELECT * FROM T', max_rows: given },
       { headers: headersOf(utils, 'getTableContents') },
     );
-    expect(onlyUrl(sent)).toBe(
+    assert.equal(
+      onlyUrl(sent),
       `/sap/bc/adt/datapreview/ddic?rowNumber=${given}&ddicEntityName=T`,
     );
   });

@@ -1,3 +1,5 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import type {
   IAbapConnection,
   IAdtWireResponse,
@@ -6,6 +8,7 @@ import { AdtClass } from '../../core/class/AdtClass';
 import { AdtLocalTypes } from '../../core/class/AdtLocalTypes';
 import { classDocuments } from '../../core/class/types';
 import { getClassIncludeVersions } from '../../core/class/versions';
+import { assertContains, rejectionOf } from '../helpers/assertions';
 import { expectResult } from '../helpers/contract';
 
 const FEED = `<?xml version="1.0"?><atom:feed xmlns:atom="http://www.w3.org/2005/Atom"><atom:title>Version List of ZCL (CLAS)</atom:title><atom:entry><atom:content type="text/plain" src="/sap/bc/adt/oo/classes/zcl/includes/main/versions/1/00000/content"/><atom:id>00000</atom:id></atom:entry></atom:feed>`;
@@ -29,10 +32,10 @@ describe('getClassIncludeVersions', () => {
       await cls.getVersions({ className: 'ZCL' }),
       'versions',
     );
-    expect(seen.url).toBe('/sap/bc/adt/oo/classes/zcl/includes/main/versions');
-    expect(seen.headers.Accept).toContain('application/atom+xml;type=feed');
+    assert.equal(seen.url, '/sap/bc/adt/oo/classes/zcl/includes/main/versions');
+    assertContains(seen.headers.Accept, 'application/atom+xml;type=feed');
     // The feed as it arrived — `objectVersions` in adt-strategies reads it.
-    expect(feed).toBe(FEED);
+    assert.equal(feed, FEED);
   });
 
   it('AdtLocalTypes targets the implementations include', async () => {
@@ -43,7 +46,8 @@ describe('getClassIncludeVersions', () => {
     });
     const local = new AdtLocalTypes(c, { results: classDocuments });
     await local.getVersions({ className: 'ZCL' });
-    expect(seen.url).toBe(
+    assert.equal(
+      seen.url,
       '/sap/bc/adt/oo/classes/zcl/includes/implementations/versions',
     );
   });
@@ -56,7 +60,10 @@ describe('getClassIncludeVersions', () => {
     });
     // A system without the resource said so; the member hands that to the
     // caller's analyse (`analyseUnsupportedStatus([404, 406], …)` names it).
-    await expect(getClassIncludeVersions(c, 'ZCL', 'main')).rejects.toBe(err);
+    assert.equal(
+      await rejectionOf(getClassIncludeVersions(c, 'ZCL', 'main')),
+      err,
+    );
   });
 
   it('the member answers that 404 as a connection failure carrying the response', async () => {
@@ -68,10 +75,10 @@ describe('getClassIncludeVersions', () => {
     const answer = await new AdtClass(c, {
       results: classDocuments,
     }).getVersions({ className: 'ZCL' });
-    expect(answer.ok).toBe(false);
+    assert.equal(answer.ok, false);
     if (!answer.ok) {
-      expect(answer.getError().origin).toBe('connection');
-      expect(answer.getError().response?.status).toBe(404);
+      assert.equal(answer.getError().origin, 'connection');
+      assert.equal(answer.getError().response?.status, 404);
     }
   });
 });

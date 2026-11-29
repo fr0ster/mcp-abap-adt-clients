@@ -5,11 +5,20 @@
  * 7.40 SP04. It answers the document as it came, and sends the caller's
  * headers, like its siblings.
  */
+
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import { AdtUtils } from '../../../core/shared/AdtUtils';
 import { utilDocuments } from '../../../core/shared/utilResultSet';
 import { noopLogger } from '../../../utils/noopLogger';
 import { headersOf } from '../../helpers/adtHeaders';
+import {
+  assertEqual,
+  assertLength,
+  assertNotCalled,
+} from '../../helpers/assertions';
+import { mockFn } from '../../helpers/mockFn';
 
 interface Sent {
   url: string;
@@ -22,8 +31,8 @@ interface Sent {
 function recording(body = '<asx:abap/>') {
   const sent: Sent[] = [];
   const connection = {
-    setSessionType: jest.fn(),
-    makeAdtRequest: jest.fn(async (request: Sent) => {
+    setSessionType: mockFn(),
+    makeAdtRequest: mockFn(async (request: Sent) => {
       sent.push(request);
       return { status: 200, statusText: 'OK', data: body, headers: {} };
     }),
@@ -42,20 +51,20 @@ describe('getUtils().getTypeStructure()', () => {
       headers: headersOf(utils, 'getTypeStructure'),
     });
 
-    expect(sent).toHaveLength(1);
+    assertLength(sent, 1);
     const [request] = sent;
-    expect(request?.method).toBe('POST');
-    expect(request?.url).toBe('/sap/bc/adt/repository/typestructure');
-    expect(request?.data).toBeUndefined();
-    expect(request?.params).toBeUndefined();
-    expect(request?.headers).toEqual({
+    assert.equal(request?.method, 'POST');
+    assert.equal(request?.url, '/sap/bc/adt/repository/typestructure');
+    assert.equal(request?.data, undefined);
+    assert.equal(request?.params, undefined);
+    assertEqual(request?.headers, {
       Accept:
         'application/vnd.sap.as+xml;charset=UTF-8;dataname=com.sap.adt.RepositoryTypeList',
       'Content-Type': 'application/xml',
     });
-    expect(answer.ok).toBe(true);
+    assert.equal(answer.ok, true);
     if (!answer.ok) throw new Error('expected the document');
-    expect(answer.getResult().value).toBe('<asx:abap/>');
+    assert.equal(answer.getResult().value, '<asx:abap/>');
   });
 
   it("sends the caller's headers as given", async () => {
@@ -66,7 +75,7 @@ describe('getUtils().getTypeStructure()', () => {
     }).getTypeStructure({
       headers: { accept: 'application/xml', contentType: 'text/plain' },
     });
-    expect(sent[0]?.headers).toEqual({
+    assertEqual(sent[0]?.headers, {
       Accept: 'application/xml',
       'Content-Type': 'text/plain',
     });
@@ -81,6 +90,6 @@ describe('getUtils().getTypeStructure()', () => {
     await utils.getTypeStructure({
       headers: headersOf(utils, 'getTypeStructure'),
     });
-    expect(connection.setSessionType).not.toHaveBeenCalled();
+    assertNotCalled(connection.setSessionType);
   });
 });

@@ -9,6 +9,7 @@
  * them: lock, `DELETE ?lockHandle=`, unlock.
  */
 
+import { it } from 'node:test';
 import {
   analyseDeletion,
   analyseException,
@@ -75,7 +76,9 @@ export function withLegacyCase(
     return;
   }
   if (testCase.enabled !== true) {
-    it.skip(`skipped: case ${LEGACY_740}/${name} is not enabled`, () => {});
+    it(`skipped: case ${LEGACY_740}/${name} is not enabled`, {
+      skip: `case ${LEGACY_740}/${name} is not enabled`,
+    });
     return;
   }
   body((testCase.params ?? {}) as CaseParams);

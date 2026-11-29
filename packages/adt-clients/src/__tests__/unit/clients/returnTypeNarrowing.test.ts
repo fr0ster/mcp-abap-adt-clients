@@ -1,3 +1,5 @@
+import assert from 'node:assert/strict';
+import { it } from 'node:test';
 import type { AdtClient } from '../../../clients/AdtClient';
 
 // Type-level only: @ts-expect-error asserts the call is a COMPILE error.
@@ -13,4 +15,5 @@ import type { AdtClient } from '../../../clients/AdtClient';
   c.getClass().getVersions({ className: 'ZCL_X' });
 };
 
-it('return-type narrowing compiles as asserted', () => expect(true).toBe(true));
+it('return-type narrowing compiles as asserted', () =>
+  assert.equal(true, true));

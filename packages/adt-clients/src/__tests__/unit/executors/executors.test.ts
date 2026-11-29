@@ -6,6 +6,9 @@
  * exports them.
  */
 
+import assert from 'node:assert/strict';
+import type { Mock } from 'node:test';
+import { describe, it } from 'node:test';
 import {
   traceSchedulingProfilerId,
   traceSchedulingRequests,
@@ -22,7 +25,10 @@ import {
   programExecutorDocuments,
 } from '../../../executors/program/ProgramExecutor';
 import { headersOf } from '../../helpers/adtHeaders';
+import { assertCalledTimes, assertEqual } from '../../helpers/assertions';
 import { expectResult } from '../../helpers/contract';
+import { each } from '../../helpers/eachTitle';
+import { callsOf, mockFn, resolves } from '../../helpers/mockFn';
 
 const LOCATION = '/sap/bc/adt/runtime/traces/abaptraces/parameters/P1';
 const CATALOGUE = `<?xml version="1.0"?><nameditem:namedItemList xmlns:nameditem="x"><nameditem:namedItem><nameditem:name>/uri/a</nameditem:name><nameditem:description>A</nameditem:description></nameditem:namedItem></nameditem:namedItemList>`;
@@ -30,20 +36,18 @@ const EMPTY_FEED = `<?xml version="1.0"?><atom:feed xmlns:atom="http://www.w3.or
 
 function connection() {
   return {
-    makeAdtRequest: jest.fn(
-      async (request: { url: string; method: string }) => {
-        if (request.url.endsWith('/parameters') && request.method === 'POST') {
-          return { status: 201, data: '', headers: { location: LOCATION } };
-        }
-        if (request.url.includes('types')) {
-          return { status: 200, data: CATALOGUE, headers: {} };
-        }
-        if (request.url.includes('/requests')) {
-          return { status: 200, data: EMPTY_FEED, headers: {} };
-        }
-        return { status: 200, data: 'run output', headers: {} };
-      },
-    ),
+    makeAdtRequest: mockFn(async (request: { url: string; method: string }) => {
+      if (request.url.endsWith('/parameters') && request.method === 'POST') {
+        return { status: 201, data: '', headers: { location: LOCATION } };
+      }
+      if (request.url.includes('types')) {
+        return { status: 200, data: CATALOGUE, headers: {} };
+      }
+      if (request.url.includes('/requests')) {
+        return { status: 200, data: EMPTY_FEED, headers: {} };
+      }
+      return { status: 200, data: 'run output', headers: {} };
+    }),
   } as unknown as IAbapConnection;
 }
 
@@ -51,7 +55,7 @@ const refuse: IAdtAnalyseOptions = {
   analyse: () => ({ origin: 'refusal', message: 'refused by the caller' }),
 };
 
-describe.each([
+each(describe, [
   [
     'ClassExecutor',
     (c: IAbapConnection) =>
@@ -71,36 +75,42 @@ describe.each([
     const c = connection();
     const executor = build(c) as unknown as ClassExecutor;
 
-    expect(expectResult(await executor.run(target as never), 'run')).toBe(
+    assert.equal(
+      expectResult(await executor.run(target as never), 'run'),
       'run output',
     );
-    expect(
+    assert.equal(
       expectResult(
         await executor.runWithProfiler(target as never, { profilerId: 'P1' }),
         'profiled run',
       ),
-    ).toBe('run output');
-    expect(expectResult(await executor.listObjectTypes(), 'types')).toBe(
+      'run output',
+    );
+    assert.equal(
+      expectResult(await executor.listObjectTypes(), 'types'),
       CATALOGUE,
     );
-    expect(expectResult(await executor.listRequests(), 'requests')).toBe(
+    assert.equal(
+      expectResult(await executor.listRequests(), 'requests'),
       EMPTY_FEED,
     );
     // The request id is in Location, not the body: the document is empty.
-    expect(
+    assert.equal(
       expectResult(
         await executor.scheduleTrace({
           headers: headersOf(executor, 'scheduleTrace'),
         }),
         'scheduled',
       ),
-    ).toBe('');
-    expect(c.makeAdtRequest).toHaveBeenCalledTimes(5);
-    expect(
-      (c.makeAdtRequest as jest.Mock).mock.calls.some((call) =>
+      '',
+    );
+    assertCalledTimes(c.makeAdtRequest, 5);
+    assert.equal(
+      callsOf(c.makeAdtRequest as Mock<(...args: any[]) => any>).some((call) =>
         String(call[0].url).startsWith(profiledUrl),
       ),
-    ).toBe(true);
+      true,
+    );
   });
 
   it("answers the caller's refusal on every member", async () => {
@@ -120,7 +130,10 @@ describe.each([
         headers: headersOf(executor, 'scheduleTrace'),
       }),
     ];
-    expect(answers.every((a) => !a.ok)).toBe(true);
+    assert.equal(
+      answers.every((a) => !a.ok),
+      true,
+    );
   });
 });
 
@@ -135,27 +148,30 @@ describe('the scheduling readings, given at construction', () => {
       },
     });
 
-    expect(expectResult(await executor.listProcessTypes(), 'types')).toEqual([
+    assertEqual(expectResult(await executor.listProcessTypes(), 'types'), [
       { name: '/uri/a', description: 'A' },
     ]);
-    expect(expectResult(await executor.listRequests(), 'requests')).toEqual([]);
-    expect(
+    assertEqual(expectResult(await executor.listRequests(), 'requests'), []);
+    assert.equal(
       expectResult(
         await executor.scheduleTrace({
           headers: headersOf(executor, 'scheduleTrace'),
         }),
         'scheduled',
       ),
-    ).toBe(LOCATION);
+      LOCATION,
+    );
   });
 
   // It used to throw 'Trace scheduling returned no request id'. That SAP did
   // not say is the caller's to judge; the answer comes back.
   it('an answer without Location reads as no id, not a throw', async () => {
     const c = {
-      makeAdtRequest: jest
-        .fn()
-        .mockResolvedValue({ status: 201, data: '', headers: {} }),
+      makeAdtRequest: resolves(mockFn(), {
+        status: 201,
+        data: '',
+        headers: {},
+      }),
     } as unknown as IAbapConnection;
     const executor = new ProgramExecutor(c, {
       results: {
@@ -163,13 +179,14 @@ describe('the scheduling readings, given at construction', () => {
         scheduled: traceSchedulingProfilerId,
       },
     });
-    expect(
+    assert.equal(
       expectResult(
         await executor.scheduleTrace({
           headers: headersOf(executor, 'scheduleTrace'),
         }),
         'scheduled',
       ),
-    ).toBe('');
+      '',
+    );
   });
 });

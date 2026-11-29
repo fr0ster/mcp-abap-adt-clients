@@ -1,4 +1,12 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import { ADT_NO_FAILURE } from '@mcp-abap-adt/interfaces-adt';
+import {
+  assertContains,
+  assertContainsEqual,
+  assertEqual,
+} from '../../../adt-clients/src/__tests__/helpers/assertions';
+import { each } from '../../../adt-clients/src/__tests__/helpers/eachTitle';
 import { analyseActivation } from '../refusals/analyse';
 import { stillInactiveAmong } from '../refusals/read';
 import { utilInactiveObjects } from '../results/utils';
@@ -9,7 +17,7 @@ import { stepTagged } from './corpus';
  * 2026-11-19 (`corpus/adt/answers`, each sidecar's note).
  */
 describe('an activation SAP executed with errors (V6)', () => {
-  it.each([
+  each(it, [
     [
       's4-2025',
       'Activation was cancelled.; Value in field Data Class (value ZZNOP not permitted); TABL ZMCP_TV443E was not activated',
@@ -22,12 +30,15 @@ describe('an activation SAP executed with errors (V6)', () => {
         `activation-table-data-class-refused-${release}`,
         'activate',
       );
-      expect(String(answer.data)).toContain('activationExecuted="true"');
+      assertContains(String(answer.data), 'activationExecuted="true"');
       const verdict = analyseActivation(ADT_NO_FAILURE, answer);
       if (verdict === ADT_NO_FAILURE) throw new Error('expected a failure');
-      expect(verdict.message).toContain(`Activation failed: ${words}`);
-      expect(verdict.messages.every((m) => m.type === 'E')).toBe(true);
-      expect(verdict.stillInactive).toEqual([]);
+      assertContains(verdict.message, `Activation failed: ${words}`);
+      assert.equal(
+        verdict.messages.every((m) => m.type === 'E'),
+        true,
+      );
+      assertEqual(verdict.stillInactive, []);
     },
   );
 });
@@ -40,7 +51,7 @@ describe("a class's text elements on the inactive list (V8)", () => {
     const listed = utilInactiveObjects(
       stepTagged('activation-class-text-elements-s4-2025', 'inactiveobjects'),
     );
-    expect(listed.objects).toContainEqual({
+    assertContainsEqual(listed.objects, {
       type: 'PROG/PX',
       name: 'ZCL_MCP_TV70D2================CP',
       uri: TEXTS,
@@ -53,10 +64,13 @@ describe("a class's text elements on the inactive list (V8)", () => {
       [CLASS, TEXTS],
       stepTagged('activation-class-text-elements-s4-2025', 'inactiveobjects'),
     );
-    expect(still?.map((o) => [o.type, o.name])).toEqual([
-      ['CLAS/OC', 'ZCL_MCP_TV70D2'],
-      ['PROG/PX', 'ZCL_MCP_TV70D2================CP'],
-    ]);
+    assertEqual(
+      still?.map((o) => [o.type, o.name]),
+      [
+        ['CLAS/OC', 'ZCL_MCP_TV70D2'],
+        ['PROG/PX', 'ZCL_MCP_TV70D2================CP'],
+      ],
+    );
   });
 
   it('count as named by uri even when the class alone was named, by parentUri', () => {
@@ -64,10 +78,10 @@ describe("a class's text elements on the inactive list (V8)", () => {
       [CLASS],
       stepTagged('activation-class-text-elements-s4-2025', 'inactiveobjects'),
     );
-    expect(still?.map((o) => o.name)).toEqual([
-      'ZCL_MCP_TV70D2',
-      'ZCL_MCP_TV70D2================CP',
-    ]);
+    assertEqual(
+      still?.map((o) => o.name),
+      ['ZCL_MCP_TV70D2', 'ZCL_MCP_TV70D2================CP'],
+    );
   });
 });
 
@@ -78,7 +92,7 @@ describe("a function group's text elements on the cloud", () => {
 
   it('are listed as PROG/PX SAPL{GROUP} at their own address, and leave the list with the group', () => {
     const before = stepsOf(CASE, 'inactiveobjects');
-    expect(utilInactiveObjects(before[0]).objects).toEqual([
+    assertEqual(utilInactiveObjects(before[0]).objects, [
       { type: 'FUGR/F', name: 'ZMCP_TXC5563', uri: GROUP },
       {
         type: 'PROG/PX',
@@ -87,10 +101,11 @@ describe("a function group's text elements on the cloud", () => {
         parentUri: GROUP,
       },
     ]);
-    expect(stillInactiveAmong([GROUP, TEXTS], before[1])).toEqual([]);
-    expect(
+    assertEqual(stillInactiveAmong([GROUP, TEXTS], before[1]), []);
+    assert.equal(
       analyseActivation(ADT_NO_FAILURE, stepTagged(CASE, 'activate')),
-    ).toBe(ADT_NO_FAILURE);
+      ADT_NO_FAILURE,
+    );
   });
 });
 

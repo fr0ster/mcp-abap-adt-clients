@@ -3,12 +3,20 @@
  * inside the 200 (activationExecuted="false", a message of type E) is read
  * by `analyseActivation`, and a refused activation fails the write.
  */
-jest.mock('../../helpers/adtHeaders', () => ({
+
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import { assertEqual, assertRejects } from '../../helpers/assertions';
+import { callsOf, mockFn } from '../../helpers/mockFn';
+import { mockAdtHeaders } from '../../helpers/moduleMocks/adtHeaders';
+
+// The modules the code under test must see replaced, before it loads.
+mockAdtHeaders({
   integrationHeadersOf: () => ({
     accept: 'text/plain',
     contentType: 'text/plain',
   }),
-}));
+});
 
 const { writeAndActivate } = require('../../helpers/test-helper');
 
@@ -24,33 +32,35 @@ describe('writeAndActivate asks for the activation verdict', () => {
           }),
         };
   const handler = (activated: boolean) => ({
-    lock: jest.fn(async () => answer(true, 'H')),
-    update: jest.fn(async () => answer(true)),
-    unlock: jest.fn(async () => answer(true)),
-    activate: jest.fn(async () => answer(activated)),
+    lock: mockFn(async () => answer(true, 'H')),
+    update: mockFn(async () => answer(true)),
+    unlock: mockFn(async () => answer(true)),
+    activate: mockFn(async () => answer(activated)),
   });
 
   it('passes a judge that refuses activationExecuted="false" and an exception document', async () => {
     const { ADT_NO_FAILURE } = require('@mcp-abap-adt/interfaces-adt');
     const h = handler(true);
     await writeAndActivate(h, { className: 'ZX' }, { source: 'x' });
-    const { analyse } = (h.activate.mock.calls[0] as unknown[])[1] as {
+    const { analyse } = (callsOf(h.activate)[0] as unknown[])[1] as {
       analyse: (v: unknown, w: unknown) => unknown;
     };
     for (const data of [
       '<chkl:messages xmlns:chkl="http://www.sap.com/abapxml/checklist"><chkl:properties checkExecuted="true" activationExecuted="false" generationExecuted="false"/><msg type="W" objDescr="Class ZX"><shortText><txt>Object is locked in another session</txt></shortText></msg></chkl:messages>',
       '<exc:exception xmlns:exc="http://www.sap.com/abapxml/types/communicationframework"><message lang="EN">No authorization</message></exc:exception>',
     ]) {
-      expect(analyse(ADT_NO_FAILURE, { status: 200, data })).not.toBe(
+      assert.notEqual(
+        analyse(ADT_NO_FAILURE, { status: 200, data }),
         ADT_NO_FAILURE,
       );
     }
   });
 
   it('fails on a refused activation', async () => {
-    await expect(
+    await assertRejects(
       writeAndActivate(handler(false), { className: 'ZX' }, { source: 'x' }),
-    ).rejects.toThrow(/activate failed .*activationExecuted="false"/);
+      /activate failed .*activationExecuted="false"/,
+    );
   });
 
   /**
@@ -118,11 +128,11 @@ describe('writeAndActivate asks for the activation verdict', () => {
         sent,
         handler: {
           connection,
-          lock: jest.fn(async () => answer(true, 'H')),
-          update: jest.fn(async () => answer(true)),
-          unlock: jest.fn(async () => answer(true)),
+          lock: mockFn(async () => answer(true, 'H')),
+          update: mockFn(async () => answer(true)),
+          unlock: mockFn(async () => answer(true)),
           // A member: its POST goes through its connection, naming the class.
-          activate: jest.fn(async () => {
+          activate: mockFn(async () => {
             await connection.makeAdtRequest({
               method: 'POST',
               url: '/sap/bc/adt/activation?method=activate&preauditRequested=true',
@@ -142,10 +152,11 @@ describe('writeAndActivate asks for the activation verdict', () => {
           name: 'ZOTHER',
         },
       ]);
-      await expect(
-        writeAndActivate(h, { className: 'ZX' }, { source: 'x' }),
-      ).resolves.toBeUndefined();
-      expect(sent).toEqual([
+      assert.equal(
+        await writeAndActivate(h, { className: 'ZX' }, { source: 'x' }),
+        undefined,
+      );
+      assertEqual(sent, [
         'POST /sap/bc/adt/activation?method=activate&preauditRequested=true',
         'GET /sap/bc/adt/activation/inactiveobjects',
       ]);
@@ -155,9 +166,10 @@ describe('writeAndActivate asks for the activation verdict', () => {
       const { handler: h } = silentHandler([
         { uri: CLASS_URI, type: 'CLAS/OC', name: 'ZX' },
       ]);
-      await expect(
+      await assertRejects(
         writeAndActivate(h, { className: 'ZX' }, { source: 'x' }),
-      ).rejects.toThrow(/inactive list still names/);
+        /inactive list still names/,
+      );
     });
 
     it('a listed child under the named uri, with another name: the setup fails', async () => {
@@ -169,18 +181,20 @@ describe('writeAndActivate asks for the activation verdict', () => {
           parentUri: CLASS_URI,
         },
       ]);
-      await expect(
+      await assertRejects(
         writeAndActivate(h, { className: 'ZX' }, { source: 'x' }),
-      ).rejects.toThrow(/inactive list still names/);
+        /inactive list still names/,
+      );
     });
 
     it('another object of the same name and another uri: activated', async () => {
       const { handler: h } = silentHandler([
         { uri: '/sap/bc/adt/programs/programs/zx', type: 'PROG/P', name: 'ZX' },
       ]);
-      await expect(
-        writeAndActivate(h, { className: 'ZX' }, { source: 'x' }),
-      ).resolves.toBeUndefined();
+      assert.equal(
+        await writeAndActivate(h, { className: 'ZX' }, { source: 'x' }),
+        undefined,
+      );
     });
 
     it('a list that cannot be read: the setup fails', async () => {
@@ -189,9 +203,10 @@ describe('writeAndActivate asks for the activation verdict', () => {
           response: { status: 500, statusText: 'x', headers: {}, data: '' },
         }),
       );
-      await expect(
+      await assertRejects(
         writeAndActivate(h, { className: 'ZX' }, { source: 'x' }),
-      ).rejects.toThrow(/could not be read|could not be decided/);
+        /could not be read|could not be decided/,
+      );
     });
   });
 });

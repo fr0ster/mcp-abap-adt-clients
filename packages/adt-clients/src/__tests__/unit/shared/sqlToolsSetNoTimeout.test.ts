@@ -11,6 +11,8 @@
  * the caller no deadline is set, and a caller's 5000 stays 5000.
  */
 
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import type {
   IAbapConnection,
   IAbapRequestOptions,
@@ -20,12 +22,15 @@ import { getSqlQuery } from '../../../core/shared/sqlQuery';
 import { getTableContents } from '../../../core/shared/tableContents';
 import { utilDocuments } from '../../../core/shared/utilResultSet';
 import { headersFor, headersOf } from '../../helpers/adtHeaders';
+import { assertLength } from '../../helpers/assertions';
+import { each } from '../../helpers/eachTitle';
+import { mockFn } from '../../helpers/mockFn';
 
 function recordingConnection() {
   const sent: IAbapRequestOptions[] = [];
   const connection = {
-    setSessionType: jest.fn(),
-    makeAdtRequest: jest.fn(async (request: IAbapRequestOptions) => {
+    setSessionType: mockFn(),
+    makeAdtRequest: mockFn(async (request: IAbapRequestOptions) => {
       sent.push(request);
       return { status: 200, statusText: 'OK', data: '', headers: {} };
     }),
@@ -49,10 +54,10 @@ function withCallerDeadline(
 }
 
 const logger = {
-  debug: jest.fn(),
-  info: jest.fn(),
-  warn: jest.fn(),
-  error: jest.fn(),
+  debug: mockFn(),
+  info: mockFn(),
+  warn: mockFn(),
+  error: mockFn(),
 };
 
 const calls: Array<[string, (c: IAbapConnection) => Promise<unknown>]> = [
@@ -105,23 +110,23 @@ const calls: Array<[string, (c: IAbapConnection) => Promise<unknown>]> = [
 ];
 
 describe('the SQL tools set no timeout of their own', () => {
-  it.each(calls)(
+  each(it, calls)(
     '%s sends no timeout when the caller sets none',
     async (_name, call) => {
       const { connection, sent } = recordingConnection();
       await call(connection);
-      expect(sent).toHaveLength(1);
-      expect(sent[0].timeout).toBe(0);
+      assertLength(sent, 1);
+      assert.equal(sent[0].timeout, 0);
     },
   );
 
-  it.each(calls)(
+  each(it, calls)(
     "%s keeps the caller's timeout as given",
     async (_name, call) => {
       const { connection, sent } = recordingConnection();
       await call(withCallerDeadline(connection, 5000));
-      expect(sent).toHaveLength(1);
-      expect(sent[0].timeout).toBe(5000);
+      assertLength(sent, 1);
+      assert.equal(sent[0].timeout, 5000);
     },
   );
 });

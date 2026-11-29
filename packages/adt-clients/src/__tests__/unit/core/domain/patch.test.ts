@@ -2,7 +2,12 @@
  * `patchDomainDocument`: each field at its path in SAP's form, every other
  * byte as SAP sent it — on both releases' measured documents.
  */
+
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import { patchDomainDocument } from '../../../../index';
+import { assertContains } from '../../../helpers/assertions';
+import { each } from '../../../helpers/eachTitle';
 import {
   documentOf,
   onlyChanged,
@@ -32,34 +37,37 @@ const OUTPUT = [
   '</doma:outputInformation>',
 ] as const;
 
-describe.each(RELEASES)('patchDomainDocument (%s)', (release) => {
+each(describe, RELEASES)('patchDomainDocument (%s)', (release) => {
   const shared = documentOf(release, 'domain-shared');
   const valueTable = documentOf(release, 'domain-value-table');
   const fixed = documentOf(release, 'domain-fixed-values');
 
   it('writes the data type', () => {
-    expect(
+    assert.equal(
       onlyChanged(shared, patched(shared, { dataType: 'NUMC' }), [
         [
           '<doma:datatype>CHAR</doma:datatype>',
           '<doma:datatype>NUMC</doma:datatype>',
         ],
       ]),
-    ).toBe(true);
+      true,
+    );
   });
 
   it('writes the type length in six digits, the output length untouched', () => {
     const out = patched(valueTable, { length: 3 });
-    expect(
+    assert.equal(
       onlyChanged(valueTable, out, [
         [
           '<doma:length>000005</doma:length>',
           '<doma:length>000003</doma:length>',
         ],
       ]),
-    ).toBe(true);
-    expect(segment(out, ...OUTPUT)).toBe(segment(valueTable, ...OUTPUT));
-    expect(segment(out, ...OUTPUT)).toContain(
+      true,
+    );
+    assert.equal(segment(out, ...OUTPUT), segment(valueTable, ...OUTPUT));
+    assertContains(
+      segment(out, ...OUTPUT),
       '<doma:length>000005</doma:length>',
     );
   });
@@ -79,36 +87,39 @@ describe.each(RELEASES)('patchDomainDocument (%s)', (release) => {
       typeBlock,
     ).replace('@@TYPE@@', outputBlock);
     const out = patched(swapped, { length: 3 });
-    expect(segment(out, ...OUTPUT)).toBe(outputBlock);
-    expect(
+    assert.equal(segment(out, ...OUTPUT), outputBlock);
+    assertContains(
       segment(out, '<doma:typeInformation>', '</doma:typeInformation>'),
-    ).toContain('<doma:length>000003</doma:length>');
+      '<doma:length>000003</doma:length>',
+    );
   });
 
   it('writes the decimals in six digits', () => {
-    expect(
+    assert.equal(
       onlyChanged(shared, patched(shared, { decimals: 2 }), [
         [
           '<doma:decimals>000000</doma:decimals>',
           '<doma:decimals>000002</doma:decimals>',
         ],
       ]),
-    ).toBe(true);
+      true,
+    );
   });
 
   it('writes a conversion exit into the empty element', () => {
-    expect(
+    assert.equal(
       onlyChanged(shared, patched(shared, { conversionExit: 'ALPHA' }), [
         [
           '<doma:conversionExit/>',
           '<doma:conversionExit>ALPHA</doma:conversionExit>',
         ],
       ]),
-    ).toBe(true);
+      true,
+    );
   });
 
   it('writes the flags as true / false', () => {
-    expect(
+    assert.equal(
       onlyChanged(
         shared,
         patched(shared, { signExists: true, lowercase: true }),
@@ -123,34 +134,37 @@ describe.each(RELEASES)('patchDomainDocument (%s)', (release) => {
           ],
         ],
       ),
-    ).toBe(true);
+      true,
+    );
     const back = patched(
       replacing(shared, '<doma:lowercase>false', '<doma:lowercase>true'),
       { lowercase: false },
     );
-    expect(back).toBe(shared);
+    assert.equal(back, shared);
   });
 
   it('changes a value table by name alone, dropping the old target', () => {
-    expect(
+    assert.equal(
       onlyChanged(valueTable, patched(valueTable, { valueTable: 'T005' }), [
         [
           '<doma:valueTableRef adtcore:uri="/sap/bc/adt/ddic/tables/tcurc" adtcore:type="TABL/DT" adtcore:name="TCURC"/>',
           '<doma:valueTableRef adtcore:name="T005"/>',
         ],
       ]),
-    ).toBe(true);
+      true,
+    );
   });
 
   it('sets a value table on the empty reference SAP answers for none', () => {
-    expect(
+    assert.equal(
       onlyChanged(shared, patched(shared, { valueTable: 'ZAC_SHR_VTABL' }), [
         [
           '<doma:valueTableRef/>',
           '<doma:valueTableRef adtcore:name="ZAC_SHR_VTABL"/>',
         ],
       ]),
-    ).toBe(true);
+      true,
+    );
   });
 
   it('replaces the fixed values whole: positions, high given and absent', () => {
@@ -160,42 +174,46 @@ describe.each(RELEASES)('patchDomainDocument (%s)', (release) => {
         { low: 'Z', text: 'Zed' },
       ],
     });
-    expect(segment(out, '<doma:fixValues>', '</doma:fixValues>')).toBe(
+    assert.equal(
+      segment(out, '<doma:fixValues>', '</doma:fixValues>'),
       '<doma:fixValues>' +
         '<doma:fixValue><doma:position>0001</doma:position><doma:low>A</doma:low><doma:high>C</doma:high><doma:text>A to C</doma:text></doma:fixValue>' +
         '<doma:fixValue><doma:position>0002</doma:position><doma:low>Z</doma:low><doma:high/><doma:text>Zed</doma:text></doma:fixValue>' +
         '</doma:fixValues>',
     );
-    expect(
+    assert.equal(
       onlyChanged(fixed, out, [
         [
           segment(fixed, '<doma:fixValues>', '</doma:fixValues>'),
           segment(out, '<doma:fixValues>', '</doma:fixValues>'),
         ],
       ]),
-    ).toBe(true);
+      true,
+    );
   });
 
   it('writes an empty low as SAP does', () => {
     const out = patched(fixed, { fixedValues: [{ low: '', text: 'none' }] });
-    expect(out).toContain(
+    assertContains(
+      out,
       '<doma:fixValue><doma:position>0001</doma:position><doma:low/><doma:high/><doma:text>none</doma:text></doma:fixValue>',
     );
   });
 
   it('clears the fixed values with []', () => {
-    expect(
+    assert.equal(
       onlyChanged(fixed, patched(fixed, { fixedValues: [] }), [
         [
           segment(fixed, '<doma:fixValues>', '</doma:fixValues>'),
           '<doma:fixValues/>',
         ],
       ]),
-    ).toBe(true);
+      true,
+    );
   });
 
   it('fills the empty fixed values SAP answers for none', () => {
-    expect(
+    assert.equal(
       onlyChanged(
         shared,
         patched(shared, { fixedValues: [{ low: '1', text: 'one' }] }),
@@ -206,7 +224,8 @@ describe.each(RELEASES)('patchDomainDocument (%s)', (release) => {
           ],
         ],
       ),
-    ).toBe(true);
+      true,
+    );
   });
 
   it('escapes what it writes', () => {
@@ -214,17 +233,20 @@ describe.each(RELEASES)('patchDomainDocument (%s)', (release) => {
       description: 'a "b" & <c>',
       fixedValues: [{ low: '<', text: 'x & y' }],
     });
-    expect(out).toContain(
+    assertContains(
+      out,
       'adtcore:description="a &quot;b&quot; &amp; &lt;c&gt;"',
     );
-    expect(out).toContain(
+    assertContains(
+      out,
       '<doma:low>&lt;</doma:low><doma:high/><doma:text>x &amp; y</doma:text>',
     );
   });
 
   it('passes a long description as given', () => {
     const long = 'D'.repeat(80);
-    expect(patched(shared, { description: long })).toContain(
+    assertContains(
+      patched(shared, { description: long }),
       `adtcore:description="${long}"`,
     );
   });

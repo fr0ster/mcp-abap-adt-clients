@@ -18,13 +18,24 @@
  * enabled: npm run test:detached -- integration/legacy/LegacyDelete
  */
 
+import assert from 'node:assert/strict';
+import { it } from 'node:test';
 import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import type { IAdtResponse } from '@mcp-abap-adt/interfaces-adt';
 import { integrationHeadersOf } from '../../../../../adt-clients/src/__tests__/helpers/adtHeaders';
 import {
+  any,
+  assertEqual,
+  stringMatching,
+} from '../../../../../adt-clients/src/__tests__/helpers/assertions';
+import {
   expectFailure,
   expectResult,
 } from '../../../../../adt-clients/src/__tests__/helpers/contract';
+import {
+  after,
+  before,
+} from '../../../../../adt-clients/src/__tests__/helpers/liveHooks';
 import { requireOwnNames } from '../../helpers/legacyEnv';
 import {
   type CaseParams,
@@ -202,7 +213,7 @@ describeLegacyRfc('Legacy 7.40 SP04 over RFC — delete', () => {
     /** Created by this run: the only objects it may delete. */
     const created = new Set<Subject>();
 
-    beforeAll(async () => {
+    before(async () => {
       requireOwnNames('legacy_deletes', [
         ['class', param(params, 'class_name')],
         ['program', param(params, 'program_name')],
@@ -217,9 +228,9 @@ describeLegacyRfc('Legacy 7.40 SP04 over RFC — delete', () => {
         expectResult(await s.make(), `create ${s.label} ${s.name}`);
         created.add(s);
       }
-    }, 600000);
+    });
 
-    afterAll(async () => {
+    after(async () => {
       try {
         if (session)
           await removeCreated(
@@ -229,7 +240,7 @@ describeLegacyRfc('Legacy 7.40 SP04 over RFC — delete', () => {
       } finally {
         await closeLegacySession(session);
       }
-    }, 600000);
+    });
 
     for (const s of creationOrder.filter((x) => x.refusesWithoutHandle)) {
       it(`a ${s.label} delete without a lock handle answers 400 and deletes nothing`, async () => {
@@ -244,17 +255,17 @@ describeLegacyRfc('Legacy 7.40 SP04 over RFC — delete', () => {
           `delete ${s.label} without a handle`,
         );
 
-        expect(failure.response?.status).toBe(400);
+        assert.equal(failure.response?.status, 400);
         const sent = sentSince(recorder, mark);
-        expect(sent.map(lineOf)).toEqual([expect.stringMatching(/^DELETE /)]);
-        expect(queryOf(sent[0], 'lockHandle')).toBeUndefined();
+        assertEqual(sent.map(lineOf), [stringMatching(/^DELETE /)]);
+        assert.equal(queryOf(sent[0], 'lockHandle'), undefined);
         expectResult(
           await s.handler().readMetadata(s.config, {
             analyse: analyseException,
           }),
           `read ${s.label} after the refused delete`,
         );
-      }, 120000);
+      });
     }
 
     for (const s of deletionOrder) {
@@ -270,17 +281,21 @@ describeLegacyRfc('Legacy 7.40 SP04 over RFC — delete', () => {
         // LOCK, one DELETE carrying the handle, UNLOCK — each answered 200
         // (the UNLOCK after a successful delete too, as measured).
         const sent = sentSince(recorder, mark);
-        expect(sent.map(stepOf)).toEqual(['LOCK', 'DELETE', 'UNLOCK']);
+        assertEqual(sent.map(stepOf), ['LOCK', 'DELETE', 'UNLOCK']);
         // All three address the object itself.
-        expect(
+        assert.equal(
           new Set(sent.map((r) => r.url.split('?')[0].toLowerCase())).size,
-        ).toBe(1);
+          1,
+        );
         const [, deleted, unlocked] = sent;
         const handle = queryOf(deleted, 'lockHandle');
-        expect(handle).toEqual(expect.any(String));
-        expect(handle).not.toBe('');
-        expect(handle).toBe(queryOf(unlocked, 'lockHandle'));
-        expect(sent.map((r) => r.status)).toEqual([200, 200, 200]);
+        assertEqual(handle, any(String));
+        assert.notEqual(handle, '');
+        assert.equal(handle, queryOf(unlocked, 'lockHandle'));
+        assertEqual(
+          sent.map((r) => r.status),
+          [200, 200, 200],
+        );
 
         const after = expectFailure(
           await s.handler().readMetadata(s.config, {
@@ -288,8 +303,8 @@ describeLegacyRfc('Legacy 7.40 SP04 over RFC — delete', () => {
           }),
           `read ${s.label} after the delete`,
         );
-        expect(after.response?.status).toBe(404);
-      }, 120000);
+        assert.equal(after.response?.status, 404);
+      });
     }
   });
 });

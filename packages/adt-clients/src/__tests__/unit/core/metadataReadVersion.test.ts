@@ -13,12 +13,17 @@
  * Each case asserts the whole URL, so a second `?`, a dropped parameter or a
  * parameter on a read that sent none before is a failure, not a pass.
  */
+
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import type {
   AdtReadVersion,
   IReadOptions,
 } from '@mcp-abap-adt/interfaces-adt';
 import { AdtClientOnPrem } from '../../../clients/AdtClientVariants';
 import { noopLogger } from '../../../utils/noopLogger';
+import { assertEqual, assertLength } from '../../helpers/assertions';
+import { each } from '../../helpers/eachTitle';
 import { RecordingConnection } from '../../helpers/recordingConnection';
 
 interface MetadataRead {
@@ -258,31 +263,37 @@ async function sentUrl(
 ): Promise<string | undefined> {
   const connection = new RecordingConnection();
   await read.read(new AdtClientOnPrem(connection, noopLogger), options);
-  expect(connection.sent).toHaveLength(1);
+  assertLength(connection.sent, 1);
   return connection.sent[0]?.url;
 }
 
-describe.each(READS)('$kind metadata read', (read) => {
-  it.each(VERSIONS)('sends version=%s', async (version) => {
-    expect(await sentUrl(read, { version })).toBe(
+each(describe, READS)('$kind metadata read', (read) => {
+  each(it, VERSIONS)('sends version=%s', async (version) => {
+    assert.equal(
+      await sentUrl(read, { version }),
       `${read.url}?version=${version}`,
     );
   });
 
-  it.each(VERSIONS)('sends version=%s beside long polling', async (version) => {
-    const longPolling = read.longPolling ? '&withLongPolling=true' : '';
-    expect(await sentUrl(read, { version, withLongPolling: true })).toBe(
-      `${read.url}?version=${version}${longPolling}`,
-    );
-  });
+  each(it, VERSIONS)(
+    'sends version=%s beside long polling',
+    async (version) => {
+      const longPolling = read.longPolling ? '&withLongPolling=true' : '';
+      assert.equal(
+        await sentUrl(read, { version, withLongPolling: true }),
+        `${read.url}?version=${version}${longPolling}`,
+      );
+    },
+  );
 
   it('sends no version when none is named', async () => {
-    expect(await sentUrl(read, {})).toBe(read.url);
+    assert.equal(await sentUrl(read, {}), read.url);
   });
 
   it('…and with long polling, still no version', async () => {
     const longPolling = read.longPolling ? '?withLongPolling=true' : '';
-    expect(await sentUrl(read, { withLongPolling: true })).toBe(
+    assert.equal(
+      await sentUrl(read, { withLongPolling: true }),
       `${read.url}${longPolling}`,
     );
   });
@@ -299,55 +310,59 @@ describe('reads that pass the version as request params', () => {
   ): Promise<{ url?: string; params?: unknown }> {
     const connection = new RecordingConnection();
     await read(new AdtClientOnPrem(connection, noopLogger));
-    expect(connection.sent).toHaveLength(1);
+    assertLength(connection.sent, 1);
     return { url: connection.sent[0]?.url, params: connection.sent[0]?.params };
   }
 
-  it.each(VERSIONS)('feature toggle sends version=%s', async (version) => {
-    expect(
+  each(it, VERSIONS)('feature toggle sends version=%s', async (version) => {
+    assertEqual(
       await sent((c) =>
         c
           .getFeatureToggle()
           .readMetadata({ featureToggleName: 'ZFT_V' }, { version }),
       ),
-    ).toEqual({
-      url: '/sap/bc/adt/sfw/featuretoggles/zft_v',
-      params: { version },
-    });
+      {
+        url: '/sap/bc/adt/sfw/featuretoggles/zft_v',
+        params: { version },
+      },
+    );
   });
 
   it('feature toggle sends no version when none is named', async () => {
-    expect(
+    assertEqual(
       await sent((c) =>
         c.getFeatureToggle().readMetadata({ featureToggleName: 'ZFT_V' }),
       ),
-    ).toEqual({
-      url: '/sap/bc/adt/sfw/featuretoggles/zft_v',
-      params: undefined,
-    });
+      {
+        url: '/sap/bc/adt/sfw/featuretoggles/zft_v',
+        params: undefined,
+      },
+    );
   });
 
-  it.each(VERSIONS)('service binding sends version=%s', async (version) => {
-    expect(
+  each(it, VERSIONS)('service binding sends version=%s', async (version) => {
+    assertEqual(
       await sent((c) =>
         c
           .getServiceBinding()
           .readMetadata({ bindingName: 'ZSB_V' }, { version }),
       ),
-    ).toEqual({
-      url: '/sap/bc/adt/businessservices/bindings/zsb_v',
-      params: { version },
-    });
+      {
+        url: '/sap/bc/adt/businessservices/bindings/zsb_v',
+        params: { version },
+      },
+    );
   });
 
   it('service binding sends no version when none is named', async () => {
-    expect(
+    assertEqual(
       await sent((c) =>
         c.getServiceBinding().readMetadata({ bindingName: 'ZSB_V' }),
       ),
-    ).toEqual({
-      url: '/sap/bc/adt/businessservices/bindings/zsb_v',
-      params: undefined,
-    });
+      {
+        url: '/sap/bc/adt/businessservices/bindings/zsb_v',
+        params: undefined,
+      },
+    );
   });
 });

@@ -6,7 +6,7 @@ Comprehensive integration tests for ADT Client operations with real SAP ABAP sys
 
 These tests verify individual operations (create, read, update, delete, lock, unlock, activate, check) for each object type by interacting with an actual SAP system via ADT REST API.
 
-**Note:** Despite being in the `integration/` folder, these tests connect to a real SAP system and are true integration tests, not unit tests. For complete workflow tests, see `../e2e/`.
+**Note:** Despite being in the `integration/` folder, these tests connect to a real SAP system and are true integration tests, not unit tests.
 
 ## Test Organization
 
@@ -68,33 +68,33 @@ Tests are organized by module type:
 
 ### Normal run (minimal output):
 ```bash
-npm test -- testClass.integration.test.ts
+npm test -- integration/core/class/Class.test.ts
 ```
 
 ### With debug logs (shows all HTTP requests, CSRF tokens, cookies):
 ```bash
-DEBUG_TESTS=true npm test -- testClass.integration.test.ts
+DEBUG_CONNECTORS=true npm test -- integration/core/class/Class.test.ts
 ```
 
 ### With ADT operation debug logs (shows test steps and ADT operations):
 ```bash
-DEBUG_ADT_TESTS=true npm test -- integration/view
+DEBUG_ADT_TESTS=true npm test -- integration/core/class
 ```
 
-### Clean output (only test results):
+### Saved to a file (read it whole):
 ```bash
-npm test -- testClass.integration.test.ts 2>&1 | grep -E "(✓|✅|🧹|PASS|FAIL|Tests:)"
+npm test -- integration/core/class/Class.test.ts 2>&1 | tee class-run.log
 ```
 
 ## Debug Logging
 
 Debug logs are controlled by environment variables:
 
-- `DEBUG_TESTS=true` - shows all debug/info logs from connection layer (HTTP requests, CSRF tokens, cookies)
+- `DEBUG_CONNECTORS=true` - shows all debug/info logs from connection layer (HTTP requests, CSRF tokens, cookies)
 - `DEBUG_ADT_TESTS=true` - shows test workflow steps and ADT operation details (create, lock, update, activate, delete)
 - Default (unset) - shows only test progress (✅) and errors (❌)
 
-Example debug output with `DEBUG_TESTS=true`:
+Example debug output with `DEBUG_CONNECTORS=true` (on stderr):
 ```
 [DEBUG] BaseAbapConnection - Fetching NEW CSRF token
 [DEBUG] BaseAbapConnection - Updated cookies from response
@@ -334,26 +334,15 @@ These tests validate:
 
 ## Example Output
 
-```
-PASS src/__tests__/integration/testClass.integration.test.ts (48.12 s)
-  Class Operations (Integration)
-    Create and Read
-      ✓ should create basic class and verify by reading (11798 ms)
-      ✓ should create class with superclass (9116 ms)
-    Update
-      ✓ should update class source code (8607 ms)
-    Lock and Unlock
-      ✓ should lock and unlock class (2238 ms)
-    Check
-      ✓ should check class syntax (650 ms)
-    Activate
-      ✓ should activate class (2333 ms)
-      ✓ should activate class with superclass (608 ms)
-    Delete
-      ✓ should delete basic class and verify deletion (3706 ms)
-      ✓ should delete class with superclass and verify deletion (3083 ms)
+node:test's spec reporter, one block per file, each test with its time; a
+skipped test names why it skipped:
 
-Test Suites: 1 passed, 1 total
-Tests:       9 passed, 9 total
-Time:        48.282 s
+```
+▶ Class (AdtClass)
+  ✔ should run the full workflow (11798.4ms)
+  ﹣ should run the workflow on-premise only (0.3ms) # case create_class/onprem_only is not enabled in the test configuration
+✔ Class (AdtClass) (12001.9ms)
+ℹ tests 2
+ℹ pass 1
+ℹ skipped 1
 ```

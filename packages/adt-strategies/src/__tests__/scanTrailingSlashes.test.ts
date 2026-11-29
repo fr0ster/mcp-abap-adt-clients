@@ -1,3 +1,5 @@
+import { describe, it } from 'node:test';
+import { assertEqual } from '../../../adt-clients/src/__tests__/helpers/assertions';
 import { withoutTrailingSlashes } from '../scan';
 import { differences, inputSets } from './differential';
 
@@ -14,12 +16,13 @@ const sets = inputSets({
 describe('withoutTrailingSlashes answers what replace(/\\/+$/, "") answered', () => {
   for (const [name, inputs] of Object.entries(sets))
     it(`on the ${name} inputs`, () => {
-      expect(
+      assertEqual(
         differences(
           inputs(),
           (s) => s.replace(TRAILING, ''),
           withoutTrailingSlashes,
         ),
-      ).toEqual([]);
+        [],
+      );
     });
 });

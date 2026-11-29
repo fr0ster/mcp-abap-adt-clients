@@ -8,8 +8,10 @@
  * Self-skips when no .env / SAP config is present.
  */
 
+import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { describe } from 'node:test';
 import {
   analyseException,
   type IObjectVersion,
@@ -26,8 +28,11 @@ import { classDocuments } from '../../../../core/class/types';
 import { interfaceDocuments } from '../../../../core/interface/types';
 import { serviceDefinitionDocuments } from '../../../../core/serviceDefinition/types';
 import { tableDocuments } from '../../../../core/table/types';
+import { assertCompare } from '../../../helpers/assertions';
 import { gateOn } from '../../../helpers/caseGate';
 import { expectResult } from '../../../helpers/contract';
+import { after, before } from '../../../helpers/liveHooks';
+import { sourceDirOf } from '../../../helpers/packagePaths';
 import {
   createTestAdtClient,
   createTestConnection,
@@ -37,7 +42,8 @@ import {
 import { createTestsLogger } from '../../../helpers/testLogger';
 
 const envPath =
-  process.env.MCP_ENV_PATH || path.resolve(__dirname, '../../../../../.env');
+  process.env.MCP_ENV_PATH ||
+  path.resolve(sourceDirOf(__dirname), '../../../../../.env');
 if (fs.existsSync(envPath)) {
   dotenv.config({ path: envPath, quiet: true });
 }
@@ -48,7 +54,7 @@ describe('Object version history', () => {
   let connection: IAbapConnection & ISessionLifecycleAware;
   let client: AdtClient;
 
-  beforeAll(async () => {
+  before(async () => {
     try {
       connection = await createTestConnection(logger);
       const { client: c } = await createTestAdtClient(connection, logger);
@@ -58,9 +64,9 @@ describe('Object version history', () => {
       // naming the reason, instead of passing green having run nothing.
       skipUnlessConfigured(error, logger);
     }
-  }, 60000);
+  });
 
-  afterAll(async () => {
+  after(async () => {
     if (connection) await releaseTestConnection(connection);
   });
 
@@ -118,12 +124,12 @@ describe('Object version history', () => {
       `lists versions and fetches a version's source for ${tc.label}`,
       async () => {
         const versions = expectResult(await tc.list(), `${tc.label} versions`);
-        expect(Array.isArray(versions)).toBe(true);
-        expect(versions.length).toBeGreaterThan(0);
+        assert.equal(Array.isArray(versions), true);
+        assertCompare(versions.length, '>', 0);
         const v = versions[0];
-        expect(typeof v.versionId).toBe('string');
-        expect(typeof v.contentUri).toBe('string');
-        expect(v.contentUri.length).toBeGreaterThan(0);
+        assert.equal(typeof v.versionId, 'string');
+        assert.equal(typeof v.contentUri, 'string');
+        assertCompare(v.contentUri.length, '>', 0);
 
         // getVersionSource is the same opaque-URI fetch on every handler.
         const src = expectResult(
@@ -132,10 +138,9 @@ describe('Object version history', () => {
             .getVersionSource(v.contentUri, { analyse: analyseException }),
           'src',
         );
-        expect(typeof src).toBe('string');
-        expect(src.length).toBeGreaterThan(0);
+        assert.equal(typeof src, 'string');
+        assertCompare(src.length, '>', 0);
       },
-      60000,
     );
   }
 });

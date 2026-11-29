@@ -1,22 +1,31 @@
+import type { Mock } from 'node:test';
+import { describe, it } from 'node:test';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import {
   SystemMessages,
   systemMessagesDocuments,
 } from '../../../runtime/systemMessages/SystemMessages';
+import {
+  assertCalledWith,
+  assertContains,
+  assertMatch,
+  objectContaining,
+} from '../../helpers/assertions';
+import { callsOf, mockFn, resolves } from '../../helpers/mockFn';
 
 describe('SystemMessages', () => {
   function createConnectionMock() {
     return {
-      makeAdtRequest: jest.fn().mockResolvedValue({ status: 200, data: '' }),
+      makeAdtRequest: resolves(mockFn(), { status: 200, data: '' }),
     } as unknown as IAbapConnection;
   }
 
   function createLogger() {
     return {
-      debug: jest.fn(),
-      info: jest.fn(),
-      warn: jest.fn(),
-      error: jest.fn(),
+      debug: mockFn(),
+      info: mockFn(),
+      warn: mockFn(),
+      error: mockFn(),
     } as any;
   }
 
@@ -29,8 +38,9 @@ describe('SystemMessages', () => {
 
     await sm.list();
 
-    expect(connection.makeAdtRequest).toHaveBeenCalledWith(
-      expect.objectContaining({
+    assertCalledWith(
+      connection.makeAdtRequest,
+      objectContaining({
         url: '/sap/bc/adt/runtime/systemmessages',
         method: 'GET',
       }),
@@ -46,8 +56,10 @@ describe('SystemMessages', () => {
 
     await sm.list({ maxResults: 10 });
 
-    const call = (connection.makeAdtRequest as jest.Mock).mock.calls[0][0];
-    expect(call.url).toMatch(/%24top=10|\$top=10/);
+    const call = callsOf(
+      connection.makeAdtRequest as Mock<(...args: any[]) => any>,
+    )[0][0];
+    assertMatch(call.url, /%24top=10|\$top=10/);
   });
 
   it('list() with user passes $query parameter', async () => {
@@ -59,8 +71,10 @@ describe('SystemMessages', () => {
 
     await sm.list({ user: 'ADMIN' });
 
-    const call = (connection.makeAdtRequest as jest.Mock).mock.calls[0][0];
-    expect(call.url).toMatch(/%24query|\$query/);
-    expect(call.url).toContain('ADMIN');
+    const call = callsOf(
+      connection.makeAdtRequest as Mock<(...args: any[]) => any>,
+    )[0][0];
+    assertMatch(call.url, /%24query|\$query/);
+    assertContains(call.url, 'ADMIN');
   });
 });

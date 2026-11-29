@@ -8,6 +8,8 @@
  * caller outside the type system, is thrown before any request.
  */
 
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import type { ILogger } from '@mcp-abap-adt/interfaces-utils';
 import { AdtUtils } from '../../../core/shared/AdtUtils';
@@ -15,20 +17,27 @@ import { utilDocuments } from '../../../core/shared/utilResultSet';
 import { whereUsedObjectUri } from '../../../core/shared/whereUsed';
 import { buildObjectUri } from '../../../utils/activationUtils';
 import { headersOf } from '../../helpers/adtHeaders';
+import {
+  assertEqual,
+  assertRejects,
+  assertThrows,
+} from '../../helpers/assertions';
+import { each } from '../../helpers/eachTitle';
+import { mockFn } from '../../helpers/mockFn';
 
 const logger = {
-  log: jest.fn(),
-  info: jest.fn(),
-  error: jest.fn(),
-  warn: jest.fn(),
-  debug: jest.fn(),
+  log: mockFn(),
+  info: mockFn(),
+  error: mockFn(),
+  warn: mockFn(),
+  debug: mockFn(),
 } as unknown as ILogger;
 
 const recording = () => {
   const urls: string[] = [];
   const connection = {
-    setSessionType: jest.fn(),
-    makeAdtRequest: jest.fn(async (request: { url: string }) => {
+    setSessionType: mockFn(),
+    makeAdtRequest: mockFn(async (request: { url: string }) => {
       urls.push(request.url);
       return { status: 200, statusText: 'OK', data: '<r/>', headers: {} };
     }),
@@ -37,7 +46,7 @@ const recording = () => {
 };
 
 describe('whereUsedObjectUri', () => {
-  it.each([
+  each(it, [
     ['ZCL_X', 'CLAS/OC'],
     ['ZIF_X', 'INTF/OI'],
     ['ZSTRUCT', 'TABL/DS'],
@@ -45,32 +54,33 @@ describe('whereUsedObjectUri', () => {
   ] as const)(
     'builds the same address as buildObjectUri for %s (%s)',
     (name, type) => {
-      expect(whereUsedObjectUri(name, type)).toBe(buildObjectUri(name, type));
+      assert.equal(whereUsedObjectUri(name, type), buildObjectUri(name, type));
     },
   );
 
   it('reads a function module as GROUP|FM', () => {
-    expect(whereUsedObjectUri('ZFG|Z_FM', 'FUGR/FF')).toBe(
+    assert.equal(
+      whereUsedObjectUri('ZFG|Z_FM', 'FUGR/FF'),
       '/sap/bc/adt/functions/groups/zfg/fmodules/z_fm',
     );
-    expect(() => whereUsedObjectUri('Z_FM', 'FUGR/FF')).toThrow(
-      /GROUP\|FM_NAME/,
-    );
+    assertThrows(() => whereUsedObjectUri('Z_FM', 'FUGR/FF'), /GROUP\|FM_NAME/);
   });
 
   it('a code outside the tables does not compile, and is thrown at run time', () => {
     // `intf/if` and `stru/dt` were where-used's own spellings; ADT uses
     // neither. A caller outside the type system still gets no request.
-    // @ts-expect-error -- INTF/IF is no code of the tables
-    expect(() => whereUsedObjectUri('ZIF_X', 'INTF/IF')).toThrow(
+    assertThrows(
+      // @ts-expect-error -- INTF/IF is no code of the tables
+      () => whereUsedObjectUri('ZIF_X', 'INTF/IF'),
       /No ADT address is known for object type/,
     );
-    // @ts-expect-error -- a friendly name is no code of the tables
-    expect(() => whereUsedObjectUri('ZCL_X', 'class')).toThrow(
+    assertThrows(
+      // @ts-expect-error -- a friendly name is no code of the tables
+      () => whereUsedObjectUri('ZCL_X', 'class'),
       /No ADT address is known for object type/,
     );
     // @ts-expect-error -- an empty code is no code of the tables
-    expect(() => whereUsedObjectUri('ZX', '')).toThrow(/object type/);
+    assertThrows(() => whereUsedObjectUri('ZX', ''), /object type/);
   });
 });
 
@@ -94,7 +104,7 @@ describe('AdtUtils where-used members', () => {
       { headers: headersOf(utils, 'getWhereUsedScope') },
     );
 
-    expect(urls).toEqual([
+    assertEqual(urls, [
       `/sap/bc/adt/repository/informationsystem/usageReferences?uri=${encodeURIComponent('/sap/bc/adt/bo/behaviordefinitions/zi_travel')}`,
       `/sap/bc/adt/repository/informationsystem/usageReferences/scope?uri=${encodeURIComponent('/sap/bc/adt/oo/classes/zcl_x')}`,
     ]);
@@ -104,20 +114,22 @@ describe('AdtUtils where-used members', () => {
     const { connection, urls } = recording();
     const utils = new AdtUtils(connection, { logger, results: utilDocuments });
 
-    await expect(
+    await assertRejects(
       utils.getWhereUsed(
         // @ts-expect-error -- NOPE/XX is no code of the tables
         { object_name: 'ZX', object_type: 'NOPE/XX' },
         { headers: headersOf(utils, 'getWhereUsed') },
       ),
-    ).rejects.toThrow(/No ADT address is known for object type/);
-    await expect(
+      /No ADT address is known for object type/,
+    );
+    await assertRejects(
       utils.getWhereUsedScope(
         // @ts-expect-error -- an empty code is no code of the tables
         { object_name: 'ZX', object_type: '' },
         { headers: headersOf(utils, 'getWhereUsedScope') },
       ),
-    ).rejects.toThrow(/object type/);
-    expect(urls).toEqual([]);
+      /object type/,
+    );
+    assertEqual(urls, []);
   });
 });

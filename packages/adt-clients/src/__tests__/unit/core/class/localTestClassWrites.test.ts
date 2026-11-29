@@ -4,6 +4,8 @@
  * delegated every one of them to this class until 24.0.0 removed it.
  */
 
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
 import type {
   IAbapConnection,
   IAdtWireResponse,
@@ -11,6 +13,7 @@ import type {
 import { AdtLocalTestClass } from '../../../../core/class/AdtLocalTestClass';
 import { classDocuments } from '../../../../core/class/types';
 import { headersOf } from '../../../helpers/adtHeaders';
+import { assertContains, assertLength } from '../../../helpers/assertions';
 import { createLibraryLogger } from '../../../helpers/testLogger';
 
 type Call = { url: string; method: string; data?: unknown };
@@ -51,10 +54,10 @@ describe('AdtLocalTestClass — writing the tests', () => {
       { headers: headersOf(h, 'update'), lockHandle: 'HELD-BY-CALLER' },
     );
 
-    expect(calls).toHaveLength(1);
-    expect(calls[0].method).toBe('PUT');
-    expect(calls[0].url).toContain('/includes/testclasses');
-    expect(calls[0].url).toContain('lockHandle=HELD-BY-CALLER');
+    assertLength(calls, 1);
+    assert.equal(calls[0].method, 'PUT');
+    assertContains(calls[0].url, '/includes/testclasses');
+    assertContains(calls[0].url, 'lockHandle=HELD-BY-CALLER');
   });
 
   it('update accepts empty source inside a caller-held lock', async () => {
@@ -76,9 +79,9 @@ describe('AdtLocalTestClass — writing the tests', () => {
       },
     );
 
-    expect(calls).toHaveLength(1);
-    expect(calls[0].method).toBe('PUT');
-    expect(calls[0].data).toBe('');
+    assertLength(calls, 1);
+    assert.equal(calls[0].method, 'PUT');
+    assert.equal(calls[0].data, '');
   });
 
   it('delete empties the include and deletes no object', async () => {
@@ -93,9 +96,12 @@ describe('AdtLocalTestClass — writing the tests', () => {
       { headers: headersOf(h, 'delete') },
     );
 
-    expect(calls.some((c) => c.method === 'DELETE')).toBe(false);
-    expect(calls).toHaveLength(1);
-    expect(calls[0].method).toBe('PUT');
-    expect(calls[0].data).toBe('');
+    assert.equal(
+      calls.some((c) => c.method === 'DELETE'),
+      false,
+    );
+    assertLength(calls, 1);
+    assert.equal(calls[0].method, 'PUT');
+    assert.equal(calls[0].data, '');
   });
 });
