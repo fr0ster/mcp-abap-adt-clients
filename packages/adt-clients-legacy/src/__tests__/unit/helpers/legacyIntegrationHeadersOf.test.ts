@@ -244,6 +244,48 @@ describe('integrationHeadersOf', () => {
     assertEqual([...fromHelper].sort(), [...fromInventory].sort());
   });
 
+  /**
+   * `LegacyRefusals.test.ts` calls every row of `LEGACY_REFUSED` with the
+   * strict resolver, on a real system. The inventory calls the same rows with
+   * the unit resolver, whose `TEST_HEADERS` fallback hides a member with no
+   * pair and no refusal registration; here each row goes through the strict
+   * one, so a refused member the registrations miss fails without a system.
+   */
+  it('resolves the strict pair for every refused row, and the row sends nothing', async () => {
+    const conn = connection();
+    const owners = [
+      new AdtClientLegacy(conn, logger),
+      new AdtExecutorLegacy(conn, logger),
+    ];
+    const unresolved: string[] = [];
+    let rows = 0;
+    for (const [getter, members] of Object.entries(LEGACY_REFUSED)) {
+      const owner = owners.find(
+        (client) =>
+          typeof (client as unknown as Record<string, unknown>)[getter] ===
+          'function',
+      );
+      if (!owner) throw new Error(`No legacy getter ${getter}`);
+      const make = (owner as unknown as Record<string, () => unknown>)[
+        getter
+      ] as () => unknown;
+      for (const [member, row] of Object.entries(members)) {
+        rows++;
+        try {
+          await row.call(
+            make.call(owner) as Record<string, unknown>,
+            integrationHeadersOf,
+          );
+        } catch (error) {
+          unresolved.push(`${getter}.${member}: ${(error as Error).message}`);
+        }
+      }
+    }
+    assertCompare(rows, '>', 150);
+    assertEqual(unresolved, []);
+    assert.equal(conn.sent, 0);
+  });
+
   it('hands out the inherited stateless class update on a legacy client', () => {
     const cls = new AdtClientLegacy(connection(), logger, {
       contentTypes: new AdtContentTypesBase(false),

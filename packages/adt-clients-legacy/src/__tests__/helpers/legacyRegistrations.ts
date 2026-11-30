@@ -51,6 +51,9 @@ import {
   AdtTextElementsAbsentLegacy,
   AdtTransformationAbsentLegacy,
   AdtTypeGroupAbsentLegacy,
+  ApplicationJobCatalogAbsentLegacy,
+  ApplicationJobTemplateAbsentLegacy,
+  ApplicationLogAbsentLegacy,
 } from '../../clients/absentHandlers';
 import { AdtClassLegacy } from '../../core/class/AdtClassLegacy';
 import { AdtLocalDefinitionsLegacy } from '../../core/class/AdtLocalDefinitionsLegacy';
@@ -295,6 +298,9 @@ const ABSENT_HANDLERS = [
   AdtTextElementsAbsentLegacy,
   AdtTransformationAbsentLegacy,
   AdtTypeGroupAbsentLegacy,
+  ApplicationJobCatalogAbsentLegacy,
+  ApplicationJobTemplateAbsentLegacy,
+  ApplicationLogAbsentLegacy,
 ] as const;
 
 for (const [handlerClass, pairs] of LEGACY_HEADER_PAIRS)
