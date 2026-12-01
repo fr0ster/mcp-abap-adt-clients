@@ -20,8 +20,9 @@
  * The class case then changes the class's local implementations include,
  * activates the class and reads the include, active, with its old `ETag`: SAP
  * answers `200` with a new `ETag` and the new text, and a read with the new
- * `ETag` is `notModified` again. After every UNLOCK a second session proves
- * the lock released (`expectLockReleased`). A function group still inactive
+ * `ETag` is `notModified` again. After each unlock that follows a successful
+ * write, a second session proves the lock released (`expectLockReleased`,
+ * when `environment.verify_lock_released` is on). A function group still inactive
  * once its module and include are active (both checked first) is activated
  * with its main program, as `activationAnswers.test.ts` measured. Each case
  * deletes what it created and reads its absence back (its metadata) — also
