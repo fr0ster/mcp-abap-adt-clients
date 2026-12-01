@@ -20,9 +20,15 @@
  * The class case then changes the class's local implementations include,
  * activates the class and reads the include, active, with its old `ETag`: SAP
  * answers `200` with a new `ETag` and the new text, and a read with the new
- * `ETag` is `notModified` again. Each case deletes what it created and reads
- * its absence back — also when a step failed. The delivered case reads SAP's
- * own class and interface, active, and writes nothing.
+ * `ETag` is `notModified` again. After every UNLOCK a second session proves
+ * the lock released (`expectLockReleased`). A function group still inactive
+ * once its module and include are active (both checked first) is activated
+ * with its main program, as `activationAnswers.test.ts` measured. Each case
+ * deletes what it created and reads its absence back (its metadata) — also
+ * when a step failed, and every object even when another's cleanup threw; a
+ * function group is deleted whatever its module's and include's cleanup
+ * answered. The delivered case reads SAP's own class and interface, active,
+ * and writes nothing.
  *
  * Off by default: `conditional_read.test_cases[<case>].enabled` and
  * `.params.package_name` in the overlay turn each case on.
@@ -72,6 +78,7 @@ import {
 import { etagOf, removeAndReadBack } from '../../helpers/ifMatchProbes';
 import { judged } from '../../helpers/judged';
 import { after, before } from '../../helpers/liveHooks';
+import { expectLockReleased } from '../../helpers/lockReleased';
 import { sourceDirOf } from '../../helpers/packagePaths';
 import {
   createTestAdtClient,
@@ -173,7 +180,10 @@ async function probeReader(reader: IReader): Promise<string> {
   );
   assert.equal(second.wire.status, 200, `${reader.what}: the second read`);
   const secondEtag = etagOf(second.wire, `read ${reader.what} again`);
-  return `${reader.what}: 200 ETag ${etag}; with it: 200 ETag ${secondEtag} (${secondEtag === etag ? 'the same' : 'another'})`;
+  // Nothing changed between the two reads: the whole answer carries the same
+  // ETag.
+  assert.equal(secondEtag, etag, `${reader.what}: the second read's ETag`);
+  return `${reader.what}: 200 ETag ${etag}; with it: 200, the same ETag`;
 }
 
 /**
@@ -218,6 +228,23 @@ async function probeBothVersions(
   await activate();
   const active = await probeAll(t, readersFor('active'));
   raiseFailures([...inactive, ...active]);
+}
+
+/**
+ * `removeAndReadBack`, whose throw — a transport failure in the delete or in
+ * the read back — is answered as a refusal instead, so the cleanup goes on to
+ * every remaining object and `raiseAfterCleanup` reports it.
+ */
+async function removeAndReadBackSafely(
+  remove: () => Promise<IAdtResponse<unknown>>,
+  readBack: () => Promise<IAdtResponse<unknown>>,
+  what: string,
+): Promise<string> {
+  try {
+    return await removeAndReadBack(remove, readBack, what);
+  } catch (error) {
+    return `delete and read back ${what} threw: ${error instanceof Error ? error.message : String(error)}`;
+  }
 }
 
 /** The body of one created case: what it made, for its cleanup. */
@@ -360,6 +387,12 @@ describe('Conditional read: ifNoneMatch, sent as If-None-Match', () => {
               }),
             `unlock include ${includeName}`,
           );
+          await expectLockReleased(
+            (c) => c.getInclude(),
+            { includeName },
+            `include ${includeName}`,
+            testsLogger,
+          );
 
           const program = client.getProgram();
           logTestStep('create the program', testsLogger);
@@ -402,6 +435,12 @@ describe('Conditional read: ifNoneMatch, sent as If-None-Match', () => {
                 analyse: analyseException,
               }),
             `unlock program ${programName}`,
+          );
+          await expectLockReleased(
+            (c) => c.getProgram(),
+            { programName },
+            `program ${programName}`,
+            testsLogger,
           );
 
           const wiredProgram = client.getProgram({
@@ -463,7 +502,7 @@ describe('Conditional read: ifNoneMatch, sent as If-None-Match', () => {
         async () => [
           ...(programCreated
             ? [
-                await removeAndReadBack(
+                await removeAndReadBackSafely(
                   () =>
                     client.getProgram().delete(
                       { programName, transportRequest },
@@ -488,7 +527,7 @@ describe('Conditional read: ifNoneMatch, sent as If-None-Match', () => {
             : []),
           ...(includeCreated
             ? [
-                await removeAndReadBack(
+                await removeAndReadBackSafely(
                   () =>
                     client.getInclude().delete(
                       { includeName, transportRequest },
@@ -673,6 +712,9 @@ describe('Conditional read: ifNoneMatch, sent as If-None-Match', () => {
               // A group whose main program the creates changed stays inactive
               // until it is activated with that program (measured on premise:
               // the group alone is not activated).
+              // The module and the include are active now, whatever the
+              // group step below does: it cannot hide their failure.
+              await nothingLeftInactive([functionModuleName, includeName]);
               if ((await inactiveList()).includes(functionGroupName)) {
                 logTestStep(
                   'activate the group with its main program',
@@ -712,11 +754,12 @@ describe('Conditional read: ifNoneMatch, sent as If-None-Match', () => {
         async () => {
           // The module and the include first, each read back absent while
           // their group still stands (a read of a module whose group is gone
-          // says nothing about the module); the group only once both are gone.
+          // says nothing about the module). The group is deleted and read back
+          // whatever their steps answered: deleting it removes what it holds,
+          // and its absence is read back. Each refusal is reported.
           const refusals: string[] = [];
-          let contentGone = true;
           if (moduleCreated) {
-            const refused = await removeAndReadBack(
+            const refused = await removeAndReadBackSafely(
               () =>
                 client.getFunctionModule().delete(
                   { functionGroupName, functionModuleName, transportRequest },
@@ -738,10 +781,9 @@ describe('Conditional read: ifNoneMatch, sent as If-None-Match', () => {
               `function module ${functionModuleName}`,
             );
             refusals.push(refused);
-            contentGone = contentGone && refused === '';
           }
           if (includeCreated) {
-            const refused = await removeAndReadBack(
+            const refused = await removeAndReadBackSafely(
               () =>
                 client.getFunctionInclude().delete(
                   { functionGroupName, includeName, transportRequest },
@@ -763,16 +805,10 @@ describe('Conditional read: ifNoneMatch, sent as If-None-Match', () => {
               `function include ${includeName}`,
             );
             refusals.push(refused);
-            contentGone = contentGone && refused === '';
           }
-          if (groupCreated && !contentGone) {
+          if (groupCreated) {
             refusals.push(
-              `function group ${functionGroupName} left in place: its module or include was not read back absent`,
-            );
-          }
-          if (groupCreated && contentGone) {
-            refusals.push(
-              await removeAndReadBack(
+              await removeAndReadBackSafely(
                 () =>
                   client.getFunctionGroup().delete(
                     { functionGroupName, transportRequest },
@@ -907,6 +943,12 @@ describe('Conditional read: ifNoneMatch, sent as If-None-Match', () => {
             },
             () => cls.unlock(config, handle, { analyse: analyseException }),
             `unlock class ${className}`,
+          );
+          await expectLockReleased(
+            (c) => c.getClass(),
+            { className },
+            `class ${className}`,
+            testsLogger,
           );
 
           const activateClass = async () => {
@@ -1059,6 +1101,12 @@ describe('Conditional read: ifNoneMatch, sent as If-None-Match', () => {
               cls.unlock(config, changeHandle, { analyse: analyseException }),
             `unlock class ${className}`,
           );
+          await expectLockReleased(
+            (c) => c.getClass(),
+            { className },
+            `class ${className}`,
+            testsLogger,
+          );
           await activateClass();
 
           logTestStep(
@@ -1080,6 +1128,7 @@ describe('Conditional read: ifNoneMatch, sent as If-None-Match', () => {
             'read the changed local implementations with the new ETag',
           );
           assert.equal(again.notModified, true, 'the new ETag: notModified');
+          assert.equal(again.wire.status, 304, 'the new ETag: 304');
           const line = `[active] class ${className} local implementations changed and activated: with the old ETag ${oldEtag}: 200 ETag ${newEtag}, the new text; with the new one: 304 notModified`;
           t.diagnostic(line);
           testsLogger.info?.(line);
@@ -1087,7 +1136,7 @@ describe('Conditional read: ifNoneMatch, sent as If-None-Match', () => {
         async () =>
           created
             ? [
-                await removeAndReadBack(
+                await removeAndReadBackSafely(
                   () =>
                     client.getClass().delete(
                       { className, transportRequest },
@@ -1100,9 +1149,14 @@ describe('Conditional read: ifNoneMatch, sent as If-None-Match', () => {
                       },
                     ),
                   () =>
-                    client.getClass().read({ className }, undefined, {
-                      analyse: analyseException,
-                    }),
+                    // Its metadata: a class may exist without a readable
+                    // source.
+                    client
+                      .getClass()
+                      .readMetadata(
+                        { className },
+                        { analyse: analyseException },
+                      ),
                   `class ${className}`,
                 ),
               ]
@@ -1176,7 +1230,7 @@ describe('Conditional read: ifNoneMatch, sent as If-None-Match', () => {
         async () =>
           created
             ? [
-                await removeAndReadBack(
+                await removeAndReadBackSafely(
                   () =>
                     client.getInterface().delete(
                       { interfaceName, transportRequest },
