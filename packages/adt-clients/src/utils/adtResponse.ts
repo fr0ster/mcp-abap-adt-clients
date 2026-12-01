@@ -89,7 +89,8 @@ export function succeeded<T, E extends IAdtError = IAdtError>(
  * The answers to conditional reads: what `sendRead` got for a request it sent
  * with `If-None-Match`, resolved or attached to a throw. Held weakly, so an
  * answer is forgotten with the answer itself; read only by
- * {@link answeringExchange}, which answers such a `304` as `notModified`.
+ * {@link answeringExchange}, which answers such a `304` as `notModified` and
+ * drops the mark as it reads it.
  */
 const conditionalAnswers = new WeakSet<IAdtWireResponse>();
 
@@ -99,6 +100,16 @@ const conditionalAnswers = new WeakSet<IAdtWireResponse>();
  */
 export function markConditionalAnswer(answer: IAdtWireResponse): void {
   conditionalAnswers.add(answer);
+}
+
+/**
+ * Whether `answer` was marked as a conditional read's — and the mark gone with
+ * the reading: a mark serves exactly one answer, so a connection that hands
+ * the same object to a later request without `If-None-Match` gets no
+ * `notModified` from it.
+ */
+function takeConditionalMark(answer: IAdtWireResponse): boolean {
+  return conditionalAnswers.delete(answer);
 }
 
 /** An answer that failed, carrying what the error strategy made of it. */
@@ -553,9 +564,10 @@ export async function answeringExchange<T, E extends IAdtError = IAdtError>(
     wire = exchange.answer;
     lost = wire.sessionLost;
     context = exchange.context;
+    const conditional = takeConditionalMark(wire);
     if (exchange.failure) {
       verdict = exchange.failure;
-    } else if (wire.status === 304 && conditionalAnswers.has(wire)) {
+    } else if (wire.status === 304 && conditional) {
       notModified = true;
     } else if (wire.status < 200 || wire.status >= 300) {
       // A refusal a connection resolved instead of rejecting — outside the
@@ -573,13 +585,10 @@ export async function answeringExchange<T, E extends IAdtError = IAdtError>(
     const thrown = propertyOf(error, 'response');
     wire = isWireResponse(thrown) ? thrown : undefined;
     lost = sessionLostOf(error) ?? wire?.sessionLost;
+    const conditional = wire !== undefined && takeConditionalMark(wire);
     // A connection that does not honour `admitNotModified` throws the `304`
     // with the answer attached: under `ifNoneMatch` it is the same answer.
-    if (
-      wire !== undefined &&
-      wire.status === 304 &&
-      conditionalAnswers.has(wire)
-    ) {
+    if (wire !== undefined && wire.status === 304 && conditional) {
       notModified = true;
     } else {
       verdict = recogniseFailure(error);

@@ -46,10 +46,12 @@ import { functionModuleDocuments } from '../../../../core/functionModule/types';
 import { includeDocuments } from '../../../../core/include/types';
 import { interfaceDocuments } from '../../../../core/interface/types';
 import { programDocuments } from '../../../../core/program/types';
+import { sendRead } from '../../../../core/shared/conditionalRead';
 import { utilDocuments } from '../../../../core/shared/utilResultSet';
 import { structureDocuments } from '../../../../core/structure/types';
 import { tableDocuments } from '../../../../core/table/types';
 import { tableSettingsDocuments } from '../../../../core/tableSettings/types';
+import { answering } from '../../../../utils/adtResponse';
 import { noopLogger } from '../../../../utils/noopLogger';
 import { isWireResponse } from '../../../../utils/ownValue';
 import { wireItself } from '../../../../utils/resultStrategy';
@@ -564,5 +566,50 @@ describe('a cleared verdict on a 304 without ifNoneMatch', () => {
     assert.equal(answer.ok, true);
     if (!answer.ok) return;
     assert.equal(Object.hasOwn(answer.getResult(), 'notModified'), false);
+  });
+});
+
+/** A recording connection that answers every request with one object. */
+class SharedAnswerConnection extends RecordingConnection {
+  readonly answer: IAdtWireResponse = {
+    status: 304,
+    statusText: 'Not Modified',
+    headers: { etag: ETAG },
+    data: '',
+  };
+
+  override async makeAdtRequest<T = unknown, D = unknown>(
+    options: IAbapRequestOptions,
+  ): Promise<IAdtWireResponse<T, D>> {
+    await super.makeAdtRequest<T, D>(options);
+    // `T` and `D` are the caller's; the one shared object is the point.
+    return this.answer as IAdtWireResponse<T, D>;
+  }
+}
+
+describe('a conditional mark serves exactly one answer', () => {
+  // A client copies every answer where the connection enters it
+  // (`withRequestTrace`), so the shared object is sent at the seam itself:
+  // `sendRead` and `answering`, as every conditional member composes them.
+  it('the same answer object to a later read without ifNoneMatch stays a failure', async () => {
+    const connection = new SharedAnswerConnection();
+    const request: IAbapRequestOptions = {
+      url: '/sap/bc/adt/programs/programs/zprog_c/source/main',
+      method: 'GET',
+      timeout: 0,
+      headers: { Accept: SOURCE },
+    };
+
+    const conditional = await answering(
+      () => sendRead(connection, request, { ifNoneMatch: ETAG }),
+      wireItself,
+    );
+    assertNotModified(conditional);
+
+    const unconditional = await answering(
+      () => sendRead(connection, request, {}),
+      wireItself,
+    );
+    assert.equal(unconditional.ok, false);
   });
 });
