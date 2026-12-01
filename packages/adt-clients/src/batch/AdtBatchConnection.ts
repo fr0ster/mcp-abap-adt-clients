@@ -16,7 +16,7 @@ import {
 
 type Session = 'stateful' | 'stateless';
 
-/** The refusal of a request carrying `noLog` or `noResend`. */
+/** The refusal of a request carrying `noLog`, `noResend` or `admitNotModified`. */
 export const BATCH_REFUSES_FLAGGED =
   'this request cannot be recorded into a batch';
 interface Pending {
@@ -71,11 +71,17 @@ export class AdtBatchConnection implements IAbapConnection {
   }
   makeAdtRequest(request: IAbapRequestOptions): Promise<IAdtWireResponse> {
     // A request that must not be logged or resent cannot be a part: the
-    // envelope is logged and sent as a whole, at another time. Refused with
+    // envelope is logged and sent as a whole, at another time. Nor can one
+    // that admits a `304`: a `304` inside a `$batch` answer is not measured,
+    // and the envelope's own admission is not the part's. Refused with
     // a synchronous throw, before anything is queued — not as a rejected
     // promise, since a recorder above this one numbers and keeps an entry
     // before it sees a rejection.
-    if (request.noLog === true || request.noResend === true)
+    if (
+      request.noLog === true ||
+      request.noResend === true ||
+      request.admitNotModified === true
+    )
       throw new Error(BATCH_REFUSES_FLAGGED);
     // Params of another shape are refused the same way, before anything is
     // queued (the owner's decision D4 of #304).

@@ -16,6 +16,7 @@ import {
 } from '../../constants/contentTypes';
 import { sourceUri, TABLE_TYPE, transportUri } from '../../endpoints/objects';
 import { propertyOf } from '../../utils/ownValue';
+import { sendRead } from '../shared/conditionalRead';
 import { readQuery } from '../shared/readQuery';
 import type { IReadOptions } from '../shared/types';
 
@@ -32,14 +33,18 @@ export async function getTableTypeMetadata(
   const acceptHeader = options?.accept ?? CT_TABLE_TYPE;
 
   try {
-    return await connection.makeAdtRequest({
-      url,
-      method: 'GET',
-      timeout: 0,
-      headers: {
-        Accept: acceptHeader,
+    return await sendRead(
+      connection,
+      {
+        url,
+        method: 'GET',
+        timeout: 0,
+        headers: {
+          Accept: acceptHeader,
+        },
       },
-    });
+      options,
+    );
   } catch (error: unknown) {
     const response = propertyOf(error, 'response');
     const data = propertyOf(response, 'data');

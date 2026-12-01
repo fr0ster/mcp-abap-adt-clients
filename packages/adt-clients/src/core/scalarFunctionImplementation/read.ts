@@ -14,6 +14,7 @@ import {
   sourceUri,
   transportUri,
 } from '../../endpoints/objects';
+import { sendRead } from '../shared/conditionalRead';
 import { readQuery } from '../shared/readQuery';
 import type { IReadOptions } from '../shared/types';
 
@@ -25,12 +26,16 @@ export async function getScalarFunctionImplementation(
   logger?: ILogger,
 ): Promise<IAdtWireResponse> {
   const url = `${SCALAR_FUNCTION_IMPLEMENTATION.uri(name)}${readQuery(version, options?.withLongPolling)}`;
-  return connection.makeAdtRequest({
-    url,
-    method: 'GET',
-    timeout: 0,
-    headers: { Accept: options?.accept ?? ACCEPT_SCALAR_FUNCTION_IMPL },
-  });
+  return sendRead(
+    connection,
+    {
+      url,
+      method: 'GET',
+      timeout: 0,
+      headers: { Accept: options?.accept ?? ACCEPT_SCALAR_FUNCTION_IMPL },
+    },
+    options,
+  );
 }
 
 export async function getScalarFunctionImplementationSource(
@@ -41,14 +46,18 @@ export async function getScalarFunctionImplementationSource(
   logger?: ILogger,
 ): Promise<IAdtWireResponse> {
   const url = `${sourceUri(SCALAR_FUNCTION_IMPLEMENTATION.uri(name))}${readQuery(version, options?.withLongPolling)}`;
-  return connection.makeAdtRequest({
-    url,
-    method: 'GET',
-    timeout: 0,
-    headers: {
-      Accept: options?.accept ?? ACCEPT_SCALAR_FUNCTION_IMPL_SOURCE,
+  return sendRead(
+    connection,
+    {
+      url,
+      method: 'GET',
+      timeout: 0,
+      headers: {
+        Accept: options?.accept ?? ACCEPT_SCALAR_FUNCTION_IMPL_SOURCE,
+      },
     },
-  });
+    options,
+  );
 }
 
 export async function getScalarFunctionImplementationTransport(

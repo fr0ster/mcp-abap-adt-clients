@@ -18,6 +18,7 @@ import {
   sourceUri,
   transportUri,
 } from '../../endpoints/objects';
+import { sendRead } from '../shared/conditionalRead';
 import { readQuery } from '../shared/readQuery';
 import type { IReadOptions } from '../shared/types';
 
@@ -52,12 +53,16 @@ export async function read(
     Accept: options?.accept ?? CT_BEHAVIOR_DEFINITION,
   };
 
-  return connection.makeAdtRequest({
-    url,
-    method: 'GET',
-    timeout: 0,
-    headers,
-  });
+  return sendRead(
+    connection,
+    {
+      url,
+      method: 'GET',
+      timeout: 0,
+      headers,
+    },
+    options,
+  );
 }
 
 /**
@@ -90,12 +95,16 @@ export async function readSource(
     Accept: options?.accept ?? ACCEPT_SOURCE,
   };
 
-  return connection.makeAdtRequest({
-    url,
-    method: 'GET',
-    timeout: 0,
-    headers,
-  });
+  return sendRead(
+    connection,
+    {
+      url,
+      method: 'GET',
+      timeout: 0,
+      headers,
+    },
+    options,
+  );
 }
 
 /**

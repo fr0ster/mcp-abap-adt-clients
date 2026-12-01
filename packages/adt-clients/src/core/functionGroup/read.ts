@@ -9,6 +9,7 @@ import type {
 } from '@mcp-abap-adt/interfaces-adt-connection';
 import { ACCEPT_TRANSPORT } from '../../constants/contentTypes';
 import { FUNCTION_GROUP, transportUri } from '../../endpoints/objects';
+import { sendRead } from '../shared/conditionalRead';
 import { getObjectSourceUri } from '../shared/objectWire';
 import { readQuery } from '../shared/readQuery';
 import type { IReadOptions } from '../shared/types';
@@ -23,12 +24,16 @@ export async function getFunctionGroup(
 ): Promise<IAdtWireResponse> {
   const url = `${FUNCTION_GROUP.uri(functionGroupName)}${readQuery(options?.version, options?.withLongPolling)}`;
 
-  return connection.makeAdtRequest({
-    url,
-    method: 'GET',
-    timeout: 0,
-    headers: { Accept: options?.accept ?? '*/*' },
-  });
+  return sendRead(
+    connection,
+    {
+      url,
+      method: 'GET',
+      timeout: 0,
+      headers: { Accept: options?.accept ?? '*/*' },
+    },
+    options,
+  );
 }
 
 /**
@@ -45,12 +50,16 @@ export async function getFunctionGroupSource(
     url += `${url.includes('?') ? '&' : '?'}withLongPolling=true`;
   }
 
-  return connection.makeAdtRequest({
-    url,
-    method: 'GET',
-    timeout: 0,
-    headers: { Accept: options?.accept ?? 'text/plain' },
-  });
+  return sendRead(
+    connection,
+    {
+      url,
+      method: 'GET',
+      timeout: 0,
+      headers: { Accept: options?.accept ?? 'text/plain' },
+    },
+    options,
+  );
 }
 
 /**

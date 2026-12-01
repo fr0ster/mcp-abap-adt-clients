@@ -13,6 +13,7 @@ import {
   ACCEPT_TRANSPORT,
   ENHANCEMENT_CONTENT_TYPES,
 } from '../../constants/contentTypes';
+import { sendRead } from '../shared/conditionalRead';
 import { readQuery } from '../shared/readQuery';
 import type { IReadOptions } from '../shared/types';
 import {
@@ -39,14 +40,18 @@ export async function getEnhancementMetadata(
 ): Promise<IAdtWireResponse> {
   const url = `${getEnhancementUri(enhancementType, enhancementName)}${readQuery(options?.version, options?.withLongPolling)}`;
 
-  return connection.makeAdtRequest({
-    url,
-    method: 'GET',
-    timeout: 0,
-    headers: {
-      Accept: options?.accept ?? ENHANCEMENT_CONTENT_TYPES[enhancementType],
+  return sendRead(
+    connection,
+    {
+      url,
+      method: 'GET',
+      timeout: 0,
+      headers: {
+        Accept: options?.accept ?? ENHANCEMENT_CONTENT_TYPES[enhancementType],
+      },
     },
-  });
+    options,
+  );
 }
 
 /**
@@ -76,14 +81,18 @@ export async function getEnhancementSource(
 
   const url = `${getEnhancementUri(enhancementType, enhancementName)}/source/main${readQuery(version, options?.withLongPolling)}`;
 
-  return connection.makeAdtRequest({
-    url,
-    method: 'GET',
-    timeout: 0,
-    headers: {
-      Accept: options?.accept ?? ACCEPT_SOURCE,
+  return sendRead(
+    connection,
+    {
+      url,
+      method: 'GET',
+      timeout: 0,
+      headers: {
+        Accept: options?.accept ?? ACCEPT_SOURCE,
+      },
     },
-  });
+    options,
+  );
 }
 
 /**

@@ -24,6 +24,36 @@ same consequence of independent versions.
   
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) and the package follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [49.0.1] - 2026-12-01
+
+On `@mcp-abap-adt/interfaces-adt` ^34.2.1, `@mcp-abap-adt/interfaces-adt-connection`
+^5.3.1 and (dev) `@mcp-abap-adt/connection` ^25.2.2.
+
+**Fixed:**
+
+- **A read whose answer the caller holds downloads it again.** Every `read`
+  and `readMetadata` of an object handler, and `getUtils()`'s
+  `readObjectSource` / `readObjectMetadata`, take `ifNoneMatch`: sent as
+  `If-None-Match` with `admitNotModified`, exactly when given; the rest of the
+  request is unchanged. A `304` — resolved, or thrown with the answer attached
+  by a connection that does not honour `admitNotModified` — is a success with
+  `notModified: true`, read from that answer, and `analyse` is not asked to
+  judge its empty body. Every other status keeps its verdict; without
+  `ifNoneMatch` a `304` stays a failure, and a `200` never carries
+  `notModified`. The request function behind each read sends through one seam
+  (`sendRead`), which marks its answer as a conditional read's; `answering`
+  reads the mark and drops it, so it serves exactly one answer. The request
+  functions that took no options for it (`getIncludeSource`,
+  `getIncludeMetadata`, `readFunctionIncludeSource`, `readFeatureToggle`,
+  `getTransport`) take an optional one, and the option types of the include's,
+  the message class's and its message's, the service binding's and the
+  transport request's reads gain `ifNoneMatch`. SAP's `304` is measured for a
+  program, a program include, an interface, a function group, a class's local
+  includes and a class's metadata (`IReadOptions.ifNoneMatch`); a class's own
+  `source/main` and any other read may answer `200`, a whole answer. README, "Reading only if the object changed".
+- `AdtBatchConnection` refuses a request with `admitNotModified`, like `noLog`
+  and `noResend` (`BATCH_REFUSES_FLAGGED`), before anything is queued.
+
 ## [49.0.0] - 2026-11-29
 
 A major: see [MIGRATION-49.md](docs/usage/MIGRATION-49.md). On

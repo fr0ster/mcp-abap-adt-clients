@@ -245,6 +245,7 @@ export class AdtMessageClass<
     config: AdtObjectIdentity<IMessageClassConfig, 'name'>,
     options: ({
       withLongPolling?: boolean;
+      ifNoneMatch?: string | undefined;
       version?: AdtReadVersion;
     } & IAdtOperationOptions<E>) & { analyse: IAnalyse<E> },
   ): Promise<IAdtResponse<T['metadata'], E | IAdtError>>;
@@ -252,6 +253,7 @@ export class AdtMessageClass<
     config: AdtObjectIdentity<IMessageClassConfig, 'name'>,
     options?: {
       withLongPolling?: boolean;
+      ifNoneMatch?: string | undefined;
       version?: AdtReadVersion;
     } & IAdtOperationOptions<IAdtError>,
   ): Promise<IAdtResponse<T['metadata'], IAdtError>>;
@@ -259,6 +261,7 @@ export class AdtMessageClass<
     config: AdtObjectIdentity<IMessageClassConfig, 'name'>,
     options?: {
       withLongPolling?: boolean;
+      ifNoneMatch?: string | undefined;
       version?: AdtReadVersion;
     } & IAdtOperationOptions<E>,
   ): Promise<IAdtResponse<T['metadata'], E | IAdtError>> {

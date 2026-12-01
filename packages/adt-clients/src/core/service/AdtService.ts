@@ -64,6 +64,7 @@ import {
   languageAttributes,
 } from '../../utils/xml';
 import { inStatefulSession } from '../shared/capabilities/statefulSession';
+import { sendRead } from '../shared/conditionalRead';
 import { writeObjectDocument } from '../shared/documentWrite';
 import type { AdtHandlerOptions } from '../shared/handlerOptions';
 import {
@@ -468,19 +469,28 @@ export class AdtServiceBinding<
   read<E extends IAdtError>(
     config: AdtObjectIdentity<IServiceBindingConfig, 'bindingName'>,
     version: AdtReadVersion | undefined,
-    options: ({ withLongPolling?: boolean } & IAdtOperationOptions<E>) & {
+    options: ({
+      withLongPolling?: boolean;
+      ifNoneMatch?: string | undefined;
+    } & IAdtOperationOptions<E>) & {
       analyse: IAnalyse<E>;
     },
   ): Promise<IAdtResponse<T['source'], E | IAdtError>>;
   read(
     config: AdtObjectIdentity<IServiceBindingConfig, 'bindingName'>,
     version?: AdtReadVersion,
-    options?: { withLongPolling?: boolean } & IAdtOperationOptions<IAdtError>,
+    options?: {
+      withLongPolling?: boolean;
+      ifNoneMatch?: string | undefined;
+    } & IAdtOperationOptions<IAdtError>,
   ): Promise<IAdtResponse<T['source'], IAdtError>>;
   async read<E extends IAdtError = IAdtError>(
     config: AdtObjectIdentity<IServiceBindingConfig, 'bindingName'>,
     version?: AdtReadVersion,
-    options?: { withLongPolling?: boolean } & IAdtOperationOptions<E>,
+    options?: {
+      withLongPolling?: boolean;
+      ifNoneMatch?: string | undefined;
+    } & IAdtOperationOptions<E>,
   ): Promise<IAdtResponse<T['source'], E | IAdtError>> {
     // The caller's deadline, if they set one, on every request below.
     const connection = withCallTimeout(this.connection, options?.timeout);
@@ -490,7 +500,8 @@ export class AdtServiceBinding<
     // No 404 special case: whether an empty or missing answer *is* absence is
     // the caller's reading, supplied through `analyse`.
     return answering(
-      () => this.readRequest(connection, { bindingName: name, version }),
+      () =>
+        this.readRequest(connection, { bindingName: name, version }, options),
       this.results.source,
       options?.analyse,
     );
@@ -506,6 +517,7 @@ export class AdtServiceBinding<
     config: AdtObjectIdentity<IServiceBindingConfig, 'bindingName'>,
     options: ({
       withLongPolling?: boolean;
+      ifNoneMatch?: string | undefined;
       version?: AdtReadVersion;
     } & IAdtOperationOptions<E>) & { analyse: IAnalyse<E> },
   ): Promise<IAdtResponse<T['metadata'], E | IAdtError>>;
@@ -513,6 +525,7 @@ export class AdtServiceBinding<
     config: AdtObjectIdentity<IServiceBindingConfig, 'bindingName'>,
     options?: {
       withLongPolling?: boolean;
+      ifNoneMatch?: string | undefined;
       version?: AdtReadVersion;
     } & IAdtOperationOptions<IAdtError>,
   ): Promise<IAdtResponse<T['metadata'], IAdtError>>;
@@ -520,6 +533,7 @@ export class AdtServiceBinding<
     config: AdtObjectIdentity<IServiceBindingConfig, 'bindingName'>,
     options?: {
       withLongPolling?: boolean;
+      ifNoneMatch?: string | undefined;
       version?: AdtReadVersion;
     } & IAdtOperationOptions<E>,
   ): Promise<IAdtResponse<T['metadata'], E | IAdtError>> {
@@ -530,10 +544,14 @@ export class AdtServiceBinding<
 
     return answering(
       () =>
-        this.readRequest(connection, {
-          bindingName: name,
-          version: options?.version,
-        }),
+        this.readRequest(
+          connection,
+          {
+            bindingName: name,
+            version: options?.version,
+          },
+          options,
+        ),
       this.results.metadata,
       options?.analyse,
     );
@@ -1078,17 +1096,22 @@ export class AdtServiceBinding<
   private async readRequest(
     connection: IAbapConnection,
     params: IReadServiceBindingParams,
+    options: { ifNoneMatch?: string | undefined } | undefined,
   ): Promise<IAdtWireResponse> {
-    return connection.makeAdtRequest({
-      url: SERVICE_BINDING.uri(params.bindingName),
-      method: 'GET',
-      timeout: 0,
-      params: params.version ? { version: params.version } : undefined,
-      headers: {
-        Accept:
-          'application/vnd.sap.adt.businessservices.servicebinding.v1+xml, application/vnd.sap.adt.businessservices.servicebinding.v2+xml',
+    return sendRead(
+      connection,
+      {
+        url: SERVICE_BINDING.uri(params.bindingName),
+        method: 'GET',
+        timeout: 0,
+        params: params.version ? { version: params.version } : undefined,
+        headers: {
+          Accept:
+            'application/vnd.sap.adt.businessservices.servicebinding.v1+xml, application/vnd.sap.adt.businessservices.servicebinding.v2+xml',
+        },
       },
-    });
+      options,
+    );
   }
 
   /**

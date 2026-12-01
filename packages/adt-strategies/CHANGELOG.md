@@ -14,6 +14,13 @@ Tags follow the same rule: these releases are tagged
 The tags made before the packages moved under `packages/` are
 `adt-strategies@<version>`.
 
+## [0.30.1] - 2026-12-01
+
+Released with adt-clients 49.0.1. On `@mcp-abap-adt/interfaces-adt` ^34.2.1
+and `@mcp-abap-adt/interfaces-adt-connection` ^5.3.1 (were ^34.2.0 and
+^5.3.0), the ranges adt-clients declares, so the installed tree holds one copy
+of each. No change to any strategy.
+
 ## [0.30.0] - 2026-11-29
 
 Released with adt-clients 49.0.0, on `@mcp-abap-adt/interfaces-adt` ^34.2.0

@@ -1249,6 +1249,67 @@ program's and a class's source and a domain's metadata document):
 - **SAP_BASIS 7.40 does not act on it**: a stale `If-Match` answered `200` and
   the write took place (`@mcp-abap-adt/adt-clients-legacy`, `docs/LEGACY.md`).
 
+### Reading only if the object changed
+
+A read can carry `ifNoneMatch` (since **49.0.1**, `IReadOptions` of
+`@mcp-abap-adt/interfaces-adt` 34.2.1): the `ETag` of an answer the caller
+holds. The read then carries it as `If-None-Match` and is sent with
+`admitNotModified` (`@mcp-abap-adt/interfaces-adt-connection` 5.3.1), so a
+connection that honours it (`@mcp-abap-adt/connection` 25.2.2 or later) hands
+SAP's `304` back as an answer. A `304` is a success whose result carries
+`notModified: true`; its value is the reading of that answer (its status and
+headers as SAP sent them, an empty body), and `analyse` is not asked to judge
+it. A connection that does not honour the flag throws the `304`; a read sent
+with `ifNoneMatch` answers that the same way. Every other status keeps its
+verdict. Without `ifNoneMatch` nothing is added, and a `304` stays a failure.
+The rest of the request — URL, `Accept`, version query — is the same either
+way.
+
+Every `read` and `readMetadata` of an object handler sends it, and so do
+`getUtils()`'s `readObjectSource` and `readObjectMetadata`: the request
+function behind each sends through one seam (`sendRead`), which marks the
+answer, and the mark serves exactly that one answer. The text elements' `read`
+(its options carry no `ifNoneMatch`) and the profiler's trace views are not
+object reads and send none.
+
+SAP's `304` with no body was measured, on premise and in the cloud, for a
+program, a program include, an interface, a function group and a class's
+local includes (definitions, implementations, macros, test classes), and for
+a class's metadata (`/oo/classes/<name>`), whose `ETag` ends with the `ETag` of
+the class's source. A class's own `source/main` answers `200` with the whole
+body — in the cloud always, on premise for some classes. Every other read may
+answer `200` with the whole body even to a matching `If-None-Match`, which is
+simply a whole answer, with no `notModified`.
+
+The `*Legacy` classes of `@mcp-abap-adt/adt-clients-legacy` inherit these
+reads and send it too, except where they override the read (the transport
+request's list read, the package's refused read); what SAP_BASIS 7.40 answers
+was not measured.
+
+```typescript
+import { programDocuments, wireItself } from '@mcp-abap-adt/adt-clients';
+
+const program = client.getProgram({ ...programDocuments, source: wireItself });
+const read = await program.read({ programName: 'ZPROG' }, 'active', {
+  ifNoneMatch: held.etag, // the ETag of the answer `held` was read from
+});
+if (!read.ok) throw new Error(read.getError().message);
+if (read.getResult().notModified) {
+  // what `held` holds is still current
+} else {
+  // a new answer, with its own ETag in read.getResult().value.headers.etag
+}
+```
+
+What SAP answers is in the option's documentation (`IReadOptions.ifNoneMatch`).
+A conditional read's answer is recognised by the object the connection hands
+back, so a connection returns a distinct answer object per request, as
+`@mcp-abap-adt/connection` does. One that hands the same object to two reads
+in flight at once makes the second `304` a failure, never a stale answer.
+An `AdtBatchConnection` refuses a request with
+`admitNotModified` ("this request cannot be recorded into a batch"): a `304`
+inside a `$batch` answer is not measured.
+
 ### Creating Behavior Implementation Classes
 
 ```typescript

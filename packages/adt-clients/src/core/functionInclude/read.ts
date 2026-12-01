@@ -12,6 +12,7 @@ import type {
 } from '@mcp-abap-adt/interfaces-adt-connection';
 import { ACCEPT_FUNCTION_INCLUDE } from '../../constants/contentTypes';
 import { FUNCTION_INCLUDE } from '../../endpoints/objects';
+import { sendRead } from '../shared/conditionalRead';
 import { readQuery } from '../shared/readQuery';
 
 // Declared once, in the contract. The copy here carried only
@@ -31,12 +32,16 @@ export async function readFunctionInclude(
 ): Promise<IAdtWireResponse> {
   const url = `${FUNCTION_INCLUDE.uri(groupName, includeName)}${readQuery(version, options?.withLongPolling)}`;
 
-  return connection.makeAdtRequest({
-    url,
-    method: 'GET',
-    timeout: 0,
-    headers: {
-      Accept: options?.accept ?? ACCEPT_FUNCTION_INCLUDE,
+  return sendRead(
+    connection,
+    {
+      url,
+      method: 'GET',
+      timeout: 0,
+      headers: {
+        Accept: options?.accept ?? ACCEPT_FUNCTION_INCLUDE,
+      },
     },
-  });
+    options,
+  );
 }

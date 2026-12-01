@@ -31,6 +31,7 @@ import {
   isSourceReadCode,
   METADATA_READ,
 } from './codeSets';
+import { sendRead } from './conditionalRead';
 import { readQuery } from './readQuery';
 
 export async function objectSourceWire(
@@ -55,14 +56,18 @@ export async function objectSourceWire(
   }
 
   const acceptHeader = options?.accept ?? 'text/plain';
-  return connection.makeAdtRequest({
-    url: uri,
-    method: 'GET',
-    timeout: 0,
-    headers: {
-      Accept: acceptHeader,
+  return sendRead(
+    connection,
+    {
+      url: uri,
+      method: 'GET',
+      timeout: 0,
+      headers: {
+        Accept: acceptHeader,
+      },
     },
-  });
+    options,
+  );
 }
 
 /**
@@ -84,14 +89,18 @@ export async function objectMetadataWire(
 ): Promise<IAdtWireResponse> {
   const uri = `${getObjectMetadataUri(objectType, objectName, functionGroup)}${readQuery(options?.version, options?.withLongPolling)}`;
   const acceptHeader = options?.accept ?? getMetadataAcceptHeader(objectType);
-  return connection.makeAdtRequest({
-    url: uri,
-    method: 'GET',
-    timeout: 0,
-    headers: {
-      Accept: acceptHeader,
+  return sendRead(
+    connection,
+    {
+      url: uri,
+      method: 'GET',
+      timeout: 0,
+      headers: {
+        Accept: acceptHeader,
+      },
     },
-  });
+    options,
+  );
 }
 
 /**

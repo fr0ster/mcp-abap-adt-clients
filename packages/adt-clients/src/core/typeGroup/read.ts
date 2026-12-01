@@ -8,6 +8,7 @@ import type {
 } from '@mcp-abap-adt/interfaces-adt-connection';
 import { ACCEPT_SOURCE, ACCEPT_TYPE_GROUP } from '../../constants/contentTypes';
 import { sourceUri, TYPE_GROUP } from '../../endpoints/objects';
+import { sendRead } from '../shared/conditionalRead';
 import { readQuery } from '../shared/readQuery';
 import type { IReadOptions } from '../shared/types';
 
@@ -18,12 +19,16 @@ export async function getTypeGroup(
   version?: AdtReadVersion,
   options?: IReadOptions,
 ): Promise<IAdtWireResponse> {
-  return connection.makeAdtRequest({
-    url: `${TYPE_GROUP.uri(typeGroupName)}${readQuery(version, options?.withLongPolling)}`,
-    method: 'GET',
-    timeout: 0,
-    headers: { Accept: options?.accept ?? ACCEPT_TYPE_GROUP },
-  });
+  return sendRead(
+    connection,
+    {
+      url: `${TYPE_GROUP.uri(typeGroupName)}${readQuery(version, options?.withLongPolling)}`,
+      method: 'GET',
+      timeout: 0,
+      headers: { Accept: options?.accept ?? ACCEPT_TYPE_GROUP },
+    },
+    options,
+  );
 }
 
 /** The source, `source/main`. */
@@ -33,10 +38,14 @@ export async function getTypeGroupSource(
   version?: AdtReadVersion,
   options?: IReadOptions,
 ): Promise<IAdtWireResponse> {
-  return connection.makeAdtRequest({
-    url: `${sourceUri(TYPE_GROUP.uri(typeGroupName))}${readQuery(version, options?.withLongPolling)}`,
-    method: 'GET',
-    timeout: 0,
-    headers: { Accept: options?.accept ?? ACCEPT_SOURCE },
-  });
+  return sendRead(
+    connection,
+    {
+      url: `${sourceUri(TYPE_GROUP.uri(typeGroupName))}${readQuery(version, options?.withLongPolling)}`,
+      method: 'GET',
+      timeout: 0,
+      headers: { Accept: options?.accept ?? ACCEPT_SOURCE },
+    },
+    options,
+  );
 }

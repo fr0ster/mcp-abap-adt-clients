@@ -11,6 +11,7 @@ import type { ILogger } from '@mcp-abap-adt/interfaces-utils';
 import { ACCEPT_SOURCE, ACCEPT_TRANSPORT } from '../../constants/contentTypes';
 import { CLASS, CLASS_INCLUDE, transportUri } from '../../endpoints/objects';
 import { encodeSapObjectName } from '../../utils/internalUtils';
+import { sendRead } from '../shared/conditionalRead';
 import { objectMetadataWire, objectSourceWire } from '../shared/objectWire';
 import { readQuery } from '../shared/readQuery';
 import type { IReadOptions } from '../shared/types';
@@ -97,14 +98,18 @@ export async function getClassDefinitionsInclude(
 ): Promise<IAdtWireResponse> {
   const url = `${CLASS_INCLUDE.uri(className, 'definitions')}${readQuery(version, options?.withLongPolling)}`;
 
-  return connection.makeAdtRequest({
-    url,
-    method: 'GET',
-    timeout: 0,
-    headers: {
-      Accept: options?.accept ?? ACCEPT_SOURCE,
+  return sendRead(
+    connection,
+    {
+      url,
+      method: 'GET',
+      timeout: 0,
+      headers: {
+        Accept: options?.accept ?? ACCEPT_SOURCE,
+      },
     },
-  });
+    options,
+  );
 }
 
 /**
@@ -122,14 +127,18 @@ export async function getClassMacrosInclude(
 ): Promise<IAdtWireResponse> {
   const url = `${CLASS_INCLUDE.uri(className, 'macros')}${readQuery(version, options?.withLongPolling)}`;
 
-  return connection.makeAdtRequest({
-    url,
-    method: 'GET',
-    timeout: 0,
-    headers: {
-      Accept: options?.accept ?? ACCEPT_SOURCE,
+  return sendRead(
+    connection,
+    {
+      url,
+      method: 'GET',
+      timeout: 0,
+      headers: {
+        Accept: options?.accept ?? ACCEPT_SOURCE,
+      },
     },
-  });
+    options,
+  );
 }
 
 /**
@@ -147,14 +156,18 @@ export async function getClassTestClassesInclude(
 ): Promise<IAdtWireResponse> {
   const url = `${CLASS_INCLUDE.uri(className, 'testclasses')}${readQuery(version, options?.withLongPolling)}`;
 
-  return connection.makeAdtRequest({
-    url,
-    method: 'GET',
-    timeout: 0,
-    headers: {
-      Accept: options?.accept ?? ACCEPT_SOURCE,
+  return sendRead(
+    connection,
+    {
+      url,
+      method: 'GET',
+      timeout: 0,
+      headers: {
+        Accept: options?.accept ?? ACCEPT_SOURCE,
+      },
     },
-  });
+    options,
+  );
 }
 
 /**
@@ -172,12 +185,16 @@ export async function getClassImplementationsInclude(
 ): Promise<IAdtWireResponse> {
   const url = `${CLASS_INCLUDE.uri(className, 'implementations')}${readQuery(version, options?.withLongPolling)}`;
 
-  return connection.makeAdtRequest({
-    url,
-    method: 'GET',
-    timeout: 0,
-    headers: {
-      Accept: options?.accept ?? ACCEPT_SOURCE,
+  return sendRead(
+    connection,
+    {
+      url,
+      method: 'GET',
+      timeout: 0,
+      headers: {
+        Accept: options?.accept ?? ACCEPT_SOURCE,
+      },
     },
-  });
+    options,
+  );
 }

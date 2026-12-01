@@ -240,17 +240,26 @@ export class AdtRequest<
    */
   readMetadata<E extends IAdtError>(
     config: AdtObjectIdentity<ITransportConfig, 'transportNumber'>,
-    options: ({ withLongPolling?: boolean } & IAdtOperationOptions<E>) & {
+    options: ({
+      withLongPolling?: boolean;
+      ifNoneMatch?: string | undefined;
+    } & IAdtOperationOptions<E>) & {
       analyse: IAnalyse<E>;
     },
   ): Promise<IAdtResponse<T['metadata'], E | IAdtError>>;
   readMetadata(
     config: AdtObjectIdentity<ITransportConfig, 'transportNumber'>,
-    options?: { withLongPolling?: boolean } & IAdtOperationOptions<IAdtError>,
+    options?: {
+      withLongPolling?: boolean;
+      ifNoneMatch?: string | undefined;
+    } & IAdtOperationOptions<IAdtError>,
   ): Promise<IAdtResponse<T['metadata'], IAdtError>>;
   async readMetadata<E extends IAdtError = IAdtError>(
     config: AdtObjectIdentity<ITransportConfig, 'transportNumber'>,
-    options?: { withLongPolling?: boolean } & IAdtOperationOptions<E>,
+    options?: {
+      withLongPolling?: boolean;
+      ifNoneMatch?: string | undefined;
+    } & IAdtOperationOptions<E>,
   ): Promise<IAdtResponse<T['metadata'], E | IAdtError>> {
     // The caller's deadline, if they set one, on every request below.
     const connection = withCallTimeout(this.connection, options?.timeout);
@@ -258,7 +267,7 @@ export class AdtRequest<
     const number = this.number(config);
 
     return answering(
-      () => getTransport(connection, number),
+      () => getTransport(connection, number, options),
       this.results.metadata,
       options?.analyse,
     );

@@ -350,7 +350,8 @@ export class AdtFunctionInclude<
     const { group, include } = this.names(config);
 
     return answering(
-      () => readFunctionIncludeSource(connection, group, include, version),
+      () =>
+        readFunctionIncludeSource(connection, group, include, version, options),
       this.results.source,
       options?.analyse,
     );

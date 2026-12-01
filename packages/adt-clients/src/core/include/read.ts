@@ -7,11 +7,15 @@
  * told by content, not by status.
  */
 
-import type { AdtReadVersion } from '@mcp-abap-adt/interfaces-adt';
+import type {
+  AdtReadVersion,
+  IReadOptions,
+} from '@mcp-abap-adt/interfaces-adt';
 import type {
   IAbapConnection,
   IAdtWireResponse,
 } from '@mcp-abap-adt/interfaces-adt-connection';
+import { sendRead } from '../shared/conditionalRead';
 import { readQuery } from '../shared/readQuery';
 import { CT_INCLUDE } from './create';
 import { includeUrl } from './lock';
@@ -20,25 +24,35 @@ export async function getIncludeMetadata(
   connection: IAbapConnection,
   includeName: string,
   version?: AdtReadVersion,
+  options?: Pick<IReadOptions, 'ifNoneMatch'>,
 ): Promise<IAdtWireResponse> {
-  return connection.makeAdtRequest({
-    url: `${includeUrl(includeName)}${readQuery(version, undefined)}`,
-    method: 'GET',
-    timeout: 0,
-    headers: { Accept: CT_INCLUDE },
-  });
+  return sendRead(
+    connection,
+    {
+      url: `${includeUrl(includeName)}${readQuery(version, undefined)}`,
+      method: 'GET',
+      timeout: 0,
+      headers: { Accept: CT_INCLUDE },
+    },
+    options,
+  );
 }
 
 export async function getIncludeSource(
   connection: IAbapConnection,
   includeName: string,
   version?: AdtReadVersion,
+  options?: Pick<IReadOptions, 'ifNoneMatch'>,
 ): Promise<IAdtWireResponse> {
   const query = version ? `?version=${version}` : '';
-  return connection.makeAdtRequest({
-    url: `${includeUrl(includeName)}/source/main${query}`,
-    method: 'GET',
-    timeout: 0,
-    headers: { Accept: 'text/plain' },
-  });
+  return sendRead(
+    connection,
+    {
+      url: `${includeUrl(includeName)}/source/main${query}`,
+      method: 'GET',
+      timeout: 0,
+      headers: { Accept: 'text/plain' },
+    },
+    options,
+  );
 }
