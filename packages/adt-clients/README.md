@@ -1286,7 +1286,8 @@ Through this library, the live test
 `304` (`notModified`), on premise and in the cloud, for a function module's
 source and a function group's includes (a created `L<group>Z01` and the
 group's `L<group>TOP`), each read as version `inactive` and, after
-activation, `active`.
+activation, `active`. The `TOP` include of a new group has one version: read
+as `inactive`, SAP serves the active one, with the same `ETag`.
 
 The `*Legacy` classes of `@mcp-abap-adt/adt-clients-legacy` inherit these
 reads and send it too, except where they override the read (the transport
