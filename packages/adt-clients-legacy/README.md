@@ -144,6 +144,11 @@ The measured pairs are passed by the tests as a consumer would pass them
   A delete with `corrNr` in a transportable package is measured (the 2026-10-26
   live run, `LegacyTransportable`): lock, `DELETE ?lockHandle=&corrNr=`, unlock,
   then `404` on read.
+- **`ifNoneMatch` is sent, its answer not measured.** The reads inherited from
+  `@mcp-abap-adt/adt-clients` (49.0.1), and `getUtils().readObjectSource` /
+  `readObjectMetadata` (which delegate to it), send `If-None-Match` when a caller
+  passes `ifNoneMatch`. What SAP_BASIS 7.40 answers to it is not measured; a
+  `200` is a whole answer, as it is without the option.
 - **What ADT does not serve on 7.40 is the user's, one level up.** Where-used
   outside RIS, DDIC sources, transport changes, and the like are not ADT there: a
   consumer that needs them goes through the legacy MCP server, whose LLM writes
