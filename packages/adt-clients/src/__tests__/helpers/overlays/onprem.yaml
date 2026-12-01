@@ -110,3 +110,13 @@
 # "if_match.test_cases[if_match_structure].params.package_name": "$TMP"
 # "if_match.test_cases[if_match_domain].enabled": true
 # "if_match.test_cases[if_match_domain].params.package_name": "$TMP"
+# The conditional read's live cases (If-None-Match; off by default): turn each on and name the package its objects go into — "$TMP". Each creates its objects under fresh names and deletes them; the delivered case reads SAP's own class and interface.
+# "conditional_read.test_cases[conditional_read_program].enabled": true
+# "conditional_read.test_cases[conditional_read_program].params.package_name": "$TMP"
+# "conditional_read.test_cases[conditional_read_function_group].enabled": true
+# "conditional_read.test_cases[conditional_read_function_group].params.package_name": "$TMP"
+# "conditional_read.test_cases[conditional_read_class].enabled": true
+# "conditional_read.test_cases[conditional_read_class].params.package_name": "$TMP"
+# "conditional_read.test_cases[conditional_read_interface].enabled": true
+# "conditional_read.test_cases[conditional_read_interface].params.package_name": "$TMP"
+# "conditional_read.test_cases[conditional_read_delivered].enabled": true

@@ -2313,6 +2313,62 @@ if_match:
         package_name: "<LOCAL_PACKAGE>"   # optional: the local package (see above)
         transport_request: ""
 
+# Read only if changed (`ifNoneMatch`, sent as `If-None-Match`; adt-clients
+# 49.0.1). One live file, src/__tests__/integration/shared/conditionalRead.test.ts:
+# each reader is read once (an ETag) and again with that ETag — SAP answers
+# 304, which the library answers as `notModified`; a function module's source
+# and a function group's includes included. A class's own source may answer
+# 200 (on the cloud always), with the same ETag. The created objects are read
+# as version inactive, activated, and read again as version active. The class
+# case also changes its local implementations include, activates the class
+# and reads it, active, with the old ETag: 200, a new ETag, the new text.
+#
+# The created cases make their objects under fresh names in a LOCAL package,
+# named per case in package_name, and delete them — also on failure:
+#   ON-PREM: "$TMP".
+#   CLOUD:   the test package that takes no transport (no $TMP on the cloud,
+#            and no programs or program includes).
+# transport_request stays "" for a local package. The delivered case reads
+# SAP's own class and interface (read only, nothing written). Every case is
+# off until the overlay turns it on (and names its package).
+conditional_read:
+  test_cases:
+    - name: "conditional_read_program"
+      enabled: false                # optional: true once package_name is set
+      available_in: ["onprem"]
+      description: "A program and a program include: not modified, read inactive, then activated and read active"
+      params:
+        package_name: "<LOCAL_PACKAGE>"   # optional: the local package (see above)
+        transport_request: ""
+    - name: "conditional_read_function_group"
+      enabled: false                # optional: true once package_name is set
+      available_in: ["onprem", "cloud"]
+      description: "A function group's source, its module and its includes: not modified, read inactive, then activated and read active"
+      params:
+        package_name: "<LOCAL_PACKAGE>"   # optional: the local package (see above)
+        transport_request: ""
+    - name: "conditional_read_class"
+      enabled: false                # optional: true once package_name is set
+      available_in: ["onprem", "cloud"]
+      description: "A class's local includes and metadata: not modified, inactive and active; its own source answered; a changed and activated include answers 200 with a new ETag"
+      params:
+        package_name: "<LOCAL_PACKAGE>"   # optional: the local package (see above)
+        transport_request: ""
+    - name: "conditional_read_interface"
+      enabled: false                # optional: true once package_name is set
+      available_in: ["onprem", "cloud"]
+      description: "An interface's source: not modified, read inactive, then activated and read active"
+      params:
+        package_name: "<LOCAL_PACKAGE>"   # optional: the local package (see above)
+        transport_request: ""
+    - name: "conditional_read_delivered"
+      enabled: false                # optional: true to read SAP's own objects
+      available_in: ["onprem", "cloud"]
+      description: "A delivered class (its source answered, its metadata not modified) and interface (not modified), read only"
+      params:
+        class_name: "CL_ABAP_CONTEXT_INFO"     # optional: a delivered class the user may read
+        interface_name: "IF_OO_ADT_CLASSRUN"   # optional: a delivered interface the user may read
+
 # Create CDS Unit Test
 # NOTE: run_program_unit_test and run_function_group_unit_test were added to the
 # template after many local configs were made from it. A config without them

@@ -1281,6 +1281,14 @@ body — in the cloud always, on premise for some classes. Every other read may
 answer `200` with the whole body even to a matching `If-None-Match`, which is
 simply a whole answer, with no `notModified`.
 
+Through this library, the live test
+`src/__tests__/integration/shared/conditionalRead.test.ts` measured the same
+`304` (`notModified`), on premise and in the cloud, for a function module's
+source and a function group's includes (a created `L<group>Z01` and the
+group's `L<group>TOP`), each read as version `inactive` and, after
+activation, `active`. The `TOP` include of a new group has one version: read
+as `inactive`, SAP serves the active one, with the same `ETag`.
+
 The `*Legacy` classes of `@mcp-abap-adt/adt-clients-legacy` inherit these
 reads and send it too, except where they override the read (the transport
 request's list read, the package's refused read); what SAP_BASIS 7.40 answers

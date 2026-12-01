@@ -109,3 +109,11 @@
 # "if_match.test_cases[if_match_structure].params.package_name": "<LOCAL_PACKAGE>"
 # "if_match.test_cases[if_match_domain].enabled": true
 # "if_match.test_cases[if_match_domain].params.package_name": "<LOCAL_PACKAGE>"
+# The conditional read's live cases (If-None-Match; off by default): turn each on and name the package its objects go into — the test package that takes no transport (there is no $TMP on the cloud). Each creates its objects under fresh names and deletes them; the delivered case reads SAP's own class and interface.
+# "conditional_read.test_cases[conditional_read_function_group].enabled": true
+# "conditional_read.test_cases[conditional_read_function_group].params.package_name": "<LOCAL_PACKAGE>"
+# "conditional_read.test_cases[conditional_read_class].enabled": true
+# "conditional_read.test_cases[conditional_read_class].params.package_name": "<LOCAL_PACKAGE>"
+# "conditional_read.test_cases[conditional_read_interface].enabled": true
+# "conditional_read.test_cases[conditional_read_interface].params.package_name": "<LOCAL_PACKAGE>"
+# "conditional_read.test_cases[conditional_read_delivered].enabled": true
