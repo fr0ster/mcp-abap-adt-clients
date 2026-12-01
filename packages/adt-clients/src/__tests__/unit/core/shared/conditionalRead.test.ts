@@ -72,6 +72,32 @@ describe('a conditional mark serves exactly one answer', () => {
   });
 });
 
+describe('a conditional mark on a thrown answer serves exactly one answer', () => {
+  it('the same thrown 304 to a later read without ifNoneMatch stays a failure', async () => {
+    // One error object, its answer attached, thrown to both reads.
+    const thrown = refusal(304)();
+    const connection = new ThrowingConnection(() => thrown);
+    const request: IAbapRequestOptions = {
+      url: '/sap/bc/adt/programs/programs/zprog_c/source/main',
+      method: 'GET',
+      timeout: 0,
+      headers: { Accept: SOURCE },
+    };
+
+    const conditional = await answering(
+      () => sendRead(connection, request, { ifNoneMatch: ETAG }),
+      wireItself,
+    );
+    assertNotModified(conditional);
+
+    const unconditional = await answering(
+      () => sendRead(connection, request, {}),
+      wireItself,
+    );
+    assert.equal(unconditional.ok, false);
+  });
+});
+
 describe('a cleared verdict on a 304 without ifNoneMatch', () => {
   it('is read from that answer and carries no notModified', async () => {
     const [reader] = PROGRAMS_READERS;
