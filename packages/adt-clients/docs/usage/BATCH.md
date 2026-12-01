@@ -171,3 +171,6 @@ it takes no type parameters and answers `IAdtWireResponse`, its `data`
 `unknown` until you read it. A part's `params` is a string, a
 `URLSearchParams` or a plain object of string, number or boolean values;
 anything else throws `BATCH_REFUSES_PARAMS` before anything is queued.
+A request carrying `noLog`, `noResend` or `admitNotModified` (49.0.1; a
+`304` inside a `$batch` answer is not measured) throws `BATCH_REFUSES_FLAGGED`
+the same way.

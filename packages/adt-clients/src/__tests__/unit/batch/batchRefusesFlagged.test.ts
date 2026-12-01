@@ -1,7 +1,8 @@
 /**
  * A batch records requests to send later, in one envelope, so a request that
  * must not be logged or resent cannot be one of its parts: `AdtBatchConnection`
- * refuses any request carrying `noLog` or `noResend` with a synchronous throw,
+ * refuses any request carrying `noLog`, `noResend` or `admitNotModified` (a
+ * `304` inside a `$batch` answer is not measured) with a synchronous throw,
  * before anything is queued — never as a rejected promise, since a recorder
  * above it numbers and adds an entry before it sees a rejection.
  */
@@ -65,6 +66,7 @@ describe('a batch and the flagged requests', () => {
     ['noLog', { noLog: true }],
     ['noResend', { noResend: true }],
     ['both', { noLog: true, noResend: true }],
+    ['admitNotModified', { admitNotModified: true }],
   ] as const)(
     'refuses a request with %s synchronously, recording nothing',
     async (_name, flags) => {
