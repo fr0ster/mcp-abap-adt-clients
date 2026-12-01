@@ -21,6 +21,7 @@ import {
   sourceUri,
   transportUri,
 } from '../../endpoints/objects';
+import { sendRead } from '../shared/conditionalRead';
 import { readQuery } from '../shared/readQuery';
 import type { IReadOptions } from '../shared/types';
 
@@ -48,12 +49,16 @@ export async function readMetadataExtension(
     Accept: options?.accept ?? CT_METADATA_EXTENSION,
   };
 
-  return connection.makeAdtRequest({
-    url,
-    method: 'GET',
-    timeout: 0,
-    headers,
-  });
+  return sendRead(
+    connection,
+    {
+      url,
+      method: 'GET',
+      timeout: 0,
+      headers,
+    },
+    options,
+  );
 }
 
 /**
@@ -83,12 +88,16 @@ export async function readMetadataExtensionSource(
     Accept: options?.accept ?? ACCEPT_SOURCE,
   };
 
-  return connection.makeAdtRequest({
-    url,
-    method: 'GET',
-    timeout: 0,
-    headers,
-  });
+  return sendRead(
+    connection,
+    {
+      url,
+      method: 'GET',
+      timeout: 0,
+      headers,
+    },
+    options,
+  );
 }
 
 /**

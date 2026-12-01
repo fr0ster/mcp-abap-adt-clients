@@ -10,6 +10,7 @@ import type {
 import type { ILogger } from '@mcp-abap-adt/interfaces-utils';
 import { ACCEPT_PACKAGE, ACCEPT_TRANSPORT } from '../../constants/contentTypes';
 import { PACKAGE, transportUri } from '../../endpoints/objects';
+import { sendRead } from '../shared/conditionalRead';
 import { readQuery } from '../shared/readQuery';
 import type { IReadOptions } from '../shared/types';
 
@@ -25,14 +26,18 @@ export async function getPackage(
 ): Promise<IAdtWireResponse> {
   const url = `${PACKAGE.uri(packageName)}${readQuery(version, options?.withLongPolling)}`;
 
-  return connection.makeAdtRequest({
-    url,
-    method: 'GET',
-    timeout: 0,
-    headers: {
-      Accept: options?.accept ?? ACCEPT_PACKAGE,
+  return sendRead(
+    connection,
+    {
+      url,
+      method: 'GET',
+      timeout: 0,
+      headers: {
+        Accept: options?.accept ?? ACCEPT_PACKAGE,
+      },
     },
-  });
+    options,
+  );
 }
 
 /**

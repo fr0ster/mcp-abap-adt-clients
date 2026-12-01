@@ -8,6 +8,7 @@ import type {
 } from '@mcp-abap-adt/interfaces-adt-connection';
 import { ACCEPT_DOMAIN, ACCEPT_TRANSPORT } from '../../constants/contentTypes';
 import { DOMAIN, transportUri } from '../../endpoints/objects';
+import { sendRead } from '../shared/conditionalRead';
 import { readQuery } from '../shared/readQuery';
 import type { IReadOptions } from '../shared/types';
 
@@ -26,14 +27,18 @@ export async function getDomain(
 ): Promise<IAdtWireResponse> {
   const url = `${DOMAIN.uri(domainName)}${readQuery(options?.version, options?.withLongPolling)}`;
 
-  return connection.makeAdtRequest({
-    url,
-    method: 'GET',
-    timeout: 0,
-    headers: {
-      Accept: options?.accept ?? ACCEPT_DOMAIN,
+  return sendRead(
+    connection,
+    {
+      url,
+      method: 'GET',
+      timeout: 0,
+      headers: {
+        Accept: options?.accept ?? ACCEPT_DOMAIN,
+      },
     },
-  });
+    options,
+  );
 }
 
 /**

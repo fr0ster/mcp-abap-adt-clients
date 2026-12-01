@@ -24,13 +24,18 @@ export async function getIncludeMetadata(
   connection: IAbapConnection,
   includeName: string,
   version?: AdtReadVersion,
+  options?: Pick<IReadOptions, 'ifNoneMatch'>,
 ): Promise<IAdtWireResponse> {
-  return connection.makeAdtRequest({
-    url: `${includeUrl(includeName)}${readQuery(version, undefined)}`,
-    method: 'GET',
-    timeout: 0,
-    headers: { Accept: CT_INCLUDE },
-  });
+  return sendRead(
+    connection,
+    {
+      url: `${includeUrl(includeName)}${readQuery(version, undefined)}`,
+      method: 'GET',
+      timeout: 0,
+      headers: { Accept: CT_INCLUDE },
+    },
+    options,
+  );
 }
 
 export async function getIncludeSource(

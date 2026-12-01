@@ -24,12 +24,16 @@ export async function getFunctionGroup(
 ): Promise<IAdtWireResponse> {
   const url = `${FUNCTION_GROUP.uri(functionGroupName)}${readQuery(options?.version, options?.withLongPolling)}`;
 
-  return connection.makeAdtRequest({
-    url,
-    method: 'GET',
-    timeout: 0,
-    headers: { Accept: options?.accept ?? '*/*' },
-  });
+  return sendRead(
+    connection,
+    {
+      url,
+      method: 'GET',
+      timeout: 0,
+      headers: { Accept: options?.accept ?? '*/*' },
+    },
+    options,
+  );
 }
 
 /**

@@ -289,7 +289,7 @@ export class AdtFeatureToggle<
     // an empty body, so absence was never a status to branch on — and whether
     // an empty body *is* absence is the caller's reading, through `analyse`.
     return answering(
-      () => readFeatureToggle(connection, name, version),
+      () => readFeatureToggle(connection, name, version, options),
       this.results.source,
       options?.analyse,
     );
@@ -314,7 +314,7 @@ export class AdtFeatureToggle<
     const name = this.name(config);
 
     return answering(
-      () => readFeatureToggle(connection, name, options?.version),
+      () => readFeatureToggle(connection, name, options?.version, options),
       this.results.metadata,
       options?.analyse,
     );

@@ -10,6 +10,7 @@ import {
   ACCEPT_TRANSPORT,
 } from '../../constants/contentTypes';
 import { STRUCTURE, sourceUri, transportUri } from '../../endpoints/objects';
+import { sendRead } from '../shared/conditionalRead';
 import { readQuery } from '../shared/readQuery';
 import type { IReadOptions } from '../shared/types';
 
@@ -21,12 +22,16 @@ export async function getAppendStructure(
   logger?: ILogger,
 ): Promise<IAdtWireResponse> {
   const url = `${STRUCTURE.uri(name)}${readQuery(version, options?.withLongPolling)}`;
-  return connection.makeAdtRequest({
-    url,
-    method: 'GET',
-    timeout: 0,
-    headers: { Accept: options?.accept ?? ACCEPT_APPEND_STRUCTURE },
-  });
+  return sendRead(
+    connection,
+    {
+      url,
+      method: 'GET',
+      timeout: 0,
+      headers: { Accept: options?.accept ?? ACCEPT_APPEND_STRUCTURE },
+    },
+    options,
+  );
 }
 
 export async function getAppendStructureSource(
@@ -37,12 +42,16 @@ export async function getAppendStructureSource(
   logger?: ILogger,
 ): Promise<IAdtWireResponse> {
   const url = `${sourceUri(STRUCTURE.uri(name))}${readQuery(version, options?.withLongPolling)}`;
-  return connection.makeAdtRequest({
-    url,
-    method: 'GET',
-    timeout: 0,
-    headers: { Accept: options?.accept ?? ACCEPT_SOURCE },
-  });
+  return sendRead(
+    connection,
+    {
+      url,
+      method: 'GET',
+      timeout: 0,
+      headers: { Accept: options?.accept ?? ACCEPT_SOURCE },
+    },
+    options,
+  );
 }
 
 export async function getAppendStructureTransport(

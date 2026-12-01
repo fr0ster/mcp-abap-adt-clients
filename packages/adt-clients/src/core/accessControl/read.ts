@@ -14,6 +14,7 @@ import {
   sourceUri,
   transportUri,
 } from '../../endpoints/objects';
+import { sendRead } from '../shared/conditionalRead';
 import { readQuery } from '../shared/readQuery';
 import type { IReadOptions } from '../shared/types';
 
@@ -29,14 +30,18 @@ export async function getAccessControl(
 ): Promise<IAdtWireResponse> {
   const url = `${ACCESS_CONTROL.uri(accessControlName)}${readQuery(version, options?.withLongPolling)}`;
 
-  return connection.makeAdtRequest({
-    url,
-    method: 'GET',
-    timeout: 0,
-    headers: {
-      Accept: options?.accept ?? CT_ACCESS_CONTROL,
+  return sendRead(
+    connection,
+    {
+      url,
+      method: 'GET',
+      timeout: 0,
+      headers: {
+        Accept: options?.accept ?? CT_ACCESS_CONTROL,
+      },
     },
-  });
+    options,
+  );
 }
 
 /**
@@ -59,14 +64,18 @@ export async function getAccessControlSource(
   const query = queryParams.length > 0 ? `?${queryParams.join('&')}` : '';
   const url = `${sourceUri(ACCESS_CONTROL.uri(accessControlName))}${query}`;
 
-  return connection.makeAdtRequest({
-    url,
-    method: 'GET',
-    timeout: 0,
-    headers: {
-      Accept: options?.accept ?? ACCEPT_SOURCE,
+  return sendRead(
+    connection,
+    {
+      url,
+      method: 'GET',
+      timeout: 0,
+      headers: {
+        Accept: options?.accept ?? ACCEPT_SOURCE,
+      },
     },
-  });
+    options,
+  );
 }
 
 /**

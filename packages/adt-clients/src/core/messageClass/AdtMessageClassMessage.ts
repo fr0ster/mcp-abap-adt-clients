@@ -154,19 +154,28 @@ export class AdtMessageClassMessage<
   read<E extends IAdtError>(
     config: MessageAddress,
     version: AdtReadVersion | undefined,
-    options: ({ withLongPolling?: boolean } & IAdtOperationOptions<E>) & {
+    options: ({
+      withLongPolling?: boolean;
+      ifNoneMatch?: string | undefined;
+    } & IAdtOperationOptions<E>) & {
       analyse: IAnalyse<E>;
     },
   ): Promise<IAdtResponse<T['read'], E | IAdtError>>;
   read(
     config: MessageAddress,
     version?: AdtReadVersion,
-    options?: { withLongPolling?: boolean } & IAdtOperationOptions<IAdtError>,
+    options?: {
+      withLongPolling?: boolean;
+      ifNoneMatch?: string | undefined;
+    } & IAdtOperationOptions<IAdtError>,
   ): Promise<IAdtResponse<T['read'], IAdtError>>;
   async read<E extends IAdtError = IAdtError>(
     config: MessageAddress,
     version?: AdtReadVersion,
-    options?: { withLongPolling?: boolean } & IAdtOperationOptions<E>,
+    options?: {
+      withLongPolling?: boolean;
+      ifNoneMatch?: string | undefined;
+    } & IAdtOperationOptions<E>,
   ): Promise<IAdtResponse<T['read'], E | IAdtError>> {
     // The caller's deadline, if they set one, on every request below.
     const connection = withCallTimeout(this.connection, options?.timeout);
@@ -174,7 +183,11 @@ export class AdtMessageClassMessage<
     const { name } = this.names(config);
 
     return answering(
-      () => getMessageClassSource(connection, name, { version }),
+      () =>
+        getMessageClassSource(connection, name, {
+          version,
+          ifNoneMatch: options?.ifNoneMatch,
+        }),
       this.results.read,
       // The class answering is not the message existing; a caller who wants
       // an absent message read as a failure passes
@@ -188,6 +201,7 @@ export class AdtMessageClassMessage<
     config: MessageAddress,
     options: ({
       withLongPolling?: boolean;
+      ifNoneMatch?: string | undefined;
       version?: AdtReadVersion;
     } & IAdtOperationOptions<E>) & { analyse: IAnalyse<E> },
   ): Promise<IAdtResponse<T['read'], E | IAdtError>>;
@@ -195,6 +209,7 @@ export class AdtMessageClassMessage<
     config: MessageAddress,
     options?: {
       withLongPolling?: boolean;
+      ifNoneMatch?: string | undefined;
       version?: AdtReadVersion;
     } & IAdtOperationOptions<IAdtError>,
   ): Promise<IAdtResponse<T['read'], IAdtError>>;
@@ -202,6 +217,7 @@ export class AdtMessageClassMessage<
     config: MessageAddress,
     options?: {
       withLongPolling?: boolean;
+      ifNoneMatch?: string | undefined;
       version?: AdtReadVersion;
     } & IAdtOperationOptions<E>,
   ): Promise<IAdtResponse<T['read'], E | IAdtError>> {

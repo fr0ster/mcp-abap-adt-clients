@@ -12,6 +12,7 @@ import type {
 } from '@mcp-abap-adt/interfaces-adt-connection';
 import { ACCEPT_AUTHORIZATION_FIELD } from '../../constants/contentTypes';
 import { AUTHORIZATION_FIELD } from '../../endpoints/objects';
+import { sendRead } from '../shared/conditionalRead';
 import { readQuery } from '../shared/readQuery';
 
 // Declared once, in the contract — see core/functionInclude/read.ts.
@@ -28,12 +29,16 @@ export async function readAuthorizationField(
 ): Promise<IAdtWireResponse> {
   const url = `${AUTHORIZATION_FIELD.uri(name)}${readQuery(version, options?.withLongPolling)}`;
 
-  return connection.makeAdtRequest({
-    url,
-    method: 'GET',
-    timeout: 0,
-    headers: {
-      Accept: options?.accept ?? ACCEPT_AUTHORIZATION_FIELD,
+  return sendRead(
+    connection,
+    {
+      url,
+      method: 'GET',
+      timeout: 0,
+      headers: {
+        Accept: options?.accept ?? ACCEPT_AUTHORIZATION_FIELD,
+      },
     },
-  });
+    options,
+  );
 }

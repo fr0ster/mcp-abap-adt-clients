@@ -408,6 +408,7 @@ export class AdtInclude<
     config: AdtObjectIdentity<IIncludeConfig, 'includeName'>,
     options: ({
       withLongPolling?: boolean;
+      ifNoneMatch?: string | undefined;
       version?: AdtReadVersion;
     } & IAdtOperationOptions<E>) & { analyse: IAnalyse<E> },
   ): Promise<IAdtResponse<T['metadata'], E | IAdtError>>;
@@ -415,6 +416,7 @@ export class AdtInclude<
     config: AdtObjectIdentity<IIncludeConfig, 'includeName'>,
     options?: {
       withLongPolling?: boolean;
+      ifNoneMatch?: string | undefined;
       version?: AdtReadVersion;
     } & IAdtOperationOptions<IAdtError>,
   ): Promise<IAdtResponse<T['metadata'], IAdtError>>;
@@ -422,6 +424,7 @@ export class AdtInclude<
     config: AdtObjectIdentity<IIncludeConfig, 'includeName'>,
     options?: {
       withLongPolling?: boolean;
+      ifNoneMatch?: string | undefined;
       version?: AdtReadVersion;
     } & IAdtOperationOptions<E>,
   ): Promise<IAdtResponse<T['metadata'], E | IAdtError>> {
@@ -430,7 +433,8 @@ export class AdtInclude<
 
     const includeName = requireName(config);
     return answering(
-      () => getIncludeMetadata(connection, includeName, options?.version),
+      () =>
+        getIncludeMetadata(connection, includeName, options?.version, options),
       this.results.metadata,
       options?.analyse,
     );

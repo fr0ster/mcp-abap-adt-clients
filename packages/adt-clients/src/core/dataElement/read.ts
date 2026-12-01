@@ -11,6 +11,7 @@ import {
   ACCEPT_TRANSPORT,
 } from '../../constants/contentTypes';
 import { DATA_ELEMENT, transportUri } from '../../endpoints/objects';
+import { sendRead } from '../shared/conditionalRead';
 import { readQuery } from '../shared/readQuery';
 import type { IReadOptions } from '../shared/types';
 
@@ -24,14 +25,18 @@ export async function getDataElement(
 ): Promise<IAdtWireResponse> {
   const url = `${DATA_ELEMENT.uri(dataElementName)}${readQuery(options?.version, options?.withLongPolling)}`;
 
-  return connection.makeAdtRequest({
-    url,
-    method: 'GET',
-    timeout: 0,
-    headers: {
-      Accept: options?.accept ?? ACCEPT_DATA_ELEMENT,
+  return sendRead(
+    connection,
+    {
+      url,
+      method: 'GET',
+      timeout: 0,
+      headers: {
+        Accept: options?.accept ?? ACCEPT_DATA_ELEMENT,
+      },
     },
-  });
+    options,
+  );
 }
 
 /**
