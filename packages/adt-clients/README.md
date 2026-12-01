@@ -1302,6 +1302,10 @@ if (read.getResult().notModified) {
 ```
 
 What SAP answers is in the option's documentation (`IReadOptions.ifNoneMatch`).
+A conditional read's answer is recognised by the object the connection hands
+back, so a connection returns a distinct answer object per request, as
+`@mcp-abap-adt/connection` does. One that hands the same object to two reads
+in flight at once makes the second `304` a failure, never a stale answer.
 An `AdtBatchConnection` refuses a request with
 `admitNotModified` ("this request cannot be recorded into a batch"): a `304`
 inside a `$batch` answer is not measured.

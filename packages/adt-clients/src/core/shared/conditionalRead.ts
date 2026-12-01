@@ -14,6 +14,11 @@
  * that mark, so no member passes a flag of its own, and a member that reaches
  * a conditional request function answers a `304` as `notModified` without
  * knowing it.
+ *
+ * The mark is on the answer object and serves one answer, so the connection
+ * is expected to return a distinct object per request (the shipped one does).
+ * A connection that hands one object to two reads in flight at once turns the
+ * second `304` into a failure, never into a stale answer.
  */
 import type {
   IAbapConnection,
