@@ -182,20 +182,28 @@ export interface IAdtReadable<
    * @param version - 'active', 'inactive' or 'workingArea'
    * @param options - `withLongPolling` waits for the object to become
    *                  available, which is what a read straight after a create or
-   *                  an activation needs; `analyse` for the verdict
+   *                  an activation needs; `ifNoneMatch` asks SAP to answer `304` when the
+   *                  caller's copy is current (`IReadOptions.ifNoneMatch`,
+   *                  `IAdtResult.notModified`); `analyse` for the verdict
    * @returns whatever this implementation's reading makes of the answer
    */
   read<E extends IAdtError>(
     config: AdtObjectIdentity<TConfig, TRequired>,
     version: AdtReadVersion | undefined,
-    options: { withLongPolling?: boolean } & IAdtOperationOptions<E> & {
+    options: {
+      withLongPolling?: boolean;
+      ifNoneMatch?: string | undefined;
+    } & IAdtOperationOptions<E> & {
         analyse: IAnalyse<E>;
       },
   ): Promise<IAdtResponse<TSource, E | IAdtError>>;
   read(
     config: AdtObjectIdentity<TConfig, TRequired>,
     version?: AdtReadVersion,
-    options?: { withLongPolling?: boolean } & IAdtOperationOptions,
+    options?: {
+      withLongPolling?: boolean;
+      ifNoneMatch?: string | undefined;
+    } & IAdtOperationOptions,
   ): Promise<IAdtResponse<TSource>>;
 }
 
@@ -216,7 +224,7 @@ export interface IAdtMetadataReadable<
    * Read the object's own document.
    *
    * @param config - Object identification (name, etc.)
-   * @param options - `withLongPolling` and `version` as for
+   * @param options - `withLongPolling`, `version` and `ifNoneMatch` as for
    *                  {@link IAdtReadable.read}; `analyse` for the verdict
    * @returns whatever this implementation's reading makes of the answer
    */
@@ -225,6 +233,7 @@ export interface IAdtMetadataReadable<
     options: {
       withLongPolling?: boolean;
       version?: AdtReadVersion;
+      ifNoneMatch?: string | undefined;
     } & IAdtOperationOptions<E> & { analyse: IAnalyse<E> },
   ): Promise<IAdtResponse<TMetadata, E | IAdtError>>;
   readMetadata(
@@ -232,6 +241,7 @@ export interface IAdtMetadataReadable<
     options?: {
       withLongPolling?: boolean;
       version?: AdtReadVersion;
+      ifNoneMatch?: string | undefined;
     } & IAdtOperationOptions,
   ): Promise<IAdtResponse<TMetadata>>;
 }

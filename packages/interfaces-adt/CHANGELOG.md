@@ -7,6 +7,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [34.2.1] - 2026-12-01
+
+### Added
+
+- **The conditional read: `ifNoneMatch` and `notModified`** (for mcp-abap-adt's
+  partial-read buffer). `ifNoneMatch?: string | undefined` joins the options of
+  `IAdtReadable.read`, of `IAdtMetadataReadable.readMetadata` and `IReadOptions`:
+  the `ETag` of an answer the caller holds, sent as `If-None-Match`. SAP answers
+  `304` with no body when what it holds still carries that `ETag`, and the whole
+  answer otherwise. `notModified?: true | undefined` joins `IAdtResult`: present
+  only when the read was sent with `ifNoneMatch` and SAP answered `304`; its
+  `value` is then the member's reading of an empty body and the caller keeps
+  what it holds. A read sent without `ifNoneMatch` never carries it. Additions
+  only; types and documentation, no logic.
+
+  Measured on premise and in the cloud:
+
+  | Read | Answer to `If-None-Match: <its ETag>` |
+  | --- | --- |
+  | a program's source | `304`, no body |
+  | a program include's source | `304`, no body |
+  | an interface's source | `304`, no body |
+  | a function group's source | `304`, no body |
+  | a class's local includes (definitions, implementations, macros, test classes) | `304`, no body |
+  | a class's own source (`source/main`) | `200` with the whole body: always in the cloud, on premise for some classes |
+  | a class's metadata (`/oo/classes/<name>`) | `304` on both; its `ETag` ends with the `ETag` of the class's source |
+
 ## [34.2.0] - 2026-11-29
 
 ### Added

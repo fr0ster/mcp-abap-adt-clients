@@ -393,6 +393,15 @@ export interface IAdtResult<T> {
    * Optional; `| undefined` for `exactOptionalPropertyTypes`.
    */
   readonly sessionLost?: AdtSessionLoss | undefined;
+  /**
+   * Present only when the read was sent with `ifNoneMatch` and SAP answered
+   * `304`: what the caller holds is still current. `value` is then the member's
+   * reading of an empty body, and the caller keeps what it holds. A read sent
+   * without `ifNoneMatch` never carries it.
+   *
+   * Optional; `| undefined` for `exactOptionalPropertyTypes`.
+   */
+  readonly notModified?: true | undefined;
 }
 
 /**
