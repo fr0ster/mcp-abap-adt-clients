@@ -34,28 +34,32 @@ void source.read({ name: 'X' }, 'active', { ifNoneMatch: 1 });
 // @ts-expect-error the type is exactly string | undefined, not wider
 void source.read({ name: 'X' }, 'active', { ifNoneMatch: widened });
 
-// The generic overload of `read`, the one that requires `analyse`.
-void source.read({ name: 'X' }, 'active', { analyse });
-void source.read({ name: 'X' }, 'active', { analyse, ifNoneMatch: etag });
-void source.read({ name: 'X' }, 'active', { analyse, ifNoneMatch: undefined });
-void source.read({ name: 'X' }, 'active', { analyse, ifNoneMatch: exact });
+// The generic overload of `read`, the one that requires `analyse`. Each
+// accepted call is pinned to it by its answer, which carries the strategy's
+// error: the plain overload would answer another type, so a call the generic
+// overload refuses cannot fall through unnoticed.
+type GenericAnswer = Promise<IAdtResponse<string, IOwnError | IAdtError>>;
+const _genericRead = source.read({ name: 'X' }, 'active', { analyse });
+const _genericReadEtag = source.read({ name: 'X' }, 'active', {
+  analyse,
+  ifNoneMatch: etag,
+});
+const _genericReadUndefined = source.read({ name: 'X' }, 'active', {
+  analyse,
+  ifNoneMatch: undefined,
+});
+const _genericReadExact = source.read({ name: 'X' }, 'active', {
+  analyse,
+  ifNoneMatch: exact,
+});
+assertTrue<Equal<typeof _genericRead, GenericAnswer>>();
+assertTrue<Equal<typeof _genericReadEtag, GenericAnswer>>();
+assertTrue<Equal<typeof _genericReadUndefined, GenericAnswer>>();
+assertTrue<Equal<typeof _genericReadExact, GenericAnswer>>();
 // @ts-expect-error a number is not an ETag
 void source.read({ name: 'X' }, 'active', { analyse, ifNoneMatch: 1 });
 // @ts-expect-error the type is exactly string | undefined, not wider
 void source.read({ name: 'X' }, 'active', { analyse, ifNoneMatch: widened });
-
-// The call with `analyse` and the ETag is the generic overload, not the plain
-// one: its answer carries the strategy's error.
-const _genericRead = source.read({ name: 'X' }, 'active', {
-  analyse,
-  ifNoneMatch: etag,
-});
-assertTrue<
-  Equal<
-    typeof _genericRead,
-    Promise<IAdtResponse<string, IOwnError | IAdtError>>
-  >
->();
 
 // The plain overload of `readMetadata`.
 void metadata.readMetadata({ name: 'X' });
@@ -67,26 +71,28 @@ void metadata.readMetadata({ name: 'X' }, { ifNoneMatch: 1 });
 // @ts-expect-error the type is exactly string | undefined, not wider
 void metadata.readMetadata({ name: 'X' }, { ifNoneMatch: widened });
 
-// The generic overload of `readMetadata`.
-void metadata.readMetadata({ name: 'X' }, { analyse });
-void metadata.readMetadata({ name: 'X' }, { analyse, ifNoneMatch: etag });
-void metadata.readMetadata({ name: 'X' }, { analyse, ifNoneMatch: undefined });
-void metadata.readMetadata({ name: 'X' }, { analyse, ifNoneMatch: exact });
+// The generic overload of `readMetadata`, pinned the same way.
+const _genericMetadata = metadata.readMetadata({ name: 'X' }, { analyse });
+const _genericMetadataEtag = metadata.readMetadata(
+  { name: 'X' },
+  { analyse, ifNoneMatch: etag },
+);
+const _genericMetadataUndefined = metadata.readMetadata(
+  { name: 'X' },
+  { analyse, ifNoneMatch: undefined },
+);
+const _genericMetadataExact = metadata.readMetadata(
+  { name: 'X' },
+  { analyse, ifNoneMatch: exact },
+);
+assertTrue<Equal<typeof _genericMetadata, GenericAnswer>>();
+assertTrue<Equal<typeof _genericMetadataEtag, GenericAnswer>>();
+assertTrue<Equal<typeof _genericMetadataUndefined, GenericAnswer>>();
+assertTrue<Equal<typeof _genericMetadataExact, GenericAnswer>>();
 // @ts-expect-error a number is not an ETag
 void metadata.readMetadata({ name: 'X' }, { analyse, ifNoneMatch: 1 });
 // @ts-expect-error the type is exactly string | undefined, not wider
 void metadata.readMetadata({ name: 'X' }, { analyse, ifNoneMatch: widened });
-
-const _genericMetadata = metadata.readMetadata(
-  { name: 'X' },
-  { analyse, ifNoneMatch: etag },
-);
-assertTrue<
-  Equal<
-    typeof _genericMetadata,
-    Promise<IAdtResponse<string, IOwnError | IAdtError>>
-  >
->();
 
 // IReadOptions: the exact type, and an explicit undefined.
 assertTrue<Equal<IReadOptions['ifNoneMatch'], string | undefined>>();
