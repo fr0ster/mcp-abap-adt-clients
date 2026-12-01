@@ -3,26 +3,26 @@
  * sent as `If-None-Match` (adt-clients 49.0.1). On premise and on the cloud.
  *
  * Each reader is read once — SAP answers `200` with an `ETag` — and again
- * with that `ETag`. Where SAP answered `304` before (measured by raw HTTP), the
- * second read must come back `notModified`: a program, a program include, an
- * interface, a function group's own source, a class's local includes
- * (definitions, implementations, macros, test classes) and a class's
+ * with that `ETag`; the second read must come back `notModified` (`304`): a
+ * program, a program include, an interface, a function group's own source, a
+ * function module's source, a function group's includes, a class's local
+ * includes (definitions, implementations, macros, test classes) and a class's
  * metadata. A class's own source (`source/main`) may answer `200` (on the
- * cloud always), and a function module's source and a function group's
- * includes were not measured: for those the second read is `notModified` or a
- * `200` with an `ETag`, and the run logs which. Every answer is a test
- * diagnostic, so the report holds what SAP answered per reader.
- *
- * The class case then changes the class's local implementations include and
- * reads it with its old `ETag`: SAP answers `200` with a new `ETag` and the new
- * text, and a read with the new `ETag` is `notModified` again.
+ * cloud always): for it the second read is `notModified` or a `200` with an
+ * `ETag`, and the run logs which. Every answer is a test diagnostic, so the
+ * report holds what SAP answered per reader.
  *
  * The created cases make their objects under fresh names in the local package
  * of their case (`$TMP` on premise; on the cloud the test package that takes
- * no transport), read the version `inactive` (the objects are never
- * activated), and delete what they created and read its absence back — also
- * when a step failed. The delivered case reads SAP's own class and interface,
- * active, and writes nothing.
+ * no transport), read every reader as version `inactive`, activate the
+ * objects with the library's activation members, check the user's inactive
+ * list names none of them, and read every reader again as version `active`.
+ * The class case then changes the class's local implementations include,
+ * activates the class and reads the include, active, with its old `ETag`: SAP
+ * answers `200` with a new `ETag` and the new text, and a read with the new
+ * `ETag` is `notModified` again. Each case deletes what it created and reads
+ * its absence back — also when a step failed. The delivered case reads SAP's
+ * own class and interface, active, and writes nothing.
  *
  * Off by default: `conditional_read.test_cases[<case>].enabled` and
  * `.params.package_name` in the overlay turn each case on.
@@ -35,6 +35,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { describe, type TestContext } from 'node:test';
 import {
+  analyseActivation,
   analyseDeletion,
   analyseException,
 } from '@mcp-abap-adt/adt-strategies';
@@ -107,15 +108,17 @@ const testsLogger: ILogger = createTestsLogger();
 
 const SECTION = 'conditional_read';
 
+/** The two versions a created object is read in: before and after activation. */
+type Version = 'inactive' | 'active';
+
 /** A read of one reader, whole wire answer, sent with `ifNoneMatch` when given. */
 type WireRead = (
   ifNoneMatch: string | undefined,
 ) => Promise<IAdtResponse<IAdtWireResponse>>;
 
 /**
- * What the second read must answer: `not-modified` where SAP was measured to
- * answer `304`; `answered` where it may answer `200` (a class's own source) or
- * was not measured (a function module, a function group's include).
+ * What the second read must answer: `not-modified` where SAP answers `304`;
+ * `answered` where it may answer `200` (a class's own source).
  */
 type Expectation = 'not-modified' | 'answered';
 
@@ -174,13 +177,13 @@ async function probeReader(reader: IReader): Promise<string> {
 }
 
 /**
- * Probe every reader, each line a diagnostic of the test; fail after all of
- * them ran, naming each reader that answered otherwise.
+ * Probe every reader, each line a diagnostic of the test; answer what each
+ * reader that answered otherwise said, so every reader runs before a failure.
  */
 async function probeAll(
   t: TestContext,
   readers: readonly IReader[],
-): Promise<void> {
+): Promise<string[]> {
   const failures: string[] = [];
   for (const reader of readers) {
     try {
@@ -193,7 +196,28 @@ async function probeAll(
       failures.push(line);
     }
   }
+  return failures;
+}
+
+/** Fail naming every reader that answered otherwise. */
+function raiseFailures(failures: readonly string[]): void {
   if (failures.length > 0) throw new Error(failures.join('; '));
+}
+
+/**
+ * Read the readers as version `inactive`, activate, read them as version
+ * `active`; fail after both passes, naming each reader that answered
+ * otherwise. A failed activation fails at once.
+ */
+async function probeBothVersions(
+  t: TestContext,
+  readersFor: (version: Version) => readonly IReader[],
+  activate: () => Promise<void>,
+): Promise<void> {
+  const inactive = await probeAll(t, readersFor('inactive'));
+  await activate();
+  const active = await probeAll(t, readersFor('active'));
+  raiseFailures([...inactive, ...active]);
 }
 
 /** The body of one created case: what it made, for its cleanup. */
@@ -256,8 +280,32 @@ describe('Conditional read: ifNoneMatch, sent as If-None-Match', () => {
     }
   });
 
+  /** The user's inactive list, upper-cased: whatever names an object in it. */
+  const inactiveList = async (): Promise<string> =>
+    String(
+      expectResult(
+        await client.getUtils().getInactiveObjects({
+          analyse: analyseException,
+        }),
+        'read the inactive list',
+      ),
+    ).toUpperCase();
+
+  /**
+   * Activation left nothing behind: the user's inactive list names none of
+   * `names` (fresh names, so a match is this run's object).
+   */
+  const nothingLeftInactive = async (names: readonly string[]) => {
+    const list = await inactiveList();
+    assert.deepEqual(
+      names.filter((name) => list.includes(name.toUpperCase())),
+      [],
+      'the inactive list still names these after the activation',
+    );
+  };
+
   gate(SECTION, 'conditional_read_program')(
-    'a program and a program include: not modified',
+    'a program and a program include: not modified, inactive and active',
     async (t: TestContext) => {
       const suffix = freshSuffix();
       const programName = `ZCR_P${suffix}`;
@@ -364,26 +412,53 @@ describe('Conditional read: ifNoneMatch, sent as If-None-Match', () => {
             ...includeDocuments,
             source: wireItself,
           });
-          await probeAll(t, [
-            {
-              what: `program ${programName}`,
-              expect: 'not-modified',
-              readWire: (ifNoneMatch) =>
-                wiredProgram.read({ programName }, 'inactive', {
-                  analyse: analyseException,
-                  ifNoneMatch,
-                }),
+          await probeBothVersions(
+            t,
+            (version) => [
+              {
+                what: `[${version}] program ${programName}`,
+                expect: 'not-modified',
+                readWire: (ifNoneMatch) =>
+                  wiredProgram.read({ programName }, version, {
+                    analyse: analyseException,
+                    ifNoneMatch,
+                  }),
+              },
+              {
+                what: `[${version}] program include ${includeName}`,
+                expect: 'not-modified',
+                readWire: (ifNoneMatch) =>
+                  wiredInclude.read({ includeName }, version, {
+                    analyse: analyseException,
+                    ifNoneMatch,
+                  }),
+              },
+            ],
+            async () => {
+              logTestStep('activate the include and the program', testsLogger);
+              expectResult(
+                await include.activate(
+                  { includeName },
+                  {
+                    analyse: judged(analyseActivation),
+                    headers: integrationHeadersOf(include, 'activate'),
+                  },
+                ),
+                `activate include ${includeName}`,
+              );
+              expectResult(
+                await program.activate(
+                  { programName },
+                  {
+                    analyse: judged(analyseActivation),
+                    headers: integrationHeadersOf(program, 'activate'),
+                  },
+                ),
+                `activate program ${programName}`,
+              );
+              await nothingLeftInactive([programName, includeName]);
             },
-            {
-              what: `program include ${includeName}`,
-              expect: 'not-modified',
-              readWire: (ifNoneMatch) =>
-                wiredInclude.read({ includeName }, 'inactive', {
-                  analyse: analyseException,
-                  ifNoneMatch,
-                }),
-            },
-          ]);
+          );
         },
         async () => [
           ...(programCreated
@@ -442,7 +517,7 @@ describe('Conditional read: ifNoneMatch, sent as If-None-Match', () => {
   );
 
   gate(SECTION, 'conditional_read_function_group')(
-    "a function group's source: not modified; its module and includes: measured",
+    'a function group, its module and its includes: not modified, inactive and active',
     async (t: TestContext) => {
       const suffix = freshSuffix();
       const functionGroupName = `ZCRG${suffix}`;
@@ -527,47 +602,112 @@ describe('Conditional read: ifNoneMatch, sent as If-None-Match', () => {
             ...functionIncludeDocuments,
             source: wireItself,
           });
-          await probeAll(t, [
-            {
-              what: `function group ${functionGroupName}`,
-              expect: 'not-modified',
-              readWire: (ifNoneMatch) =>
-                wiredGroup.read({ functionGroupName }, 'inactive', {
-                  analyse: analyseException,
-                  ifNoneMatch,
-                }),
-            },
-            {
-              what: `function module ${functionModuleName}`,
-              expect: 'answered',
-              readWire: (ifNoneMatch) =>
-                wiredModule.read(
+          await probeBothVersions(
+            t,
+            (version) => [
+              {
+                what: `[${version}] function group ${functionGroupName}`,
+                expect: 'not-modified',
+                readWire: (ifNoneMatch) =>
+                  wiredGroup.read({ functionGroupName }, version, {
+                    analyse: analyseException,
+                    ifNoneMatch,
+                  }),
+              },
+              {
+                what: `[${version}] function module ${functionModuleName}`,
+                expect: 'not-modified',
+                readWire: (ifNoneMatch) =>
+                  wiredModule.read(
+                    { functionGroupName, functionModuleName },
+                    version,
+                    { analyse: analyseException, ifNoneMatch },
+                  ),
+              },
+              {
+                what: `[${version}] function group include ${includeName}`,
+                expect: 'not-modified',
+                readWire: (ifNoneMatch) =>
+                  wiredInclude.read(
+                    { functionGroupName, includeName },
+                    version,
+                    {
+                      analyse: analyseException,
+                      ifNoneMatch,
+                    },
+                  ),
+              },
+              {
+                what: `[${version}] function group include ${topInclude}`,
+                expect: 'not-modified',
+                readWire: (ifNoneMatch) =>
+                  wiredInclude.read(
+                    { functionGroupName, includeName: topInclude },
+                    version,
+                    { analyse: analyseException, ifNoneMatch },
+                  ),
+              },
+            ],
+            async () => {
+              logTestStep('activate the module and the include', testsLogger);
+              expectResult(
+                await module.activate(
                   { functionGroupName, functionModuleName },
-                  'inactive',
-                  { analyse: analyseException, ifNoneMatch },
+                  {
+                    analyse: judged(analyseActivation),
+                    headers: integrationHeadersOf(module, 'activate'),
+                  },
                 ),
-            },
-            {
-              what: `function group include ${includeName}`,
-              expect: 'answered',
-              readWire: (ifNoneMatch) =>
-                wiredInclude.read(
+                `activate function module ${functionModuleName}`,
+              );
+              expectResult(
+                await include.activate(
                   { functionGroupName, includeName },
-                  'inactive',
-                  { analyse: analyseException, ifNoneMatch },
+                  {
+                    analyse: judged(analyseActivation),
+                    headers: integrationHeadersOf(include, 'activate'),
+                  },
                 ),
+                `activate function include ${includeName}`,
+              );
+              // A group whose main program the creates changed stays inactive
+              // until it is activated with that program (measured on premise:
+              // the group alone is not activated).
+              if ((await inactiveList()).includes(functionGroupName)) {
+                logTestStep(
+                  'activate the group with its main program',
+                  testsLogger,
+                );
+                t.diagnostic(
+                  `function group ${functionGroupName} was still inactive: activated with SAPL${functionGroupName}`,
+                );
+                const utils = client.getUtils();
+                expectResult(
+                  await utils.activateObjects(
+                    [
+                      { type: 'FUGR/F', name: functionGroupName },
+                      {
+                        type: 'FUGR/I',
+                        name: `SAPL${functionGroupName}`,
+                        parentName: functionGroupName,
+                      },
+                    ],
+                    false,
+                    {
+                      analyse: judged(analyseActivation),
+                      headers: integrationHeadersOf(utils, 'activateObjects'),
+                    },
+                  ),
+                  `activate function group ${functionGroupName}`,
+                );
+              }
+              await nothingLeftInactive([
+                functionGroupName,
+                functionModuleName,
+                includeName,
+              ]);
             },
-            {
-              what: `function group include ${topInclude}`,
-              expect: 'answered',
-              readWire: (ifNoneMatch) =>
-                wiredInclude.read(
-                  { functionGroupName, includeName: topInclude },
-                  'inactive',
-                  { analyse: analyseException, ifNoneMatch },
-                ),
-            },
-          ]);
+          );
         },
         async () => {
           // The module and the include first, each read back absent while
@@ -662,7 +802,7 @@ describe('Conditional read: ifNoneMatch, sent as If-None-Match', () => {
   );
 
   gate(SECTION, 'conditional_read_class')(
-    "a class's local includes and metadata: not modified; a changed include: 200 with a new ETag",
+    "a class's local includes and metadata: not modified, inactive and active; a changed include: 200 with a new ETag",
     async (t: TestContext) => {
       const className = `ZCL_CR${freshSuffix()}`;
       let transportRequest = '';
@@ -769,6 +909,21 @@ describe('Conditional read: ifNoneMatch, sent as If-None-Match', () => {
             `unlock class ${className}`,
           );
 
+          const activateClass = async () => {
+            logTestStep('activate the class', testsLogger);
+            expectResult(
+              await cls.activate(
+                { className },
+                {
+                  analyse: judged(analyseActivation),
+                  headers: integrationHeadersOf(cls, 'activate'),
+                },
+              ),
+              `activate class ${className}`,
+            );
+            await nothingLeftInactive([className]);
+          };
+
           const wiredClass = client.getClass({
             ...classDocuments,
             source: wireItself,
@@ -790,72 +945,80 @@ describe('Conditional read: ifNoneMatch, sent as If-None-Match', () => {
             ...classDocuments,
             source: wireItself,
           });
-          const readTypes: WireRead = (ifNoneMatch) =>
-            wiredTypes.read({ className }, 'inactive', {
-              analyse: analyseException,
-              ifNoneMatch,
-            });
-          await probeAll(t, [
-            {
-              what: `class ${className} source/main`,
-              expect: 'answered',
-              readWire: (ifNoneMatch) =>
-                wiredClass.read({ className }, 'inactive', {
-                  analyse: analyseException,
-                  ifNoneMatch,
-                }),
-            },
-            {
-              what: `class ${className} metadata`,
-              expect: 'not-modified',
-              readWire: (ifNoneMatch) =>
-                wiredClass.readMetadata(
-                  { className },
-                  {
+          const readTypes =
+            (version: Version): WireRead =>
+            (ifNoneMatch) =>
+              wiredTypes.read({ className }, version, {
+                analyse: analyseException,
+                ifNoneMatch,
+              });
+          await probeBothVersions(
+            t,
+            (version) => [
+              {
+                what: `[${version}] class ${className} source/main`,
+                expect: 'answered',
+                readWire: (ifNoneMatch) =>
+                  wiredClass.read({ className }, version, {
                     analyse: analyseException,
-                    version: 'inactive',
                     ifNoneMatch,
-                  },
-                ),
-            },
-            {
-              what: `class ${className} local definitions`,
-              expect: 'not-modified',
-              readWire: (ifNoneMatch) =>
-                wiredDefinitions.read({ className }, 'inactive', {
-                  analyse: analyseException,
-                  ifNoneMatch,
-                }),
-            },
-            {
-              what: `class ${className} local implementations`,
-              expect: 'not-modified',
-              readWire: readTypes,
-            },
-            {
-              what: `class ${className} local macros`,
-              expect: 'not-modified',
-              readWire: (ifNoneMatch) =>
-                wiredMacros.read({ className }, 'inactive', {
-                  analyse: analyseException,
-                  ifNoneMatch,
-                }),
-            },
-            {
-              what: `class ${className} local test classes`,
-              expect: 'not-modified',
-              readWire: (ifNoneMatch) =>
-                wiredTests.read({ className }, 'inactive', {
-                  analyse: analyseException,
-                  ifNoneMatch,
-                }),
-            },
-          ]);
+                  }),
+              },
+              {
+                what: `[${version}] class ${className} metadata`,
+                expect: 'not-modified',
+                readWire: (ifNoneMatch) =>
+                  wiredClass.readMetadata(
+                    { className },
+                    {
+                      analyse: analyseException,
+                      version,
+                      ifNoneMatch,
+                    },
+                  ),
+              },
+              {
+                what: `[${version}] class ${className} local definitions`,
+                expect: 'not-modified',
+                readWire: (ifNoneMatch) =>
+                  wiredDefinitions.read({ className }, version, {
+                    analyse: analyseException,
+                    ifNoneMatch,
+                  }),
+              },
+              {
+                what: `[${version}] class ${className} local implementations`,
+                expect: 'not-modified',
+                readWire: readTypes(version),
+              },
+              {
+                what: `[${version}] class ${className} local macros`,
+                expect: 'not-modified',
+                readWire: (ifNoneMatch) =>
+                  wiredMacros.read({ className }, version, {
+                    analyse: analyseException,
+                    ifNoneMatch,
+                  }),
+              },
+              {
+                what: `[${version}] class ${className} local test classes`,
+                expect: 'not-modified',
+                readWire: (ifNoneMatch) =>
+                  wiredTests.read({ className }, version, {
+                    analyse: analyseException,
+                    ifNoneMatch,
+                  }),
+              },
+            ],
+            activateClass,
+          );
 
-          // The change: the include written anew, then read with its old ETag.
-          logTestStep('read the local implementations', testsLogger);
+          // The change: the include written anew and activated, then read,
+          // active, with its old ETag.
+          logTestStep('read the local implementations, active', testsLogger);
+          const readActive = readTypes('active');
           const before = expectResult(
-            await readTypes(undefined),
+            await readActive(undefined),
             `read the local implementations of ${className}`,
           );
           const oldEtag = etagOf(before, 'read the local implementations');
@@ -896,13 +1059,14 @@ describe('Conditional read: ifNoneMatch, sent as If-None-Match', () => {
               cls.unlock(config, changeHandle, { analyse: analyseException }),
             `unlock class ${className}`,
           );
+          await activateClass();
 
           logTestStep(
-            'read the changed include with its old ETag',
+            'read the changed include, active, with its old ETag',
             testsLogger,
           );
           const after = answerOf(
-            await readTypes(oldEtag),
+            await readActive(oldEtag),
             'read the changed local implementations with the old ETag',
           );
           assert.equal(after.notModified, false, 'changed, yet notModified');
@@ -912,11 +1076,11 @@ describe('Conditional read: ifNoneMatch, sent as If-None-Match', () => {
           // SAP answers the source without its last line break (measured).
           assert.equal(String(after.wire.data).trimEnd(), changed.trimEnd());
           const again = answerOf(
-            await readTypes(newEtag),
+            await readActive(newEtag),
             'read the changed local implementations with the new ETag',
           );
           assert.equal(again.notModified, true, 'the new ETag: notModified');
-          const line = `class ${className} local implementations changed: with the old ETag ${oldEtag}: 200 ETag ${newEtag}, the new text; with the new one: 304 notModified`;
+          const line = `[active] class ${className} local implementations changed and activated: with the old ETag ${oldEtag}: 200 ETag ${newEtag}, the new text; with the new one: 304 notModified`;
           t.diagnostic(line);
           testsLogger.info?.(line);
         },
@@ -948,7 +1112,7 @@ describe('Conditional read: ifNoneMatch, sent as If-None-Match', () => {
   );
 
   gate(SECTION, 'conditional_read_interface')(
-    "an interface's source: not modified",
+    "an interface's source: not modified, inactive and active",
     async (t: TestContext) => {
       const interfaceName = `ZIF_CR${freshSuffix()}`;
       let transportRequest = '';
@@ -980,17 +1144,34 @@ describe('Conditional read: ifNoneMatch, sent as If-None-Match', () => {
             ...interfaceDocuments,
             source: wireItself,
           });
-          await probeAll(t, [
-            {
-              what: `interface ${interfaceName}`,
-              expect: 'not-modified',
-              readWire: (ifNoneMatch) =>
-                wired.read({ interfaceName }, 'inactive', {
-                  analyse: analyseException,
-                  ifNoneMatch,
-                }),
+          await probeBothVersions(
+            t,
+            (version) => [
+              {
+                what: `[${version}] interface ${interfaceName}`,
+                expect: 'not-modified',
+                readWire: (ifNoneMatch) =>
+                  wired.read({ interfaceName }, version, {
+                    analyse: analyseException,
+                    ifNoneMatch,
+                  }),
+              },
+            ],
+            async () => {
+              logTestStep('activate the interface', testsLogger);
+              expectResult(
+                await intf.activate(
+                  { interfaceName },
+                  {
+                    analyse: judged(analyseActivation),
+                    headers: integrationHeadersOf(intf, 'activate'),
+                  },
+                ),
+                `activate interface ${interfaceName}`,
+              );
+              await nothingLeftInactive([interfaceName]);
             },
-          ]);
+          );
         },
         async () =>
           created
@@ -1047,35 +1228,37 @@ describe('Conditional read: ifNoneMatch, sent as If-None-Match', () => {
         ...interfaceDocuments,
         source: wireItself,
       });
-      await probeAll(t, [
-        {
-          what: `delivered class ${className} source/main`,
-          expect: 'answered',
-          readWire: (ifNoneMatch) =>
-            wiredClass.read({ className }, undefined, {
-              analyse: analyseException,
-              ifNoneMatch,
-            }),
-        },
-        {
-          what: `delivered class ${className} metadata`,
-          expect: 'not-modified',
-          readWire: (ifNoneMatch) =>
-            wiredClass.readMetadata(
-              { className },
-              { analyse: analyseException, ifNoneMatch },
-            ),
-        },
-        {
-          what: `delivered interface ${interfaceName}`,
-          expect: 'not-modified',
-          readWire: (ifNoneMatch) =>
-            wiredInterface.read({ interfaceName }, undefined, {
-              analyse: analyseException,
-              ifNoneMatch,
-            }),
-        },
-      ]);
+      raiseFailures(
+        await probeAll(t, [
+          {
+            what: `delivered class ${className} source/main`,
+            expect: 'answered',
+            readWire: (ifNoneMatch) =>
+              wiredClass.read({ className }, undefined, {
+                analyse: analyseException,
+                ifNoneMatch,
+              }),
+          },
+          {
+            what: `delivered class ${className} metadata`,
+            expect: 'not-modified',
+            readWire: (ifNoneMatch) =>
+              wiredClass.readMetadata(
+                { className },
+                { analyse: analyseException, ifNoneMatch },
+              ),
+          },
+          {
+            what: `delivered interface ${interfaceName}`,
+            expect: 'not-modified',
+            readWire: (ifNoneMatch) =>
+              wiredInterface.read({ interfaceName }, undefined, {
+                analyse: analyseException,
+                ifNoneMatch,
+              }),
+          },
+        ]),
+      );
     },
   );
 });
