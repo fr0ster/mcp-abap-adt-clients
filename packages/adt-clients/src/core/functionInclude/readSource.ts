@@ -12,7 +12,7 @@ import type {
 } from '@mcp-abap-adt/interfaces-adt-connection';
 import { ACCEPT_SOURCE } from '../../constants/contentTypes';
 import { FUNCTION_INCLUDE, sourceUri } from '../../endpoints/objects';
-import { conditionalRead } from '../shared/conditionalRead';
+import { sendRead } from '../shared/conditionalRead';
 import { readQuery } from '../shared/readQuery';
 
 /**
@@ -26,17 +26,17 @@ export async function readFunctionIncludeSource(
   options?: Pick<IReadOptions, 'ifNoneMatch'>,
 ): Promise<IAdtWireResponse> {
   const url = `${sourceUri(FUNCTION_INCLUDE.uri(groupName, includeName))}${readQuery(version, undefined)}`;
-  const { headers: conditionalHeaders, ...admission } =
-    conditionalRead(options);
 
-  return connection.makeAdtRequest({
-    url,
-    method: 'GET',
-    timeout: 0,
-    headers: {
-      ...conditionalHeaders,
-      Accept: ACCEPT_SOURCE,
+  return sendRead(
+    connection,
+    {
+      url,
+      method: 'GET',
+      timeout: 0,
+      headers: {
+        Accept: ACCEPT_SOURCE,
+      },
     },
-    ...admission,
-  });
+    options,
+  );
 }

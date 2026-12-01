@@ -39,7 +39,6 @@ import {
   type ResultValuesOf,
 } from '../../utils/resultStrategy';
 import { inStatefulSession } from '../shared/capabilities/statefulSession';
-import { isConditionalRead } from '../shared/conditionalRead';
 import {
   createLockTracker,
   failedWireStatus,
@@ -279,7 +278,6 @@ export abstract class AdtClassMemberBase<
       () => getClassMetadata(connection, config.className, readOptions),
       this.results.metadata,
       options?.analyse,
-      isConditionalRead(options),
     );
   }
 

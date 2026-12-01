@@ -59,7 +59,6 @@ import {
   type ResultValuesOf,
 } from '../../utils/resultStrategy';
 import { inStatefulSession } from '../shared/capabilities/statefulSession';
-import { isConditionalRead } from '../shared/conditionalRead';
 import { writeObjectDocument } from '../shared/documentWrite';
 import type { AdtHandlerOptions } from '../shared/handlerOptions';
 import type { LockRegistry } from '../shared/LockRegistry';
@@ -352,7 +351,6 @@ export class AdtFunctionModule<
       () => getFunctionSource(connection, module, group, version, options),
       this.results.source,
       options?.analyse,
-      isConditionalRead(options),
     );
   }
 

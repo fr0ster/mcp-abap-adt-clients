@@ -15,7 +15,7 @@ import type {
   IAbapConnection,
   IAdtWireResponse,
 } from '@mcp-abap-adt/interfaces-adt-connection';
-import { conditionalRead } from '../shared/conditionalRead';
+import { sendRead } from '../shared/conditionalRead';
 import { readQuery } from '../shared/readQuery';
 import { CT_INCLUDE } from './create';
 import { includeUrl } from './lock';
@@ -40,13 +40,14 @@ export async function getIncludeSource(
   options?: Pick<IReadOptions, 'ifNoneMatch'>,
 ): Promise<IAdtWireResponse> {
   const query = version ? `?version=${version}` : '';
-  const { headers: conditionalHeaders, ...admission } =
-    conditionalRead(options);
-  return connection.makeAdtRequest({
-    url: `${includeUrl(includeName)}/source/main${query}`,
-    method: 'GET',
-    timeout: 0,
-    headers: { ...conditionalHeaders, Accept: 'text/plain' },
-    ...admission,
-  });
+  return sendRead(
+    connection,
+    {
+      url: `${includeUrl(includeName)}/source/main${query}`,
+      method: 'GET',
+      timeout: 0,
+      headers: { Accept: 'text/plain' },
+    },
+    options,
+  );
 }

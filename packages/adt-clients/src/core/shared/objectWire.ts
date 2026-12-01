@@ -31,7 +31,7 @@ import {
   isSourceReadCode,
   METADATA_READ,
 } from './codeSets';
-import { conditionalRead } from './conditionalRead';
+import { sendRead } from './conditionalRead';
 import { readQuery } from './readQuery';
 
 export async function objectSourceWire(
@@ -56,18 +56,18 @@ export async function objectSourceWire(
   }
 
   const acceptHeader = options?.accept ?? 'text/plain';
-  const { headers: conditionalHeaders, ...admission } =
-    conditionalRead(options);
-  return connection.makeAdtRequest({
-    url: uri,
-    method: 'GET',
-    timeout: 0,
-    headers: {
-      ...conditionalHeaders,
-      Accept: acceptHeader,
+  return sendRead(
+    connection,
+    {
+      url: uri,
+      method: 'GET',
+      timeout: 0,
+      headers: {
+        Accept: acceptHeader,
+      },
     },
-    ...admission,
-  });
+    options,
+  );
 }
 
 /**
@@ -89,18 +89,18 @@ export async function objectMetadataWire(
 ): Promise<IAdtWireResponse> {
   const uri = `${getObjectMetadataUri(objectType, objectName, functionGroup)}${readQuery(options?.version, options?.withLongPolling)}`;
   const acceptHeader = options?.accept ?? getMetadataAcceptHeader(objectType);
-  const { headers: conditionalHeaders, ...admission } =
-    conditionalRead(options);
-  return connection.makeAdtRequest({
-    url: uri,
-    method: 'GET',
-    timeout: 0,
-    headers: {
-      ...conditionalHeaders,
-      Accept: acceptHeader,
+  return sendRead(
+    connection,
+    {
+      url: uri,
+      method: 'GET',
+      timeout: 0,
+      headers: {
+        Accept: acceptHeader,
+      },
     },
-    ...admission,
-  });
+    options,
+  );
 }
 
 /**

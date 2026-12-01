@@ -1,28 +1,32 @@
 /**
- * What a read sent with `ifNoneMatch` adds to its request
- * (`IReadOptions.ifNoneMatch`, interfaces-adt 34.2.1).
+ * The conditional read (`IReadOptions.ifNoneMatch`, interfaces-adt 34.2.1).
  *
  * The `ETag` the caller holds goes as `If-None-Match`, and the request admits
- * a `304` (`admitNotModified`, interfaces-adt-connection 5.3.1), so the
- * connection hands SAP's "not modified" back as an answer instead of throwing
- * it. Without the option nothing is added: a `304` stays a refusal there.
+ * a `304` (`admitNotModified`, interfaces-adt-connection 5.3.1), so a
+ * connection that honours the flag hands SAP's "not modified" back as an
+ * answer instead of throwing it. Without the option nothing is added: a `304`
+ * stays a refusal there.
  *
- * Every request function of a conditional reader merges this into its
- * request — the headers beside its own `Accept`, the admission as a field —
- * so the rest of the request is the same with the option and without it.
+ * **One place decides that a read was conditional.** Every request function
+ * that reads `ifNoneMatch` sends through {@link sendRead}, which marks the
+ * answer it got — resolved, or attached to what the connection threw — as the
+ * answer to a conditional read (`markConditionalAnswer`). `answering` reads
+ * that mark, so no member passes a flag of its own, and a member that reaches
+ * a conditional request function answers a `304` as `notModified` without
+ * knowing it.
  */
+import type {
+  IAbapConnection,
+  IAbapRequestOptions,
+  IAdtWireResponse,
+} from '@mcp-abap-adt/interfaces-adt-connection';
+import { markConditionalAnswer } from '../../utils/adtResponse';
+import { isWireResponse, propertyOf } from '../../utils/ownValue';
 
 /** The part of a request a conditional read adds. */
 export interface IConditionalRead {
   readonly headers?: Record<string, string>;
   readonly admitNotModified?: true;
-}
-
-/** Whether the read is sent with `ifNoneMatch`. */
-export function isConditionalRead(
-  options: { ifNoneMatch?: string | undefined } | undefined,
-): boolean {
-  return options?.ifNoneMatch !== undefined;
 }
 
 /**
@@ -38,4 +42,38 @@ export function conditionalRead(
     headers: { 'If-None-Match': ifNoneMatch },
     admitNotModified: true,
   };
+}
+
+/**
+ * Send a read, conditional when `options.ifNoneMatch` is given: the request
+ * as it is otherwise, with `If-None-Match` beside its own headers (which win,
+ * so its `Accept` is never overwritten) and `admitNotModified`. The answer —
+ * or the one attached to a throw, a value from outside the type system taken
+ * only with a wire answer's shape — is marked as a conditional read's.
+ */
+export async function sendRead(
+  connection: IAbapConnection,
+  request: IAbapRequestOptions,
+  options: { ifNoneMatch?: string | undefined } | undefined,
+): Promise<IAdtWireResponse> {
+  const conditional = conditionalRead(options);
+  if (conditional.admitNotModified !== true) {
+    return connection.makeAdtRequest(request);
+  }
+  let answer: IAdtWireResponse;
+  try {
+    answer = await connection.makeAdtRequest({
+      ...request,
+      // The request's own, stated: the library adds no deadline.
+      timeout: request.timeout,
+      headers: { ...conditional.headers, ...request.headers },
+      admitNotModified: true,
+    });
+  } catch (error: unknown) {
+    const thrown = propertyOf(error, 'response');
+    if (isWireResponse(thrown)) markConditionalAnswer(thrown);
+    throw error;
+  }
+  markConditionalAnswer(answer);
+  return answer;
 }
