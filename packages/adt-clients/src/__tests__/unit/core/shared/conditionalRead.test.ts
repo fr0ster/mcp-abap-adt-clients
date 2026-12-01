@@ -2,19 +2,26 @@
  * The conditional read (interfaces-adt 34.2.1, interfaces-adt-connection
  * 5.3.1).
  *
- * Every reader the code analyzer reads through — a class and its four local
- * includes, an interface, a program, an include, a function include, a
- * function module and a function group — and a class's `readMetadata` send
- * `If-None-Match: <ifNoneMatch>` exactly when `ifNoneMatch` is given, and with
- * it `admitNotModified: true`, so the connection hands a `304` back as an
- * answer. Without the option nothing is added. The rest of the request — URL,
- * `Accept`, version query — is the same either way.
+ * Every `read` and `readMetadata` whose request goes through a request
+ * function that reads `ifNoneMatch` — the generic object reads
+ * (`objectSourceWire`, `objectMetadataWire`) and the include, function
+ * include, function group and class include reads — and `AdtUtils`'
+ * `readObjectSource` / `readObjectMetadata` send `If-None-Match:
+ * <ifNoneMatch>` exactly when `ifNoneMatch` is given, and with it
+ * `admitNotModified: true`. Without the option nothing is added. The rest of
+ * the request — URL, version query, `Accept` — is the one stated per row,
+ * with the option and without it.
  *
- * A `304` to a read sent with `ifNoneMatch` is a success carrying
- * `notModified: true`, and `analyse` is not asked to judge its empty body; so
- * is a `304` a connection threw (one that does not honour
- * `admitNotModified`). Without the option a `304` stays a failure, and a `200`
- * never carries `notModified`.
+ * A `304` to such a read is a success carrying `notModified: true`, read from
+ * that answer (its status and its `ETag` as SAP sent them), and `analyse` is
+ * not asked to judge its empty body; so is a `304` a connection threw (one
+ * that does not honour `admitNotModified`). Every other thrown failure stays a
+ * failure; without the option a `304` stays a failure; a `200` never carries
+ * `notModified`.
+ *
+ * The table is every member that reaches a conditional request function: a
+ * member is conditional because its request function is, not because it
+ * remembers a flag, so a row here proves the member passes its options on.
  */
 
 import assert from 'node:assert/strict';
@@ -31,12 +38,42 @@ import type {
   IAdtWireResponse,
 } from '@mcp-abap-adt/interfaces-adt-connection';
 import { AdtClientOnPrem } from '../../../../clients/AdtClientVariants';
+import { classDocuments } from '../../../../core/class/types';
+import { ddlDocuments } from '../../../../core/ddl/types';
+import { functionGroupDocuments } from '../../../../core/functionGroup/types';
+import { functionIncludeDocuments } from '../../../../core/functionInclude/types';
+import { functionModuleDocuments } from '../../../../core/functionModule/types';
+import { includeDocuments } from '../../../../core/include/types';
+import { interfaceDocuments } from '../../../../core/interface/types';
+import { programDocuments } from '../../../../core/program/types';
+import { utilDocuments } from '../../../../core/shared/utilResultSet';
+import { structureDocuments } from '../../../../core/structure/types';
+import { tableDocuments } from '../../../../core/table/types';
+import { tableSettingsDocuments } from '../../../../core/tableSettings/types';
 import { noopLogger } from '../../../../utils/noopLogger';
+import { isWireResponse } from '../../../../utils/ownValue';
+import { wireItself } from '../../../../utils/resultStrategy';
 import { assertLength } from '../../../helpers/assertions';
 import { each } from '../../../helpers/eachTitle';
 import { RecordingConnection } from '../../../helpers/recordingConnection';
 
 const ETAG = 'W/"20261201120000001"';
+
+const SOURCE = 'text/plain';
+const CLASS_METADATA =
+  'application/vnd.sap.adt.oo.classes.v4+xml, application/vnd.sap.adt.oo.classes.v3+xml, application/vnd.sap.adt.oo.classes.v2+xml, application/vnd.sap.adt.oo.classes.v1+xml';
+const INTERFACE_METADATA =
+  'application/vnd.sap.adt.oo.interfaces.v5+xml, application/vnd.sap.adt.oo.interfaces.v4+xml, application/vnd.sap.adt.oo.interfaces.v3+xml, application/vnd.sap.adt.oo.interfaces.v2+xml, application/vnd.sap.adt.oo.interfaces+xml';
+const PROGRAM_METADATA =
+  'application/vnd.sap.adt.programs.programs.v2+xml, application/vnd.sap.adt.programs.programs.v1+xml';
+const FUNCTION_MODULE_METADATA =
+  'application/vnd.sap.adt.functions.fmodules+xml, application/vnd.sap.adt.functions.fmodules.v2+xml, application/vnd.sap.adt.functions.fmodules.v3+xml';
+const TABLE_METADATA =
+  'application/vnd.sap.adt.blues.v1+xml, application/vnd.sap.adt.tables.v2+xml';
+const STRUCTURE_METADATA =
+  'application/vnd.sap.adt.structures.v2+xml, application/vnd.sap.adt.structures.v1+xml';
+const DDL_METADATA = 'application/vnd.sap.adt.ddlSource+xml';
+const TABLE_SETTINGS_METADATA = 'application/vnd.sap.adt.table.settings.v2+xml';
 
 interface ReadOptions {
   readonly ifNoneMatch?: string;
@@ -45,79 +82,260 @@ interface ReadOptions {
 
 interface ConditionalReader {
   readonly kind: string;
+  /** The read, its answer kept whole (`wireItself`). */
   readonly read: (
     client: AdtClientOnPrem,
     version: AdtReadVersion | undefined,
     options: ReadOptions,
   ) => Promise<IAdtResponse<unknown>>;
+  /** The address, before the version query. */
+  readonly url: string;
+  readonly accept: string;
 }
+
+/** A metadata read takes its version in the options. */
+const withVersion = (
+  version: AdtReadVersion | undefined,
+  options: ReadOptions,
+) => (version === undefined ? options : { ...options, version });
+
+const CLASS = { ...classDocuments, source: wireItself, metadata: wireItself };
 
 const READERS: readonly ConditionalReader[] = [
   {
     kind: 'class',
-    read: (c, v, o) => c.getClass().read({ className: 'ZCL_C' }, v, o),
+    read: (c, v, o) => c.getClass(CLASS).read({ className: 'ZCL_C' }, v, o),
+    url: '/sap/bc/adt/oo/classes/zcl_c/source/main',
+    accept: SOURCE,
+  },
+  {
+    kind: 'class metadata',
+    read: (c, v, o) =>
+      c.getClass(CLASS).readMetadata({ className: 'ZCL_C' }, withVersion(v, o)),
+    url: '/sap/bc/adt/oo/classes/zcl_c',
+    accept: CLASS_METADATA,
   },
   {
     kind: 'class local types',
-    read: (c, v, o) => c.getLocalTypes().read({ className: 'ZCL_C' }, v, o),
+    read: (c, v, o) =>
+      c.getLocalTypes(CLASS).read({ className: 'ZCL_C' }, v, o),
+    url: '/sap/bc/adt/oo/classes/zcl_c/includes/implementations',
+    accept: SOURCE,
+  },
+  {
+    kind: 'class local types metadata (the class)',
+    read: (c, v, o) =>
+      c
+        .getLocalTypes(CLASS)
+        .readMetadata({ className: 'ZCL_C' }, withVersion(v, o)),
+    url: '/sap/bc/adt/oo/classes/zcl_c',
+    accept: CLASS_METADATA,
   },
   {
     kind: 'class local definitions',
     read: (c, v, o) =>
-      c.getLocalDefinitions().read({ className: 'ZCL_C' }, v, o),
+      c.getLocalDefinitions(CLASS).read({ className: 'ZCL_C' }, v, o),
+    url: '/sap/bc/adt/oo/classes/zcl_c/includes/definitions',
+    accept: SOURCE,
   },
   {
     kind: 'class local macros',
-    read: (c, v, o) => c.getLocalMacros().read({ className: 'ZCL_C' }, v, o),
+    read: (c, v, o) =>
+      c.getLocalMacros(CLASS).read({ className: 'ZCL_C' }, v, o),
+    url: '/sap/bc/adt/oo/classes/zcl_c/includes/macros',
+    accept: SOURCE,
   },
   {
     kind: 'class local test classes',
-    read: (c, v, o) => c.getLocalTestClass().read({ className: 'ZCL_C' }, v, o),
+    read: (c, v, o) =>
+      c.getLocalTestClass(CLASS).read({ className: 'ZCL_C' }, v, o),
+    url: '/sap/bc/adt/oo/classes/zcl_c/includes/testclasses',
+    accept: SOURCE,
+  },
+  {
+    kind: 'behavior implementation',
+    read: (c, v, o) =>
+      c.getBehaviorImplementation(CLASS).read({ className: 'ZBP_C' }, v, o),
+    url: '/sap/bc/adt/oo/classes/zbp_c/source/main',
+    accept: SOURCE,
+  },
+  {
+    kind: 'behavior implementation metadata',
+    read: (c, v, o) =>
+      c
+        .getBehaviorImplementation(CLASS)
+        .readMetadata({ className: 'ZBP_C' }, withVersion(v, o)),
+    url: '/sap/bc/adt/oo/classes/zbp_c',
+    accept: CLASS_METADATA,
   },
   {
     kind: 'interface',
-    read: (c, v, o) => c.getInterface().read({ interfaceName: 'ZIF_C' }, v, o),
+    read: (c, v, o) =>
+      c
+        .getInterface({ ...interfaceDocuments, source: wireItself })
+        .read({ interfaceName: 'ZIF_C' }, v, o),
+    url: '/sap/bc/adt/oo/interfaces/zif_c/source/main',
+    accept: SOURCE,
+  },
+  {
+    kind: 'interface metadata',
+    read: (c, v, o) =>
+      c
+        .getInterface({ ...interfaceDocuments, metadata: wireItself })
+        .readMetadata({ interfaceName: 'ZIF_C' }, withVersion(v, o)),
+    url: '/sap/bc/adt/oo/interfaces/zif_c',
+    accept: INTERFACE_METADATA,
   },
   {
     kind: 'program',
-    read: (c, v, o) => c.getProgram().read({ programName: 'ZPROG_C' }, v, o),
+    read: (c, v, o) =>
+      c
+        .getProgram({ ...programDocuments, source: wireItself })
+        .read({ programName: 'ZPROG_C' }, v, o),
+    url: '/sap/bc/adt/programs/programs/zprog_c/source/main',
+    accept: SOURCE,
+  },
+  {
+    kind: 'program metadata',
+    read: (c, v, o) =>
+      c
+        .getProgram({ ...programDocuments, metadata: wireItself })
+        .readMetadata({ programName: 'ZPROG_C' }, withVersion(v, o)),
+    url: '/sap/bc/adt/programs/programs/zprog_c',
+    accept: PROGRAM_METADATA,
   },
   {
     kind: 'include',
-    read: (c, v, o) => c.getInclude().read({ includeName: 'ZINC_C' }, v, o),
+    read: (c, v, o) =>
+      c
+        .getInclude({ ...includeDocuments, source: wireItself })
+        .read({ includeName: 'ZINC_C' }, v, o),
+    url: '/sap/bc/adt/programs/includes/zinc_c/source/main',
+    accept: SOURCE,
   },
   {
     kind: 'function include',
     read: (c, v, o) =>
       c
-        .getFunctionInclude()
+        .getFunctionInclude({ ...functionIncludeDocuments, source: wireItself })
         .read({ functionGroupName: 'ZFG_C', includeName: 'LZFG_CF01' }, v, o),
+    url: '/sap/bc/adt/functions/groups/zfg_c/includes/lzfg_cf01/source/main',
+    accept: SOURCE,
   },
   {
     kind: 'function module',
     read: (c, v, o) =>
       c
-        .getFunctionModule()
+        .getFunctionModule({ ...functionModuleDocuments, source: wireItself })
         .read(
           { functionGroupName: 'ZFG_C', functionModuleName: 'Z_FM_C' },
           v,
           o,
         ),
+    url: '/sap/bc/adt/functions/groups/zfg_c/fmodules/z_fm_c/source/main',
+    accept: SOURCE,
+  },
+  {
+    kind: 'function module metadata',
+    read: (c, v, o) =>
+      c
+        .getFunctionModule({ ...functionModuleDocuments, metadata: wireItself })
+        .readMetadata(
+          { functionGroupName: 'ZFG_C', functionModuleName: 'Z_FM_C' },
+          withVersion(v, o),
+        ),
+    url: '/sap/bc/adt/functions/groups/zfg_c/fmodules/z_fm_c',
+    accept: FUNCTION_MODULE_METADATA,
   },
   {
     kind: 'function group',
     read: (c, v, o) =>
-      c.getFunctionGroup().read({ functionGroupName: 'ZFG_C' }, v, o),
+      c
+        .getFunctionGroup({ ...functionGroupDocuments, source: wireItself })
+        .read({ functionGroupName: 'ZFG_C' }, v, o),
+    url: '/sap/bc/adt/functions/groups/zfg_c/source/main',
+    accept: SOURCE,
   },
   {
-    kind: 'class metadata',
+    kind: 'table',
     read: (c, v, o) =>
       c
-        .getClass()
-        .readMetadata(
-          { className: 'ZCL_C' },
-          v === undefined ? o : { ...o, version: v },
-        ),
+        .getTable({ ...tableDocuments, source: wireItself })
+        .read({ tableName: 'ZTAB_C' }, v, o),
+    url: '/sap/bc/adt/ddic/tables/ztab_c/source/main',
+    accept: SOURCE,
+  },
+  {
+    kind: 'table metadata',
+    read: (c, v, o) =>
+      c
+        .getTable({ ...tableDocuments, metadata: wireItself })
+        .readMetadata({ tableName: 'ZTAB_C' }, withVersion(v, o)),
+    url: '/sap/bc/adt/ddic/tables/ztab_c',
+    accept: TABLE_METADATA,
+  },
+  {
+    kind: 'table settings',
+    read: (c, v, o) =>
+      c
+        .getTableSettings({ ...tableSettingsDocuments, metadata: wireItself })
+        .readMetadata({ tableName: 'ZTAB_C' }, withVersion(v, o)),
+    url: '/sap/bc/adt/ddic/db/settings/ztab_c',
+    accept: TABLE_SETTINGS_METADATA,
+  },
+  {
+    kind: 'structure',
+    read: (c, v, o) =>
+      c
+        .getStructure({ ...structureDocuments, source: wireItself })
+        .read({ structureName: 'ZSTR_C' }, v, o),
+    url: '/sap/bc/adt/ddic/structures/zstr_c/source/main',
+    accept: SOURCE,
+  },
+  {
+    kind: 'structure metadata',
+    read: (c, v, o) =>
+      c
+        .getStructure({ ...structureDocuments, metadata: wireItself })
+        .readMetadata({ structureName: 'ZSTR_C' }, withVersion(v, o)),
+    url: '/sap/bc/adt/ddic/structures/zstr_c',
+    accept: STRUCTURE_METADATA,
+  },
+  {
+    kind: 'DDL source',
+    read: (c, v, o) =>
+      c
+        .getDdl({ ...ddlDocuments, source: wireItself })
+        .read({ ddlName: 'ZDDL_C' }, v, o),
+    url: '/sap/bc/adt/ddic/ddl/sources/zddl_c/source/main',
+    accept: SOURCE,
+  },
+  {
+    kind: 'DDL source metadata',
+    read: (c, v, o) =>
+      c
+        .getDdl({ ...ddlDocuments, metadata: wireItself })
+        .readMetadata({ ddlName: 'ZDDL_C' }, withVersion(v, o)),
+    url: '/sap/bc/adt/ddic/ddl/sources/zddl_c',
+    accept: DDL_METADATA,
+  },
+  {
+    kind: 'generic source read (getUtils)',
+    read: (c, v, o) =>
+      c
+        .getUtils({ ...utilDocuments, source: wireItself })
+        .readObjectSource('PROG/P', 'ZPROG_C', undefined, v, o),
+    url: '/sap/bc/adt/programs/programs/zprog_c/source/main',
+    accept: SOURCE,
+  },
+  {
+    kind: 'generic metadata read (getUtils)',
+    read: (c, v, o) =>
+      c
+        .getUtils({ ...utilDocuments, metadata: wireItself })
+        .readObjectMetadata('PROG/P', 'ZPROG_C', undefined, withVersion(v, o)),
+    url: '/sap/bc/adt/programs/programs/zprog_c',
+    accept: PROGRAM_METADATA,
   },
 ];
 
@@ -141,24 +359,40 @@ class AnsweringConnection extends RecordingConnection {
 }
 
 /**
- * A connection that does not honour `admitNotModified`: it throws a `304` the
- * way a transport refuses a status, with the answer attached.
+ * A connection that does not honour `admitNotModified`: it throws what
+ * `thrown` makes, the way a transport refuses a status.
  */
-class ThrowingNotModifiedConnection extends RecordingConnection {
+class ThrowingConnection extends RecordingConnection {
+  constructor(private readonly thrown: () => unknown) {
+    super();
+  }
+
   override async makeAdtRequest<T = unknown, D = unknown>(
     options: IAbapRequestOptions,
   ): Promise<IAdtWireResponse<T, D>> {
     await super.makeAdtRequest<T, D>(options);
-    throw Object.assign(new Error('Request failed with status code 304'), {
-      response: {
-        status: 304,
-        statusText: 'Not Modified',
-        headers: { etag: ETAG },
-        data: '',
-      },
-    });
+    throw this.thrown();
   }
 }
+
+/** A transport's refusal of `status`, with the answer attached. */
+const refusal = (status: unknown) => () =>
+  Object.assign(new Error(`Request failed with status code ${status}`), {
+    response: {
+      status,
+      statusText: 'refused',
+      headers: { etag: ETAG },
+      data: '',
+    },
+  });
+
+/** The failures a conditional read keeps as failures. */
+const STILL_FAILURES: ReadonlyArray<readonly [string, () => unknown]> = [
+  ['a thrown 404', refusal(404)],
+  ['a thrown 500', refusal(500)],
+  ["a thrown status '304' (a string)", refusal('304')],
+  ['a thrown value with no response', () => new Error('socket hang up')],
+];
 
 async function sentWith(
   reader: ConditionalReader,
@@ -189,7 +423,10 @@ function headerNamed(
 }
 
 /** An `analyse` that records whether it was asked. */
-function recordingAnalyse(): { analyse: IAnalyse<IAdtError>; calls: number[] } {
+function recordingAnalyse(): {
+  analyse: IAnalyse<IAdtError>;
+  calls: number[];
+} {
   const calls: number[] = [];
   return {
     calls,
@@ -200,9 +437,22 @@ function recordingAnalyse(): { analyse: IAnalyse<IAdtError>; calls: number[] } {
   };
 }
 
+/** A not-modified answer, read whole: SAP's status and `ETag` as sent. */
+function assertNotModified(answer: IAdtResponse<unknown>): void {
+  assert.equal(answer.ok, true);
+  if (!answer.ok) return;
+  const result = answer.getResult();
+  assert.equal(result.notModified, true);
+  assert.ok(isWireResponse(result.value));
+  assert.equal(result.value.status, 304);
+  assert.equal(result.value.headers.etag, ETAG);
+}
+
 each(describe, READERS)('the conditional $kind read', (reader) => {
   it('sends If-None-Match exactly when ifNoneMatch is given', async () => {
-    const withOption = await sentWith(reader, undefined, { ifNoneMatch: ETAG });
+    const withOption = await sentWith(reader, undefined, {
+      ifNoneMatch: ETAG,
+    });
     assert.equal(headerNamed(withOption, 'If-None-Match'), ETAG);
 
     const without = await sentWith(reader, undefined, {});
@@ -210,42 +460,40 @@ each(describe, READERS)('the conditional $kind read', (reader) => {
   });
 
   it('admits 304 only under ifNoneMatch', async () => {
-    const withOption = await sentWith(reader, undefined, { ifNoneMatch: ETAG });
+    const withOption = await sentWith(reader, undefined, {
+      ifNoneMatch: ETAG,
+    });
     assert.equal(withOption.admitNotModified, true);
 
     const without = await sentWith(reader, undefined, {});
     assert.equal(Object.hasOwn(without, 'admitNotModified'), false);
   });
 
-  each(it, [undefined, 'inactive'] as const)(
-    'the rest of the request is unchanged (version %s)',
-    async (version) => {
-      const withOption = await sentWith(reader, version, {
-        ifNoneMatch: ETAG,
-      });
-      const without = await sentWith(reader, version, {});
-      assert.equal(withOption.url, without.url);
-      assert.equal(withOption.method, without.method);
-      assert.equal(
-        headerNamed(withOption, 'Accept'),
-        headerNamed(without, 'Accept'),
-      );
-      assert.ok(headerNamed(withOption, 'Accept'));
-      const { 'If-None-Match': _sent, ...rest } = withOption.headers ?? {};
-      assert.deepEqual(rest, without.headers);
+  each(it, [
+    [undefined, ''],
+    ['inactive', '?version=inactive'],
+  ] as const)(
+    'the rest of the request is the one stated (version %s)',
+    async (version, query) => {
+      for (const options of [{ ifNoneMatch: ETAG }, {}]) {
+        const request = await sentWith(reader, version, options);
+        assert.equal(request.url, `${reader.url}${query}`);
+        assert.equal(request.method, 'GET');
+        assert.equal(headerNamed(request, 'Accept'), reader.accept);
+        const { 'If-None-Match': _sent, ...rest } = request.headers ?? {};
+        assert.deepEqual(Object.keys(rest), ['Accept']);
+      }
     },
   );
 
-  it('a 304 is a success with notModified, and analyse is not asked', async () => {
+  it('a 304 is a success with notModified, read whole, and analyse is not asked', async () => {
     const { analyse, calls } = recordingAnalyse();
     const answer = await reader.read(
       new AdtClientOnPrem(new AnsweringConnection(304), noopLogger),
       undefined,
       { ifNoneMatch: ETAG, analyse },
     );
-    assert.equal(answer.ok, true);
-    if (!answer.ok) return;
-    assert.equal(answer.getResult().notModified, true);
+    assertNotModified(answer);
     assertLength(calls, 0);
   });
 
@@ -260,22 +508,32 @@ each(describe, READERS)('the conditional $kind read', (reader) => {
     assert.equal(Object.hasOwn(answer.getResult(), 'notModified'), false);
   });
 
-  it('a thrown 304 under ifNoneMatch is notModified', async () => {
+  it('a thrown 304 under ifNoneMatch is notModified, read whole', async () => {
     const { analyse, calls } = recordingAnalyse();
     const answer = await reader.read(
-      new AdtClientOnPrem(new ThrowingNotModifiedConnection(), noopLogger),
+      new AdtClientOnPrem(new ThrowingConnection(refusal(304)), noopLogger),
       undefined,
       { ifNoneMatch: ETAG, analyse },
     );
-    assert.equal(answer.ok, true);
-    if (!answer.ok) return;
-    assert.equal(answer.getResult().notModified, true);
+    assertNotModified(answer);
     assertLength(calls, 0);
   });
 
+  each(it, STILL_FAILURES)(
+    '%s under ifNoneMatch stays a failure',
+    async (_name, thrown) => {
+      const answer = await reader.read(
+        new AdtClientOnPrem(new ThrowingConnection(thrown), noopLogger),
+        undefined,
+        { ifNoneMatch: ETAG },
+      );
+      assert.equal(answer.ok, false);
+    },
+  );
+
   it('a thrown 304 without ifNoneMatch stays a failure', async () => {
     const answer = await reader.read(
-      new AdtClientOnPrem(new ThrowingNotModifiedConnection(), noopLogger),
+      new AdtClientOnPrem(new ThrowingConnection(refusal(304)), noopLogger),
       undefined,
       {},
     );
@@ -299,7 +557,7 @@ describe('a cleared verdict on a 304 without ifNoneMatch', () => {
     const [reader] = READERS;
     assert.ok(reader);
     const answer = await reader.read(
-      new AdtClientOnPrem(new ThrowingNotModifiedConnection(), noopLogger),
+      new AdtClientOnPrem(new ThrowingConnection(refusal(304)), noopLogger),
       undefined,
       { analyse: () => ADT_NO_FAILURE },
     );
