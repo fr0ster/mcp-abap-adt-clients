@@ -1251,19 +1251,35 @@ program's and a class's source and a domain's metadata document):
 
 ### Reading only if the object changed
 
-The readers of a class and its four local includes, an interface, a
-program, an include, a function include, a function module and a function
-group, and a class's `readMetadata`, take `ifNoneMatch` (since **49.0.1**,
-`IReadOptions` of `@mcp-abap-adt/interfaces-adt` 34.2.1): the `ETag` of an
-answer the caller holds. The read then carries it as `If-None-Match` and is
-sent with `admitNotModified` (`@mcp-abap-adt/interfaces-adt-connection`
-5.3.1), so a connection that honours it (`@mcp-abap-adt/connection` 25.2.2 or
-later) hands SAP's `304` back as an answer. A `304` is a success whose result
-carries `notModified: true`; its value is the reading of an empty body, and
-`analyse` is not asked to judge it. A connection that does not honour the flag
-throws the `304`; a read sent with `ifNoneMatch` answers that the same way.
-Without `ifNoneMatch` nothing is added, and a `304` stays a failure. The rest
-of the request — URL, `Accept`, version query — is the same either way.
+A read can carry `ifNoneMatch` (since **49.0.1**, `IReadOptions` of
+`@mcp-abap-adt/interfaces-adt` 34.2.1): the `ETag` of an answer the caller
+holds. The read then carries it as `If-None-Match` and is sent with
+`admitNotModified` (`@mcp-abap-adt/interfaces-adt-connection` 5.3.1), so a
+connection that honours it (`@mcp-abap-adt/connection` 25.2.2 or later) hands
+SAP's `304` back as an answer. A `304` is a success whose result carries
+`notModified: true`; its value is the reading of that answer (its status and
+headers as SAP sent them, an empty body), and `analyse` is not asked to judge
+it. A connection that does not honour the flag throws the `304`; a read sent
+with `ifNoneMatch` answers that the same way. Every other status keeps its
+verdict. Without `ifNoneMatch` nothing is added, and a `304` stays a failure.
+The rest of the request — URL, `Accept`, version query — is the same either
+way.
+
+The reads that send it:
+
+- `read` and `readMetadata` of a class (`readMetadata` also on its four local
+  includes and on a behavior implementation, which read the class), an
+  interface, a program, a function module, a table, a structure and a DDL
+  source;
+- `read` of a class's four local includes, a behavior implementation, an
+  include, a function include and a function group;
+- `readMetadata` of the table settings;
+- `getUtils()`'s `readObjectSource` and `readObjectMetadata`.
+
+Every other `read` and `readMetadata` sends no `If-None-Match` and answers
+whole. A type SAP answers with `200` and the whole body even to a matching
+`If-None-Match` (a class's own `source/main` may) is simply a whole answer,
+with no `notModified`.
 
 ```typescript
 import { programDocuments, wireItself } from '@mcp-abap-adt/adt-clients';
@@ -1280,9 +1296,8 @@ if (read.getResult().notModified) {
 }
 ```
 
-What SAP answers is in the option's documentation (`IReadOptions.ifNoneMatch`):
-a class's own `source/main` may answer `200` with the whole body even when
-nothing changed. An `AdtBatchConnection` refuses a request with
+What SAP answers is in the option's documentation (`IReadOptions.ifNoneMatch`).
+An `AdtBatchConnection` refuses a request with
 `admitNotModified` ("this request cannot be recorded into a batch"): a `304`
 inside a `$batch` answer is not measured.
 

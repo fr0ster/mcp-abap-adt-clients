@@ -31,18 +31,24 @@ On `@mcp-abap-adt/interfaces-adt` ^34.2.1, `@mcp-abap-adt/interfaces-adt-connect
 
 **Fixed:**
 
-- **A read whose answer the caller holds downloads it again.** The readers of
-  a class and its four local includes, an interface, a program, an include, a
-  function include, a function module and a function group, and a class's
-  `readMetadata`, take `ifNoneMatch`: sent as `If-None-Match` with
-  `admitNotModified`, exactly when given; the rest of the request is
-  unchanged. A `304` — resolved, or thrown by a connection that does not honour
-  `admitNotModified` — is a success with `notModified: true`, and `analyse` is
-  not asked to judge its empty body. Without `ifNoneMatch` a `304` stays a
-  failure, and a `200` never carries `notModified`. `getIncludeSource` and
+- **A read whose answer the caller holds downloads it again.** `read` and
+  `readMetadata` of a class (and of its local includes and a behavior
+  implementation), an interface, a program, a function module, a table, a
+  structure and a DDL source; `read` of an include, a function include and a
+  function group; the table settings' `readMetadata`; and `getUtils()`'s
+  `readObjectSource` / `readObjectMetadata` take `ifNoneMatch`: sent as
+  `If-None-Match` with `admitNotModified`, exactly when given; the rest of the
+  request is unchanged. A `304` — resolved, or thrown with the answer attached
+  by a connection that does not honour `admitNotModified` — is a success with
+  `notModified: true`, read from that answer, and `analyse` is not asked to
+  judge its empty body. Every other status keeps its verdict; without
+  `ifNoneMatch` a `304` stays a failure, and a `200` never carries
+  `notModified`. The request function that sends the read marks its answer as
+  a conditional read's (`sendRead`), and `answering` reads the mark, so no
+  member carries a flag of its own. `getIncludeSource` and
   `readFunctionIncludeSource` take an optional `options` for it, and
-  `AdtInclude.read`'s options gain `ifNoneMatch`. README, "Reading only if the
-  object changed".
+  `AdtInclude.read`'s options gain `ifNoneMatch`. Every other read sends no
+  `If-None-Match`. README, "Reading only if the object changed".
 - `AdtBatchConnection` refuses a request with `admitNotModified`, like `noLog`
   and `noResend` (`BATCH_REFUSES_FLAGGED`), before anything is queued.
 
