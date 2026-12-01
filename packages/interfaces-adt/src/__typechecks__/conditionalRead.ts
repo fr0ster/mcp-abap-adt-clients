@@ -24,6 +24,42 @@ const etag = '202611030852340001';
 declare const widened: string | boolean | undefined;
 declare const exact: string | undefined;
 
+// The options of each overload, read off its own signature: the generic one
+// first (it requires `analyse`), the plain one second. Matching an overloaded
+// type against two signatures pairs them in declaration order.
+type ReadOptions<F> = F extends {
+  (c: infer _C1, v: infer _V1, o: infer O1): unknown;
+  (c: infer _C2, v?: infer _V2, o?: infer O2): unknown;
+}
+  ? [O1, O2]
+  : never;
+type MetadataOptions<F> = F extends {
+  (c: infer _C1, o: infer O1): unknown;
+  (c: infer _C2, o?: infer O2): unknown;
+}
+  ? [O1, O2]
+  : never;
+type GenericRead = ReadOptions<typeof source.read>[0];
+type PlainRead = ReadOptions<typeof source.read>[1];
+type GenericMetadata = MetadataOptions<typeof metadata.readMetadata>[0];
+type PlainMetadata = MetadataOptions<typeof metadata.readMetadata>[1];
+type Nothing = Record<never, never>;
+
+// The extraction really separates them: only the generic one requires
+// `analyse`, and the plain one takes everything optional.
+assertTrue<Equal<Nothing extends GenericRead ? true : false, false>>();
+assertTrue<Equal<Nothing extends PlainRead ? true : false, true>>();
+assertTrue<Equal<Nothing extends GenericMetadata ? true : false, false>>();
+assertTrue<Equal<Nothing extends PlainMetadata ? true : false, true>>();
+assertTrue<Equal<GenericRead['analyse'], IAnalyse<IAdtError>>>();
+assertTrue<Equal<GenericMetadata['analyse'], IAnalyse<IAdtError>>>();
+
+// The ETag is exactly `string | undefined` on all four overloads.
+assertTrue<Equal<GenericRead['ifNoneMatch'], string | undefined>>();
+assertTrue<Equal<PlainRead['ifNoneMatch'], string | undefined>>();
+assertTrue<Equal<GenericMetadata['ifNoneMatch'], string | undefined>>();
+assertTrue<Equal<PlainMetadata['ifNoneMatch'], string | undefined>>();
+
 // The plain overload of `read`: with the ETag, without it, explicitly absent.
 void source.read({ name: 'X' });
 void source.read({ name: 'X' }, 'active', { ifNoneMatch: etag });
