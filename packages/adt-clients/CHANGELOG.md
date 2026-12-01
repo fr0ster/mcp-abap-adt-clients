@@ -47,9 +47,10 @@ On `@mcp-abap-adt/interfaces-adt` ^34.2.1, `@mcp-abap-adt/interfaces-adt-connect
   `getIncludeMetadata`, `readFunctionIncludeSource`, `readFeatureToggle`,
   `getTransport`) take an optional one, and the option types of the include's,
   the message class's and its message's, the service binding's and the
-  transport request's reads gain `ifNoneMatch`. SAP's `304` is measured for the
-  partial reads' source types and a class's metadata; another type may answer
-  `200`, a whole answer. README, "Reading only if the object changed".
+  transport request's reads gain `ifNoneMatch`. SAP's `304` is measured for a
+  program, a program include, an interface, a function group, a class's local
+  includes and a class's metadata (`IReadOptions.ifNoneMatch`); a class's own
+  `source/main` and any other read may answer `200`, a whole answer. README, "Reading only if the object changed".
 - `AdtBatchConnection` refuses a request with `admitNotModified`, like `noLog`
   and `noResend` (`BATCH_REFUSES_FLAGGED`), before anything is queued.
 

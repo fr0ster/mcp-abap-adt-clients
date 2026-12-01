@@ -1272,12 +1272,15 @@ answer, and the mark serves exactly that one answer. The text elements' `read`
 (its options carry no `ifNoneMatch`) and the profiler's trace views are not
 object reads and send none.
 
-SAP's `304` was measured only for the types the partial reads use (program,
-include, interface, function group, function module, function include, a
-class and its local includes) and for a class's metadata. Any other type may
-answer `200` with the whole body even to a matching `If-None-Match` — and so
-may a class's own `source/main` — which is simply a whole answer, with no
-`notModified`.
+SAP's `304` with no body was measured, on premise and in the cloud, for a
+program, a program include, an interface, a function group and a class's
+local includes (definitions, implementations, macros, test classes), and for
+a class's metadata (`/oo/classes/<name>`), whose `ETag` ends with the `ETag` of
+the class's source. A class's own `source/main` answers `200` with the whole
+body — in the cloud always, on premise for some classes. Every other read may
+answer `200` with the whole body even to a matching `If-None-Match`, which is
+simply a whole answer, with no `notModified`.
+
 The `*Legacy` classes of `@mcp-abap-adt/adt-clients-legacy` inherit these
 reads and send it too, except where they override the read (the transport
 request's list read, the package's refused read); what SAP_BASIS 7.40 answers
