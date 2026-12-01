@@ -24,6 +24,28 @@ same consequence of independent versions.
   
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) and the package follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [49.0.1] - 2026-12-01
+
+On `@mcp-abap-adt/interfaces-adt` ^34.2.1, `@mcp-abap-adt/interfaces-adt-connection`
+^5.3.1 and (dev) `@mcp-abap-adt/connection` ^25.2.2.
+
+**Fixed:**
+
+- **A read whose answer the caller holds downloads it again.** The readers of
+  a class and its four local includes, an interface, a program, an include, a
+  function include, a function module and a function group, and a class's
+  `readMetadata`, take `ifNoneMatch`: sent as `If-None-Match` with
+  `admitNotModified`, exactly when given; the rest of the request is
+  unchanged. A `304` — resolved, or thrown by a connection that does not honour
+  `admitNotModified` — is a success with `notModified: true`, and `analyse` is
+  not asked to judge its empty body. Without `ifNoneMatch` a `304` stays a
+  failure, and a `200` never carries `notModified`. `getIncludeSource` and
+  `readFunctionIncludeSource` take an optional `options` for it, and
+  `AdtInclude.read`'s options gain `ifNoneMatch`. README, "Reading only if the
+  object changed".
+- `AdtBatchConnection` refuses a request with `admitNotModified`, like `noLog`
+  and `noResend` (`BATCH_REFUSES_FLAGGED`), before anything is queued.
+
 ## [49.0.0] - 2026-11-29
 
 A major: see [MIGRATION-49.md](docs/usage/MIGRATION-49.md). On
