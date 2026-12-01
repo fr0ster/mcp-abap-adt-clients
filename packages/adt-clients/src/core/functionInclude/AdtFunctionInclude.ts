@@ -53,6 +53,7 @@ import {
   type ResultValuesOf,
 } from '../../utils/resultStrategy';
 import { inStatefulSession } from '../shared/capabilities/statefulSession';
+import { isConditionalRead } from '../shared/conditionalRead';
 import type { AdtHandlerOptions } from '../shared/handlerOptions';
 import type { LockRegistry } from '../shared/LockRegistry';
 import { failedWireStatus, grantedLockIsSuccess } from '../shared/LockRegistry';
@@ -350,9 +351,11 @@ export class AdtFunctionInclude<
     const { group, include } = this.names(config);
 
     return answering(
-      () => readFunctionIncludeSource(connection, group, include, version),
+      () =>
+        readFunctionIncludeSource(connection, group, include, version, options),
       this.results.source,
       options?.analyse,
+      isConditionalRead(options),
     );
   }
 

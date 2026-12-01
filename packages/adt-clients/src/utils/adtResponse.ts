@@ -68,11 +68,17 @@ import {
 export function succeeded<T, E extends IAdtError = IAdtError>(
   value: T,
   sessionLost?: AdtSessionLoss,
+  notModified?: true,
 ): IAdtResponse<T, E> {
   // The connection's mark of the answer the value was read from, beside the
   // value: it reaches the caller whatever reading made `value`. No key when
   // there is no mark, so a result reads as it did before the mark existed.
-  const result = sessionLost === undefined ? { value } : { value, sessionLost };
+  // `notModified` likewise: only on a conditional read SAP answered `304`.
+  const result = {
+    value,
+    ...(sessionLost === undefined ? {} : { sessionLost }),
+    ...(notModified === undefined ? {} : { notModified }),
+  };
   return {
     ok: true,
     getResult: () => result,
@@ -420,6 +426,13 @@ export const nothingIsARefusal: IAnalyse<IAdtError> = () => ADT_NO_FAILURE;
  * | credential refused, SAP answered `401` | **no** | `recogniseFailure`, SAP's response | **no** | always a failure |
  * | credential refused, SAP not asked | — | — | — | **rejects** with the refusal as it came |
  *
+ * **A conditional read's `304` is an answer.** With `conditional` (the member
+ * sent the read with `ifNoneMatch`), a `304` — resolved by a connection that
+ * admitted it, or thrown with the answer attached by one that does not honour
+ * `admitNotModified` — is a success carrying `notModified: true`, read from
+ * that answer; `analyse` is not asked to judge its empty body. Without
+ * `conditional` a `304` keeps the rows above.
+ *
  * SAP answered only when the refusal's cause carries a response of status
  * `401` (`cause.response.status`, one level down). Any other status there — an
  * identity provider's `400 invalid_grant` a provider threw — is the provider's,
@@ -451,21 +464,25 @@ export function answering<T, E extends IAdtError>(
   run: () => Promise<IAdtWireResponse>,
   read: IResultStrategy<T>,
   analyse: IAnalyse<E>,
+  conditional?: boolean,
 ): Promise<IAdtResponse<T, E | IAdtError>>;
 export function answering<T>(
   run: () => Promise<IAdtWireResponse>,
   read: IResultStrategy<T>,
   analyse?: IAnalyse,
+  conditional?: boolean,
 ): Promise<IAdtResponse<T>>;
 export async function answering<T, E extends IAdtError = IAdtError>(
   run: () => Promise<IAdtWireResponse>,
   read: IResultStrategy<T>,
   analyse?: IAnalyse<E>,
+  conditional?: boolean,
 ): Promise<IAdtResponse<T, E | IAdtError>> {
   return answeringExchange(
     async () => ({ answer: await run() }),
     read,
     analyse,
+    conditional,
   );
 }
 
@@ -490,22 +507,25 @@ export interface IAdtExchange {
  * {@link answering} for a member whose answer is judged with facts read
  * after it: `analyse` gets the exchange's `context` as its third parameter,
  * and a failed read (`failure`) is the verdict it starts from. Every other
- * row of {@link answering}'s table holds as it is.
+ * row of {@link answering}'s table holds as it is, `conditional` included.
  */
 export function answeringExchange<T, E extends IAdtError>(
   run: () => Promise<IAdtExchange>,
   read: IResultStrategy<T>,
   analyse: IAnalyse<E>,
+  conditional?: boolean,
 ): Promise<IAdtResponse<T, E | IAdtError>>;
 export function answeringExchange<T>(
   run: () => Promise<IAdtExchange>,
   read: IResultStrategy<T>,
   analyse?: IAnalyse,
+  conditional?: boolean,
 ): Promise<IAdtResponse<T>>;
 export async function answeringExchange<T, E extends IAdtError = IAdtError>(
   run: () => Promise<IAdtExchange>,
   read: IResultStrategy<T>,
   analyse?: IAnalyse<E>,
+  conditional?: boolean,
 ): Promise<IAdtResponse<T, E | IAdtError>> {
   let wire: IAdtWireResponse | undefined;
   let verdict: IAdtError | AdtNoFailure = ADT_NO_FAILURE;
@@ -514,6 +534,9 @@ export async function answeringExchange<T, E extends IAdtError = IAdtError>(
   // threw (connection 23.0.0 marks the error, not its response), else on the
   // answer it resolved. A success read from that answer carries it.
   let lost: AdtSessionLoss | undefined;
+  // SAP's "not modified" to a read sent with `ifNoneMatch`: an answer, not a
+  // refusal, and not a body for `analyse` to judge.
+  let notModified = false;
 
   try {
     const exchange = await run();
@@ -522,6 +545,8 @@ export async function answeringExchange<T, E extends IAdtError = IAdtError>(
     context = exchange.context;
     if (exchange.failure) {
       verdict = exchange.failure;
+    } else if (conditional === true && wire.status === 304) {
+      notModified = true;
     } else if (wire.status < 200 || wire.status >= 300) {
       // A refusal a connection resolved instead of rejecting — outside the
       // connection contract, which rejects on SAP's refusal — is still SAP's
@@ -533,10 +558,23 @@ export async function answeringExchange<T, E extends IAdtError = IAdtError>(
     // back, and every further request would only ask the provider again. It is
     // thrown as it came — the same object, before any strategy sees it.
     if (isUnansweredCredentialRefusal(error)) throw error;
-    verdict = recogniseFailure(error);
+    // The thrown value is outside the type system: its answer is taken only
+    // with a wire answer's shape, its status an integer.
     const thrown = propertyOf(error, 'response');
     wire = isWireResponse(thrown) ? thrown : undefined;
     lost = sessionLostOf(error) ?? wire?.sessionLost;
+    // A connection that does not honour `admitNotModified` throws the `304`
+    // with the answer attached: under `ifNoneMatch` it is the same answer.
+    if (conditional === true && wire?.status === 304) {
+      notModified = true;
+    } else {
+      verdict = recogniseFailure(error);
+    }
+  }
+
+  if (notModified && wire !== undefined) {
+    // Outside any catch, like the reading below.
+    return succeeded<T, E | IAdtError>(read(wire), lost, true);
   }
 
   // The failure is `analyse`'s own `E`, or the library's `IAdtError` where it

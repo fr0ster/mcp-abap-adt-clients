@@ -59,6 +59,7 @@ import {
 } from '../../utils/resultStrategy';
 import { createLanguage } from '../../utils/xml';
 import { inStatefulSession } from '../shared/capabilities/statefulSession';
+import { isConditionalRead } from '../shared/conditionalRead';
 import { writeObjectDocument } from '../shared/documentWrite';
 import type { AdtHandlerOptions } from '../shared/handlerOptions';
 import {
@@ -288,6 +289,7 @@ export class AdtInterface<
         getInterfaceSource(connection, config.interfaceName, version, options),
       this.results.source,
       options?.analyse,
+      isConditionalRead(options),
     );
   }
 

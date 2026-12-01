@@ -9,6 +9,7 @@ import type {
 } from '@mcp-abap-adt/interfaces-adt-connection';
 import { ACCEPT_TRANSPORT } from '../../constants/contentTypes';
 import { FUNCTION_GROUP, transportUri } from '../../endpoints/objects';
+import { conditionalRead } from '../shared/conditionalRead';
 import { getObjectSourceUri } from '../shared/objectWire';
 import { readQuery } from '../shared/readQuery';
 import type { IReadOptions } from '../shared/types';
@@ -45,11 +46,14 @@ export async function getFunctionGroupSource(
     url += `${url.includes('?') ? '&' : '?'}withLongPolling=true`;
   }
 
+  const { headers: conditionalHeaders, ...admission } =
+    conditionalRead(options);
   return connection.makeAdtRequest({
     url,
     method: 'GET',
     timeout: 0,
-    headers: { Accept: options?.accept ?? 'text/plain' },
+    headers: { ...conditionalHeaders, Accept: options?.accept ?? 'text/plain' },
+    ...admission,
   });
 }
 

@@ -54,6 +54,7 @@ import {
 } from '../../utils/resultStrategy';
 import { createLanguage } from '../../utils/xml';
 import { inStatefulSession } from '../shared/capabilities/statefulSession';
+import { isConditionalRead } from '../shared/conditionalRead';
 import { checkDeletionByUri } from '../shared/deletionCheckByUri';
 import { writeObjectDocument } from '../shared/documentWrite';
 import type { AdtHandlerOptions } from '../shared/handlerOptions';
@@ -369,28 +370,38 @@ export class AdtInclude<
   read<E extends IAdtError>(
     config: AdtObjectIdentity<IIncludeConfig, 'includeName'>,
     version: AdtReadVersion | undefined,
-    options: ({ withLongPolling?: boolean } & IAdtOperationOptions<E>) & {
+    options: ({
+      withLongPolling?: boolean;
+      ifNoneMatch?: string | undefined;
+    } & IAdtOperationOptions<E>) & {
       analyse: IAnalyse<E>;
     },
   ): Promise<IAdtResponse<T['source'], E | IAdtError>>;
   read(
     config: AdtObjectIdentity<IIncludeConfig, 'includeName'>,
     version?: AdtReadVersion,
-    options?: { withLongPolling?: boolean } & IAdtOperationOptions<IAdtError>,
+    options?: {
+      withLongPolling?: boolean;
+      ifNoneMatch?: string | undefined;
+    } & IAdtOperationOptions<IAdtError>,
   ): Promise<IAdtResponse<T['source'], IAdtError>>;
   async read<E extends IAdtError = IAdtError>(
     config: AdtObjectIdentity<IIncludeConfig, 'includeName'>,
     version?: AdtReadVersion,
-    options?: { withLongPolling?: boolean } & IAdtOperationOptions<E>,
+    options?: {
+      withLongPolling?: boolean;
+      ifNoneMatch?: string | undefined;
+    } & IAdtOperationOptions<E>,
   ): Promise<IAdtResponse<T['source'], E | IAdtError>> {
     // The caller's deadline, if they set one, on every request below.
     const connection = withCallTimeout(this.connection, options?.timeout);
 
     const includeName = requireName(config);
     return answering(
-      () => getIncludeSource(connection, includeName, version),
+      () => getIncludeSource(connection, includeName, version, options),
       this.results.source,
       options?.analyse,
+      isConditionalRead(options),
     );
   }
 

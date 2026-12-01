@@ -60,6 +60,7 @@ import {
 } from '../../utils/resultStrategy';
 import { createLanguage } from '../../utils/xml';
 import { inStatefulSession } from '../shared/capabilities/statefulSession';
+import { isConditionalRead } from '../shared/conditionalRead';
 import type { AdtHandlerOptions } from '../shared/handlerOptions';
 import {
   createLockTracker,
@@ -356,6 +357,7 @@ export class AdtFunctionGroup<
         ),
       this.results.source,
       options?.analyse,
+      isConditionalRead(options),
     );
   }
 

@@ -63,6 +63,7 @@ import type {
   ResultValuesOf,
 } from '../../utils/resultStrategy';
 import { createLanguage } from '../../utils/xml';
+import { isConditionalRead } from '../shared/conditionalRead';
 import { writeObjectDocument } from '../shared/documentWrite';
 import type { IReadOptions } from '../shared/types';
 import { AdtClassMemberBase, type ClassValues } from './AdtClassMemberBase';
@@ -332,6 +333,7 @@ export class AdtClass<
       () => getClassSource(connection, config.className, version, options),
       this.results.source,
       options?.analyse,
+      isConditionalRead(options),
     );
   }
 

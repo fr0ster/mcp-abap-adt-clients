@@ -42,6 +42,7 @@ import type {
   ResultStrategiesOf,
   ResultValuesOf,
 } from '../../utils/resultStrategy';
+import { isConditionalRead } from '../shared/conditionalRead';
 import type { AdtHandlerOptions } from '../shared/handlerOptions';
 import type { IReadOptions } from '../shared/types';
 import { AdtClassMemberBase, type ClassValues } from './AdtClassMemberBase';
@@ -163,6 +164,7 @@ export class AdtLocalDefinitions<
         ),
       this.results.source,
       options?.analyse,
+      isConditionalRead(options),
     );
   }
 
