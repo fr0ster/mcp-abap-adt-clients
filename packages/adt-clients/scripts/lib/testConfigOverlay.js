@@ -110,6 +110,7 @@ const ATC_KINDS = 'atc_object_kinds.test_cases[adt_atc_object_kinds]';
 const ENHANCEMENT = 'enhancement.test_cases';
 const ABAP_UNIT = 'run_abap_unit.test_cases';
 const IF_MATCH = 'if_match.test_cases';
+const CONDITIONAL_READ = 'conditional_read.test_cases';
 
 /** `[path, rule]` → the frozen key rule the loader reads. */
 function overlayKey([keyPath, rule]) {
@@ -239,6 +240,41 @@ const ALLOWED_OVERLAY_KEYS = Object.freeze(
     [`${IF_MATCH}[if_match_structure].params.package_name`, {}],
     [`${IF_MATCH}[if_match_domain].enabled`, { type: 'boolean' }],
     [`${IF_MATCH}[if_match_domain].params.package_name`, {}],
+    // The conditional read's live cases (If-None-Match): off until turned on,
+    // each created one with the local package its objects go into ($TMP on
+    // premise; on the cloud the test package that takes no transport).
+    [
+      `${CONDITIONAL_READ}[conditional_read_program].enabled`,
+      { type: 'boolean' },
+    ],
+    [`${CONDITIONAL_READ}[conditional_read_program].params.package_name`, {}],
+    [
+      `${CONDITIONAL_READ}[conditional_read_function_group].enabled`,
+      { type: 'boolean' },
+    ],
+    [
+      `${CONDITIONAL_READ}[conditional_read_function_group].params.package_name`,
+      {},
+    ],
+    [
+      `${CONDITIONAL_READ}[conditional_read_class].enabled`,
+      { type: 'boolean' },
+    ],
+    [`${CONDITIONAL_READ}[conditional_read_class].params.package_name`, {}],
+    [
+      `${CONDITIONAL_READ}[conditional_read_interface].enabled`,
+      { type: 'boolean' },
+    ],
+    [`${CONDITIONAL_READ}[conditional_read_interface].params.package_name`, {}],
+    [
+      `${CONDITIONAL_READ}[conditional_read_delivered].enabled`,
+      { type: 'boolean' },
+    ],
+    [`${CONDITIONAL_READ}[conditional_read_delivered].params.class_name`, {}],
+    [
+      `${CONDITIONAL_READ}[conditional_read_delivered].params.interface_name`,
+      {},
+    ],
     // The type group cycle's package and transport: a transportable package
     // and its request make the create, the write and the delete carry corrNr.
     ['type_groups.test_cases[adt_type_group].params.package_name', {}],
