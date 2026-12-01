@@ -13,4 +13,19 @@ export interface IReadOptions {
   withLongPolling?: boolean;
   accept?: string;
   version?: AdtReadVersion;
+  /**
+   * The `ETag` of an answer the caller holds; sent as `If-None-Match`. SAP
+   * answers `304` with no body when what it holds still carries that `ETag`, and
+   * the whole answer otherwise. A `304` reaches the caller as a result with
+   * `notModified` set (`IAdtResult.notModified`). Absent: the read is sent
+   * without `If-None-Match`.
+   *
+   * Measured on premise and in the cloud: `304` with no body for a program, a
+   * program include, an interface, a function group and a class's local includes
+   * (definitions, implementations, macros, test classes). A class's own
+   * `source/main` answers `200` with the whole body — in the cloud always, on
+   * premise for some classes. The class's metadata (`/oo/classes/<name>`) answers
+   * `304` on both, and its `ETag` ends with the `ETag` of the class's source.
+   */
+  ifNoneMatch?: string | undefined;
 }
