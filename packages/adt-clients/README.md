@@ -1265,21 +1265,23 @@ verdict. Without `ifNoneMatch` nothing is added, and a `304` stays a failure.
 The rest of the request — URL, `Accept`, version query — is the same either
 way.
 
-The reads that send it:
+Every `read` and `readMetadata` of an object handler sends it, and so do
+`getUtils()`'s `readObjectSource` and `readObjectMetadata`: the request
+function behind each sends through one seam (`sendRead`), which marks the
+answer, and the mark serves exactly that one answer. The text elements' `read`
+(its options carry no `ifNoneMatch`) and the profiler's trace views are not
+object reads and send none.
 
-- `read` and `readMetadata` of a class (`readMetadata` also on its four local
-  includes and on a behavior implementation, which read the class), an
-  interface, a program, a function module, a table, a structure and a DDL
-  source;
-- `read` of a class's four local includes, a behavior implementation, an
-  include, a function include and a function group;
-- `readMetadata` of the table settings;
-- `getUtils()`'s `readObjectSource` and `readObjectMetadata`.
-
-Every other `read` and `readMetadata` sends no `If-None-Match` and answers
-whole. A type SAP answers with `200` and the whole body even to a matching
-`If-None-Match` (a class's own `source/main` may) is simply a whole answer,
-with no `notModified`.
+SAP's `304` was measured only for the types the partial reads use (program,
+include, interface, function group, function module, function include, a
+class and its local includes) and for a class's metadata. Any other type may
+answer `200` with the whole body even to a matching `If-None-Match` — and so
+may a class's own `source/main` — which is simply a whole answer, with no
+`notModified`.
+The `*Legacy` classes of `@mcp-abap-adt/adt-clients-legacy` inherit these
+reads and send it too, except where they override the read (the transport
+request's list read, the package's refused read); what SAP_BASIS 7.40 answers
+was not measured.
 
 ```typescript
 import { programDocuments, wireItself } from '@mcp-abap-adt/adt-clients';
