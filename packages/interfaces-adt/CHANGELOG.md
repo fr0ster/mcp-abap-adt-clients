@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **`IReadOptions.ifNoneMatch`'s doc lists the function module and a function group's includes**
+  among the reads SAP answers `304` (measured on premise and in the cloud, 2026-12-01), and says
+  programs are on premise only. Documentation only; no type changes. (2026-12-02)
+
 ## [34.2.1] - 2026-12-01
 
 ### Added
