@@ -20,6 +20,7 @@ import {
   analyseActivation,
   analyseAny,
   analyseCheck,
+  analyseCheckRun,
   analyseDebuggeeEnd,
   analyseDebuggerFreed,
   analyseDeletion,
@@ -72,6 +73,12 @@ describe('each strategy separates its refusal from its success', () => {
     [
       'check run, never ran',
       analyseCheck,
+      'refusal-check-nonexistent-object',
+      'check-success-verdict',
+    ],
+    [
+      'check run read for whether it ran, never ran',
+      analyseCheckRun,
       'refusal-check-nonexistent-object',
       'check-success-verdict',
     ],
@@ -138,6 +145,30 @@ describe('each strategy separates its refusal from its success', () => {
         answerFor('refusal-check-nonexistent-object'),
       ),
     );
+    assertCompare(verdict.messages.length, '>', 0);
+  });
+
+  it('reports a check that ran and found errors, read for whether it ran', () => {
+    // The pair the shared table cannot hold: the findings `analyseCheck`
+    // refuses are the answer here (fr0ster/mcp-abap-adt#351).
+    assert.notEqual(
+      analyseCheck(ADT_NO_FAILURE, answerFor('refusal-syntax-check')),
+      ADT_NO_FAILURE,
+    );
+    assert.equal(
+      analyseCheckRun(ADT_NO_FAILURE, answerFor('refusal-syntax-check')),
+      ADT_NO_FAILURE,
+    );
+  });
+
+  it('names why a check did not run, read for whether it ran', () => {
+    const verdict = failed(
+      analyseCheckRun(
+        ADT_NO_FAILURE,
+        answerFor('refusal-check-nonexistent-object'),
+      ),
+    );
+    assert.equal(verdict.origin, 'refusal');
     assertCompare(verdict.messages.length, '>', 0);
   });
 

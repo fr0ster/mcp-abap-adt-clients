@@ -14,6 +14,19 @@ Tags follow the same rule: these releases are tagged
 The tags made before the packages moved under `packages/` are
 `adt-strategies@<version>`.
 
+## [0.30.2] - 2026-12-03
+
+### Added
+
+- **`analyseCheckRun`: a check run read for whether it ran.** A report whose
+  status is not `processed` refuses, as `analyseCheck` refuses it (the fixture
+  `refusal-check-nonexistent-object`); a report that ran is no failure, its
+  messages of type `E` included — they are the check's findings, the answer a
+  caller asked for. `readCheckRunNotRun` is its reading. `analyseCheck` is
+  unchanged. Requested in fr0ster/mcp-abap-adt#351: a check tool that answers
+  its findings as a result still has to answer a check that never ran as a
+  failure.
+
 ## [0.30.1] - 2026-12-01
 
 Released with adt-clients 49.0.1. On `@mcp-abap-adt/interfaces-adt` ^34.2.1

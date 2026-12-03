@@ -42,6 +42,7 @@ describe('the published surface', () => {
       'analyseAny',
       'analyseCdsTestDoubles',
       'analyseCheck',
+      'analyseCheckRun',
       'analyseDebuggeeEnd',
       'analyseDebuggerFreed',
       'analyseDeletion',

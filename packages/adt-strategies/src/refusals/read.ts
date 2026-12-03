@@ -957,6 +957,28 @@ function notRunMessage(report: unknown): AdtMessage {
  * needs a capture of a check that produces one before it counts as measured.
  */
 export function readCheckRunRefusal(document: unknown): AdtRefusal | null {
+  return readCheckRun(document, 'refuse');
+}
+
+/**
+ * `chkrun:checkRunReports`, read for whether the check ran — and nothing else.
+ *
+ * A report whose status is not `processed` is a check that never ran (the
+ * fixture `refusal-check-nonexistent-object`, and a metadata extension asked
+ * for a version it does not have): refused, as {@link readCheckRunRefusal}
+ * refuses it. A report that ran is no refusal whatever it found — its messages
+ * of type `E` are the check's findings, the answer a caller asked for
+ * (fr0ster/mcp-abap-adt#351).
+ */
+export function readCheckRunNotRun(document: unknown): AdtRefusal | null {
+  return readCheckRun(document, 'report');
+}
+
+/** Both readings of a check run: findings refused, or findings reported. */
+function readCheckRun(
+  document: unknown,
+  findings: 'refuse' | 'report',
+): AdtRefusal | null {
   const parsed = parseXml(document);
   // One `checkReport` per object checked. A run over several objects answers
   // several, and the parser gives an array — read as a single report, its
@@ -983,6 +1005,7 @@ export function readCheckRunRefusal(document: unknown): AdtRefusal | null {
       messages.push(...(reported.length ? reported : [notRun]));
       continue;
     }
+    if (findings === 'report') continue;
 
     const errors = reported.filter(
       (m) =>

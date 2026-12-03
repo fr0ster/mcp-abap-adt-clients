@@ -30,6 +30,7 @@ export {
   analyseAny,
   analyseCdsTestDoubles,
   analyseCheck,
+  analyseCheckRun,
   analyseDebuggeeEnd,
   analyseDebuggerFreed,
   analyseDeletion,
