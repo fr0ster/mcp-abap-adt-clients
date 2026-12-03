@@ -16,6 +16,7 @@ import {
   readActivationRefusal,
   readAdtRefusal,
   readCdsTestDoublesRefusal,
+  readCheckRunNotRun,
   readCheckRunRefusal,
   readDeletionRefusal,
   readExceptionRefusal,
@@ -283,6 +284,11 @@ export const analyseDeletion = analyser(readDeletionRefusal);
 
 /** `chkrun:checkRunReports` — the status first, then the messages. */
 export const analyseCheck = analyser(readCheckRunRefusal);
+/**
+ * `chkrun:checkRunReports` — a check that did not run refuses; one that ran is
+ * no failure, its findings the answer (fr0ster/mcp-abap-adt#351).
+ */
+export const analyseCheckRun = analyser(readCheckRunNotRun);
 
 /** Name admissibility. Three families refuse with the status, two with a body. */
 export const analyseValidation = analyser(readValidationRefusal);

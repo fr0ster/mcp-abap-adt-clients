@@ -88,7 +88,7 @@ misses the first of them silently and reports a taken name as free.
 ## What is in it
 
 **The error axis.** One strategy per document form —
-`analyseActivation`, `analyseCheck`, `analyseDeletion`, `analyseValidation`,
+`analyseActivation`, `analyseCheck`, `analyseCheckRun`, `analyseDeletion`, `analyseValidation`,
 `analyseUnitTest`, `analyseException`, `analysePublication`,
 `analyseCdsTestDoubles` — `analyseAny`, which dispatches on the root element
 when the form is not known in advance, and five built for one question:
@@ -157,6 +157,7 @@ a `403` on a service binding's LOCK that is to be ignored
 | `analyseActivation` | what `POST /activation` answered, answering `IAdtActivationFailure` (the messages and `stillInactive`): a `<msg type="E">` is a refusal; `ioc:inactiveObjects` is not activated, its objects in `stillInactive`; an empty body is activated; any other document is not activated ("the answer does not state the activation"); `activationExecuted="false"` with no message, and (0.23.1, fr0ster/mcp-abap-adt#360) a checklist with no `activationExecuted` and only `W`/`I`/`S` messages, are judged by the inactive list the caller hands as `context.activation` (adt-clients 49.0.0: the member sends the activation alone; `readUnstatedActivation` says when to read the list) — a named object still listed is not activated, none is nothing to activate (activated, for the second), no list is not decided. The verdict is this strategy's: the consumer chooses it by passing it as `analyse`. The table and its measurements are in [ERRATA.md](ERRATA.md) |
 | `stillInactiveAmong(named, inactiveObjects)` | the judgement after a silent checklist, on either activation path: the entries of an inactive-objects answer (`ioc:inactiveObjects`, or the flat `adtcore:objectReferences` of 7.40) whose `uri` or `parentUri` is one of `named`; the transport-only entry never counts; `null` for an answer that is no `2xx` list |
 | `analyseCheck` | `<chkrun:checkRunReports>` — the status first, then the messages |
+| `analyseCheckRun` | `<chkrun:checkRunReports>` read for whether the check ran: a status other than `processed` refuses; a report that ran is no failure, its `E` messages the findings |
 | `analyseDeletion` | `del:isDeleted` and `del:isDeletable` on a `200`, and **every** `del:message`, each with its severity and the T100 key read from its long-text link |
 | `analyseValidation` | name admissibility: two families answer with a body, three with the status |
 | `analyseUnitTest` | `aunit:runResult` — alerts on the method that failed |
