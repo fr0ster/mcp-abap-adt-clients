@@ -32,7 +32,7 @@ import {
   assertEqual,
   assertMatch,
 } from '../../helpers/assertions';
-import { gate, missingCaseMessage } from '../../helpers/caseGate';
+import { gate, gateAll, missingCaseMessage } from '../../helpers/caseGate';
 import { expectResult } from '../../helpers/contract';
 import { after, before } from '../../helpers/liveHooks';
 import { sourceDirOf } from '../../helpers/packagePaths';
@@ -322,10 +322,26 @@ describe('Shared - getSqlQuery', () => {
     return { cells: cellsOf(document), sent };
   }
 
+  /**
+   * A case's gate for one line break. CRLF ends a line on every release, so
+   * the `crlf` variant runs wherever its case is enabled. LF ends no line on
+   * SAP_BASIS 751 (mcp-abap-adt#363), so the `lf` variant also needs
+   * `execute_sql_query_lf_accepted`: the configuration states that the system
+   * treats LF as a line break — nothing here guesses the release.
+   */
+  function gateFor(caseName: string, lineBreak: SqlLineBreak) {
+    return lineBreak === 'crlf'
+      ? gate('sql_query', caseName)
+      : gateAll(
+          gate('sql_query', caseName),
+          gate('sql_query', 'execute_sql_query_lf_accepted'),
+        );
+  }
+
   // Each case runs with both line breaks, so a live run measures LF and CRLF
-  // side by side on the system (mcp-abap-adt#363).
+  // side by side on a system that accepts LF (mcp-abap-adt#363).
   for (const lineBreak of LINE_BREAKS) {
-    gate('sql_query', 'execute_sql_query_long_line')(
+    gateFor('execute_sql_query_long_line', lineBreak)(
       `answers the $TMP row for a one-line IN list whose item spans column 255 (${lineBreak})`,
       async () => {
         const statement = longLineStatement();
@@ -337,7 +353,7 @@ describe('Shared - getSqlQuery', () => {
       },
     );
 
-    gate('sql_query', 'execute_sql_query_tail_past_255')(
+    gateFor('execute_sql_query_tail_past_255', lineBreak)(
       `keeps a condition past column 255: no row (${lineBreak})`,
       async () => {
         const statement = tailPast255Statement();
@@ -348,7 +364,7 @@ describe('Shared - getSqlQuery', () => {
       },
     );
 
-    gate('sql_query', 'execute_sql_query_lf_lines')(
+    gateFor('execute_sql_query_lf_lines', lineBreak)(
       `answers the $TMP row for the caller's lines separated by LF (${lineBreak})`,
       async () => {
         const { cells, sent } = await runStatement(

@@ -3028,7 +3028,8 @@ sql_query:
     # drops the rest; getSqlQuery wraps a line longer than 255, and sends every
     # line break as its lineBreak, CRLF when not given (mcp-abap-adt#363:
     # SAP_BASIS 751 ends a line only at CRLF). The long-line, tail and LF-lines
-    # cases run with lineBreak crlf and lf, measuring both on the system. The
+    # cases run with lineBreak crlf, and with lf too where
+    # execute_sql_query_lf_accepted is enabled. The
     # statements are built in the test, over TDEVC (package names, read-only).
     - name: "execute_sql_query_long_line"
       enabled: true
@@ -3051,7 +3052,17 @@ sql_query:
     - name: "execute_sql_query_lf_lines"
       enabled: true
       available_in: ["onprem"]
-      description: "SELECT / FROM / WHERE on three lines the caller separated by LF: sent with lineBreak crlf and lf, each answered with the $TMP row."
+      description: "SELECT / FROM / WHERE on three lines the caller separated by LF: sent with lineBreak crlf (and lf where execute_sql_query_lf_accepted is enabled), answered with the $TMP row."
+      params: {}
+
+    # Only on a system whose freestyle data preview treats LF as a line break
+    # (newer than 751; measured on a newer on-premise release). SAP_BASIS 751 ends a line only at CRLF
+    # (mcp-abap-adt#363): disable this case there. It runs the lineBreak 'lf'
+    # variants of the long-line, tail and LF-lines cases.
+    - name: "execute_sql_query_lf_accepted"
+      enabled: true
+      available_in: ["onprem"]
+      description: "The lineBreak 'lf' variants of the long-line, tail-past-255 and LF-lines cases: the system treats LF as a line break."
       params: {}
 
 # Runtime dumps read operations (AdtRuntimeClient)
