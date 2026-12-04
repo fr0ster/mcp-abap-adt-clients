@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [34.3.0] - 2026-12-04
+
+### Added
+
+- **`IGetSqlQueryParams.lineBreak`: the SQL line break** (mcp-abap-adt#363).
+  `lineBreak?: SqlLineBreak | undefined`, `SqlLineBreak = 'crlf' | 'lf'` (exported),
+  is the line break written between the statement's lines — every line break in
+  the statement and every one the 255-column wrap inserts. Not given = `'crlf'`:
+  SAP_BASIS 751 ends a line of the statement only at CRLF; newer releases treat
+  CR, LF and CRLF alike. Addition only; types and documentation, no logic.
+
 ### Changed
 
 - **`IReadOptions.ifNoneMatch`'s doc lists the function module and a function group's includes**
