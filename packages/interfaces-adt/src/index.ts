@@ -320,6 +320,7 @@ export type {
   IObjectReference,
   ISearchObjectsParams,
   IVirtualFoldersPreselection,
+  SqlLineBreak,
 } from './adt/IAdtShared';
 export type {
   IStructureConfig,

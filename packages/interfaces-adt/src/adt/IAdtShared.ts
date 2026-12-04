@@ -97,11 +97,24 @@ export interface IAdtSearchObjectsParamsOf<V extends AdtVariant>
 }
 
 /**
+ * The line break written between the lines of an SQL statement:
+ * `'crlf'` is CR LF, `'lf'` is LF alone.
+ */
+export type SqlLineBreak = 'crlf' | 'lf';
+
+/**
  * SQL query parameters
  */
 export interface IGetSqlQueryParams {
   sql_query: string;
   row_number?: number;
+  /**
+   * The line break written between the statement's lines — every line break
+   * in the statement and every one the 255-column wrap inserts. Not given =
+   * `'crlf'`. SAP_BASIS 751 ends a line of the statement only at CRLF
+   * (mcp-abap-adt#363); newer releases treat CR, LF and CRLF alike.
+   */
+  lineBreak?: SqlLineBreak | undefined;
 }
 
 /**
