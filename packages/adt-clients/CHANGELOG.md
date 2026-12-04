@@ -24,6 +24,20 @@ same consequence of independent versions.
   
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) and the package follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [49.0.2] - 2026-12-04
+
+**Fixed:**
+
+- **On SAP_BASIS 751 a wrapped statement was refused as one line.**
+  `getSqlQuery` broke a line longer than 255 with LF, and 751 ends a line of
+  the freestyle statement only at CRLF: the statement stayed one line, refused
+  as "Maximum number of character exceeds 255 in line 1" (mcp-abap-adt#363).
+  Every line break now goes out as CRLF — the ones the wrap inserts and the
+  caller's (LF, CR or CRLF), wherever they stand, inside a literal too. Newer
+  releases replace CRLF and CR by LF and split at LF
+  (`CL_ADT_REST_PLAIN_TEXT_HANDLER`), so CRLF ends a line on every release. A
+  statement with no line break whose line fits is still sent as given.
+
 ## [49.0.1] - 2026-12-01
 
 On `@mcp-abap-adt/interfaces-adt` ^34.2.1, `@mcp-abap-adt/interfaces-adt-connection`
