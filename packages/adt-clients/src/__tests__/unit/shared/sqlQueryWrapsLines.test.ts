@@ -4,8 +4,9 @@
  * The freestyle preview keeps 255 characters of each line and drops the rest
  * (measured), so the member sends `wrapSqlLines` of the caller's statement: a
  * line longer than 255 broken at blanks and after commas, never inside a
- * literal. A line of up to 255 is sent as it is: SAP_BASIS 751 refuses a line
- * break anywhere inside the statement (#363). What is
+ * literal. A line of up to 255 is sent as it is, and every line break goes out
+ * as CRLF — the inserted ones and the caller's: SAP_BASIS 751 ends a line only
+ * at CRLF (#363). What is
  * asserted is the `data` the connection received, as a string — the request
  * boundary. A statement that fits goes out as given; nothing is refused, so a
  * statement SAP refuses is answered with SAP's refusal after one request.
@@ -109,7 +110,7 @@ describe('getSqlQuery sends a line longer than 255 wrapped', () => {
           .map((item) => `'${item}'`)
           .join(',')},`,
         `'${ITEMS[6]}','Z_FLIGHT_ADDITIONAL')`,
-      ].join('\n'),
+      ].join('\r\n'),
     );
   });
 
@@ -119,7 +120,7 @@ describe('getSqlQuery sends a line longer than 255 wrapped', () => {
     const request = await sentFor(statement);
     assert.equal(
       request.data,
-      [statement.slice(0, 255), "AND devclass = 'NOPE'"].join('\n'),
+      [statement.slice(0, 255), "AND devclass = 'NOPE'"].join('\r\n'),
     );
   });
 
@@ -139,7 +140,7 @@ describe('getSqlQuery sends a line longer than 255 wrapped', () => {
           "SELECT devclass FROM tdevc WHERE devclass IN ('$TMP',",
           `${literal},`,
           "'X')",
-        ].join('\n'),
+        ].join('\r\n'),
       );
     },
   );
@@ -158,11 +159,21 @@ describe('getSqlQuery sends a line longer than 255 wrapped', () => {
         'SELECT devclass FROM tdevc WHERE devclass =',
         `'A"B, ${'word, '.repeat(45)}'`,
         "OR devclass = '$TMP'",
-      ].join('\n'),
+      ].join('\r\n'),
     );
     assert.equal(answer.ok, false);
     if (answer.ok) throw new Error('expected a failure');
     assert.equal(answer.getError().response?.status, 400);
+  });
+
+  it("sends the caller's LF lines as CRLF", async () => {
+    const request = await sentFor(
+      "SELECT devclass\nFROM tdevc\nWHERE devclass = '$TMP'",
+    );
+    assert.equal(
+      request.data,
+      "SELECT devclass\r\nFROM tdevc\r\nWHERE devclass = '$TMP'",
+    );
   });
 
   it('sends a statement that fits as given', async () => {

@@ -27,9 +27,10 @@ import type { IGetSqlQueryParams } from './types';
  * **A line longer than 255 is sent wrapped** ({@link wrapSqlLines}): the
  * preview keeps 255 characters of each line and drops the rest without a word,
  * so a long one-line statement lost its literal or its condition
- * (mcp-abap-adt#350). Only where whitespace is changes; a statement whose
- * lines fit is sent as given, since SAP_BASIS 751 refuses any line break inside
- * the statement (mcp-abap-adt#363).
+ * (mcp-abap-adt#350). Only where whitespace is changes, and every line break
+ * goes out as CRLF — the inserted ones and the caller's — since SAP_BASIS 751
+ * ends a line only at CRLF (mcp-abap-adt#363); a statement with no line break
+ * whose line fits is sent as given.
  *
  * **No row bound of the library's.** `row_number` goes out as `rowNumber`
  * exactly as given, `0` included; without one the URL carries none and SAP's
