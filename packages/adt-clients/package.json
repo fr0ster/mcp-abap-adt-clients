@@ -118,7 +118,7 @@
   },
   "dependencies": {
     "@mcp-abap-adt/adt-strategies": "^0.30.0",
-    "@mcp-abap-adt/interfaces-adt": "^34.2.1",
+    "@mcp-abap-adt/interfaces-adt": "^34.3.0",
     "@mcp-abap-adt/interfaces-adt-connection": "^5.3.1",
     "@mcp-abap-adt/interfaces-network": "^2.0.1",
     "@mcp-abap-adt/interfaces-utils": "^1.1.1",
