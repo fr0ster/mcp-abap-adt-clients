@@ -1815,7 +1815,7 @@ each line of the statement and drops the rest without a word (measured on
 premise): a string literal crossing the mark is refused as "longer than 255
 characters", and a condition past it is silently lost — the query answers rows
 you did not ask for. So a line whose code is longer than 255 characters as
-written is broken at the last run of blanks (replaced by one CRLF) or
+written is broken at the last run of blanks (replaced by one line break) or
 comma within 255 characters, never inside a `'…'` or `` `…` `` literal, never
 inside a `"` comment, never before a `*` or a comment. A token with no such point within 255
 characters goes whole on a line of its own, as it is: that line is longer than
@@ -1823,12 +1823,15 @@ characters goes whole on a line of its own, as it is: that line is longer than
 length is counted in UTF-16 code units, as ABAP counts characters: a character
 outside the BMP, such as an emoji, counts two).
 
-**Every line break is sent as CRLF** — the ones the wrap inserts and yours (LF,
-CR or CRLF), wherever they stand, inside a literal too. SAP_BASIS 751 ends a
-line of the statement only at CRLF: a statement broken with LF is one line
-there, refused as "Maximum number of character exceeds 255 in line 1"
-(mcp-abap-adt#363). Newer releases replace CRLF and CR by LF and split at LF
-(`CL_ADT_REST_PLAIN_TEXT_HANDLER`), so CRLF ends a line on every release. Only
+**Every line break is sent as `lineBreak`, CRLF by default** — the ones the
+wrap inserts and yours (LF, CR or CRLF), wherever they stand, inside a literal
+too. `params.lineBreak` is `'crlf'` or `'lf'` (`SqlLineBreak`); not given is
+`'crlf'`. CRLF is the default because SAP_BASIS 751 ends a line of the
+statement only at CRLF: a statement broken with LF is one line there, refused
+as "Maximum number of character exceeds 255 in line 1" (mcp-abap-adt#363).
+Newer releases replace CRLF and CR by LF and split at LF
+(`CL_ADT_REST_PLAIN_TEXT_HANDLER`), so they treat CR, LF and CRLF alike and
+CRLF ends a line on every release. Only
 line breaks and where whitespace stands change: a statement with no line break
 whose line fits is sent as given, and nothing is refused by the library: a
 literal longer than 255 characters, or a `"` inside a literal, is sent as it is
