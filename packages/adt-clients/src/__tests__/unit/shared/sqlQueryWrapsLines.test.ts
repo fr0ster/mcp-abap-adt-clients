@@ -4,8 +4,9 @@
  * The freestyle preview keeps 255 characters of each line and drops the rest
  * (measured), so the member sends `wrapSqlLines` of the caller's statement: a
  * line longer than 255 broken at blanks and after commas, never inside a
- * literal. A line of up to 255 is sent as it is: SAP_BASIS 751 refuses a line
- * break anywhere inside the statement (#363). What is
+ * literal. A line of up to 255 is sent as it is, and every line break goes out
+ * as CRLF — the inserted ones and the caller's: SAP_BASIS 751 ends a line only
+ * at CRLF (#363). What is
  * asserted is the `data` the connection received, as a string — the request
  * boundary. A statement that fits goes out as given; nothing is refused, so a
  * statement SAP refuses is answered with SAP's refusal after one request.
@@ -20,6 +21,7 @@ import type {
   IAbapRequestOptions,
 } from '@mcp-abap-adt/interfaces-adt-connection';
 import { AdtUtils } from '../../../core/shared/AdtUtils';
+import type { SqlLineBreak } from '../../../core/shared/types';
 import { utilDocuments } from '../../../core/shared/utilResultSet';
 import { headersOf } from '../../helpers/adtHeaders';
 import { any, assertEqual, assertLength } from '../../helpers/assertions';
@@ -64,10 +66,13 @@ function recordingConnection(refuse = false) {
   return { utils, sent };
 }
 
-async function sentFor(statement: string): Promise<IAbapRequestOptions> {
+async function sentFor(
+  statement: string,
+  lineBreak?: SqlLineBreak,
+): Promise<IAbapRequestOptions> {
   const { utils, sent } = recordingConnection();
   await utils.getSqlQuery(
-    { sql_query: statement, row_number: 5 },
+    { sql_query: statement, row_number: 5, lineBreak },
     { headers: headersOf(utils, 'getSqlQuery') },
   );
   assertLength(sent, 1);
@@ -109,7 +114,7 @@ describe('getSqlQuery sends a line longer than 255 wrapped', () => {
           .map((item) => `'${item}'`)
           .join(',')},`,
         `'${ITEMS[6]}','Z_FLIGHT_ADDITIONAL')`,
-      ].join('\n'),
+      ].join('\r\n'),
     );
   });
 
@@ -119,7 +124,7 @@ describe('getSqlQuery sends a line longer than 255 wrapped', () => {
     const request = await sentFor(statement);
     assert.equal(
       request.data,
-      [statement.slice(0, 255), "AND devclass = 'NOPE'"].join('\n'),
+      [statement.slice(0, 255), "AND devclass = 'NOPE'"].join('\r\n'),
     );
   });
 
@@ -139,7 +144,7 @@ describe('getSqlQuery sends a line longer than 255 wrapped', () => {
           "SELECT devclass FROM tdevc WHERE devclass IN ('$TMP',",
           `${literal},`,
           "'X')",
-        ].join('\n'),
+        ].join('\r\n'),
       );
     },
   );
@@ -158,11 +163,53 @@ describe('getSqlQuery sends a line longer than 255 wrapped', () => {
         'SELECT devclass FROM tdevc WHERE devclass =',
         `'A"B, ${'word, '.repeat(45)}'`,
         "OR devclass = '$TMP'",
-      ].join('\n'),
+      ].join('\r\n'),
     );
     assert.equal(answer.ok, false);
     if (answer.ok) throw new Error('expected a failure');
     assert.equal(answer.getError().response?.status, 400);
+  });
+
+  it("sends the caller's LF lines as CRLF", async () => {
+    const request = await sentFor(
+      "SELECT devclass\nFROM tdevc\nWHERE devclass = '$TMP'",
+    );
+    assert.equal(
+      request.data,
+      "SELECT devclass\r\nFROM tdevc\r\nWHERE devclass = '$TMP'",
+    );
+  });
+
+  it("sends every line break as LF with lineBreak 'lf'", async () => {
+    const request = await sentFor(
+      `SELECT devclass\r\nFROM tdevc\r\n${tailPast255()}`,
+      'lf',
+    );
+    assert.equal(
+      request.data,
+      [
+        'SELECT devclass',
+        'FROM tdevc',
+        tailPast255().slice(0, 255),
+        "AND devclass = 'NOPE'",
+      ].join('\n'),
+    );
+  });
+
+  it("sends with lineBreak 'crlf' what it sends without one", async () => {
+    const statement = `SELECT devclass\nFROM tdevc\n${tailPast255()}`;
+    const given = await sentFor(statement, 'crlf');
+    const notGiven = await sentFor(statement);
+    assert.equal(given.data, notGiven.data);
+    assert.equal(
+      notGiven.data,
+      [
+        'SELECT devclass',
+        'FROM tdevc',
+        tailPast255().slice(0, 255),
+        "AND devclass = 'NOPE'",
+      ].join('\r\n'),
+    );
   });
 
   it('sends a statement that fits as given', async () => {

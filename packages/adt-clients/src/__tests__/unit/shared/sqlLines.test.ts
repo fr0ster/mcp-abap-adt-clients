@@ -5,14 +5,15 @@
  * The freestyle data preview keeps 255 characters of each line and drops the
  * rest without a word (measured; `SEO_SECTION_SOURCE_LINE` is CHAR 255): a
  * literal crossing the mark fails, and a condition past it is silently lost.
- * SAP_BASIS 751 refuses a line break anywhere inside the statement (#363), so a
- * line of up to 255 is sent as it is, and only a longer one is broken: at a run
- * of blanks (replaced by one LF) or right after a comma — never inside a `'…'`
- * or `` `…` `` literal, never inside a comment, never before a `*` or a
- * comment — taking the last such point at or before 255, else the first after.
- * A statement that fits is returned as the same string; a token with no break
- * point within 255 goes as it is, on a line longer than 255. Lengths are as
- * written.
+ * A line of up to 255 is sent as it is, and only a longer one is broken: at a
+ * run of blanks (replaced by one CRLF) or right after a comma (a CRLF inserted)
+ * — never inside a `'…'` or `` `…` `` literal, never inside a comment, never
+ * before a `*` or a comment — taking the last such point at or before 255, else
+ * the first after. Every line break goes out as CRLF, the caller's (LF, CR or
+ * CRLF, literals included) as well as the inserted ones: SAP_BASIS 751 ends a
+ * line only at CRLF (#363). A statement with no line break whose line fits is
+ * returned as the same string; a token with no break point within 255 goes as
+ * it is, on a line longer than 255. Lengths are as written.
  *
  * Every case pins the exact output; the property checks below hold for all of
  * them.
@@ -29,7 +30,10 @@ import {
 } from '../../helpers/assertions';
 import { each } from '../../helpers/eachTitle';
 
-/** `null`: the statement fits and is returned as it was given. */
+/**
+ * `null`: the statement is returned as it was given. Otherwise the lines it is
+ * sent as, every one ended by CRLF but the last.
+ */
 interface WrapCase {
   name: string;
   input: string;
@@ -167,7 +171,32 @@ const CASES: WrapCase[] = [
   {
     name: "a caller's CR inside a short literal",
     input: `${EQUALS}'X\rY'`,
+    expected: [`${EQUALS}'X`, "Y'"],
+  },
+  {
+    name: "a caller's LF inside a short literal",
+    input: `${EQUALS}'X\nY'`,
+    expected: [`${EQUALS}'X`, "Y'"],
+  },
+  {
+    name: "a caller's lines separated by LF",
+    input: "SELECT devclass\nFROM tdevc\nWHERE devclass = '$TMP'",
+    expected: ['SELECT devclass', 'FROM tdevc', "WHERE devclass = '$TMP'"],
+  },
+  {
+    name: "a caller's lines separated by CR",
+    input: "SELECT devclass\rFROM tdevc\rWHERE devclass = '$TMP'",
+    expected: ['SELECT devclass', 'FROM tdevc', "WHERE devclass = '$TMP'"],
+  },
+  {
+    name: "a caller's lines separated by CRLF",
+    input: "SELECT devclass\r\nFROM tdevc\r\nWHERE devclass = '$TMP'",
     expected: null,
+  },
+  {
+    name: "a caller's empty line and a trailing LF",
+    input: 'SELECT devclass\n\nFROM tdevc\n',
+    expected: ['SELECT devclass', '', 'FROM tdevc', ''],
   },
   {
     name: 'SELECT * with the blank before * at column 253',
@@ -206,19 +235,24 @@ const CASES: WrapCase[] = [
   {
     name: 'a * comment line of 300',
     input: `* ${'c'.repeat(300)}\nSELECT devclass FROM tdevc`,
-    expected: null,
+    expected: [`* ${'c'.repeat(300)}`, 'SELECT devclass FROM tdevc'],
   },
   {
     name: 'short lines separated by CR alone',
     input: `SELECT devclass\rFROM tdevc\rWHERE devclass = '${X(200)}'\rOR devclass = '${X(200)}'`,
-    expected: null,
+    expected: [
+      'SELECT devclass',
+      'FROM tdevc',
+      `WHERE devclass = '${X(200)}'`,
+      `OR devclass = '${X(200)}'`,
+    ],
   },
   {
     name: 'a long line, then CRLF and a short one',
     input: `SELECT devclass FROM tdevc WHERE devclass IN ('${X(215)}','${X(30)}')\r\nORDER BY devclass`,
     expected: [
       'SELECT devclass FROM tdevc WHERE devclass IN',
-      `('${X(215)}','${X(30)}')\r`,
+      `('${X(215)}','${X(30)}')`,
       'ORDER BY devclass',
     ],
   },
@@ -285,6 +319,31 @@ const CASES: WrapCase[] = [
     ],
   },
 ];
+
+/** The statement with every line break (LF, CR, CRLF) as `lineBreak` — plain code. */
+function withBreak(statement: string, lineBreak: string): string {
+  let out = '';
+  for (let i = 0; i < statement.length; i += 1) {
+    const ch = statement.charAt(i);
+    if (ch === '\r' || ch === '\n') {
+      out += lineBreak;
+      if (ch === '\r' && statement.charAt(i + 1) === '\n') i += 1;
+      continue;
+    }
+    out += ch;
+  }
+  return out;
+}
+
+/** The statement with every line break (LF, CR, CRLF) as CRLF — plain code. */
+function withCrlf(statement: string): string {
+  return withBreak(statement, '\r\n');
+}
+
+/** The lines of a statement, split at LF, CR and CRLF — plain code. */
+function linesOf(statement: string): string[] {
+  return withCrlf(statement).split('\r\n');
+}
 
 /** The literals of a statement, delimiters included, in order — plain code. */
 function literalsOf(statement: string): string[] {
@@ -364,7 +423,7 @@ describe('wrapSqlLines', () => {
   it('sends a token with no break point within 255 as it is, longer than 255', () => {
     const lines = wrapSqlLines(
       `SELECT devclass FROM tdevc WHERE devclass IN ('${X(253)}', 'B')`,
-    ).split('\n');
+    ).split('\r\n');
     assert.equal(lines[1], `('${X(253)}',`);
     assert.equal(lines[1]?.length, 257);
   });
@@ -372,10 +431,67 @@ describe('wrapSqlLines', () => {
   it('sends a statement of 300 on lines of at most 255, its literals whole', () => {
     const input = `${EQUALS}'${X(190)}' OR devclass = '${'B'.repeat(47)}'`;
     assertLength(input, 300);
-    const lines = wrapSqlLines(input).split('\n');
+    const lines = wrapSqlLines(input).split('\r\n');
     assertCompare(lines.length, '>', 1);
     for (const line of lines) assertCompare(line.length, '<=', 255);
-    assertEqual(literalsOf(lines.join('\n')), literalsOf(input));
+    assertEqual(literalsOf(lines.join('\r\n')), literalsOf(input));
+  });
+
+  each(it, CASES)("$name: lineBreak 'crlf' is the default", ({ input }) => {
+    assert.equal(wrapSqlLines(input, 'crlf'), wrapSqlLines(input));
+  });
+
+  each(it, CASES)("$name: lineBreak 'lf'", ({ input, expected }) => {
+    assert.equal(
+      wrapSqlLines(input, 'lf'),
+      expected === null ? withBreak(input, '\n') : expected.join('\n'),
+    );
+  });
+
+  it("inserts LF where it wraps with lineBreak 'lf'", () => {
+    assert.equal(
+      wrapSqlLines(`${EQUALS}'${X(210)}'`, 'lf'),
+      `${EQUALS.trimEnd()}\n'${X(210)}'`,
+    );
+  });
+
+  it("sends the caller's line breaks, a literal's too, as LF with lineBreak 'lf'", () => {
+    assert.equal(
+      wrapSqlLines(
+        `SELECT devclass\r\nFROM tdevc\rWHERE devclass = 'A\r\nB'\n`,
+        'lf',
+      ),
+      "SELECT devclass\nFROM tdevc\nWHERE devclass = 'A\nB'\n",
+    );
+  });
+
+  it("returns a statement already on LF lines as the same string with lineBreak 'lf'", () => {
+    const statement = "SELECT devclass\nFROM tdevc\nWHERE devclass = '$TMP'";
+    assert.equal(wrapSqlLines(statement, 'lf'), statement);
+  });
+
+  it('inserts CRLF where it wraps', () => {
+    assert.equal(
+      wrapSqlLines(`${EQUALS}'${X(210)}'`),
+      `${EQUALS.trimEnd()}\r\n'${X(210)}'`,
+    );
+  });
+
+  it('returns a one-line statement of up to 255 as the same string', () => {
+    const statement = `${EQUALS}'${X(209)}'`;
+    assertLength(statement, 255);
+    assert.equal(wrapSqlLines(statement), statement);
+  });
+
+  it("sends the caller's line breaks as CRLF", () => {
+    assert.equal(
+      wrapSqlLines('SELECT devclass\nFROM tdevc\rWHERE devclass = 1\r\n'),
+      'SELECT devclass\r\nFROM tdevc\r\nWHERE devclass = 1\r\n',
+    );
+  });
+
+  it('sends a line break inside a literal as CRLF', () => {
+    assert.equal(wrapSqlLines(`${EQUALS}'A\nB\rC'`), `${EQUALS}'A\r\nB\r\nC'`);
   });
 
   each(it, CASES)('$name', ({ input, expected }) => {
@@ -383,25 +499,44 @@ describe('wrapSqlLines', () => {
     if (expected === null) {
       assert.equal(output, input);
     } else {
-      assertEqual(output.split('\n'), expected);
+      assert.equal(output, expected.join('\r\n'));
     }
   });
 
-  each(it, CASES)('$name: only whitespace moves', ({ input }) => {
-    assert.equal(compact(wrapSqlLines(input)), compact(input));
+  each(it, CASES)('$name: every line break is CRLF', ({ input }) => {
+    const output = wrapSqlLines(input);
+    for (let i = 0; i < output.length; i += 1) {
+      const ch = output.charAt(i);
+      if (ch === '\r') {
+        assert.equal(output.charAt(i + 1), '\n', `a CR alone at ${i}`);
+        i += 1;
+      } else {
+        assert.notEqual(ch, '\n', `an LF alone at ${i}`);
+      }
+    }
   });
 
-  each(it, CASES)('$name: every literal stays byte-identical', ({ input }) => {
-    assertEqual(literalsOf(wrapSqlLines(input)), literalsOf(input));
-  });
+  each(it, CASES)(
+    '$name: only whitespace and line breaks inside literals change',
+    ({ input }) => {
+      assert.equal(compact(wrapSqlLines(input)), compact(withCrlf(input)));
+    },
+  );
+
+  each(it, CASES)(
+    '$name: every literal stays byte-identical but for its line breaks, as CRLF',
+    ({ input }) => {
+      assertEqual(literalsOf(wrapSqlLines(input)), literalsOf(withCrlf(input)));
+    },
+  );
 
   each(it, CASES)('$name: no new comment line', ({ input }) => {
-    const before = input
-      .split('\n')
-      .filter((line) => firstNonBlank(line) === '*').length;
-    const after = wrapSqlLines(input)
-      .split('\n')
-      .filter((line) => firstNonBlank(line) === '*').length;
+    const before = linesOf(input).filter(
+      (line) => firstNonBlank(line) === '*',
+    ).length;
+    const after = linesOf(wrapSqlLines(input)).filter(
+      (line) => firstNonBlank(line) === '*',
+    ).length;
     assert.equal(after, before);
   });
 
@@ -413,7 +548,7 @@ describe('wrapSqlLines', () => {
         const output = wrapSqlLines(
           `SELECT devclass FROM tdevc WHERE devclass IN ('$TMP', ${literal}, 'X')`,
         );
-        assertContains(output.split('\n'), `${literal},`);
+        assertContains(output.split('\r\n'), `${literal},`);
       }
     }
   });

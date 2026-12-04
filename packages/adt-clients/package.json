@@ -1,6 +1,6 @@
 {
   "name": "@mcp-abap-adt/adt-clients",
-  "version": "49.0.1",
+  "version": "49.1.0",
   "description": "ADT clients for SAP ABAP systems - AdtClient and AdtRuntimeClient",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
@@ -118,7 +118,7 @@
   },
   "dependencies": {
     "@mcp-abap-adt/adt-strategies": "^0.30.0",
-    "@mcp-abap-adt/interfaces-adt": "^34.2.1",
+    "@mcp-abap-adt/interfaces-adt": "^34.3.0",
     "@mcp-abap-adt/interfaces-adt-connection": "^5.3.1",
     "@mcp-abap-adt/interfaces-network": "^2.0.1",
     "@mcp-abap-adt/interfaces-utils": "^1.1.1",
