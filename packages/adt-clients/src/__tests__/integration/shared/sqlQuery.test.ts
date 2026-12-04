@@ -22,6 +22,7 @@ import * as dotenv from 'dotenv';
 import type { AdtClient } from '../../../clients/AdtClient';
 import { AdtUtils } from '../../../core/shared/AdtUtils';
 import { wrapSqlLines } from '../../../core/shared/sqlLines';
+import type { SqlLineBreak } from '../../../core/shared/types';
 import { utilDocuments } from '../../../core/shared/utilResultSet';
 import { isCloudEnvironment } from '../../../utils/systemInfo';
 import { integrationHeadersOf } from '../../helpers/adtHeaders';
@@ -91,11 +92,26 @@ function concatStatement(): string {
 
 /**
  * The caller's statement on three lines separated by LF (mcp-abap-adt#363):
- * sent with CRLF, which SAP_BASIS 751 reads as line ends and newer releases
- * normalise.
+ * sent with the line break asked for — CRLF, which SAP_BASIS 751 reads as line
+ * ends, or LF, which it does not; newer releases treat both alike.
  */
 const LF_LINES_STATEMENT =
   "SELECT devclass\nFROM tdevc\nWHERE devclass = '$TMP'";
+
+/** Both line breaks `getSqlQuery` takes, each measured live. */
+const LINE_BREAKS: readonly SqlLineBreak[] = ['crlf', 'lf'];
+
+const BREAK_TEXT: Record<SqlLineBreak, string> = { crlf: '\r\n', lf: '\n' };
+
+/** The length of each line of what was sent, split at CRLF or LF — plain code. */
+function lineLengths(body: string): string {
+  return body
+    .split('\r\n')
+    .join('\n')
+    .split('\n')
+    .map((line) => line.length)
+    .join(', ');
+}
 
 /** The values of a preview document's cells, in order — plain code. */
 function cellsOf(document: string): string[] {
@@ -269,7 +285,10 @@ describe('Shared - getSqlQuery', () => {
    * logging what was sent (each line's length), what the wrap makes of the
    * statement, and SAP's answer when it refuses.
    */
-  async function runStatement(statement: string): Promise<{
+  async function runStatement(
+    statement: string,
+    lineBreak?: SqlLineBreak,
+  ): Promise<{
     cells: string[];
     sent: string[];
   }> {
@@ -279,7 +298,7 @@ describe('Shared - getSqlQuery', () => {
       results: utilDocuments,
     });
     const answer = await utils.getSqlQuery(
-      { sql_query: statement, row_number: 5 },
+      { sql_query: statement, row_number: 5, lineBreak },
       {
         analyse: analyseException,
         headers: integrationHeadersOf(utils, 'getSqlQuery'),
@@ -290,19 +309,9 @@ describe('Shared - getSqlQuery', () => {
     );
     for (const body of sent) {
       testsLogger.info?.(
-        `sent (${body
-          .split('\r\n')
-          .map((line) => line.length)
-          .join(', ')}):\n${body}`,
+        `sent with ${lineBreak ?? 'no lineBreak'} (${lineLengths(body)}):\n${body}`,
       );
     }
-    const expected = wrapSqlLines(statement);
-    testsLogger.info?.(
-      `expected after the fix (${expected
-        .split('\r\n')
-        .map((line) => line.length)
-        .join(', ')}):\n${expected}`,
-    );
     if (!answer.ok) {
       const error = answer.getError();
       testsLogger.info?.(
@@ -313,26 +322,58 @@ describe('Shared - getSqlQuery', () => {
     return { cells: cellsOf(document), sent };
   }
 
-  gate('sql_query', 'execute_sql_query_long_line')(
-    'answers the $TMP row for a one-line IN list whose item spans column 255',
-    async () => {
-      const statement = longLineStatement();
-      assert.equal(statement.indexOf("'$TMP'"), 251);
-      assertCompare(statement.length, '>', 255);
-      const { cells, sent } = await runStatement(statement);
-      assertContains(cells, '$TMP');
-      assertEqual(sent, [wrapSqlLines(statement)]);
-    },
-  );
+  // Each case runs with both line breaks, so a live run measures LF and CRLF
+  // side by side on the system (mcp-abap-adt#363).
+  for (const lineBreak of LINE_BREAKS) {
+    gate('sql_query', 'execute_sql_query_long_line')(
+      `answers the $TMP row for a one-line IN list whose item spans column 255 (${lineBreak})`,
+      async () => {
+        const statement = longLineStatement();
+        assert.equal(statement.indexOf("'$TMP'"), 251);
+        assertCompare(statement.length, '>', 255);
+        const { cells, sent } = await runStatement(statement, lineBreak);
+        assertContains(cells, '$TMP');
+        assertEqual(sent, [wrapSqlLines(statement, lineBreak)]);
+      },
+    );
+
+    gate('sql_query', 'execute_sql_query_tail_past_255')(
+      `keeps a condition past column 255: no row (${lineBreak})`,
+      async () => {
+        const statement = tailPast255Statement();
+        assert.equal(statement.indexOf(' AND '), 255);
+        const { cells, sent } = await runStatement(statement, lineBreak);
+        assertEqual(cells, []);
+        assertEqual(sent, [wrapSqlLines(statement, lineBreak)]);
+      },
+    );
+
+    gate('sql_query', 'execute_sql_query_lf_lines')(
+      `answers the $TMP row for the caller's lines separated by LF (${lineBreak})`,
+      async () => {
+        const { cells, sent } = await runStatement(
+          LF_LINES_STATEMENT,
+          lineBreak,
+        );
+        assertContains(cells, '$TMP');
+        assertEqual(sent, [
+          ['SELECT devclass', 'FROM tdevc', "WHERE devclass = '$TMP'"].join(
+            BREAK_TEXT[lineBreak],
+          ),
+        ]);
+      },
+    );
+  }
 
   gate('sql_query', 'execute_sql_query_tail_past_255')(
-    'keeps a condition past column 255: no row',
+    'keeps a condition past column 255: no row (lineBreak not given = crlf)',
     async () => {
       const statement = tailPast255Statement();
-      assert.equal(statement.indexOf(' AND '), 255);
       const { cells, sent } = await runStatement(statement);
       assertEqual(cells, []);
-      assertEqual(sent, [wrapSqlLines(statement)]);
+      assertEqual(sent, [
+        `${statement.slice(0, 255)}\r\n${statement.slice(256)}`,
+      ]);
     },
   );
 
