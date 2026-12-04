@@ -320,19 +320,24 @@ const CASES: WrapCase[] = [
   },
 ];
 
-/** The statement with every line break (LF, CR, CRLF) as CRLF — plain code. */
-function withCrlf(statement: string): string {
+/** The statement with every line break (LF, CR, CRLF) as `lineBreak` — plain code. */
+function withBreak(statement: string, lineBreak: string): string {
   let out = '';
   for (let i = 0; i < statement.length; i += 1) {
     const ch = statement.charAt(i);
     if (ch === '\r' || ch === '\n') {
-      out += '\r\n';
+      out += lineBreak;
       if (ch === '\r' && statement.charAt(i + 1) === '\n') i += 1;
       continue;
     }
     out += ch;
   }
   return out;
+}
+
+/** The statement with every line break (LF, CR, CRLF) as CRLF — plain code. */
+function withCrlf(statement: string): string {
+  return withBreak(statement, '\r\n');
 }
 
 /** The lines of a statement, split at LF, CR and CRLF — plain code. */
@@ -430,6 +435,39 @@ describe('wrapSqlLines', () => {
     assertCompare(lines.length, '>', 1);
     for (const line of lines) assertCompare(line.length, '<=', 255);
     assertEqual(literalsOf(lines.join('\r\n')), literalsOf(input));
+  });
+
+  each(it, CASES)("$name: lineBreak 'crlf' is the default", ({ input }) => {
+    assert.equal(wrapSqlLines(input, 'crlf'), wrapSqlLines(input));
+  });
+
+  each(it, CASES)("$name: lineBreak 'lf'", ({ input, expected }) => {
+    assert.equal(
+      wrapSqlLines(input, 'lf'),
+      expected === null ? withBreak(input, '\n') : expected.join('\n'),
+    );
+  });
+
+  it("inserts LF where it wraps with lineBreak 'lf'", () => {
+    assert.equal(
+      wrapSqlLines(`${EQUALS}'${X(210)}'`, 'lf'),
+      `${EQUALS.trimEnd()}\n'${X(210)}'`,
+    );
+  });
+
+  it("sends the caller's line breaks, a literal's too, as LF with lineBreak 'lf'", () => {
+    assert.equal(
+      wrapSqlLines(
+        `SELECT devclass\r\nFROM tdevc\rWHERE devclass = 'A\r\nB'\n`,
+        'lf',
+      ),
+      "SELECT devclass\nFROM tdevc\nWHERE devclass = 'A\nB'\n",
+    );
+  });
+
+  it("returns a statement already on LF lines as the same string with lineBreak 'lf'", () => {
+    const statement = "SELECT devclass\nFROM tdevc\nWHERE devclass = '$TMP'";
+    assert.equal(wrapSqlLines(statement, 'lf'), statement);
   });
 
   it('inserts CRLF where it wraps', () => {

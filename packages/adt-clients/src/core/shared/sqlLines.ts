@@ -9,15 +9,16 @@
  * condition past it is silently lost — the query answers rows the caller did
  * not ask for. A statement whose lines fit is read whole.
  *
- * **Why every line break is CRLF.** SAP_BASIS 751 ends a line of the statement
+ * **Why CRLF is the default line break.** SAP_BASIS 751 ends a line of the statement
  * only at CRLF: an LF does not end it there, so a statement broken with LF was
  * one line, refused as "Maximum number of character exceeds 255 in line 1",
  * and the same break as CRLF was answered with the second line's conditions
  * applied (measured by the reporter, mcp-abap-adt#363). Newer releases replace
  * CRLF and CR by LF and split at LF (`CL_ADT_REST_PLAIN_TEXT_HANDLER`,
  * `deserialize`, read in SAP's source), so there LF, CR and CRLF are the same
- * and CRLF ends a line too. So every line break goes out as CRLF: the ones
- * inserted here and the caller's (LF, CR or CRLF), wherever they stand —
+ * and CRLF ends a line too. So every line break goes out as one line break,
+ * CRLF by default (`lineBreak`, {@link SqlLineBreak}; `lf` on request): the
+ * ones inserted here and the caller's (LF, CR or CRLF), wherever they stand —
  * inside a literal as well, since SAP splits the text there on every release.
  *
  * **Why 255 and not less.** A line that fits is sent as it is — as before
@@ -25,7 +26,7 @@
  *
  * **What is changed.** Line breaks, and where whitespace is: a line whose code
  * is longer than {@link SQL_LINE_WIDTH} is broken at a run of blanks (the run
- * replaced by one CRLF) or right after a comma (a CRLF inserted), taking the
+ * replaced by one line break) or right after a comma (one inserted), taking the
  * last such point at or before the width, else the first after it. Never
  * inside a `'…'` or
  * `` `…` `` literal (a literal is never cut, whatever its length), never inside
@@ -45,8 +46,13 @@
 /** The width a line's code is wrapped to: SAP's line, CHAR 255. */
 export const SQL_LINE_WIDTH = 255;
 
-/** Every line break the statement is sent with: SAP_BASIS 751 ends a line only here. */
-const LINE_BREAK = '\r\n';
+/**
+ * The line break every line of the statement is sent with: `crlf` (the
+ * default — SAP_BASIS 751 ends a line only at CRLF) or `lf`.
+ */
+export type SqlLineBreak = 'crlf' | 'lf';
+
+const LINE_BREAKS: Record<SqlLineBreak, string> = { crlf: '\r\n', lf: '\n' };
 
 /** Where the scanner is: in code, or inside a literal (which a line break does not end). */
 type ScanState = 'code' | 'quote' | 'backtick';
@@ -168,10 +174,14 @@ function scanLine(
 
 /**
  * The statement with every line whose code is longer than
- * {@link SQL_LINE_WIDTH} wrapped and every line break as CRLF; the same string
- * when it has no line break and its line fits.
+ * {@link SQL_LINE_WIDTH} wrapped and every line break as `lineBreak` (CRLF
+ * when not given); the same string when it has no line break and its line fits.
  */
-export function wrapSqlLines(statement: string): string {
+export function wrapSqlLines(
+  statement: string,
+  lineBreak: SqlLineBreak = 'crlf',
+): string {
+  const breakText = LINE_BREAKS[lineBreak];
   const parts: string[] = [];
   let state: ScanState = 'code';
   let start = 0;
@@ -197,12 +207,12 @@ export function wrapSqlLines(statement: string): string {
         break;
       }
       if (chosen === undefined) break;
-      parts.push(statement.slice(from, chosen.end), LINE_BREAK);
+      parts.push(statement.slice(from, chosen.end), breakText);
       from = chosen.resume;
       next = index;
     }
     parts.push(statement.slice(from, line.end));
-    if (line.next > line.end) parts.push(LINE_BREAK);
+    if (line.next > line.end) parts.push(breakText);
     state = line.state;
     start = line.next;
   }
