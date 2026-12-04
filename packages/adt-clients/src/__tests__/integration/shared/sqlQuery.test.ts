@@ -89,6 +89,14 @@ function concatStatement(): string {
   return `SELECT devclass, concat( '${LONG_LITERAL}','B' ) AS x FROM tdevc WHERE devclass = '$TMP'`;
 }
 
+/**
+ * The caller's statement on three lines separated by LF (mcp-abap-adt#363):
+ * sent with CRLF, which SAP_BASIS 751 reads as line ends and newer releases
+ * normalise.
+ */
+const LF_LINES_STATEMENT =
+  "SELECT devclass\nFROM tdevc\nWHERE devclass = '$TMP'";
+
 /** The values of a preview document's cells, in order — plain code. */
 function cellsOf(document: string): string[] {
   const open = '<dataPreview:data>';
@@ -283,7 +291,7 @@ describe('Shared - getSqlQuery', () => {
     for (const body of sent) {
       testsLogger.info?.(
         `sent (${body
-          .split('\n')
+          .split('\r\n')
           .map((line) => line.length)
           .join(', ')}):\n${body}`,
       );
@@ -291,7 +299,7 @@ describe('Shared - getSqlQuery', () => {
     const expected = wrapSqlLines(statement);
     testsLogger.info?.(
       `expected after the fix (${expected
-        .split('\n')
+        .split('\r\n')
         .map((line) => line.length)
         .join(', ')}):\n${expected}`,
     );
@@ -337,6 +345,17 @@ describe('Shared - getSqlQuery', () => {
       assertContains(cells, `${LONG_LITERAL}B`);
       // A line of up to 255 goes as given (mcp-abap-adt#363).
       assertEqual(sent, [statement]);
+    },
+  );
+
+  gate('sql_query', 'execute_sql_query_lf_lines')(
+    "answers the $TMP row for the caller's lines separated by LF, sent as CRLF",
+    async () => {
+      const { cells, sent } = await runStatement(LF_LINES_STATEMENT);
+      assertContains(cells, '$TMP');
+      assertEqual(sent, [
+        "SELECT devclass\r\nFROM tdevc\r\nWHERE devclass = '$TMP'",
+      ]);
     },
   );
 });

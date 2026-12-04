@@ -3025,9 +3025,10 @@ sql_query:
         # sql_query: Uses standard_objects.tables (T000 for onprem) if not specified - will be "SELECT * FROM T000"
 
     # mcp-abap-adt#350: the freestyle preview keeps 255 characters of a line and
-    # drops the rest; getSqlQuery wraps a line longer than 255 (mcp-abap-adt#363:
-    # a shorter one goes as it is, since SAP_BASIS 751 refuses any line break). The statements are
-    # built in the test, over TDEVC (package names, read-only).
+    # drops the rest; getSqlQuery wraps a line longer than 255, and sends every
+    # line break as CRLF (mcp-abap-adt#363: SAP_BASIS 751 ends a line only at
+    # CRLF). The statements are built in the test, over TDEVC (package names,
+    # read-only).
     - name: "execute_sql_query_long_line"
       enabled: true
       available_in: ["onprem"]
@@ -3044,6 +3045,12 @@ sql_query:
       enabled: true
       available_in: ["onprem"]
       description: "concat('<100-character literal>','B') on one line under 255: the same row before and after the wrap."
+      params: {}
+
+    - name: "execute_sql_query_lf_lines"
+      enabled: true
+      available_in: ["onprem"]
+      description: "SELECT / FROM / WHERE on three lines the caller separated by LF: sent as CRLF, answered with the $TMP row."
       params: {}
 
 # Runtime dumps read operations (AdtRuntimeClient)
