@@ -20,6 +20,7 @@ export type {
   IReadOptions,
   ISearchObjectsParams,
   IVirtualFoldersPreselection,
+  SqlLineBreak,
 } from '@mcp-abap-adt/interfaces-adt';
 
 export type { INamedItem } from './utilResults';

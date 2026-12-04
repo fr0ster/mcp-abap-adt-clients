@@ -21,6 +21,7 @@ import type {
   IAbapRequestOptions,
 } from '@mcp-abap-adt/interfaces-adt-connection';
 import { AdtUtils } from '../../../core/shared/AdtUtils';
+import type { SqlLineBreak } from '../../../core/shared/types';
 import { utilDocuments } from '../../../core/shared/utilResultSet';
 import { headersOf } from '../../helpers/adtHeaders';
 import { any, assertEqual, assertLength } from '../../helpers/assertions';
@@ -65,10 +66,13 @@ function recordingConnection(refuse = false) {
   return { utils, sent };
 }
 
-async function sentFor(statement: string): Promise<IAbapRequestOptions> {
+async function sentFor(
+  statement: string,
+  lineBreak?: SqlLineBreak,
+): Promise<IAbapRequestOptions> {
   const { utils, sent } = recordingConnection();
   await utils.getSqlQuery(
-    { sql_query: statement, row_number: 5 },
+    { sql_query: statement, row_number: 5, lineBreak },
     { headers: headersOf(utils, 'getSqlQuery') },
   );
   assertLength(sent, 1);
@@ -173,6 +177,38 @@ describe('getSqlQuery sends a line longer than 255 wrapped', () => {
     assert.equal(
       request.data,
       "SELECT devclass\r\nFROM tdevc\r\nWHERE devclass = '$TMP'",
+    );
+  });
+
+  it("sends every line break as LF with lineBreak 'lf'", async () => {
+    const request = await sentFor(
+      `SELECT devclass\r\nFROM tdevc\r\n${tailPast255()}`,
+      'lf',
+    );
+    assert.equal(
+      request.data,
+      [
+        'SELECT devclass',
+        'FROM tdevc',
+        tailPast255().slice(0, 255),
+        "AND devclass = 'NOPE'",
+      ].join('\n'),
+    );
+  });
+
+  it("sends with lineBreak 'crlf' what it sends without one", async () => {
+    const statement = `SELECT devclass\nFROM tdevc\n${tailPast255()}`;
+    const given = await sentFor(statement, 'crlf');
+    const notGiven = await sentFor(statement);
+    assert.equal(given.data, notGiven.data);
+    assert.equal(
+      notGiven.data,
+      [
+        'SELECT devclass',
+        'FROM tdevc',
+        tailPast255().slice(0, 255),
+        "AND devclass = 'NOPE'",
+      ].join('\r\n'),
     );
   });
 

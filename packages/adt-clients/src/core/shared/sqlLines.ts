@@ -43,15 +43,12 @@
  * One pass over the statement in plain code; no regular expression.
  */
 
+import type { SqlLineBreak } from './types';
+
 /** The width a line's code is wrapped to: SAP's line, CHAR 255. */
 export const SQL_LINE_WIDTH = 255;
 
-/**
- * The line break every line of the statement is sent with: `crlf` (the
- * default — SAP_BASIS 751 ends a line only at CRLF) or `lf`.
- */
-export type SqlLineBreak = 'crlf' | 'lf';
-
+/** The text of each {@link SqlLineBreak}. */
 const LINE_BREAKS: Record<SqlLineBreak, string> = { crlf: '\r\n', lf: '\n' };
 
 /** Where the scanner is: in code, or inside a literal (which a line break does not end). */
