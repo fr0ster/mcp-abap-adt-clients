@@ -39,10 +39,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) 
   the same request a refusal that was thrown names. `AdtBatchConnection`
   rejects a refused part with that part's own `{ method, url }` beside its
   `response`, whether or not a request trace sits above the batch. Every other
-  failure names the request it named before. `AbapDebugger` now traces the
-  connection it is given, as the clients and `AdtUtils` do, so its failures
-  name their request too (its session handling is unchanged);
-  `AdtAbapGitClient` stays untraced. `docs/usage/BATCH.md`,
+  failure names the request it named before. `AbapDebugger` and
+  `AmdpDebugger` now trace the connection they are given, as the clients and
+  `AdtUtils` do, so their failures name their request too (their session
+  handling is unchanged); `AdtAbapGitClient` stays untraced. README
+  ("Accept Negotiation"): reading `request.method` before a resend.
+  `docs/usage/BATCH.md`,
   `docs/usage/CLIENT_API_REFERENCE.md` ("`IAdtError`").
 
 ## [49.1.0] - 2026-12-04

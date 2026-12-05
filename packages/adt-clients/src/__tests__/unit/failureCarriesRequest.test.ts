@@ -23,7 +23,9 @@ import type {
 import { AdtBatchConnection } from '../../batch';
 import { AdtClient } from '../../clients/AdtClient';
 import { AbapDebugger } from '../../runtime/debugger/AbapDebugger';
+import { AmdpDebugger } from '../../runtime/debugger/AmdpDebugger';
 import { answering } from '../../utils/adtResponse';
+import { withRequestTrace } from '../../utils/requestTrace';
 import { rawDocument } from '../../utils/resultStrategy';
 import { headersOf } from '../helpers/adtHeaders';
 
@@ -109,6 +111,96 @@ describe('a debugger member whose refusal the connection resolved', () => {
       assert.ok(sent[0].url.endsWith(`method=${member}`), sent[0].url);
     });
   }
+});
+
+describe('an AMDP data preview whose refusal the connection resolved', () => {
+  it('names the POST and the url it sent', async () => {
+    const { connection, sent } = resolving(NOT_ACCEPTABLE);
+    const debugger_ = AmdpDebugger.create(connection);
+
+    const answer = await debugger_.getDataPreview({
+      headers: headersOf(debugger_, 'getDataPreview'),
+      sessionId: 'S',
+      debuggerId: 'D',
+      debuggeeId: 'E',
+      variableName: 'LT_ROWS',
+    });
+
+    assert.equal(answer.ok, false);
+    if (answer.ok) return;
+    assert.equal(sent.length, 1);
+    assert.equal(sent[0].method, 'POST');
+    assert.deepEqual(answer.getError().request, {
+      method: 'POST',
+      url: sent[0].url,
+    });
+    assert.ok(
+      sent[0].url.startsWith('/sap/bc/adt/datapreview/amdpdebugger?'),
+      sent[0].url,
+    );
+  });
+});
+
+describe('two resolved refusals at once, on one response object', () => {
+  it('each failure keeps its own request, answered in reverse order', async () => {
+    // The connection hands both requests the same answer object and settles
+    // them last first: the request must come from each call, not the object.
+    const settle: Array<() => void> = [];
+    const connection: IAbapConnection = {
+      makeAdtRequest: () =>
+        new Promise<IAdtWireResponse>((resolve) => {
+          settle.push(() => resolve(NOT_ACCEPTABLE));
+        }),
+      setSessionType: () => undefined,
+      connect: async () => undefined,
+      getBaseUrl: async () => 'https://example.test',
+      getSessionId: () => 'session',
+    } as unknown as IAbapConnection;
+    const traced = withRequestTrace(connection);
+
+    const read = answering(
+      () =>
+        traced.makeAdtRequest({
+          method: 'GET',
+          url: '/sap/bc/adt/ddic/domains/z_read',
+          timeout: 0,
+        }),
+      rawDocument,
+    );
+    const write = answering(
+      () =>
+        traced.makeAdtRequest({
+          method: 'PUT',
+          url: '/sap/bc/adt/ddic/domains/z_write',
+          timeout: 0,
+          data: '<x/>',
+        }),
+      rawDocument,
+    );
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    assert.equal(settle.length, 2);
+    settle[1]();
+    const second = await write;
+    settle[0]();
+    const first = await read;
+
+    assert.equal(first.ok, false);
+    assert.equal(second.ok, false);
+    if (first.ok || second.ok) return;
+    assert.deepEqual(first.getError().request, {
+      method: 'GET',
+      url: '/sap/bc/adt/ddic/domains/z_read',
+    });
+    assert.deepEqual(second.getError().request, {
+      method: 'PUT',
+      url: '/sap/bc/adt/ddic/domains/z_write',
+    });
+    assert.equal(
+      'request' in NOT_ACCEPTABLE,
+      false,
+      'the shared answer object was written on',
+    );
+  });
 });
 
 describe('a batch part SAP refused inside its envelope', () => {

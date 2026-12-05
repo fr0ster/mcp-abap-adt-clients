@@ -26,16 +26,17 @@ describe('AmdpDebugger', () => {
       headers: { location: `/sap/bc/adt/amdp/debugger/main/${MAIN_ID}` },
     },
   ) {
+    // Held apart from the connection: the debugger traces the connection it
+    // is given, which replaces `makeAdtRequest` on it with the trace.
+    const send = resolves(mockFn(), answer);
     const connection = {
-      makeAdtRequest: resolves(mockFn(), answer),
+      makeAdtRequest: send,
     } as unknown as IAbapConnection;
     const debugger_ = new AmdpDebugger(connection, {
       results: amdpDebuggerDocuments,
     });
     const sent = () =>
-      callsOf(
-        connection.makeAdtRequest as Mock<(...args: any[]) => any>,
-      )[0][0] as {
+      callsOf(send as Mock<(...args: any[]) => any>)[0][0] as {
         url: string;
         method: string;
         data?: string;

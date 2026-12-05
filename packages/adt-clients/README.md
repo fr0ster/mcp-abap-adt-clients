@@ -1975,6 +1975,27 @@ if (!first.ok && first.getError().response?.status === 406) {
 
 What you learn is yours to keep: nothing in this package stores it.
 
+**Which request was refused: `IAdtError.request`.** Every failure from a
+traced handler carries the request it answers, `{ method, url }` as it was
+sent (since 49.1.1 also on a non-`2xx` status the connection resolved instead
+of rejecting, and on a batch part, which names its own request). A handler is
+traced when it is reached through `AdtClient`, `AdtRuntimeClient`,
+`AdtExecutor` or `getUtils()`, or built with `AbapDebugger` / `AmdpDebugger`.
+Before resending, tell a read from a write by the method: `GET` and `HEAD`
+read, and a `406` to a read can be resent with another `Accept`. Any other
+method may have done its work before SAP answered (see the page linked above):
+do not resend a write (`POST` that creates, `PUT`, `DELETE`) on your own. The
+method can be absent: a handler built directly over a raw connection, and
+`AdtAbapGitClient`, trace nothing. A failure with no `request.method` is not
+resent: without the method, a read cannot be told from a write.
+
+```typescript
+const failure = first.ok ? undefined : first.getError();
+const method = failure?.request?.method;
+const isRead = method === 'GET' || method === 'HEAD';
+// isRead === false covers a write and a missing method alike: no resend.
+```
+
 ### Handler classes exported directly
 
 The documented route to a handler is a factory — `client.getScalarFunction()` —

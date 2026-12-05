@@ -1746,8 +1746,8 @@ The other types send the handler's own request.
 `IAdtError` always carries `origin` and `message`; `code`, `adtType`,
 `namespace`, `response` and `request` are filled in as far as the error strategy
 could. `request` is the `{ method, url }` that was sent. On a connection that
-`AdtClient`, `AdtRuntimeClient`, `AdtExecutor`, `AdtUtils` or `AbapDebugger`
-(since 49.1.1) was given, it is filled on a status the connection refused and,
+`AdtClient`, `AdtRuntimeClient`, `AdtExecutor`, `AdtUtils`, `AbapDebugger` or
+`AmdpDebugger` (the two debuggers since 49.1.1) was given, it is filled on a status the connection refused and,
 since 49.1.1, on a non-`2xx` status it resolved instead. A handler built
 directly over a raw connection, and `AdtAbapGitClient` (deliberately), trace
 nothing: their `IAdtError` failures carry no `request` from the trace. A batch
