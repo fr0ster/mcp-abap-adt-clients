@@ -21,8 +21,8 @@
  * ```
  *
  * So `withRequestTrace` below — which wraps every connection the clients are
- * given — attaches it on the way back, and this is where the vocabulary for
- * reading it lives.
+ * given — attaches it on the way back; `requestOf` (in `ownValue`, re-exported
+ * here) reads it.
  *
  * **A stand-in, deliberately.** `IAdtWireResponse.request` is already in the
  * contract, typed `unknown` and populated by nobody. Its resting place is the
@@ -36,30 +36,13 @@ import type {
   IAdtWireResponse,
 } from '@mcp-abap-adt/interfaces-adt-connection';
 import { isUnansweredCredentialRefusal } from './adtResponse';
-import { requestTraceOf } from './ownValue';
 
-/** Enough to say which call, and nothing more. Matches `IAdtError.request`. */
-export interface IAdtRequestTrace {
-  readonly method?: string;
-  readonly url?: string;
-}
+// The trace's vocabulary lives beside `requestTraceOf` in `ownValue`, so
+// `adtResponse` reads it without importing this module (which imports it).
+export type { IAdtRequestTrace } from './ownValue';
+export { requestOf } from './ownValue';
 
-/**
- * Read the trace back off an answer, for an `analyse` building a failure.
- *
- * Answers `undefined` rather than an empty object when there is nothing to
- * report — an answer from a connection no client wrapped, most often a handler
- * constructed directly rather than through `AdtClient` — so a failure carries
- * the field only when it means something.
- */
-export function requestOf(
-  answer?: IAdtWireResponse,
-): IAdtRequestTrace | undefined {
-  // Only its string method and url (the owner's decision D4 of #304).
-  const carried = requestTraceOf(answer?.request);
-  if (!carried || (!carried.url && !carried.method)) return undefined;
-  return { method: carried.method, url: carried.url };
-}
+import type { IAdtRequestTrace } from './ownValue';
 
 /**
  * The mark of a batch envelope's failure: one object, rejected to every part

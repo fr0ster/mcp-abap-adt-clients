@@ -185,7 +185,18 @@ export class AdtBatchConnection implements IAbapConnection {
             part.reject(
               Object.assign(
                 new Error(`Request failed with status code ${answer.status}`),
-                { response: answer, ...mark },
+                {
+                  response: answer,
+                  // The part's own request beside its answer: the envelope is
+                  // one POST, but this refusal answers the part, and a caller
+                  // deciding by the request's method reads it here — whether
+                  // or not a request trace sits above this connection.
+                  request: {
+                    method: part.request.method,
+                    url: part.request.url,
+                  },
+                  ...mark,
+                },
               ),
             );
         }

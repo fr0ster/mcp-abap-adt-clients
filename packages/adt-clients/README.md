@@ -1962,18 +1962,40 @@ work, which may or may not have been rolled back), is in [When SAP checks `Accep
 ```typescript
 import { extractSupportedAccept } from '@mcp-abap-adt/adt-clients';
 
-const first = await cls.check(config, undefined, { headers: CHECK_RUN });
-if (!first.ok && first.getError().response?.status === 406) {
-  const accepted = extractSupportedAccept(first.getError());
-  if (accepted.length > 0) {
-    await cls.check(config, undefined, {
-      headers: { ...CHECK_RUN, accept: accepted.join(', ') },
-    });
+// `read` is any member that reads (sends GET) and takes `{ headers }`.
+const first = await read({ headers: PAIR });
+if (!first.ok) {
+  const failure = first.getError();
+  const method = failure.request?.method;
+  const isRead = method === 'GET' || method === 'HEAD';
+  if (failure.response?.status === 406 && isRead) {
+    const accepted = extractSupportedAccept(failure);
+    if (accepted.length > 0) {
+      await read({ headers: { ...PAIR, accept: accepted.join(', ') } });
+    }
   }
 }
 ```
 
 What you learn is yours to keep: nothing in this package stores it.
+
+**Which request was refused: `IAdtError.request`.** A failure from a traced
+handler carries the request it answers, `{ method, url }` as it was sent, when
+a request was sent — a failure before any request (nothing reached the wire)
+has none, and an error object its thrower froze is left as it was (since 49.1.1 also on a non-`2xx` status the connection resolved instead
+of rejecting, and on a batch part, which names its own request). A handler is
+traced when it is reached through `AdtClient`, `AdtRuntimeClient`,
+`AdtExecutor` or `getUtils()`, or built with `AbapDebugger` / `AmdpDebugger`.
+Before resending, tell a read from a write by the method: `GET` and `HEAD`
+read, and a `406` to a read can be resent with another `Accept`. Any other
+method may have done its work before SAP answered (see the page linked above):
+do not resend a write (`POST` that creates, `PUT`, `DELETE`) on your own. The
+method can be absent: a handler built directly over a raw connection, and
+`AdtAbapGitClient`, trace nothing. A failure with no `request.method` is not
+resent: without the method, a read cannot be told from a write.
+
+The example above resends only when `isRead` holds: `false` covers a write and
+a missing method alike.
 
 ### Handler classes exported directly
 

@@ -89,3 +89,26 @@ export function requestTraceOf(
     ...(url === undefined ? {} : { url }),
   };
 }
+
+/** Enough to say which call, and nothing more. Matches `IAdtError.request`. */
+export interface IAdtRequestTrace {
+  readonly method?: string;
+  readonly url?: string;
+}
+
+/**
+ * Read the trace back off an answer, for an `analyse` building a failure.
+ *
+ * Answers `undefined` rather than an empty object when there is nothing to
+ * report — an answer from a connection no client wrapped, most often a handler
+ * constructed directly rather than through `AdtClient` — so a failure carries
+ * the field only when it means something.
+ */
+export function requestOf(
+  answer?: IAdtWireResponse,
+): IAdtRequestTrace | undefined {
+  // Only its string method and url (the owner's decision D4 of #304).
+  const carried = requestTraceOf(answer?.request);
+  if (!carried || (!carried.url && !carried.method)) return undefined;
+  return { method: carried.method, url: carried.url };
+}

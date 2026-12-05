@@ -27,6 +27,7 @@ import type {
   AdtShippedOptions,
 } from '../../core/shared/handlerOptions';
 import { answering } from '../../utils/adtResponse';
+import { withRequestTrace } from '../../utils/requestTrace';
 import {
   nothing,
   type ResultStrategiesOf,
@@ -176,10 +177,15 @@ export class AbapDebugger<
     });
   }
 
+  private readonly connection: IAbapConnection;
+
   constructor(
-    private readonly connection: IAbapConnection,
+    connection: IAbapConnection,
     options: AbapDebuggerConstructorOptions<ResultStrategiesOf<T>>,
   ) {
+    // The request trace, as on every client's connection: a failure names the
+    // request it answered, so a caller can decide by its method.
+    this.connection = withRequestTrace(connection);
     const { results, logger: _logger, ...settings } = options;
     this.results = results;
     this.options = settings;

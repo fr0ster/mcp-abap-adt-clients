@@ -594,12 +594,17 @@ describe('a lock without a handle', () => {
     assert.notEqual(failure?.code, 'ADT_LOCK_FAILED');
     assert.equal(failure?.response?.status, 403);
     // The verdict every member gives a refusal a connection resolved: the
-    // one it would have had thrown, with SAP's answer as its response.
+    // one it would have had thrown, with SAP's answer as its response — and,
+    // since 49.1.1, the request the trace put on it, as on a thrown one.
     assertEqual(
       failure,
       recogniseFailure({
         message: 'Request failed with status code 403',
         response: failure?.response,
+        request: {
+          method: 'POST',
+          url: '/sap/bc/adt/ddic/db/settings/zt?_action=LOCK&accessMode=MODIFY',
+        },
       }),
     );
     assertEqual(client.pendingLocks, []);
