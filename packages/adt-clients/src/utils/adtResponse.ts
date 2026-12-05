@@ -54,6 +54,7 @@ import {
   isWireResponse,
   ownValue,
   propertyOf,
+  requestOf,
   requestTraceOf,
 } from './ownValue';
 
@@ -327,20 +328,16 @@ export function markOf(
  * every connection the clients are given, puts what was sent (`method`,
  * `url`) on every answer it resolves — the same request it writes onto a
  * refusal that was thrown, so a resolved refusal names its request exactly
- * where a thrown one does. `IAdtWireResponse.request` is typed `unknown`, so
- * only its string `method` and `url` are read, and an answer carrying neither
- * names no request.
+ * where a thrown one does. Read by `requestOf`: `IAdtWireResponse.request` is
+ * typed `unknown`, so only its string `method` and `url`, and an answer
+ * carrying neither names no request.
  */
 function resolvedRefusal(wire: IAdtWireResponse): IAdtError {
-  const carried = requestTraceOf(wire.request);
   return {
     origin: 'connection',
     message: `Request failed with status code ${wire.status}`,
     response: Number.isInteger(wire.status) ? wire : undefined,
-    request:
-      carried === undefined || (!carried.method && !carried.url)
-        ? undefined
-        : carried,
+    request: requestOf(wire),
   };
 }
 

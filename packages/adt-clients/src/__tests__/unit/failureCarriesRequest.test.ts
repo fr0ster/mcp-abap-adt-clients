@@ -22,8 +22,10 @@ import type {
 } from '@mcp-abap-adt/interfaces-adt-connection';
 import { AdtBatchConnection } from '../../batch';
 import { AdtClient } from '../../clients/AdtClient';
+import { AbapDebugger } from '../../runtime/debugger/AbapDebugger';
 import { answering } from '../../utils/adtResponse';
 import { rawDocument } from '../../utils/resultStrategy';
+import { headersOf } from '../helpers/adtHeaders';
 
 /** A connection whose every request resolves `answer` and is recorded. */
 function resolving(answer: IAdtWireResponse) {
@@ -82,6 +84,31 @@ describe('a refusal the connection resolved instead of rejecting', () => {
     if (answer.ok) return;
     assert.equal(answer.getError().request, undefined);
   });
+});
+
+describe('a debugger member whose refusal the connection resolved', () => {
+  // No client hands a debugger out: it is built over a session of its own
+  // with `AbapDebugger.create`, and traces that connection itself.
+  for (const member of ['getVariables', 'getChildVariables'] as const) {
+    it(`${member} names the method and the url it sent`, async () => {
+      const { connection, sent } = resolving(NOT_ACCEPTABLE);
+      const debugger_ = AbapDebugger.create(connection);
+
+      const answer = await debugger_[member](['ME'], {
+        headers: headersOf(debugger_, member),
+      });
+
+      assert.equal(answer.ok, false);
+      if (answer.ok) return;
+      assert.equal(sent.length, 1);
+      assert.deepEqual(answer.getError().request, {
+        method: 'POST',
+        url: sent[0].url,
+      });
+      assert.equal(sent[0].method, 'POST');
+      assert.ok(sent[0].url.endsWith(`method=${member}`), sent[0].url);
+    });
+  }
 });
 
 describe('a batch part SAP refused inside its envelope', () => {

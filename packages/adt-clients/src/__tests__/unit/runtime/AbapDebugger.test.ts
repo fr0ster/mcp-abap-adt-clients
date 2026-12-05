@@ -52,8 +52,11 @@ describe('AbapDebugger', () => {
     answer: unknown = { status: 200, data: '', headers: {} },
     options: IAbapDebuggerOptions = {},
   ) {
+    // Held apart from the connection: the debugger traces the connection it
+    // is given, which replaces `makeAdtRequest` on it with the trace.
+    const send = resolves(mockFn(), answer);
     const connection = {
-      makeAdtRequest: resolves(mockFn(), answer),
+      makeAdtRequest: send,
     } as unknown as IAbapConnection;
     const debugger_ = new AbapDebugger(connection, {
       logger: {
@@ -66,16 +69,14 @@ describe('AbapDebugger', () => {
       ...options,
     });
     const sent = () =>
-      callsOf(
-        connection.makeAdtRequest as Mock<(...args: any[]) => any>,
-      )[0][0] as {
+      callsOf(send as Mock<(...args: any[]) => any>)[0][0] as {
         url: string;
         method: string;
         data?: string;
         headers?: Record<string, string>;
         timeout: number;
       };
-    return { debugger_, sent, connection };
+    return { debugger_, sent, send };
   }
 
   it('a line breakpoint carries its condition', async () => {
@@ -184,7 +185,7 @@ describe('AbapDebugger', () => {
   });
 
   it('a condition smuggled onto another kind by a cast is refused before the wire', async () => {
-    const { debugger_, connection } = setup();
+    const { debugger_, send } = setup();
     const smuggled = {
       kind: 'exception',
       exceptionClass: 'CX_X',
@@ -197,11 +198,11 @@ describe('AbapDebugger', () => {
     if (!answer.ok) {
       assertMatch(answer.getError().message, /condition/);
     }
-    assertNotCalled(connection.makeAdtRequest);
+    assertNotCalled(send);
   });
 
   it('a condition smuggled through syncBreakpoints is refused before the wire', async () => {
-    const { debugger_, connection } = setup();
+    const { debugger_, send } = setup();
     const smuggled = {
       kind: 'exception',
       exceptionClass: 'CX_X',
@@ -219,7 +220,7 @@ describe('AbapDebugger', () => {
     if (!answer.ok) {
       assertMatch(answer.getError().message, /condition/);
     }
-    assertNotCalled(connection.makeAdtRequest);
+    assertNotCalled(send);
   });
 
   it('syncBreakpoints full replaces the set; an empty set clears it', async () => {
