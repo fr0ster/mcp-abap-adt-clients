@@ -1745,7 +1745,11 @@ The other types send the handler's own request.
 
 `IAdtError` always carries `origin` and `message`; `code`, `adtType`,
 `namespace`, `response` and `request` are filled in as far as the error strategy
-could; a connection failure also carries `connectionCause` (a listed network
+could. `request` is the `{ method, url }` that was sent, on a connection a
+client (`AdtClient`, `AdtRuntimeClient`, `AdtExecutor`, `AdtUtils`) was given:
+on a status the connection refused, and since 49.1.1 also on a non-`2xx` status
+it resolved instead, and on a batch part SAP refused inside its envelope (the
+part's own request). A connection failure also carries `connectionCause` (a listed network
 code, `EPIPE` among them since 45.4.0) and `rfc` (the RFC SDK's fields) when
 the thrown value named them (README, "A connection failure names its cause by
 code" and "A connection failure carries what the RFC SDK said"). Since 45.4.0

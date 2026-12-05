@@ -24,6 +24,24 @@ same consequence of independent versions.
   
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) and the package follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [49.1.1] - 2026-12-05
+
+**Fixed:**
+
+- **Two failures did not name the request that produced them.**
+  `IAdtError.request` (`{ method, url }`) was empty on a non-`2xx` status a
+  connection resolved instead of rejecting — a `406` or `415` among them —
+  and a batch part SAP refused inside its envelope rejected with its answer
+  alone. A caller deciding by the request's method (a `406` to a read is
+  another matter than one to a write) had nothing to read. A resolved refusal
+  now carries the request its answer carries: the `{ method, url }`
+  `withRequestTrace` puts on every answer of a connection a client was given,
+  the same request a refusal that was thrown names. `AdtBatchConnection`
+  rejects a refused part with that part's own `{ method, url }` beside its
+  `response`, whether or not a request trace sits above the batch. Every other
+  failure names the request it named before. `docs/usage/BATCH.md`,
+  `docs/usage/CLIENT_API_REFERENCE.md` ("`IAdtError`").
+
 ## [49.1.0] - 2026-12-04
 
 On `@mcp-abap-adt/interfaces-adt` ^34.3.0.

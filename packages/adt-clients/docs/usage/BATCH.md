@@ -83,7 +83,10 @@ cleanup after partial failures.
 Nothing corrects or resends an envelope or its parts: accept negotiation was
 removed in 36.0.0. A `406` or `415` answered to the envelope reaches `execute()`
 and every part of that envelope as it came; a part's own `401`, `406` or `415`
-is that part's answer like any other status. The envelope is sent through the
+is that part's answer like any other status. A part answered outside `2xx`
+rejects with its own answer as `response` and its own request as `request`
+(`{ method, url }`, as the part was recorded; since 49.1.1), so the member's
+`IAdtError.request` names the part, not the envelope's `POST`. The envelope is sent through the
 connection's own `makeAdtRequest`, once. (`exemptFromAcceptNegotiation` and
 `getBaseRequest`, which kept a wrapped connection's negotiation off the
 envelope, are gone with it: a forwarder of yours forwards through the

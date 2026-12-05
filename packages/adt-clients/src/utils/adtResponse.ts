@@ -322,13 +322,25 @@ export function markOf(
  * {@link recogniseFailure} made of `{ message, response }`, read from the typed
  * answer instead of through `unknown` — a connection failure naming the
  * status, with the answer when its status is an integer.
+ *
+ * The request is the one the answer carries: `withRequestTrace`, which wraps
+ * every connection the clients are given, puts what was sent (`method`,
+ * `url`) on every answer it resolves — the same request it writes onto a
+ * refusal that was thrown, so a resolved refusal names its request exactly
+ * where a thrown one does. `IAdtWireResponse.request` is typed `unknown`, so
+ * only its string `method` and `url` are read, and an answer carrying neither
+ * names no request.
  */
 function resolvedRefusal(wire: IAdtWireResponse): IAdtError {
+  const carried = requestTraceOf(wire.request);
   return {
     origin: 'connection',
     message: `Request failed with status code ${wire.status}`,
     response: Number.isInteger(wire.status) ? wire : undefined,
-    request: undefined,
+    request:
+      carried === undefined || (!carried.method && !carried.url)
+        ? undefined
+        : carried,
   };
 }
 
