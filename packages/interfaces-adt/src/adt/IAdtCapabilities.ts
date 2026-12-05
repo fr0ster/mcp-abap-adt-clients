@@ -71,12 +71,18 @@ export type AdtObjectIdentity<
 };
 
 /**
- * The write options a member may require besides its lock handle: `source`,
- * which a write sends only where its body is the caller's source or document.
- * A write from a typed config (text elements, table settings, a message class
- * message) sends none.
+ * The write options a member may require besides its lock handle.
+ *
+ * `source`: sent only where the write's body is the caller's source or
+ * document; a write from a typed config (text elements, table settings, a
+ * message class message) requires no `source`.
+ *
+ * `originalLanguage`: the object's original language, sent as the write's
+ * `sap-language`; two ASCII letters, from the object's metadata. A member
+ * whose body it builds from a typed config may require it (table settings
+ * among them).
  */
-export type AdtUpdateOptionKey = 'source';
+export type AdtUpdateOptionKey = 'source' | 'originalLanguage';
 
 /**
  * The write options `TRequiredOptions` names, each a string that must be

@@ -892,8 +892,11 @@ A member never locks or unlocks for itself. `IAdtUpdatable` and
 `IAdtMetadataUpdatable` take the identity, and their options require the
 `lockHandle` the caller's `lock` answered (`IAdtLockedWrite`). `source` is
 required where the member sends it: `TRequiredOptions` (`AdtUpdateOptionKey`:
-`'source'`) names it, and a write from a typed config (text elements, table
-settings) names nothing.
+`'source' | 'originalLanguage'`) names it, and a write from a typed config
+(text elements) names nothing. `originalLanguage` is the object's original
+language, sent as the write's `sap-language` (two ASCII letters, from the
+object's metadata); `IAdtMetadataUpdatable` and `IAdtTableSettingsUpdatable`
+take it as their last type parameter (default `never`: none required).
 
 ```ts
 type ProgramWrite = IAdtUpdatable<IProgramConfig, string, 'programName', 'source'>;
