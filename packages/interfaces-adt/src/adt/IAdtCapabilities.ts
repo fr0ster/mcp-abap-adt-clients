@@ -75,8 +75,11 @@ export type AdtObjectIdentity<
  * which a write sends only where its body is the caller's source or document.
  * A write from a typed config (text elements, table settings, a message class
  * message) sends none.
+ *
+ * `originalLanguage` is the object's original language, sent as the write's
+ * `sap-language`; two ASCII letters, from the object's metadata.
  */
-export type AdtUpdateOptionKey = 'source';
+export type AdtUpdateOptionKey = 'source' | 'originalLanguage';
 
 /**
  * The write options `TRequiredOptions` names, each a string that must be

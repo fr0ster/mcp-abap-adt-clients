@@ -33,6 +33,10 @@
  */
 
 import type { AdtModernVariant } from './AdtTypeTables';
+import type {
+  AdtRequiredUpdateOptions,
+  AdtUpdateOptionKey,
+} from './IAdtCapabilities';
 import type { IAdtHeaders } from './IAdtContentTypes';
 import type { IAdtUpdateOptions, IAnalyse } from './IAdtObject';
 import type { IAdtError, IAdtResponse, IResultStrategy } from './IAdtResponse';
@@ -322,6 +326,12 @@ export type IAdtTableSettingsUpdateOptions<E extends IAdtError = IAdtError> =
  * {@link ITableSettingsConfig}, and the lock is {@link IAdtLockable} over the
  * same — the settings' own lock, which the table's does not cover.
  *
+ * `TRequiredOptions` names the write options this implementation requires
+ * besides the lock handle, as {@link IAdtMetadataUpdatable} does (`never`, the
+ * default, requires none): a table's settings are written in the object's
+ * original language, so an implementation that sends it names
+ * `'originalLanguage'` and its callers must give it.
+ *
  * **One request, and the lock is the caller's.** A write is
  * `PUT …/settings/{name}?lockHandle=…[&corrNr=…]`; locking before it,
  * unlocking after it on every path, and activating the table are the
@@ -330,6 +340,7 @@ export type IAdtTableSettingsUpdateOptions<E extends IAdtError = IAdtError> =
 export interface IAdtTableSettingsUpdatable<
   TMetadataUpdated,
   V extends AdtModernVariant = AdtModernVariant,
+  TRequiredOptions extends AdtUpdateOptionKey = never,
 > {
   /**
    * Write the settings: the document built from `config`, under the lock the
@@ -340,13 +351,15 @@ export interface IAdtTableSettingsUpdatable<
    */
   updateMetadata<E extends IAdtError>(
     config: ITableSettingsUpdateConfig<V>,
-    options: { headers: IAdtHeaders } & IAdtTableSettingsUpdateOptions<E> & {
+    options: { headers: IAdtHeaders } & IAdtTableSettingsUpdateOptions<E> &
+      AdtRequiredUpdateOptions<TRequiredOptions> & {
         analyse: IAnalyse<E>;
       },
   ): Promise<IAdtResponse<TMetadataUpdated, E | IAdtError>>;
   updateMetadata(
     config: ITableSettingsUpdateConfig<V>,
-    options: { headers: IAdtHeaders } & IAdtTableSettingsUpdateOptions,
+    options: { headers: IAdtHeaders } & IAdtTableSettingsUpdateOptions &
+      AdtRequiredUpdateOptions<TRequiredOptions>,
   ): Promise<IAdtResponse<TMetadataUpdated>>;
 }
 

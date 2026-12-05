@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [34.4.0] - 2026-12-05
+
+### Added
+
+- **`AdtUpdateOptionKey` gains `'originalLanguage'`** (`'source' | 'originalLanguage'`):
+  the object's original language, sent as the write's `sap-language`; two ASCII
+  letters, from the object's metadata. `AdtRequiredUpdateOptions<'originalLanguage'>`
+  is `{ originalLanguage: string }`. Code that switches exhaustively over
+  `AdtUpdateOptionKey` sees the new member.
+- **`IAdtTableSettingsUpdatable<TMetadataUpdated, V, TRequiredOptions>`**: a new
+  third type parameter, `TRequiredOptions extends AdtUpdateOptionKey = never`,
+  whose `AdtRequiredUpdateOptions` are intersected into `updateMetadata`'s
+  options, as `IAdtMetadataUpdatable` already does. The default `never` requires
+  nothing, so every existing use compiles unchanged. Types and documentation,
+  no logic.
+
 ## [34.3.0] - 2026-12-04
 
 ### Added
