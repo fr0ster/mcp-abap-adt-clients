@@ -208,4 +208,16 @@ export const refuse = {
       include: address.include,
     });
   },
+  abbreviationAmbiguous(
+    address: FullAddress,
+    lines: number[],
+  ): AnalyzerRefusal {
+    return wrap({
+      code: 'abbreviation_ambiguous',
+      message: `${describeAddress(address)}: the outline name fits handlers that another outline name also fits`,
+      address,
+      include: address.include,
+      lines,
+    });
+  },
 } as const;

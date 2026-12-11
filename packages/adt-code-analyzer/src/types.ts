@@ -79,7 +79,11 @@ export type Target =
   | { address: ShortAddress }
   | { ref: string };
 
-/** Why an element is not a part. */
+/**
+ * Why an element is not a part. `abbreviated_name` is no longer produced
+ * (an abbreviated handler name is a part since 0.2.0); it stays for a
+ * consumer that matches it.
+ */
 export type InformationalReason =
   | 'informational'
   | 'abbreviated_name'
@@ -108,7 +112,7 @@ export interface OutlineElement {
   /** With `provisional` only: the link the local method is navigated by (its `implementationIdentifier`). */
   link?: string | undefined;
   /**
-   * With `informational` only, for a duplicate or an abbreviated handler:
+   * With `informational` only, for a duplicate:
    * the address it would have as a part, so a full address names it on
    * every field before it is refused.
    */
@@ -136,6 +140,62 @@ export interface LocatedPart {
   lastLine: number;
   columns?: { start: number; end: number } | undefined;
   shares: Shares;
+  /**
+   * An event handler's identity name as the scanner matches it, not the
+   * whole statement: upper case, blanks collapsed, a `GET <node>` without
+   * its `FIELDS` list.
+   */
+  header?: string | undefined;
+}
+
+/**
+ * One piece of an expanded handler (#353), in reading order: lines of one
+ * source, or an `INCLUDE` that could not be followed. A gap's `include` and
+ * `line` are the `INCLUDE` statement's.
+ */
+export type Segment =
+  | {
+      kind: 'source';
+      /** The source's include link. */
+      include: string;
+      /** That source's read `etag`, where SAP sent one. */
+      etag?: string | undefined;
+      firstLine: number;
+      lastLine: number;
+      /** This segment's lines only. */
+      text: string;
+    }
+  | {
+      kind: 'gap';
+      include: string;
+      line: number;
+      /** The included program as the statement names it, in upper case. */
+      name: string;
+      /** SAP refused the include's read: its failure, unchanged. */
+      reason: 'sap';
+      error: IAdtError;
+    }
+  | {
+      kind: 'gap';
+      include: string;
+      line: number;
+      name: string;
+      /** The object's kind gives the name no include link. */
+      reason: 'not_resolvable';
+    };
+
+/** An event handler whose body crosses `INCLUDE`, as ordered segments with their origin. */
+export interface ExpandedPart {
+  address: FullAddress;
+  /**
+   * The handler's identity name as the scanner matches it, not the whole
+   * statement: upper case, blanks collapsed, a `GET <node>` without its
+   * `FIELDS` list.
+   */
+  header: string;
+  segments: readonly Segment[];
+  /** `false` when any segment is a gap. */
+  complete: boolean;
 }
 
 /** A short-form candidate that dropped out of resolution, as `not_found` carries it. */
@@ -233,6 +293,13 @@ export type SourcePartRefusal =
       message: string;
       address: FullAddress;
       include: string;
+    }
+  | {
+      code: 'abbreviation_ambiguous';
+      message: string;
+      address: FullAddress;
+      include: string;
+      lines: number[];
     };
 
 /** Every analyzer code. */
@@ -311,7 +378,76 @@ export type GetHandlers = readonly string[];
 
 /** What locating a block answers. */
 export type LocatedBlock =
-  | { kind: 'ok'; firstLine: number; lastLine: number; shares: Shares }
+  | {
+      kind: 'ok';
+      firstLine: number;
+      lastLine: number;
+      shares: Shares;
+      /** The handler's identity name (as `LocatedPart.header`); set by `handler` alone. */
+      header?: string | undefined;
+    }
+  | AnalyzerRefusal;
+
+/** One include an `INCLUDE` statement names (#353). */
+export interface IncludedProgram {
+  /** The included program, in upper case. */
+  name: string;
+  /** `INCLUDE … IF FOUND`: an absent include is no gap. */
+  ifFound: boolean;
+}
+
+export type WalkNext =
+  | {
+      kind: 'end';
+      /**
+       * A statement that opens a handler or a `FORM`, `MODULE`, `FUNCTION`,
+       * `CLASS … IMPLEMENTATION` ended the body: the handler is over.
+       */
+      closed: true;
+      /** The closing statement's first line. */
+      line: number;
+    }
+  | {
+      kind: 'end';
+      /**
+       * The source ran out first, so an included source's caller walks on
+       * after its `INCLUDE`.
+       */
+      closed: false;
+    }
+  | {
+      kind: 'include';
+      /** Every include the statement names, in order: one unless chained. */
+      includes: readonly IncludedProgram[];
+      /** The `INCLUDE` statement's line. */
+      line: number;
+      /** The index of the statement after the `INCLUDE` statement. */
+      resumeAt: number;
+    };
+
+export type WalkStep =
+  | {
+      kind: 'ok';
+      /**
+       * The handler's statement's line on its first step; line 1 on an
+       * included source's first step; the line after the `INCLUDE`
+       * statement's period on a resumed step.
+       */
+      firstLine: number;
+      /**
+       * The last statement's period line (the `INCLUDE` statement's when the
+       * step ends there); below `firstLine` when no statement ends after it.
+       */
+      lastLine: number;
+      /** The handler's identity name: `handlerWalk`'s step only. */
+      header?: string | undefined;
+      next: WalkNext;
+    }
+  | AnalyzerRefusal;
+
+/** A handler's first step (`handlerWalk`): its `header` always answered. */
+export type HandlerWalkStep =
+  | (Extract<WalkStep, { kind: 'ok' }> & { header: string })
   | AnalyzerRefusal;
 
 export interface BlockEndScanner {
@@ -343,14 +479,48 @@ export interface BlockEndScanner {
    * by its statement, never navigated; its end and its boundary check as
    * any block's. `outlineCount` is how many handlers of that event the
    * outline lists in that include; `getHandlers` the `GET` handlers the
-   * outline names.
+   * outline names; `eventNames` the outline names of every handler in that
+   * include, repeats kept. The answer's `header` is the found handler's
+   * identity name.
    */
   handler(
     text: string,
     address: FullAddress,
     outlineCount: number,
     getHandlers: GetHandlers,
+    eventNames: readonly string[],
   ): LocatedBlock;
+  /**
+   * The first step of the handler `address` names (#353): as `handler` finds
+   * it, its body walked to its end or to a top-level `INCLUDE`, which ends
+   * the step instead of being refused. The step carries the `header`.
+   */
+  handlerWalk(
+    text: string,
+    address: FullAddress,
+    outlineCount: number,
+    getHandlers: GetHandlers,
+    eventNames: readonly string[],
+  ): HandlerWalkStep;
+  /**
+   * The walk over an included source from its first statement; `address` is
+   * the handler's, its `include` the included source's link.
+   */
+  continueWalk(
+    text: string,
+    address: FullAddress,
+    getHandlers: GetHandlers,
+  ): WalkStep;
+  /**
+   * The walk resumed at statement `resumeAt` (an include step's), the one
+   * after an `INCLUDE`; `address`'s `include` names the source walked.
+   */
+  resumeWalk(
+    text: string,
+    address: FullAddress,
+    resumeAt: number,
+    getHandlers: GetHandlers,
+  ): WalkStep;
 }
 
 /** How an element is called, without reading it. */

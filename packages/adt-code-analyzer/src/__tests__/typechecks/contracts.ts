@@ -14,6 +14,7 @@ import type {
   Resolved,
   SourcePartRefusal,
   SourcePartRefusalCode,
+  WalkStep,
 } from '../../types';
 
 declare const address: FullAddress;
@@ -37,6 +38,7 @@ const codes: Record<SourcePartRefusalCode, true> = {
   unlexable: true,
   include_unknown: true,
   event_not_found: true,
+  abbreviation_ambiguous: true,
 };
 void codes;
 // @ts-expect-error a code no longer the analyzer's
@@ -104,6 +106,13 @@ const accepted: SourcePartRefusal[] = [
   { code: 'unlexable', message: '', include: 'i', line: 1 },
   { code: 'include_unknown', message: '', include: 'i' },
   { code: 'event_not_found', message: '', address, include: 'i' },
+  {
+    code: 'abbreviation_ambiguous',
+    message: '',
+    address,
+    include: 'i',
+    lines: [1],
+  },
 ];
 void accepted;
 // @ts-expect-error not_found carries a target
@@ -133,10 +142,38 @@ const textCount: SourcePartRefusal = {
 };
 void [noTarget, badField, badReason, textCount];
 
-// The outline's GET handlers are given; a handler call without them refused.
+// The GET handlers and the outline names are given; a call without them is refused.
+scanner.handler('', address, 1, ['GET PERNR'], ['GET PERNR']);
+// @ts-expect-error the scanner reads nothing: the outline names are given
 scanner.handler('', address, 1, ['GET PERNR']);
-// @ts-expect-error the scanner reads nothing: the GET handlers are given
-scanner.handler('', address, 1);
+
+// The walks (#353): a step, its end saying whether a statement closed the handler.
+const walked = scanner.handlerWalk('', address, 1, [], []);
+if (walked.kind === 'ok') {
+  // handlerWalk's step always carries the header.
+  const header: string = walked.header;
+  void header;
+}
+const headerless: WalkStep = {
+  kind: 'ok',
+  firstLine: 1,
+  lastLine: 1,
+  next: { kind: 'end', closed: false },
+};
+// @ts-expect-error a scanner's handlerWalk must answer the header
+const noHeader: BlockEndScanner['handlerWalk'] = () => headerless;
+void noHeader;
+if (walked.kind === 'ok' && walked.next.kind === 'end') {
+  const closed: boolean = walked.next.closed;
+  void closed;
+}
+if (walked.kind === 'ok' && walked.next.kind === 'include') {
+  const resumed = scanner.resumeWalk('', address, walked.next.resumeAt, []);
+  void resumed;
+}
+void scanner.continueWalk('', address, []);
+// @ts-expect-error continueWalk takes the GET handlers
+scanner.continueWalk('', address);
 
 // Resolved with its start; OutlineElement.provisional.
 const resolved: Resolved = {

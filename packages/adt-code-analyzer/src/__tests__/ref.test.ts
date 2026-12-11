@@ -1,7 +1,7 @@
 /**
  * `ref` (spec §4.1): base64url of the UTF-8 JSON
- * `{ v: 1, address, link, position?, handlers?, get_handlers? }`; anything
- * that does not parse to exactly this shape is undecodable.
+ * `{ v: 1, address, link, position?, handlers?, get_handlers?, event_names? }`;
+ * anything that does not parse to exactly this shape is undecodable.
  */
 import * as assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
@@ -27,7 +27,7 @@ describe('ref', () => {
     };
     assert.deepEqual(decodeRef(encodeRef(content)), content);
   });
-  it('round-trips a handler with its occurrence, count and the GET handlers', () => {
+  it('round-trips a handler with its occurrence, count, the GET handlers and the event names', () => {
     const content: RefContent = {
       v: 1,
       address: {
@@ -41,8 +41,24 @@ describe('ref', () => {
       link: '/sap/bc/adt/programs/programs/zp/source/main#type=PROG%2FPE;name=START-OF-SELECTION',
       handlers: 3,
       get_handlers: ['GET PERNR'],
+      event_names: ['START-OF-SELECTION', 'AT ... VALUE ... P_A'],
     };
     assert.deepEqual(decodeRef(encodeRef(content)), content);
+  });
+  it('a handler’s ref without event names (0.1.x) decodes them as its own name', () => {
+    const handler = {
+      include: '/sap/bc/adt/programs/programs/zp/source/main',
+      type: 'PROG/PE',
+      name: 'END-OF-SELECTION',
+      scope: [],
+      side: 'implementation',
+      occurrence: 1,
+    };
+    assert.deepEqual(
+      decodeRef(encode({ v: 1, address: handler, link: 'x', handlers: 1 }))
+        ?.event_names,
+      ['END-OF-SELECTION'],
+    );
   });
   it('is base64url: no +, / or =', () => {
     const ref = encodeRef({
@@ -105,6 +121,10 @@ describe('ref', () => {
     [
       'GET handlers of no strings',
       encode({ v: 1, address, link: 'x', get_handlers: [1] }),
+    ],
+    [
+      'event names of no strings',
+      encode({ v: 1, address, link: 'x', event_names: [1] }),
     ],
     ['an array', encode([1])],
     ['null', encode(null)],

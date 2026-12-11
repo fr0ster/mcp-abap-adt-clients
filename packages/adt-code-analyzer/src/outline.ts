@@ -69,6 +69,11 @@ function link(element: IOutlineElement, rel: string): IOutlineLink | undefined {
   return element.links.find((each) => each.rel === rel);
 }
 
+/** The link that names an element: its `definitionIdentifier`, else its first. */
+function identifierOf(element: IOutlineElement): IOutlineLink | undefined {
+  return link(element, 'definitionIdentifier') ?? element.links[0];
+}
+
 interface Walked {
   element: IOutlineElement;
   /** Enclosing elements, outermost first, the root left out. */
@@ -89,14 +94,13 @@ const informational = (
   element: IOutlineElement,
   scope: readonly string[],
   include: string,
-  reason: 'informational' | 'abbreviated_name',
 ): OutlineElement => ({
   type: typeOf(element),
   name: element.name,
   scope,
   include,
   readable: false,
-  informational: { reason },
+  informational: { reason: 'informational' },
 });
 
 /** A class's or an interface's elements, on SAP's positions (design §5.1). */
@@ -159,9 +163,7 @@ function classElements(
     const first = element.links[0];
     const include =
       first === undefined ? '' : includeOf(resolveLink(first.href, base));
-    elements.push(
-      informational(element, scopeFor(include), include, 'informational'),
-    );
+    elements.push(informational(element, scopeFor(include), include));
   }
   return elements;
 }
@@ -210,15 +212,17 @@ function programElements(
   const handlerKey = (name: string, include: string) =>
     `${name.toUpperCase()} ${include}`;
   const handlerCounts = new Map<string, number>();
+  // The outline names of every handler in each include, repeats kept: a
+  // handler is told from another whose abbreviated name fits its statement.
+  const eventNames = new Map<string, string[]>();
   for (const { element, tree } of unique) {
     if (programKind(typeOf(element)) !== 'PE') continue;
-    const href = link(element, 'definitionIdentifier')?.href;
+    const href = identifierOf(element)?.href;
     if (href === undefined) continue;
-    const key = handlerKey(
-      element.name,
-      includeOf(resolveLink(href, tree.base)),
-    );
+    const include = includeOf(resolveLink(href, tree.base));
+    const key = handlerKey(element.name, include);
     handlerCounts.set(key, (handlerCounts.get(key) ?? 0) + 1);
+    eventNames.set(include, [...(eventNames.get(include) ?? []), element.name]);
   }
   const occurrences = new Map<string, number>();
   const elements: OutlineElement[] = [];
@@ -226,8 +230,7 @@ function programElements(
     const type = typeOf(element);
     const kind = programKind(type);
     const scope = ancestors.map((each) => each.name);
-    const identifier =
-      link(element, 'definitionIdentifier') ?? element.links[0];
+    const identifier = identifierOf(element);
     const href =
       identifier === undefined ? '' : resolveLink(identifier.href, tree.base);
     const include = includeOf(href);
@@ -277,27 +280,13 @@ function programElements(
     }
     const sides = kind === undefined ? undefined : PROGRAM_PARTS[kind];
     if (sides === undefined || identifier === undefined) {
-      elements.push(informational(element, scope, include, 'informational'));
+      elements.push(informational(element, scope, include));
       continue;
     }
     if (kind === 'PE') {
       const key = handlerKey(element.name, include);
       const occurrence = (occurrences.get(key) ?? 0) + 1;
       occurrences.set(key, occurrence);
-      if (element.name.includes('...')) {
-        elements.push({
-          ...informational(element, scope, include, 'abbreviated_name'),
-          intended: {
-            include,
-            type,
-            name: element.name,
-            scope,
-            side: 'implementation',
-            occurrence,
-          },
-        });
-        continue;
-      }
       const address: FullAddress = {
         include,
         type,
@@ -319,6 +308,7 @@ function programElements(
           link: href,
           handlers: handlerCounts.get(key) ?? 1,
           get_handlers: [...getHandlers],
+          event_names: [...(eventNames.get(include) ?? [element.name])],
         }),
       });
       continue;

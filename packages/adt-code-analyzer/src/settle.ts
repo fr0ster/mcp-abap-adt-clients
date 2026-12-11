@@ -27,9 +27,13 @@ export interface ResolvedTarget {
   /** The element's SAP link: a class's position, a program element's fragment. */
   link: string;
   position?: { start: [number, number]; end: [number, number] } | undefined;
-  /** A handler's count and the GET handlers, from the outline in use or the ref. */
+  /**
+   * A handler's count, the GET handlers and the handler names of its
+   * include, from the outline in use or the ref.
+   */
   handlers?: number | undefined;
   getHandlers?: GetHandlers | undefined;
+  eventNames?: readonly string[] | undefined;
   /** A local method's navigation, already made. */
   start?: NavigationStart | undefined;
 }
@@ -47,10 +51,11 @@ export function fromElement(match: ElementMatch): ResolvedTarget {
     link: content.link,
     position: content.position,
     // A match against an outline carries that outline element's own ref, so
-    // its count and GET handlers are the outline's (both of a function
-    // group's outlines); a ref read alone, the ref's.
+    // its count, GET handlers and event names are the outline's (both of a
+    // function group's outlines); a ref read alone, the ref's.
     handlers: content.handlers,
     getHandlers: content.get_handlers ?? [],
+    eventNames: content.event_names,
   };
 }
 

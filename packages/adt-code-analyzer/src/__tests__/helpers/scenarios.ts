@@ -14,6 +14,7 @@ import {
 } from '@mcp-abap-adt/adt-strategies';
 import { AdtCodeAnalyzer } from '../../AdtCodeAnalyzer';
 import { blockEndScanner } from '../../scanner';
+import type { BlockEndScanner } from '../../types';
 import { fixture, recorded } from './fixtures';
 import {
   type Answer,
@@ -36,6 +37,14 @@ export const CLASS = '/sap/bc/adt/oo/classes/zmcp_d1_276d_cl';
 export const CLASS_MAIN = `${CLASS}/source/main`;
 export const CLASS_DEFINITIONS = `${CLASS}/includes/definitions`;
 export const CLASS_IMPLEMENTATIONS = `${CLASS}/includes/implementations`;
+/** The recorded report of event handlers (`report-events-*`) and its includes. */
+export const REPORT =
+  '/sap/bc/adt/programs/programs/zprobe_evt_abbr/source/main';
+const reportInclude = (suffix: string) =>
+  `/sap/bc/adt/programs/includes/zprobe_evt_abbr_${suffix}/source/main`;
+export const REPORT_I1 = reportInclude('i1');
+export const REPORT_I2 = reportInclude('i2');
+export const REPORT_I3 = reportInclude('i3');
 
 const reference = (include: string, line: number, column: number) =>
   `<?xml version="1.0" encoding="utf-8"?><adtcore:objectReference adtcore:uri="${include}#start=${line},${column}" xmlns:adtcore="http://www.sap.com/adt/core"/>`;
@@ -51,6 +60,8 @@ export interface Refusals {
   navigation?: readonly string[];
   /** Source reads of these includes. */
   source?: readonly string[];
+  /** Includes that do not exist: their source read is answered `404`. */
+  absent?: readonly string[];
   /** Answer a navigation at another place: name → `[include, line, column]`. */
   moved?: Readonly<Record<string, [string, number, number]>>;
   /** Answer a navigation sent with a body at another place: name → `[include, line, column]`. */
@@ -61,6 +72,8 @@ export interface Refusals {
   groupIncludeOutline?: string;
   /** Replace a source: include → text. */
   texts?: Readonly<Record<string, string>>;
+  /** The scanner the analyzer is given (default: the shipped one). */
+  scanner?: BlockEndScanner;
 }
 
 const SOURCES: Record<string, string> = {
@@ -76,6 +89,10 @@ const SOURCES: Record<string, string> = {
   [CLASS_MAIN]: 'zcl_main.abap.txt',
   [CLASS_DEFINITIONS]: 'zcl_definitions.abap.txt',
   [CLASS_IMPLEMENTATIONS]: 'zcl_implementations.abap.txt',
+  [REPORT]: 'report-events.abap.txt',
+  [REPORT_I1]: 'report-events-i1.abap.txt',
+  [REPORT_I2]: 'report-events-i2.abap.txt',
+  [REPORT_I3]: 'report-events-i3.abap.txt',
 };
 
 /** The place each fragment's name navigates to, without a body and with one. */
@@ -109,6 +126,8 @@ export function world(refusals: Refusals = {}) {
           status: 200,
           data: refusals.programOutline ?? fixture('program-outline.xml'),
         };
+      if (url.startsWith('/sap/bc/adt/programs/programs/zprobe_evt_abbr/'))
+        return { status: 200, data: fixture('report-events-outline.xml') };
       if (url.startsWith(`${GROUP}/objectstructure`))
         return { status: 200, data: fixture('group-outline.xml') };
       if (url.startsWith('/sap/bc/adt/programs/includes/lzfgtop/'))
@@ -136,6 +155,8 @@ export function world(refusals: Refusals = {}) {
           },
         };
       }
+      if (refusals.absent?.includes(include))
+        return { status: 404, data: refusal('no such include') };
     }
     if (
       method === 'POST' &&
@@ -177,7 +198,7 @@ export function world(refusals: Refusals = {}) {
     connection,
     variant: 'onprem',
     readings: { outline: readObjectOutline, navigation: readNavigationTarget },
-    scanner: blockEndScanner,
+    scanner: refusals.scanner ?? blockEndScanner,
   });
   return { connection, analyzer };
 }

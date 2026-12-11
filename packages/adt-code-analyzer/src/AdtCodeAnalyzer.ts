@@ -7,6 +7,7 @@
  */
 
 import { definitionStarts, firstRound } from './definition';
+import { expandHandler, handlersOnly, notAHandler } from './expand';
 import { includeOf } from './includes';
 import { interfacesOf } from './interfaces';
 import { splitLines } from './lexer/lexer';
@@ -17,9 +18,11 @@ import { CallSession } from './session';
 import { OK, type ResolvedTarget, settle } from './settle';
 import type {
   AdtCodeAnalyzerOptions,
+  ExpandedPart,
   FullAddress,
   InterfaceAnswer,
   Located,
+  LocatedBlock,
   LocatedPart,
   NavigationStart,
   OutlineElement,
@@ -132,18 +135,94 @@ export class AdtCodeAnalyzer {
       outline?: SourceOutline | undefined;
     },
   ): Promise<Located<readonly Located<LocatedPart>[]>> {
-    const used = await this.outlineFor(
+    const planned = await this.plan(
       object,
       targets,
       options.version,
       options.outline,
+      matchTarget,
     );
+    if (planned.kind !== 'ok') return planned;
+    const { plans, session } = planned.value;
+    return OK(plans.map((plan) => this.locatePlan(plan, session)));
+  }
+
+  /**
+   * `expand` (#353): each handler target's body across `INCLUDE`, as ordered
+   * segments with their origin. Reads the active version only; a target that
+   * is no handler is refused `not_readable` (`informational`).
+   */
+  async expand(
+    object: SourceObject,
+    targets: readonly Target[],
+    options: { outline?: SourceOutline | undefined } = {},
+  ): Promise<Located<readonly Located<ExpandedPart>[]>> {
+    const refused = targets.map(notAHandler);
+    const handlers = targets.filter((_, index) => refused[index] === undefined);
+    const planned = await this.plan(
+      object,
+      handlers,
+      'active',
+      options.outline,
+      (each, target, outline) =>
+        handlersOnly(matchTarget(each, target, outline)),
+    );
+    if (planned.kind !== 'ok') return planned;
+    const { plans, session } = planned.value;
+    const expanded: Located<ExpandedPart>[] = [];
+    for (const plan of plans) {
+      if (plan.kind !== 'ok') expanded.push(plan);
+      else if (plan.value.kind !== 'handler')
+        expanded.push(
+          refuse.notReadableAddress(plan.value.target.address, 'informational'),
+        );
+      else
+        expanded.push(
+          await expandHandler(
+            object,
+            this.options.scanner,
+            plan.value.target,
+            plan.value.include,
+            session,
+          ),
+        );
+    }
+    // Back in the order asked: each handler's answer in its target's place.
+    let next = 0;
+    return OK(
+      targets.map((target, index) => {
+        const refusal = refused[index];
+        if (refusal !== undefined) return refusal;
+        const answer = expanded[next];
+        next += 1;
+        return answer ?? refuse.notFound(target);
+      }),
+    );
+  }
+
+  /**
+   * `part`'s pipeline up to each target's include: the outline, the matches,
+   * the one envelope, the settled targets, their starts, and one source GET
+   * per distinct include.
+   */
+  private async plan(
+    object: SourceObject,
+    targets: readonly Target[],
+    version: ReadVersion,
+    given: SourceOutline | undefined,
+    matcher: (
+      object: SourceObject,
+      target: Target,
+      outline: SourceOutline | undefined,
+    ) => Match,
+  ): Promise<
+    Located<{ plans: readonly Located<Plan>[]; session: CallSession }>
+  > {
+    const used = await this.outlineFor(object, targets, version, given);
     if (used.kind !== 'ok') return used;
     const outline = used.value;
-    const session = new CallSession(this.options, options.version);
-    const matches = targets.map((target) =>
-      matchTarget(object, target, outline),
-    );
+    const session = new CallSession(this.options, version);
+    const matches = targets.map((target) => matcher(object, target, outline));
     // (3) the link-include sources: a local class's definition is navigated
     // with its include's text as the body.
     for (const match of matches) {
@@ -190,7 +269,7 @@ export class AdtCodeAnalyzer {
     for (const plan of plans)
       if (plan.kind === 'ok' && !session.has(plan.value.include))
         await session.read(plan.value.include);
-    return OK(plans.map((plan) => this.locatePlan(plan, session)));
+    return OK({ plans, session });
   }
 
   /** A local class's definition: the include its text is read from before the envelope. */
@@ -279,6 +358,7 @@ export class AdtCodeAnalyzer {
               target.address,
               target.handlers ?? 1,
               target.getHandlers ?? [],
+              target.eventNames ?? [target.address.name],
             )
           : scanner.locate(
               text,
@@ -295,6 +375,7 @@ export class AdtCodeAnalyzer {
       firstLine: located.firstLine,
       lastLine: located.lastLine,
       shares: located.shares,
+      ...(located.header === undefined ? {} : { header: located.header }),
     });
   }
 
@@ -356,16 +437,16 @@ function isLocalClassDefinition(address: FullAddress): boolean {
 }
 
 /** A function module's part: its whole source. */
-function wholeSource(text: string) {
+function wholeSource(text: string): LocatedBlock {
   const lines = splitLines(text);
   const count =
     lines.length > 0 && lines[lines.length - 1] === ''
       ? lines.length - 1
       : lines.length;
   return {
-    kind: 'ok' as const,
+    kind: 'ok',
     firstLine: count === 0 ? 0 : 1,
     lastLine: count,
-    shares: 'none' as const,
+    shares: 'none',
   };
 }

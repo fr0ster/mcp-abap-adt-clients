@@ -8,6 +8,7 @@ import { describe, it } from 'node:test';
 import { readObjectOutline } from '@mcp-abap-adt/adt-strategies';
 import { buildOutline, getHandlersOf } from '../outline';
 import { decodeRef } from '../ref';
+import { blockEndScanner } from '../scanner';
 import type { OutlineElement, SourceObject } from '../types';
 import { fixture, recorded } from './helpers/fixtures';
 
@@ -138,7 +139,7 @@ describe('a program', () => {
       ['PROG/PD', 'GV_TEXT', ['informational informational']],
       ['PROG/I', 'ZPROG_I01', ['informational informational']],
       ['PROG/PE', 'START-OF-SELECTION', ['part implementation']],
-      ['PROG/PE', 'AT ... VALUE ... P_A', ['informational abbreviated_name']],
+      ['PROG/PE', 'AT ... VALUE ... P_A', ['part implementation']],
     ];
     for (const [type, name, statuses] of kinds)
       assert.deepEqual(
@@ -212,6 +213,102 @@ describe('a program', () => {
       ['part implementation'],
     );
     assert.equal(recordedOutline.document, recorded('read-outline-program'));
+  });
+});
+
+describe('a report’s event handlers (recorded: abbreviated names are parts)', () => {
+  const outline = outlineOf(
+    { type: 'PROG/P', name: 'ZPROBE_EVT_ABBR' },
+    fixture('report-events-outline.xml'),
+  );
+  const main = '/sap/bc/adt/programs/programs/zprobe_evt_abbr/source/main';
+  const i3 = '/sap/bc/adt/programs/includes/zprobe_evt_abbr_i3/source/main';
+  const handlers = outline.elements.filter((each) => each.type === 'PROG/PE');
+  it('every handler is readable with a ref, none informational', () => {
+    assert.equal(handlers.length, 15);
+    for (const each of handlers) {
+      assert.equal(each.readable, true, each.name);
+      assert.equal(each.informational, undefined, each.name);
+      assert.notEqual(decodeRef(each.ref ?? ''), undefined, each.name);
+    }
+  });
+  it('an abbreviated name is its address: SAP’s name, occurrence 1', () => {
+    const [radio] = find(
+      outline.elements,
+      'PROG/PE',
+      'AT ... RADIOBUTTON... G1',
+    );
+    assert.deepEqual(radio?.address, {
+      include: main,
+      type: 'PROG/PE',
+      name: 'AT ... RADIOBUTTON... G1',
+      scope: [],
+      side: 'implementation',
+      occurrence: 1,
+    });
+  });
+  it('a handler opening inside an include has that include, from its own link', () => {
+    // The outline lists ZPROBE_EVT_ABBR_I2 after …_I3 and its xml:base is
+    // the program: neither the last include listed nor the base gives …_I3.
+    const [command] = find(outline.elements, 'PROG/PE', 'AT USER-COMMAND');
+    assert.equal(command?.address?.include, i3);
+    assert.equal(command?.include, i3);
+    assert.equal(
+      decodeRef(command?.ref ?? '')?.link,
+      `${i3}?context=%2fsap%2fbc%2fadt%2fprograms%2fprograms%2fzprobe_evt_abbr#type=PROG%2FPE;name=AT%20USER-COMMAND`,
+    );
+  });
+  it('each handler’s ref carries the handler names of its include', () => {
+    const inMain = handlers
+      .filter((each) => each.include === main)
+      .map((each) => each.name);
+    const [value] = find(outline.elements, 'PROG/PE', 'AT ... VALUE ... P_A');
+    const [command] = find(outline.elements, 'PROG/PE', 'AT USER-COMMAND');
+    assert.deepEqual(decodeRef(value?.ref ?? '')?.event_names, inMain);
+    assert.equal(inMain.includes('AT USER-COMMAND'), false);
+    assert.deepEqual(decodeRef(command?.ref ?? '')?.event_names, [
+      'AT USER-COMMAND',
+    ]);
+  });
+});
+
+describe('a handler with no definitionIdentifier link (the same link rule everywhere)', () => {
+  const rel = (kind: string) =>
+    `http://www.sap.com/adt/relations/source/${kind}`;
+  const main = '/sap/bc/adt/programs/programs/zprog/source/main';
+  const handlerElement = (name: string, kind: string) =>
+    `<abapsource:objectStructureElement adtcore:name="${name}" adtcore:type="PROG/PE"><atom:link rel="${rel(kind)}" href="${main}#type=PROG%2FPE;name=${encodeURIComponent(name)}"/></abapsource:objectStructureElement>`;
+  const document = [
+    `<abapsource:objectStructureElement xml:base="${main}" adtcore:name="ZPROG" adtcore:type="PROG/P" xmlns:adtcore="http://www.sap.com/adt/core" xmlns:abapsource="http://www.sap.com/adt/abapsource" xmlns:atom="http://www.w3.org/2005/Atom">`,
+    `<atom:link rel="${rel('definitionIdentifier')}" href="/sap/bc/adt/programs/programs/zprog"/>`,
+    handlerElement('AT ... P_B', 'implementationIdentifier'),
+    handlerElement('AT ... VALUE ... P_B', 'definitionIdentifier'),
+    '</abapsource:objectStructureElement>',
+  ].join('');
+  const outline = outlineOf({ type: 'PROG/P', name: 'ZPROG' }, document);
+
+  it('both handlers are parts, each in the other’s event_names', () => {
+    const [short] = find(outline.elements, 'PROG/PE', 'AT ... P_B');
+    const [value] = find(outline.elements, 'PROG/PE', 'AT ... VALUE ... P_B');
+    assert.equal(short?.readable, true);
+    const names = ['AT ... P_B', 'AT ... VALUE ... P_B'];
+    assert.deepEqual(decodeRef(short?.ref ?? '')?.event_names, names);
+    assert.deepEqual(decodeRef(value?.ref ?? '')?.event_names, names);
+  });
+
+  it('locating the VALUE-REQUEST handler answers abbreviation_ambiguous', () => {
+    const [value] = find(outline.elements, 'PROG/PE', 'AT ... VALUE ... P_B');
+    const decoded = decodeRef(value?.ref ?? '');
+    assert.ok(decoded !== undefined && value?.address !== undefined);
+    const located = blockEndScanner.handler(
+      'AT SELECTION-SCREEN ON VALUE-REQUEST FOR p_b.\n  CHECK 1 = 1.\n',
+      value.address,
+      decoded.handlers ?? 1,
+      decoded.get_handlers ?? [],
+      decoded.event_names ?? [value.address.name],
+    );
+    assert.ok(located.kind === 'refusal');
+    assert.equal(located.refusal.code, 'abbreviation_ambiguous');
   });
 });
 

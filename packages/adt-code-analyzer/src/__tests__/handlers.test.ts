@@ -5,8 +5,10 @@
  * the outline's; the `GET` rule under each context.
  */
 import * as assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, it } from 'node:test';
-import { handler } from '../scanner/handlers';
+import { handler as locateHandler } from '../scanner/handlers';
 import type { FullAddress, GetHandlers, LocatedBlock } from '../types';
 
 const INCLUDE = '/sap/bc/adt/programs/programs/zp/source/main';
@@ -22,6 +24,15 @@ const at = (name: string, occurrence = 1): FullAddress => ({
   occurrence,
 });
 const lines = (...text: string[]) => text.join('\n');
+
+/** The handler, the outline's names those of the case alone unless given. */
+const handler = (
+  text: string,
+  address: FullAddress,
+  outlineCount: number,
+  getHandlers: GetHandlers,
+  eventNames: readonly string[] = [address.name],
+) => locateHandler(text, address, outlineCount, getHandlers, eventNames);
 
 /** The handler's lines, or its refusal's code and payload fields. */
 function located(result: LocatedBlock) {
@@ -506,6 +517,115 @@ describe('the include as a whole', () => {
         include: INCLUDE,
         line: 2,
       },
+    );
+  });
+});
+
+describe('an abbreviated outline name', () => {
+  const text = readFileSync(
+    join(
+      __dirname,
+      '..',
+      '..',
+      'src',
+      '__tests__',
+      'fixtures',
+      'report-events.abap.txt',
+    ),
+    'utf8',
+  );
+  const names = [
+    'AT ... HELP ... P_A',
+    'AT ... ON BLOCK B1',
+    'AT ... ON END OF S_C',
+    'AT ... ON EXIT-COMMAND',
+    'AT ... ON P_B',
+    'AT ... RADIOBUTTON... G1',
+    'AT ... VALUE ... P_A',
+    'AT ... VALUE ... P_B',
+    'AT LINE-SELECTION',
+    'AT SELECTION-SCREEN',
+    'AT SELECTION-SCREEN OUTPUT',
+    'END-OF-SELECTION',
+    'START-OF-SELECTION',
+    'TOP-OF-PAGE DURING LINE-SELECT',
+  ];
+  const lineOf = (statement: string): number =>
+    text
+      .split('\n')
+      .findIndex((line) => line.toUpperCase().startsWith(statement)) + 1;
+  const cases: ReadonlyArray<readonly [string, string]> = [
+    ['AT ... HELP ... P_A', 'AT SELECTION-SCREEN ON HELP-REQUEST FOR P_A'],
+    ['AT ... ON BLOCK B1', 'AT SELECTION-SCREEN ON BLOCK B1'],
+    ['AT ... ON END OF S_C', 'AT SELECTION-SCREEN ON END OF S_C'],
+    ['AT ... ON EXIT-COMMAND', 'AT SELECTION-SCREEN ON EXIT-COMMAND'],
+    ['AT ... ON P_B', 'AT SELECTION-SCREEN ON P_B'],
+    ['AT ... RADIOBUTTON... G1', 'AT SELECTION-SCREEN ON RADIOBUTTON GROUP G1'],
+    ['AT ... VALUE ... P_A', 'AT SELECTION-SCREEN ON VALUE-REQUEST FOR P_A'],
+    ['AT ... VALUE ... P_B', 'AT SELECTION-SCREEN ON VALUE-REQUEST FOR P_B'],
+    ['TOP-OF-PAGE DURING LINE-SELECT', 'TOP-OF-PAGE DURING LINE-SELECTION'],
+  ];
+  for (const [outline, full] of cases)
+    it(`${outline} locates ${full}`, () => {
+      const result = handler(text, at(outline), 1, NONE, names);
+      if (result.kind !== 'ok') throw new Error(JSON.stringify(result));
+      const first = lineOf(full);
+      assert.equal(result.firstLine, first);
+      assert.equal(result.lastLine, first + 1);
+      assert.equal(result.header, full);
+    });
+
+  it('a handler found sets its header, a plain one too', () => {
+    const result = handler(
+      'START-OF-SELECTION.\n  WRITE a.',
+      at('START-OF-SELECTION'),
+      1,
+      NONE,
+    );
+    assert.equal(
+      result.kind === 'ok' ? result.header : undefined,
+      'START-OF-SELECTION',
+    );
+  });
+
+  it('a statement two outline names fit is abbreviation_ambiguous', () => {
+    const two = lines(
+      'AT SELECTION-SCREEN ON P_B.',
+      '  CHECK 1 = 1.',
+      'AT SELECTION-SCREEN ON VALUE-REQUEST FOR P_B.',
+      '  CHECK 2 = 2.',
+    );
+    assert.deepEqual(
+      located(
+        handler(two, at('AT ... VALUE ... P_B'), 1, NONE, [
+          'AT ... P_B',
+          'AT ... VALUE ... P_B',
+        ]),
+      ),
+      {
+        code: 'abbreviation_ambiguous',
+        address: at('AT ... VALUE ... P_B'),
+        include: INCLUDE,
+        lines: [3],
+      },
+    );
+  });
+
+  it('two handlers of one abbreviated name keep their occurrences', () => {
+    const two = lines(
+      'AT SELECTION-SCREEN ON VALUE-REQUEST FOR P_A.',
+      '  CHECK 1 = 1.',
+      'AT SELECTION-SCREEN ON VALUE-REQUEST FOR P_A.',
+      '  CHECK 2 = 2.',
+    );
+    const same = ['AT ... VALUE ... P_A', 'AT ... VALUE ... P_A'];
+    assert.equal(
+      located(handler(two, at('AT ... VALUE ... P_A', 1), 2, NONE, same)),
+      '1-2 none',
+    );
+    assert.equal(
+      located(handler(two, at('AT ... VALUE ... P_A', 2), 2, NONE, same)),
+      '3-4 none',
     );
   });
 });
