@@ -101,7 +101,7 @@ call's answer.
 | `outline(object, { version })` | SAP's document, its tree (`readObjectOutline`) and every element with its status: a part with its canonical `address` and `ref`; a local method `provisional`; an informational element with its `informational.reason` | `GET <object>/objectstructure`; a function group: its own, then its first listed include's; a function module: none |
 | `resolve(object, targets, { version, outline })` | each target made canonical, a local method's navigation answer kept as its `start` | one envelope with the short forms' provisional local methods and their siblings |
 | `part(object, targets, { version, outline? })` | each target located in its one include: the include's text and `etag`, the element's first and last line, whether it `shares` a line or a statement | the outline when a target needs it; the link include of a local class's definition (its navigation's body); **one** envelope with every navigation; one source `GET` per include not yet read; with `outline` given, no outline read |
-| `expand(object, targets, { outline? })` | each handler target as an `ExpandedPart` `{ address, header, segments, complete }`: the handler as ABAP assembles it across `INCLUDE`, every segment with its origin. Active version only | the outline when a target needs it; **one** envelope with every navigation; one source `GET` per include not yet read, the handler's and every `INCLUDE`'s |
+| `expand(object, targets, { outline? })` | each handler target as an `ExpandedPart` `{ address, header, segments, complete }`: the handler as ABAP assembles it across `INCLUDE`, every segment with its origin. Active version only | the outline when a target needs it; no navigation: a handler is found by its statement; then one source `GET` per include not yet read, the handler's and every `INCLUDE`'s |
 | `interfaces(object, elements, { version, outline })` | how each kept element is called: a form's or a module's opening statement, a local class's or interface's definition, a method's declaration; each text once | the link includes of the local classes needed; one envelope; one source `GET` per include not yet read |
 
 **One include holds a part.** What is read, navigated and located for an
@@ -121,8 +121,8 @@ names it among the program's events (`GET PERNR`): its name is
 `GET <node>`, with `LATE` when present, without the `FIELDS` list; every
 other `GET` is ordinary.
 
-**`LocatedPart.header`** is an event handler's statement as written, blanks
-collapsed (`AT SELECTION-SCREEN ON VALUE-REQUEST FOR P_A`), where the
+**`LocatedPart.header`** is an event handler's statement in upper case,
+blanks collapsed (`AT SELECTION-SCREEN ON VALUE-REQUEST FOR P_A`), where the
 outline's name is SAP's abbreviated `AT ... VALUE ... P_A`; the address and
 the `ref` keep SAP's name.
 
@@ -132,9 +132,13 @@ write needs exactly that. `expand` reads such a handler, active version
 only (it takes no `version`), as ordered `Segment`s:
 
 - a `source` segment: `include`, `etag`, `firstLine`, `lastLine` and the
-  `text` of those lines of that source; the root runs from the handler's
-  statement through the `INCLUDE` statement, the included source follows
-  whole, the root goes on after the statement;
+  `text` of those lines of that source. The root runs from the handler's
+  statement through the `INCLUDE` statement's line. An included source's
+  segment starts at line 1 and runs to its last line, or, when a statement
+  in it ends the handler, to the line before that statement, so its comment
+  lines stay. After the `INCLUDE`, the source goes on from the line after
+  the statement's period to the handler's end. A step with no statement
+  gives no segment;
 - a `gap` where an include could not be read, with the `INCLUDE`
   statement's `include`, `line` and `name`: `reason: 'sap'` carries SAP's
   `error` unchanged, `reason: 'not_resolvable'` means the object's kind
@@ -148,6 +152,16 @@ and the parent does not resume. `INCLUDE <name> IF FOUND` answered 404 gives
 nothing and is no gap. A target that is no handler is refused
 `not_readable` (`informational`). There is no `INCLUDE` cycle guard: a
 cyclic include does not activate, and only active sources are read.
+
+Two limitations of `expand`:
+
+- **Segments are line ranges.** A statement on the same line after
+  `INCLUDE x.` (`INCLUDE x. WRITE b.`) is not cut out by columns: it stays
+  in the segment that ends with the `INCLUDE` line, and the source goes on
+  from the next line, so no line appears twice.
+- **A function group reads every `INCLUDE` as one of its own includes.**
+  The include link is the group's (`…/functions/groups/<group>/includes/<name>`),
+  so an `INCLUDE` of a program include outside the group is a `sap` gap.
 
 **The end is derived, always.** SAP's block end (a class's and an
 interface's positions) is only compared: another line is `end_mismatch`.
@@ -163,7 +177,9 @@ interface's positions) is only compared: another line is `end_mismatch`.
   `eventNames`, and `handlerWalk`, `continueWalk` and `resumeWalk` (with the
   `WalkStep`, `WalkNext` and `IncludedProgram` types) are new members. A
   consumer who spreads `...blockEndScanner`, as below, changes nothing; one
-  who implements the scanner from scratch adds the three walks.
+  who implements the scanner from scratch adds the three walks. `expand`
+  uses the three walks, not `handler`, so a consumer who overrides `handler`
+  alone changes `part` only.
 
 ```ts
 import { type BlockEndScanner, blockEndScanner } from '@mcp-abap-adt/adt-code-analyzer';
@@ -188,10 +204,10 @@ const scanner: BlockEndScanner = {
   position, on the sides SAP positions; a form (`PU`), a dialog module
   (`PM`), a local class (`PL`, both sides), a local method (`PLM`), a local
   interface (`PN`), an event handler (`PE`, by occurrence, an abbreviated
-  name (`...`) included), a function module (`FUGR/FF`, its whole source).
-  The outline's abbreviated names are parts too, with SAP's name and a
-  `ref` (see the matching rules below). Everything else is informational: a local interface method (`PNM`), a
-  local class's event (`PLE`), data, types, includes, the text pool.
+  name (`...`) included, see the matching rules below), a function module
+  (`FUGR/FF`, its whole source). Everything else is informational: a local
+  interface method (`PNM`), a local class's event (`PLE`), data, types,
+  includes, the text pool.
 - **Blocks** (`src/scanner/blocks.ts`): `FORM`, `MODULE`, `FUNCTION`,
   `METHOD`, `CLASS … DEFINITION` (not `DEFERRED`, `LOAD`, `LOCAL FRIENDS`),
   `CLASS … IMPLEMENTATION` (holding `METHOD`s only), `INTERFACE` (not
@@ -207,11 +223,15 @@ const scanner: BlockEndScanner = {
   2026-12-11): the scanner matches an outline name to the handler statements
   of its include word by word, case-insensitive, blanks collapsed: equality;
   `...` (a standalone `...` stands for one or more words, `X...` for a word
-  beginning with X and the words after it); a word standing for a hyphenated
-  word's first part (`VALUE` for `VALUE-REQUEST`, `HELP` for
-  `HELP-REQUEST`); and the 30-character truncation (a name of exactly 30
-  characters is the beginning of the statement's header). Entries that
-  cannot be matched one to one are refused `abbreviation_ambiguous`.
+  beginning with X and the words after it); any word standing for a
+  hyphenated word's first part (e.g. `VALUE` for `VALUE-REQUEST`); and the
+  30-character truncation (a name of exactly 30 characters is the beginning
+  of the statement's header). A handler statement the name matches that
+  also fits another, different outline name of the same include is
+  refused `abbreviation_ambiguous`. Every `...` name is a part; one the
+  rules match to no handler statement is refused `event_not_found` when
+  `part` or `expand` reads it (`not_readable` `abbreviated_name` is no
+  longer produced).
 
   | Statement | Outline name |
   |---|---|

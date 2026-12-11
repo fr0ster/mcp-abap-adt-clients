@@ -14,27 +14,33 @@ On `@mcp-abap-adt/adt-clients` ^49.0.0, `@mcp-abap-adt/adt-strategies`
   an element is now a part with SAP's name as its address and a `ref`, no
   longer `informational` `abbreviated_name`. The scanner matches it by
   `matchesOutlineName`: equality; `...` (a standalone `...` for one or more
-  words, `X...` for a word beginning with X and the words after it); R2, a
-  word standing for a hyphenated word's first part (`VALUE` for
-  `VALUE-REQUEST`, `HELP` for `HELP-REQUEST`, measured); and the
-  30-character truncation (`TOP-OF-PAGE DURING LINE-SELECT`). R1: the
-  address and the `ref` keep SAP's name; `LocatedPart.header` is the full
-  statement, blanks collapsed. The `ref` gains `event_names` (the include's
-  handler names in the outline); a 0.1.x handler `ref` without it decodes them
-  as `[address.name]`. An entry that cannot be matched one to one is
-  refused `abbreviation_ambiguous` (`address`, `include`, `lines`). Measured
-  on premise, 2026-12-11.
+  words, `X...` for a word beginning with X and the words after it); R2,
+  any word standing for a hyphenated word's first part (e.g. `VALUE` for
+  `VALUE-REQUEST`, measured); and the 30-character truncation
+  (`TOP-OF-PAGE DURING LINE-SELECT`). R1: the address and the `ref` keep
+  SAP's name; `LocatedPart.header` is the full statement in upper case,
+  blanks collapsed. The `ref` gains `event_names` (the include's handler
+  names in the outline); a 0.1.x handler `ref` without it decodes them as
+  `[address.name]`. A handler statement the name matches that also fits
+  another, different outline name of the same include is refused
+  `abbreviation_ambiguous` (`address`, `include`, `lines`). Every `...`
+  name is a part: one the rules match to no handler statement is refused
+  `event_not_found` when `part` or `expand` reads it, and `not_readable`
+  `abbreviated_name` is no longer produced. Measured on premise,
+  2026-12-11.
 - **`expand(object, targets, { outline? })`** (fr0ster/mcp-abap-adt-clients#353),
   active version only: an event handler whose body crosses `INCLUDE`, as an
   `ExpandedPart` `{ address, header, segments, complete }`. A `Segment` is a
   `source` (include, etag, firstLine, lastLine, text) or a `gap`, `sap`
   (with SAP's error) or `not_resolvable`, carrying the `INCLUDE` statement's
-  include and line. Expansion is depth-first; a chained `INCLUDE: a, b.`
+  include and line. An included source's segment runs from line 1 to its
+  last line, or to the line before the statement that ends the handler in
+  it; after an `INCLUDE` the source goes on from the line after the
+  statement's period. Expansion is depth-first; a chained `INCLUDE: a, b.`
   expands each entry in order; a handler closed inside an included source
   does not resume in the parent; `INCLUDE … IF FOUND` answered 404 gives
   nothing; a non-handler target is refused `not_readable` `informational`.
-  `includeLinkFor` is new in `includes.ts`. `part` is unchanged and still
-  refuses `crosses_include`.
+  `part` is unchanged and still refuses `crosses_include`.
 
 ### Changed
 
@@ -51,6 +57,10 @@ On `@mcp-abap-adt/adt-clients` ^49.0.0, `@mcp-abap-adt/adt-strategies`
   to the include's end. In the measured report the two coincide.
 - No `INCLUDE` cycle guard: a cyclic include does not activate, and
   `expand` reads active sources only.
+- Segments are line ranges: a statement on the `INCLUDE` statement's line
+  stays in the segment before the include.
+- In a function group, an `INCLUDE` of a program include outside the group
+  is a `sap` gap: the include link is the group's.
 
 ## [0.1.1] - 2026-11-29
 
