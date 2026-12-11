@@ -13,16 +13,11 @@ import { includeLinkFor } from './includes';
 import { splitLines } from './lexer/lexer';
 import { refuse } from './refusals';
 import { fullOf, type Match } from './resolution';
-import {
-  continueWalk,
-  handlerWalk,
-  resumeWalk,
-  type WalkStep,
-} from './scanner/segments';
 import type { CallSession, IncludeText } from './session';
 import { OK, type ResolvedTarget } from './settle';
 import type {
   AnalyzerRefusal,
+  BlockEndScanner,
   ExpandedPart,
   FullAddress,
   GetHandlers,
@@ -30,6 +25,7 @@ import type {
   Segment,
   SourceObject,
   Target,
+  WalkStep,
 } from './types';
 
 /** SAP's answer for an include that does not exist. */
@@ -86,19 +82,29 @@ function sourceSegment(
   };
 }
 
+/** What one handler's expansion walks with: the same for every source it reaches. */
+interface Expansion {
+  object: SourceObject;
+  scanner: BlockEndScanner;
+  session: CallSession;
+  /** The handler's address; each walk names its own source in `include`. */
+  address: FullAddress;
+  getHandlers: GetHandlers;
+  /** Pushed in reading order. */
+  segments: Segment[];
+}
+
 /**
  * Walk one source from `step` on, its segments pushed in order and each
  * `INCLUDE` followed before the walk resumes after it.
  */
 async function follow(
-  object: SourceObject,
-  address: FullAddress,
+  expansion: Expansion,
   source: Walked,
   step: WalkStep,
-  getHandlers: GetHandlers,
-  session: CallSession,
-  segments: Segment[],
 ): Promise<Outcome> {
+  const { object, scanner, session, address, getHandlers, segments } =
+    expansion;
   const walking: FullAddress = { ...address, include: source.include };
   let current = step;
   for (;;) {
@@ -122,29 +128,30 @@ async function follow(
         segments.push({ kind: 'gap', ...at, reason: 'sap', error: read.error });
         continue;
       }
-      const included: Walked = { include: link, read: read.value };
       const inner = await follow(
-        object,
-        address,
-        included,
-        continueWalk(
+        expansion,
+        { include: link, read: read.value },
+        scanner.continueWalk(
           read.value.text,
           { ...address, include: link },
           getHandlers,
         ),
-        getHandlers,
-        session,
-        segments,
       );
       if (inner.kind !== 'ok' || inner.value === 'closed') return inner;
     }
-    current = resumeWalk(source.read.text, walking, next.resumeAt, getHandlers);
+    current = scanner.resumeWalk(
+      source.read.text,
+      walking,
+      next.resumeAt,
+      getHandlers,
+    );
   }
 }
 
 /** The handler `target` names, expanded from its include (already read). */
 export async function expandHandler(
   object: SourceObject,
+  scanner: BlockEndScanner,
   target: ResolvedTarget,
   include: string,
   session: CallSession,
@@ -154,7 +161,7 @@ export async function expandHandler(
   if (held.kind !== 'ok') return held;
   const { address } = target;
   const getHandlers = target.getHandlers ?? [];
-  const first = handlerWalk(
+  const first = scanner.handlerWalk(
     held.value.text,
     address,
     target.handlers ?? 1,
@@ -164,13 +171,9 @@ export async function expandHandler(
   if (first.kind !== 'ok') return first;
   const segments: Segment[] = [];
   const walked = await follow(
-    object,
-    address,
+    { object, scanner, session, address, getHandlers, segments },
     { include, read: held.value },
     first,
-    getHandlers,
-    session,
-    segments,
   );
   if (walked.kind !== 'ok') return walked;
   return OK({

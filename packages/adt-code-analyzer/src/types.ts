@@ -380,6 +380,46 @@ export type LocatedBlock =
     }
   | AnalyzerRefusal;
 
+/** One include an `INCLUDE` statement names (#353). */
+export interface IncludedProgram {
+  /** The included program, in upper case. */
+  name: string;
+  /** `INCLUDE … IF FOUND`: an absent include is no gap. */
+  ifFound: boolean;
+}
+
+export type WalkNext =
+  | {
+      kind: 'end';
+      /**
+       * A statement that opens a handler or a `FORM`, `MODULE`, `FUNCTION`,
+       * `CLASS … IMPLEMENTATION` ended the body: the handler is over. `false`
+       * when the source ran out first, so an included source's caller walks on
+       * after its `INCLUDE`.
+       */
+      closed: boolean;
+    }
+  | {
+      kind: 'include';
+      /** Every include the statement names, in order: one unless chained. */
+      includes: readonly IncludedProgram[];
+      /** The `INCLUDE` statement's line. */
+      line: number;
+      /** The index of the statement after the `INCLUDE` statement. */
+      resumeAt: number;
+    };
+
+export type WalkStep =
+  | {
+      kind: 'ok';
+      firstLine: number;
+      lastLine: number;
+      /** The handler's statement, blanks collapsed: the first step only. */
+      header?: string;
+      next: WalkNext;
+    }
+  | AnalyzerRefusal;
+
 export interface BlockEndScanner {
   /**
    * The block that opens at `start` in `text`: the identity check against
@@ -419,6 +459,37 @@ export interface BlockEndScanner {
     getHandlers: GetHandlers,
     eventNames: readonly string[],
   ): LocatedBlock;
+  /**
+   * The first step of the handler `address` names (#353): as `handler` finds
+   * it, its body walked to its end or to a top-level `INCLUDE`, which ends
+   * the step instead of being refused. The step carries the `header`.
+   */
+  handlerWalk(
+    text: string,
+    address: FullAddress,
+    outlineCount: number,
+    getHandlers: GetHandlers,
+    eventNames: readonly string[],
+  ): WalkStep;
+  /**
+   * The walk over an included source from its first statement; `address` is
+   * the handler's, its `include` the included source's link.
+   */
+  continueWalk(
+    text: string,
+    address: FullAddress,
+    getHandlers: GetHandlers,
+  ): WalkStep;
+  /**
+   * The walk resumed at statement `resumeAt` (an include step's), the one
+   * after an `INCLUDE`; `address`'s `include` names the source walked.
+   */
+  resumeWalk(
+    text: string,
+    address: FullAddress,
+    resumeAt: number,
+    getHandlers: GetHandlers,
+  ): WalkStep;
 }
 
 /** How an element is called, without reading it. */

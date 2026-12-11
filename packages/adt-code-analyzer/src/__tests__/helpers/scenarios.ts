@@ -14,6 +14,7 @@ import {
 } from '@mcp-abap-adt/adt-strategies';
 import { AdtCodeAnalyzer } from '../../AdtCodeAnalyzer';
 import { blockEndScanner } from '../../scanner';
+import type { BlockEndScanner } from '../../types';
 import { fixture, recorded } from './fixtures';
 import {
   type Answer,
@@ -71,6 +72,8 @@ export interface Refusals {
   groupIncludeOutline?: string;
   /** Replace a source: include → text. */
   texts?: Readonly<Record<string, string>>;
+  /** The scanner the analyzer is given (default: the shipped one). */
+  scanner?: BlockEndScanner;
 }
 
 const SOURCES: Record<string, string> = {
@@ -195,7 +198,7 @@ export function world(refusals: Refusals = {}) {
     connection,
     variant: 'onprem',
     readings: { outline: readObjectOutline, navigation: readNavigationTarget },
-    scanner: blockEndScanner,
+    scanner: refusals.scanner ?? blockEndScanner,
   });
   return { connection, analyzer };
 }

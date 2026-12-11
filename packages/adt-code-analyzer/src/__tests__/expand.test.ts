@@ -6,7 +6,10 @@
  */
 import * as assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import { encodeRef } from '../ref';
+import { blockEndScanner } from '../scanner';
 import type {
+  BlockEndScanner,
   ExpandedPart,
   FullAddress,
   Located,
@@ -43,6 +46,14 @@ const ETAG = {
   [REPORT_I2]: 'etag-report-events-i2.abap.txt',
   [REPORT_I3]: 'etag-report-events-i3.abap.txt',
 };
+
+/** The report's text with line `line` replaced by `instead`. */
+function reportReplacing(line: number, instead: string): string {
+  const lines = fixture('report-events.abap.txt').split('\n');
+  return [...lines.slice(0, line - 1), instead, ...lines.slice(line)].join(
+    '\n',
+  );
+}
 
 /** The report's text with `extra` inserted after line `after`. */
 function reportWith(after: number, ...extra: string[]): string {
@@ -181,6 +192,58 @@ describe('expand: the report’s handlers across INCLUDE (recorded)', () => {
   });
 });
 
+describe('expand: a chained INCLUDE', () => {
+  it('INCLUDE: a, b. expands both, in order, then resumes after the statement', async () => {
+    const { connection, analyzer } = world({
+      texts: {
+        [REPORT]: reportReplacing(
+          31,
+          '  INCLUDE: zprobe_evt_abbr_i2, zprobe_evt_abbr_i1.',
+        ),
+      },
+    });
+    const result = await analyzer.expand(REPORT_PROG, [SCREEN]);
+    assert.deepEqual(shape(result), [
+      {
+        header: 'AT SELECTION-SCREEN',
+        complete: true,
+        segments: [
+          `${REPORT} 29-31`,
+          `${REPORT_I2} 1-1`,
+          `${REPORT_I1} 1-2`,
+          `${REPORT_I2} 1-1`,
+          `${REPORT_I1} 3-3`,
+          `${REPORT} 32-32`,
+        ],
+      },
+    ]);
+    assert.equal(
+      connection.lines().filter((each) => each === SOURCE(REPORT_I2)).length,
+      1,
+    );
+  });
+
+  it('a first entry that ends the handler skips the second', async () => {
+    const { connection, analyzer } = world({
+      texts: {
+        [REPORT]: reportReplacing(
+          31,
+          '  INCLUDE: zprobe_evt_abbr_i3, zprobe_evt_abbr_i1.',
+        ),
+      },
+    });
+    const result = await analyzer.expand(REPORT_PROG, [SCREEN]);
+    assert.deepEqual(shape(result), [
+      {
+        header: 'AT SELECTION-SCREEN',
+        complete: true,
+        segments: [`${REPORT} 29-31`, `${REPORT_I3} 1-1`],
+      },
+    ]);
+    assert.ok(!connection.lines().includes(SOURCE(REPORT_I1)));
+  });
+});
+
 describe('expand: gaps and absent includes', () => {
   it('an include SAP refuses is a sap gap at its INCLUDE statement; the walk resumes after it', async () => {
     const { analyzer } = world({ source: [REPORT_I2] });
@@ -273,6 +336,23 @@ describe('expand: which targets', () => {
     assert.deepEqual(connection.lines(), []);
   });
 
+  it('a ref that decodes to no handler is refused not_readable informational, with no request', async () => {
+    const form: FullAddress = {
+      include: REPORT,
+      type: 'PROG/PU',
+      name: 'X',
+      scope: [],
+      side: 'implementation',
+    };
+    const ref = encodeRef({ v: 1, address: form, link: `${REPORT}#x` });
+    const { connection, analyzer } = world();
+    const result = await analyzer.expand(REPORT_PROG, [{ ref }]);
+    assert.deepEqual(shape(result), [
+      { code: 'not_readable', address: form, reason: 'informational' },
+    ]);
+    assert.deepEqual(connection.lines(), []);
+  });
+
   it('a function group’s handler: its INCLUDE read as the group’s function include', async () => {
     const { connection, analyzer } = world({
       groupIncludeOutline: groupEvents(),
@@ -293,5 +373,25 @@ describe('expand: which targets', () => {
       },
     ]);
     assert.ok(connection.lines().includes(SOURCE(F01)));
+  });
+});
+
+describe('expand: the scanner seam', () => {
+  it('walks through the scanner it is given: a replaced handlerWalk’s refusal is the answer', async () => {
+    const scanner: BlockEndScanner = {
+      ...blockEndScanner,
+      handlerWalk: (_text, address) => ({
+        kind: 'refusal',
+        refusal: { code: 'no_end', message: 'replaced', address },
+      }),
+    };
+    const result = await world({ scanner }).analyzer.expand(REPORT_PROG, [
+      SCREEN,
+    ]);
+    assert.ok(result.kind === 'ok');
+    const [part] = result.value;
+    assert.ok(part?.kind === 'refusal');
+    assert.equal(part.refusal.code, 'no_end');
+    assert.equal(part.refusal.message, 'replaced');
   });
 });

@@ -146,6 +146,20 @@ scanner.handler('', address, 1, ['GET PERNR'], ['GET PERNR']);
 // @ts-expect-error the scanner reads nothing: the outline names are given
 scanner.handler('', address, 1, ['GET PERNR']);
 
+// The walks (#353): a step, its end saying whether a statement closed the handler.
+const walked = scanner.handlerWalk('', address, 1, [], []);
+if (walked.kind === 'ok' && walked.next.kind === 'end') {
+  const closed: boolean = walked.next.closed;
+  void closed;
+}
+if (walked.kind === 'ok' && walked.next.kind === 'include') {
+  const resumed = scanner.resumeWalk('', address, walked.next.resumeAt, []);
+  void resumed;
+}
+void scanner.continueWalk('', address, []);
+// @ts-expect-error continueWalk takes the GET handlers
+scanner.continueWalk('', address);
+
 // Resolved with its start; OutlineElement.provisional.
 const resolved: Resolved = {
   target: { ref: 'r' },

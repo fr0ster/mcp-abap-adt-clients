@@ -5,13 +5,8 @@
  */
 import * as assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import {
-  continueWalk,
-  handlerWalk,
-  resumeWalk,
-  type WalkStep,
-} from '../scanner/segments';
-import type { FullAddress, GetHandlers } from '../types';
+import { continueWalk, handlerWalk, resumeWalk } from '../scanner/segments';
+import type { FullAddress, GetHandlers, WalkStep } from '../types';
 import { fixture } from './helpers/fixtures';
 
 const INCLUDE = '/sap/bc/adt/programs/programs/zprobe_evt_abbr/source/main';

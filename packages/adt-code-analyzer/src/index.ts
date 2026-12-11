@@ -18,6 +18,7 @@ export type {
   ExpandedPart,
   FullAddress,
   GetHandlers,
+  IncludedProgram,
   IncludeReaders,
   InformationalReason,
   InterfaceAnswer,
@@ -38,4 +39,6 @@ export type {
   SourcePartRefusalCode,
   SourcePoint,
   Target,
+  WalkNext,
+  WalkStep,
 } from './types';

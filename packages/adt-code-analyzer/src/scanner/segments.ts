@@ -15,49 +15,14 @@
 
 import type { Statement } from '../lexer/lexer';
 import { refuse } from '../refusals';
-import type { AnalyzerRefusal, FullAddress, GetHandlers } from '../types';
+import type {
+  FullAddress,
+  GetHandlers,
+  IncludedProgram,
+  WalkStep,
+} from '../types';
 import { findHandler, walkBody } from './handlers';
 import { nestingRefusal, type Prepared, prepare } from './prepare';
-
-/** One include an `INCLUDE` statement names. */
-export interface IncludedProgram {
-  /** The included program, in upper case. */
-  name: string;
-  /** `INCLUDE … IF FOUND`: an absent include is no gap. */
-  ifFound: boolean;
-}
-
-export type WalkNext =
-  | {
-      kind: 'end';
-      /**
-       * A statement that opens a handler or a `FORM`, `MODULE`, `FUNCTION`,
-       * `CLASS … IMPLEMENTATION` ended the body: the handler is over. `false`
-       * when the source ran out first, so an included source's caller walks on
-       * after its `INCLUDE`.
-       */
-      closed: boolean;
-    }
-  | {
-      kind: 'include';
-      /** Every include the statement names, in order: one unless chained. */
-      includes: readonly IncludedProgram[];
-      /** The `INCLUDE` statement's line. */
-      line: number;
-      /** The index of the statement after the `INCLUDE` statement. */
-      resumeAt: number;
-    };
-
-export type WalkStep =
-  | {
-      kind: 'ok';
-      firstLine: number;
-      lastLine: number;
-      /** The handler's statement, blanks collapsed: the first step only. */
-      header?: string;
-      next: WalkNext;
-    }
-  | AnalyzerRefusal;
 
 /** The included programs and `IF FOUND`, one per part of the `INCLUDE` statement. */
 function included(statement: Statement): IncludedProgram[] {

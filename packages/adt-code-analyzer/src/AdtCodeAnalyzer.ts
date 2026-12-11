@@ -180,6 +180,7 @@ export class AdtCodeAnalyzer {
         expanded.push(
           await expandHandler(
             object,
+            this.options.scanner,
             plan.value.target,
             plan.value.include,
             session,
