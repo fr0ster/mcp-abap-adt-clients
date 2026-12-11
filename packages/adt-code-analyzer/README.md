@@ -101,6 +101,7 @@ call's answer.
 | `outline(object, { version })` | SAP's document, its tree (`readObjectOutline`) and every element with its status: a part with its canonical `address` and `ref`; a local method `provisional`; an informational element with its `informational.reason` | `GET <object>/objectstructure`; a function group: its own, then its first listed include's; a function module: none |
 | `resolve(object, targets, { version, outline })` | each target made canonical, a local method's navigation answer kept as its `start` | one envelope with the short forms' provisional local methods and their siblings |
 | `part(object, targets, { version, outline? })` | each target located in its one include: the include's text and `etag`, the element's first and last line, whether it `shares` a line or a statement | the outline when a target needs it; the link include of a local class's definition (its navigation's body); **one** envelope with every navigation; one source `GET` per include not yet read; with `outline` given, no outline read |
+| `expand(object, targets, { outline? })` | each handler target as an `ExpandedPart` `{ address, header, segments, complete }`: the handler as ABAP assembles it across `INCLUDE`, every segment with its origin. Active version only | the outline when a target needs it; **one** envelope with every navigation; one source `GET` per include not yet read, the handler's and every `INCLUDE`'s |
 | `interfaces(object, elements, { version, outline })` | how each kept element is called: a form's or a module's opening statement, a local class's or interface's definition, a method's declaration; each text once | the link includes of the local classes needed; one envelope; one source `GET` per include not yet read |
 
 **One include holds a part.** What is read, navigated and located for an
@@ -120,6 +121,34 @@ names it among the program's events (`GET PERNR`): its name is
 `GET <node>`, with `LATE` when present, without the `FIELDS` list; every
 other `GET` is ordinary.
 
+**`LocatedPart.header`** is an event handler's statement as written, blanks
+collapsed (`AT SELECTION-SCREEN ON VALUE-REQUEST FOR P_A`), where the
+outline's name is SAP's abbreviated `AT ... VALUE ... P_A`; the address and
+the `ref` keep SAP's name.
+
+**`expand` follows `INCLUDE`.** `part` still refuses a handler that holds an
+`INCLUDE` (`crosses_include`): a part is one range of one include, and a
+write needs exactly that. `expand` reads such a handler, active version
+only (it takes no `version`), as ordered `Segment`s:
+
+- a `source` segment: `include`, `etag`, `firstLine`, `lastLine` and the
+  `text` of those lines of that source; the root runs from the handler's
+  statement through the `INCLUDE` statement, the included source follows
+  whole, the root goes on after the statement;
+- a `gap` where an include could not be read, with the `INCLUDE`
+  statement's `include`, `line` and `name`: `reason: 'sap'` carries SAP's
+  `error` unchanged, `reason: 'not_resolvable'` means the object's kind
+  gives the name no include link. Any gap makes `complete` `false`.
+
+Expansion is depth-first: an `INCLUDE` inside an included source is
+expanded the same way, and a chained `INCLUDE: a, b.` expands each entry in
+order. A statement inside an included source that ends the handler (the next
+event, `FORM`, `MODULE`, `FUNCTION`, `CLASS … IMPLEMENTATION`) ends it there
+and the parent does not resume. `INCLUDE <name> IF FOUND` answered 404 gives
+nothing and is no gap. A target that is no handler is refused
+`not_readable` (`informational`). There is no `INCLUDE` cycle guard: a
+cyclic include does not activate, and only active sources are read.
+
 **The end is derived, always.** SAP's block end (a class's and an
 interface's positions) is only compared: another line is `end_mismatch`.
 
@@ -130,7 +159,11 @@ interface's positions) is only compared: another line is `end_mismatch`.
 - **The members** (`client`): any factory that builds the interfaces-adt
   atoms over the connection it is given.
 - **The scanner** (`scanner`): any `BlockEndScanner`. A consumer replaces it
-  alone and keeps the rest:
+  alone and keeps the rest. 0.2.0 widened this interface: `handler` takes
+  `eventNames`, and `handlerWalk`, `continueWalk` and `resumeWalk` (with the
+  `WalkStep`, `WalkNext` and `IncludedProgram` types) are new members. A
+  consumer who spreads `...blockEndScanner`, as below, changes nothing; one
+  who implements the scanner from scratch adds the three walks.
 
 ```ts
 import { type BlockEndScanner, blockEndScanner } from '@mcp-abap-adt/adt-code-analyzer';
@@ -156,7 +189,8 @@ const scanner: BlockEndScanner = {
   (`PM`), a local class (`PL`, both sides), a local method (`PLM`), a local
   interface (`PN`), an event handler (`PE`, by occurrence, an abbreviated
   name (`...`) included), a function module (`FUGR/FF`, its whole source).
-  Everything else is informational: a local interface method (`PNM`), a
+  The outline's abbreviated names are parts too, with SAP's name and a
+  `ref` (see the matching rules below). Everything else is informational: a local interface method (`PNM`), a
   local class's event (`PLE`), data, types, includes, the text pool.
 - **Blocks** (`src/scanner/blocks.ts`): `FORM`, `MODULE`, `FUNCTION`,
   `METHOD`, `CLASS … DEFINITION` (not `DEFERRED`, `LOAD`, `LOCAL FRIENDS`),
@@ -169,6 +203,28 @@ const scanner: BlockEndScanner = {
   `AT USER-COMMAND`, `AT PF<nn>`, and a `GET <node>` the outline names. A
   handler ends before the next one or a `FORM`, `MODULE`, `FUNCTION` or
   `CLASS … IMPLEMENTATION`.
+- **Abbreviated handler names** (`matchesOutlineName`, measured on premise
+  2026-12-11): the scanner matches an outline name to the handler statements
+  of its include word by word, case-insensitive, blanks collapsed: equality;
+  `...` (a standalone `...` stands for one or more words, `X...` for a word
+  beginning with X and the words after it); a word standing for a hyphenated
+  word's first part (`VALUE` for `VALUE-REQUEST`, `HELP` for
+  `HELP-REQUEST`); and the 30-character truncation (a name of exactly 30
+  characters is the beginning of the statement's header). Entries that
+  cannot be matched one to one are refused `abbreviation_ambiguous`.
+
+  | Statement | Outline name |
+  |---|---|
+  | `AT SELECTION-SCREEN ON p_b` | `AT ... ON P_B` |
+  | `AT SELECTION-SCREEN ON RADIOBUTTON GROUP g1` | `AT ... RADIOBUTTON... G1` |
+  | `AT SELECTION-SCREEN ON VALUE-REQUEST FOR p_a` | `AT ... VALUE ... P_A` |
+  | `AT SELECTION-SCREEN ON HELP-REQUEST FOR p_a` | `AT ... HELP ... P_A` |
+  | `AT SELECTION-SCREEN ON BLOCK b1` | `AT ... ON BLOCK B1` |
+  | `AT SELECTION-SCREEN ON END OF s_c` | `AT ... ON END OF S_C` |
+  | `AT SELECTION-SCREEN ON EXIT-COMMAND` | `AT ... ON EXIT-COMMAND` |
+  | `TOP-OF-PAGE DURING LINE-SELECTION` | `TOP-OF-PAGE DURING LINE-SELECT` (30 characters) |
+  | `AT SELECTION-SCREEN`, `… OUTPUT`, `AT LINE-SELECTION`, `AT USER-COMMAND`, `START-OF-SELECTION`, `END-OF-SELECTION` | unchanged |
+
 - **Class and interface codes** (`src/scanner/identity.ts`): `CLAS/OC` and
   `CLAS/OCL` are `CLASS` blocks, `INTF/OI` an `INTERFACE` block; `CLAS/OM`,
   `CLAS/OLD` and `INTF/IO` methods; any other positioned element a
@@ -197,7 +253,7 @@ payload's values, never SAP's text:
 |---|---|
 | `not_found` | `target`, `dropped?` (a short form's candidates SAP refused) |
 | `ambiguous` | `target`, `matches` |
-| `not_readable` | `address` or `type`, `reason` (`informational` \| `abbreviated_name`) |
+| `not_readable` | `address` or `type`, `reason` (`informational`; `abbreviated_name` is no longer produced since 0.2.0, the type keeps it) |
 | `duplicate_address` | `address` |
 | `event_count_mismatch` | `address`, `include`, `outline_count`, `found_count` |
 | `event_not_found` | `address`, `include` |

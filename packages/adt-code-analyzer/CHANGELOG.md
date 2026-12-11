@@ -2,6 +2,56 @@
 
 This package's own changelog. Tags are `adt-code-analyzer-v<version>`.
 
+## [0.2.0] - 2026-12-11
+
+On `@mcp-abap-adt/adt-clients` ^49.0.0, `@mcp-abap-adt/adt-strategies`
+^0.30.0 and `@mcp-abap-adt/interfaces-adt` ^34.2.0, as 0.1.1.
+
+### Added
+
+- **Abbreviated event handler names are parts** (fr0ster/mcp-abap-adt-clients#352).
+  ADT shortens a handler's name in the outline (`AT ... VALUE ... P_A`); such
+  an element is now a part with SAP's name as its address and a `ref`, no
+  longer `informational` `abbreviated_name`. The scanner matches it by
+  `matchesOutlineName`: equality; `...` (a standalone `...` for one or more
+  words, `X...` for a word beginning with X and the words after it); R2, a
+  word standing for a hyphenated word's first part (`VALUE` for
+  `VALUE-REQUEST`, `HELP` for `HELP-REQUEST`, measured); and the
+  30-character truncation (`TOP-OF-PAGE DURING LINE-SELECT`). R1: the
+  address and the `ref` keep SAP's name; `LocatedPart.header` is the full
+  statement, blanks collapsed. The `ref` gains `event_names` (the include's
+  handler names in the outline); a 0.1.x handler `ref` without it decodes them
+  as `[address.name]`. An entry that cannot be matched one to one is
+  refused `abbreviation_ambiguous` (`address`, `include`, `lines`). Measured
+  on premise, 2026-12-11.
+- **`expand(object, targets, { outline? })`** (fr0ster/mcp-abap-adt-clients#353),
+  active version only: an event handler whose body crosses `INCLUDE`, as an
+  `ExpandedPart` `{ address, header, segments, complete }`. A `Segment` is a
+  `source` (include, etag, firstLine, lastLine, text) or a `gap`, `sap`
+  (with SAP's error) or `not_resolvable`, carrying the `INCLUDE` statement's
+  include and line. Expansion is depth-first; a chained `INCLUDE: a, b.`
+  expands each entry in order; a handler closed inside an included source
+  does not resume in the parent; `INCLUDE … IF FOUND` answered 404 gives
+  nothing; a non-handler target is refused `not_readable` `informational`.
+  `includeLinkFor` is new in `includes.ts`. `part` is unchanged and still
+  refuses `crosses_include`.
+
+### Changed
+
+- **The one public-interface widening:** `BlockEndScanner` gained
+  `handlerWalk`, `continueWalk` and `resumeWalk` (their `WalkStep`,
+  `WalkNext` and `IncludedProgram` types are exported), and `handler` takes
+  `eventNames`. A consumer who spreads `...blockEndScanner` changes
+  nothing; one who implements the scanner from scratch adds the three walks.
+
+### Not in this scope
+
+- A handler opened inside an include continues, in ABAP, after the `INCLUDE`
+  statement in its includer, up to the next handler; the analyzer reads it
+  to the include's end. In the measured report the two coincide.
+- No `INCLUDE` cycle guard: a cyclic include does not activate, and
+  `expand` reads active sources only.
+
 ## [0.1.1] - 2026-11-29
 
 On `@mcp-abap-adt/adt-clients` ^49.0.0, `@mcp-abap-adt/adt-strategies`
