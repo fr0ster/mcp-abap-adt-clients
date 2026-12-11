@@ -138,7 +138,7 @@ describe('a program', () => {
       ['PROG/PD', 'GV_TEXT', ['informational informational']],
       ['PROG/I', 'ZPROG_I01', ['informational informational']],
       ['PROG/PE', 'START-OF-SELECTION', ['part implementation']],
-      ['PROG/PE', 'AT ... VALUE ... P_A', ['informational abbreviated_name']],
+      ['PROG/PE', 'AT ... VALUE ... P_A', ['part implementation']],
     ];
     for (const [type, name, statuses] of kinds)
       assert.deepEqual(
@@ -212,6 +212,55 @@ describe('a program', () => {
       ['part implementation'],
     );
     assert.equal(recordedOutline.document, recorded('read-outline-program'));
+  });
+});
+
+describe('a report’s event handlers (recorded: abbreviated names are parts)', () => {
+  const outline = outlineOf(
+    { type: 'PROG/P', name: 'ZPROBE_EVT_ABBR' },
+    fixture('report-events-outline.xml'),
+  );
+  const main = '/sap/bc/adt/programs/programs/zprobe_evt_abbr/source/main';
+  const i3 = '/sap/bc/adt/programs/includes/zprobe_evt_abbr_i3/source/main';
+  const handlers = outline.elements.filter((each) => each.type === 'PROG/PE');
+  it('every handler is readable with a ref, none informational', () => {
+    assert.equal(handlers.length, 15);
+    for (const each of handlers) {
+      assert.equal(each.readable, true, each.name);
+      assert.equal(each.informational, undefined, each.name);
+      assert.notEqual(decodeRef(each.ref ?? ''), undefined, each.name);
+    }
+  });
+  it('an abbreviated name is its address: SAP’s name, occurrence 1', () => {
+    const [radio] = find(
+      outline.elements,
+      'PROG/PE',
+      'AT ... RADIOBUTTON... G1',
+    );
+    assert.deepEqual(radio?.address, {
+      include: main,
+      type: 'PROG/PE',
+      name: 'AT ... RADIOBUTTON... G1',
+      scope: [],
+      side: 'implementation',
+      occurrence: 1,
+    });
+  });
+  it('a handler opening inside an include has that include', () => {
+    const [command] = find(outline.elements, 'PROG/PE', 'AT USER-COMMAND');
+    assert.equal(command?.address?.include, i3);
+  });
+  it('each handler’s ref carries the handler names of its include', () => {
+    const inMain = handlers
+      .filter((each) => each.include === main)
+      .map((each) => each.name);
+    const [value] = find(outline.elements, 'PROG/PE', 'AT ... VALUE ... P_A');
+    const [command] = find(outline.elements, 'PROG/PE', 'AT USER-COMMAND');
+    assert.deepEqual(decodeRef(value?.ref ?? '')?.event_names, inMain);
+    assert.equal(inMain.includes('AT USER-COMMAND'), false);
+    assert.deepEqual(decodeRef(command?.ref ?? '')?.event_names, [
+      'AT USER-COMMAND',
+    ]);
   });
 });
 

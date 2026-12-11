@@ -5,7 +5,7 @@
  */
 import * as assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { decodeRef } from '../ref';
+import { decodeRef, encodeRef } from '../ref';
 import type {
   FullAddress,
   Located,
@@ -29,6 +29,7 @@ import {
   MODULE,
   P01,
   PROGRAM,
+  REPORT,
   world,
 } from './helpers/scenarios';
 
@@ -290,15 +291,11 @@ describe('part: refusals beside a target that answers', () => {
       false,
     );
   });
-  it('an abbreviated handler name: not_readable abbreviated_name', async () => {
+  it('an abbreviated handler name: a part, its statement found by the name', async () => {
     const { refused } = await refusedWith({
       address: { type: 'PROG/PE', name: 'AT ... VALUE ... P_A' },
     });
-    assert.deepEqual(refused, {
-      code: 'not_readable',
-      type: 'PROG/PE',
-      reason: 'abbreviated_name',
-    });
+    assert.equal(refused, `${PROGRAM} 30-31 none`);
   });
   it('a short form with no match: not_found', async () => {
     const target = { address: { type: 'PROG/PU', name: 'NONE' } };
@@ -459,6 +456,64 @@ describe('part: refusals beside a target that answers', () => {
       connection.trace.some((each) => each.method === 'POST'),
       false,
     );
+  });
+});
+
+describe('part: a report’s abbreviated handler by its ref (recorded, #352)', () => {
+  const REPORT_PROG: SourceObject = { type: 'PROG/P', name: 'ZPROBE_EVT_ABBR' };
+  it('AT ... VALUE ... P_A: its two lines and the statement as its header, only the program read (the ref needs no outline)', async () => {
+    const outline = await world().analyzer.outline(REPORT_PROG, {
+      version: 'active',
+    });
+    const value =
+      outline.kind === 'ok'
+        ? outline.value.elements.find(
+            (each) => each.name === 'AT ... VALUE ... P_A',
+          )
+        : undefined;
+    const { connection, analyzer } = world();
+    const result = await analyzer.part(
+      REPORT_PROG,
+      [{ ref: value?.ref ?? '' }],
+      {
+        version: 'active',
+      },
+    );
+    assert.deepEqual(shape(result), [`${REPORT} 17-18 none`]);
+    const [part] = result.kind === 'ok' ? result.value : [];
+    assert.equal(
+      part?.kind === 'ok' && part.value.header,
+      'AT SELECTION-SCREEN ON VALUE-REQUEST FOR P_A',
+    );
+    assert.deepEqual(connection.lines(), [SOURCE(REPORT)]);
+  });
+  it('the ref’s event names reach the scanner: another name in them that fits the statement is abbreviation_ambiguous', async () => {
+    const outline = await world().analyzer.outline(REPORT_PROG, {
+      version: 'active',
+    });
+    const value =
+      outline.kind === 'ok'
+        ? outline.value.elements.find(
+            (each) => each.name === 'AT ... VALUE ... P_A',
+          )
+        : undefined;
+    const content = decodeRef(value?.ref ?? '');
+    if (content === undefined) return assert.fail('no ref');
+    const ref = encodeRef({
+      ...content,
+      event_names: [...(content.event_names ?? []), 'AT ... P_A'],
+    });
+    const result = await world().analyzer.part(REPORT_PROG, [{ ref }], {
+      version: 'active',
+    });
+    assert.deepEqual(shape(result), [
+      {
+        code: 'abbreviation_ambiguous',
+        address: content.address,
+        include: REPORT,
+        lines: [17],
+      },
+    ]);
   });
 });
 
@@ -840,7 +895,7 @@ describe('review: identical provisional entries, a failed body read, the group�
     assert.deepEqual(shape(byAddress), [`${E01} 1-2 none`]);
     assert.deepEqual(shape(byRef), [`${E01} 1-2 none`]);
   });
-  it('a full address of an informational element with another occurrence: not_found', async () => {
+  it('a full address of an abbreviated handler with another occurrence: not_found, its own occurrence a part', async () => {
     const { analyzer } = world();
     const other = at(
       PROGRAM,
@@ -865,7 +920,7 @@ describe('review: identical provisional entries, a failed body read, the group�
     );
     assert.deepEqual(shape(result), [
       { code: 'not_found', target: { address: other } },
-      { code: 'not_readable', address: same, reason: 'abbreviated_name' },
+      `${PROGRAM} 30-31 none`,
     ]);
   });
 });
@@ -1046,7 +1101,7 @@ describe('a local class’s implementation: with the body first, then without (o
 });
 
 describe('an outline’s elements carry everything they resolve by (third review of #343)', () => {
-  it('a structured clone of the outline resolves a local method and an informational element the same way', async () => {
+  it('a structured clone of the outline resolves a local method and an abbreviated handler the same way', async () => {
     const read = await world().analyzer.outline(FUGR, { version: 'active' });
     const program = await world().analyzer.outline(PROG, { version: 'active' });
     if (read.kind !== 'ok' || program.kind !== 'ok')
@@ -1076,12 +1131,6 @@ describe('an outline’s elements carry everything they resolve by (third review
       version: 'active',
       outline: structuredClone(program.value),
     });
-    assert.deepEqual(shape(viaClone), [
-      {
-        code: 'not_readable',
-        address: abbreviated.address,
-        reason: 'abbreviated_name',
-      },
-    ]);
+    assert.deepEqual(shape(viaClone), [`${PROGRAM} 30-31 none`]);
   });
 });

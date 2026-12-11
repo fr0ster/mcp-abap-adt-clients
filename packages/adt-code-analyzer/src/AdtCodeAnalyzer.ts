@@ -20,6 +20,7 @@ import type {
   FullAddress,
   InterfaceAnswer,
   Located,
+  LocatedBlock,
   LocatedPart,
   NavigationStart,
   OutlineElement,
@@ -279,7 +280,7 @@ export class AdtCodeAnalyzer {
               target.address,
               target.handlers ?? 1,
               target.getHandlers ?? [],
-              [target.address.name],
+              target.eventNames ?? [target.address.name],
             )
           : scanner.locate(
               text,
@@ -296,6 +297,7 @@ export class AdtCodeAnalyzer {
       firstLine: located.firstLine,
       lastLine: located.lastLine,
       shares: located.shares,
+      ...(located.header === undefined ? {} : { header: located.header }),
     });
   }
 
@@ -357,16 +359,16 @@ function isLocalClassDefinition(address: FullAddress): boolean {
 }
 
 /** A function module's part: its whole source. */
-function wholeSource(text: string) {
+function wholeSource(text: string): LocatedBlock {
   const lines = splitLines(text);
   const count =
     lines.length > 0 && lines[lines.length - 1] === ''
       ? lines.length - 1
       : lines.length;
   return {
-    kind: 'ok' as const,
+    kind: 'ok',
     firstLine: count === 0 ? 0 : 1,
     lastLine: count,
-    shares: 'none' as const,
+    shares: 'none',
   };
 }

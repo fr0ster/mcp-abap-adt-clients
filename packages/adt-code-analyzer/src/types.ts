@@ -79,7 +79,11 @@ export type Target =
   | { address: ShortAddress }
   | { ref: string };
 
-/** Why an element is not a part. */
+/**
+ * Why an element is not a part. `abbreviated_name` is no longer produced
+ * (an abbreviated handler name is a part since 0.2.0); it stays for a
+ * consumer that matches it.
+ */
 export type InformationalReason =
   | 'informational'
   | 'abbreviated_name'
@@ -108,7 +112,7 @@ export interface OutlineElement {
   /** With `provisional` only: the link the local method is navigated by (its `implementationIdentifier`). */
   link?: string | undefined;
   /**
-   * With `informational` only, for a duplicate or an abbreviated handler:
+   * With `informational` only, for a duplicate:
    * the address it would have as a part, so a full address names it on
    * every field before it is refused.
    */
@@ -136,6 +140,8 @@ export interface LocatedPart {
   lastLine: number;
   columns?: { start: number; end: number } | undefined;
   shares: Shares;
+  /** An event handler's statement as written, blanks collapsed. */
+  header?: string | undefined;
 }
 
 /** A short-form candidate that dropped out of resolution, as `not_found` carries it. */

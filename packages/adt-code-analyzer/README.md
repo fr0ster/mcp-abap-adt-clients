@@ -154,10 +154,10 @@ const scanner: BlockEndScanner = {
 - **Parts** (design §4.5): a class's or an interface's element with a block
   position, on the sides SAP positions; a form (`PU`), a dialog module
   (`PM`), a local class (`PL`, both sides), a local method (`PLM`), a local
-  interface (`PN`), an event handler (`PE`, by occurrence), a function
-  module (`FUGR/FF`, its whole source). Everything else is informational: a
-  local interface method (`PNM`), a local class's event (`PLE`), data,
-  types, includes, the text pool, an abbreviated handler name (`...`).
+  interface (`PN`), an event handler (`PE`, by occurrence, an abbreviated
+  name (`...`) included), a function module (`FUGR/FF`, its whole source).
+  Everything else is informational: a local interface method (`PNM`), a
+  local class's event (`PLE`), data, types, includes, the text pool.
 - **Blocks** (`src/scanner/blocks.ts`): `FORM`, `MODULE`, `FUNCTION`,
   `METHOD`, `CLASS … DEFINITION` (not `DEFERRED`, `LOAD`, `LOCAL FRIENDS`),
   `CLASS … IMPLEMENTATION` (holding `METHOD`s only), `INTERFACE` (not
@@ -216,8 +216,10 @@ payload's values, never SAP's text:
 ## A `ref`
 
 The outline's `ref` for an element is base64url of the UTF-8 JSON
-`{ v: 1, address, link, position?, handlers?, get_handlers? }`; a `part` by
-`ref` alone reads no outline. The model reads nothing inside one.
+`{ v: 1, address, link, position?, handlers?, get_handlers?, event_names? }`
+(`event_names`: the outline names of the handlers in a handler's include; a
+0.1.x handler ref without it reads as its own name); a `part` by `ref` alone
+reads no outline. The model reads nothing inside one.
 
 ## Tests
 

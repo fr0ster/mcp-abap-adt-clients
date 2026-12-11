@@ -1,14 +1,18 @@
 /**
  * The outline's link for an element (spec §4.1, `ref`): base64url of the
- * UTF-8 JSON `{ v: 1, address, link, position?, handlers?, get_handlers? }`.
+ * UTF-8 JSON
+ * `{ v: 1, address, link, position?, handlers?, get_handlers?, event_names? }`.
  * `link` is the SAP link the element is located by (a class's block
  * position, a program element's navigation fragment); `handlers` an event
  * handler's outline count; `get_handlers` the `GET` handlers the program's
- * outline names, so a handler read by `ref` needs no outline. Anything that
- * does not decode to exactly this shape is undecodable. The model reads
- * nothing inside a ref.
+ * outline names; `event_names` the outline names of every handler in the
+ * handler's include, so a handler read by `ref` needs no outline. A
+ * handler's ref without `event_names` (0.1.x) decodes them as its own name.
+ * Anything that does not decode to exactly this shape is undecodable. The
+ * model reads nothing inside a ref.
  */
 
+import { programKind } from './scanner/identity';
 import type { FullAddress } from './types';
 
 export interface RefContent {
@@ -18,6 +22,7 @@ export interface RefContent {
   position?: { start: [number, number]; end: [number, number] } | undefined;
   handlers?: number | undefined;
   get_handlers?: string[] | undefined;
+  event_names?: string[] | undefined;
 }
 
 /** The ref of a content. */
@@ -36,6 +41,8 @@ export function encodeRef(content: RefContent): string {
   if (content.handlers !== undefined) value.handlers = content.handlers;
   if (content.get_handlers !== undefined)
     value.get_handlers = content.get_handlers;
+  if (content.event_names !== undefined)
+    value.event_names = content.event_names;
   return Buffer.from(JSON.stringify(value), 'utf8').toString('base64url');
 }
 
@@ -144,7 +151,7 @@ export function decodeRef(ref: string): RefContent | undefined {
     !keysWithin(
       parsed,
       ['v', 'address', 'link'],
-      ['position', 'handlers', 'get_handlers'],
+      ['position', 'handlers', 'get_handlers', 'event_names'],
     )
   )
     return undefined;
@@ -183,5 +190,11 @@ export function decodeRef(ref: string): RefContent | undefined {
     if (names === undefined) return undefined;
     content.get_handlers = names;
   }
+  if (fields.has('event_names')) {
+    const names = strings(fields.get('event_names'));
+    if (names === undefined) return undefined;
+    content.event_names = names;
+  } else if (programKind(address.type) === 'PE')
+    content.event_names = [address.name];
   return content;
 }
