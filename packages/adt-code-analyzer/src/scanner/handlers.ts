@@ -5,7 +5,10 @@
  * found here, by its statement, never by navigation.
  *
  * - **Identity**: the statement's words up to its `.`, blanks collapsed,
- *   equal the outline's name, compared case-insensitively.
+ *   are the outline's name, whole or as SAP abbreviates it
+ *   (`matchesOutlineName`), compared case-insensitively. A statement that
+ *   another, different outline name of the include also fits is ambiguous
+ *   (`abbreviation_ambiguous`).
  * - **Count**: the handlers of that event found must number the outline's,
  *   else every one is refused (`event_count_mismatch`).
  * - **End**: the last statement before the next statement that opens a
@@ -22,6 +25,7 @@
 import { refuse } from '../refusals';
 import type { FullAddress, GetHandlers, LocatedBlock } from '../types';
 import { sharesOf } from './boundary';
+import { matchesOutlineName } from './eventNames';
 import { collapsed, eventName, opensGetHandler } from './getStatements';
 import type { WalkedStatement } from './nesting';
 import { nestingRefusal, prepare } from './prepare';
@@ -46,6 +50,7 @@ export function handler(
   address: FullAddress,
   outlineCount: number,
   getHandlers: GetHandlers,
+  eventNames: readonly string[],
 ): LocatedBlock {
   const prepared = prepare(text, address);
   if (prepared.kind === 'refusal') return prepared;
@@ -53,18 +58,30 @@ export function handler(
   if (walk.error !== undefined) return nestingRefusal(walk.error, address);
   const name = collapsed(address.name);
   const found: number[] = [];
-  for (const [index, walked] of walk.statements.entries())
+  const ambiguous: number[] = [];
+  for (const [index, walked] of walk.statements.entries()) {
+    if (!atTop(walked) || !opensHandler(walked, getHandlers)) continue;
+    const header = eventName(walked.statement);
+    if (!matchesOutlineName(address.name, header)) continue;
+    found.push(index);
     if (
-      atTop(walked) &&
-      eventName(walked.statement) === name &&
-      opensHandler(walked, getHandlers)
+      eventNames.some(
+        (other) =>
+          collapsed(other) !== name && matchesOutlineName(other, header),
+      )
     )
-      found.push(index);
+      ambiguous.push(walked.statement.first.line);
+  }
   if (found.length === 0) return refuse.eventNotFound(address);
+  if (ambiguous.length > 0)
+    return refuse.abbreviationAmbiguous(address, ambiguous);
   if (found.length !== outlineCount)
     return refuse.eventCountMismatch(address, outlineCount, found.length);
   const start = found[(address.occurrence ?? 1) - 1];
   if (start === undefined) return refuse.eventNotFound(address);
+  const opening = walk.statements[start];
+  if (opening === undefined) return refuse.eventNotFound(address);
+  const header = eventName(opening.statement);
   let end = start;
   for (let index = start + 1; index < walk.statements.length; index += 1) {
     const walked = walk.statements[index];
@@ -97,5 +114,6 @@ export function handler(
     firstLine: statements[start]?.first.line ?? 0,
     lastLine,
     shares: sharesOf(statements, start, end, lastLine, false),
+    header,
   };
 }

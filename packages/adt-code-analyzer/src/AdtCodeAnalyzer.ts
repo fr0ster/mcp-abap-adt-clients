@@ -279,6 +279,7 @@ export class AdtCodeAnalyzer {
               target.address,
               target.handlers ?? 1,
               target.getHandlers ?? [],
+              [target.address.name],
             )
           : scanner.locate(
               text,

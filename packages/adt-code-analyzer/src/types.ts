@@ -233,6 +233,13 @@ export type SourcePartRefusal =
       message: string;
       address: FullAddress;
       include: string;
+    }
+  | {
+      code: 'abbreviation_ambiguous';
+      message: string;
+      address: FullAddress;
+      include: string;
+      lines: number[];
     };
 
 /** Every analyzer code. */
@@ -311,7 +318,14 @@ export type GetHandlers = readonly string[];
 
 /** What locating a block answers. */
 export type LocatedBlock =
-  | { kind: 'ok'; firstLine: number; lastLine: number; shares: Shares }
+  | {
+      kind: 'ok';
+      firstLine: number;
+      lastLine: number;
+      shares: Shares;
+      /** The handler statement's collapsed name; set by `handler` alone. */
+      header?: string;
+    }
   | AnalyzerRefusal;
 
 export interface BlockEndScanner {
@@ -343,13 +357,15 @@ export interface BlockEndScanner {
    * by its statement, never navigated; its end and its boundary check as
    * any block's. `outlineCount` is how many handlers of that event the
    * outline lists in that include; `getHandlers` the `GET` handlers the
-   * outline names.
+   * outline names; `eventNames` the outline names of every handler in that
+   * include, repeats kept. The answer's `header` is the statement found.
    */
   handler(
     text: string,
     address: FullAddress,
     outlineCount: number,
     getHandlers: GetHandlers,
+    eventNames: readonly string[],
   ): LocatedBlock;
 }
 

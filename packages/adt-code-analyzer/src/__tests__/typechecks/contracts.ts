@@ -37,6 +37,7 @@ const codes: Record<SourcePartRefusalCode, true> = {
   unlexable: true,
   include_unknown: true,
   event_not_found: true,
+  abbreviation_ambiguous: true,
 };
 void codes;
 // @ts-expect-error a code no longer the analyzer's
@@ -104,6 +105,13 @@ const accepted: SourcePartRefusal[] = [
   { code: 'unlexable', message: '', include: 'i', line: 1 },
   { code: 'include_unknown', message: '', include: 'i' },
   { code: 'event_not_found', message: '', address, include: 'i' },
+  {
+    code: 'abbreviation_ambiguous',
+    message: '',
+    address,
+    include: 'i',
+    lines: [1],
+  },
 ];
 void accepted;
 // @ts-expect-error not_found carries a target
@@ -133,10 +141,10 @@ const textCount: SourcePartRefusal = {
 };
 void [noTarget, badField, badReason, textCount];
 
-// The outline's GET handlers are given; a handler call without them refused.
+// The GET handlers and the outline names are given; a call without them is refused.
+scanner.handler('', address, 1, ['GET PERNR'], ['GET PERNR']);
+// @ts-expect-error the scanner reads nothing: the outline names are given
 scanner.handler('', address, 1, ['GET PERNR']);
-// @ts-expect-error the scanner reads nothing: the GET handlers are given
-scanner.handler('', address, 1);
 
 // Resolved with its start; OutlineElement.provisional.
 const resolved: Resolved = {

@@ -201,6 +201,7 @@ payload's values, never SAP's text:
 | `duplicate_address` | `address` |
 | `event_count_mismatch` | `address`, `include`, `outline_count`, `found_count` |
 | `event_not_found` | `address`, `include` |
+| `abbreviation_ambiguous` | `address`, `include`, `lines` |
 | `ref_invalid` | `reason` (`undecodable` \| `foreign_include`) |
 | `start_mismatch` | `address`, `field` (`include` \| `type` \| `side` \| `name` \| `scope`), `line`, `answered_include?` |
 | `end_mismatch` | `address`, `sap_end_line`, `derived_end_line` |
