@@ -69,6 +69,11 @@ function link(element: IOutlineElement, rel: string): IOutlineLink | undefined {
   return element.links.find((each) => each.rel === rel);
 }
 
+/** The link that names an element: its `definitionIdentifier`, else its first. */
+function identifierOf(element: IOutlineElement): IOutlineLink | undefined {
+  return link(element, 'definitionIdentifier') ?? element.links[0];
+}
+
 interface Walked {
   element: IOutlineElement;
   /** Enclosing elements, outermost first, the root left out. */
@@ -212,7 +217,7 @@ function programElements(
   const eventNames = new Map<string, string[]>();
   for (const { element, tree } of unique) {
     if (programKind(typeOf(element)) !== 'PE') continue;
-    const href = link(element, 'definitionIdentifier')?.href;
+    const href = identifierOf(element)?.href;
     if (href === undefined) continue;
     const include = includeOf(resolveLink(href, tree.base));
     const key = handlerKey(element.name, include);
@@ -225,8 +230,7 @@ function programElements(
     const type = typeOf(element);
     const kind = programKind(type);
     const scope = ancestors.map((each) => each.name);
-    const identifier =
-      link(element, 'definitionIdentifier') ?? element.links[0];
+    const identifier = identifierOf(element);
     const href =
       identifier === undefined ? '' : resolveLink(identifier.href, tree.base);
     const include = includeOf(href);
