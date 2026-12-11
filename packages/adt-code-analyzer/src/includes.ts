@@ -251,3 +251,25 @@ function segmentOf(name: string): string {
 export function functionModuleInclude(group: string, module: string): string {
   return `${ADT}functions/groups/${segmentOf(group)}/fmodules/${segmentOf(module)}/source/main`;
 }
+
+/**
+ * The link of the include an `INCLUDE <name>` statement names in `object`
+ * (#353): a program's (or program include's) program include, a function
+ * group's function include; `undefined` for any other object, and for no
+ * name (`not_resolvable`).
+ */
+export function includeLinkFor(
+  object: SourceObject,
+  name: string,
+): string | undefined {
+  if (name === '') return undefined;
+  switch (object.type) {
+    case 'PROG/P':
+    case 'PROG/I':
+      return `${ADT}programs/includes/${segmentOf(name)}/source/main`;
+    case 'FUGR/F':
+      return `${ADT}functions/groups/${segmentOf(object.name)}/includes/${segmentOf(name)}/source/main`;
+    default:
+      return undefined;
+  }
+}

@@ -59,6 +59,8 @@ export interface Refusals {
   navigation?: readonly string[];
   /** Source reads of these includes. */
   source?: readonly string[];
+  /** Includes that do not exist: their source read is answered `404`. */
+  absent?: readonly string[];
   /** Answer a navigation at another place: name → `[include, line, column]`. */
   moved?: Readonly<Record<string, [string, number, number]>>;
   /** Answer a navigation sent with a body at another place: name → `[include, line, column]`. */
@@ -150,6 +152,8 @@ export function world(refusals: Refusals = {}) {
           },
         };
       }
+      if (refusals.absent?.includes(include))
+        return { status: 404, data: refusal('no such include') };
     }
     if (
       method === 'POST' &&

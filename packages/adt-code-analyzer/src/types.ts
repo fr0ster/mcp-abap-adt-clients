@@ -144,6 +144,52 @@ export interface LocatedPart {
   header?: string | undefined;
 }
 
+/**
+ * One piece of an expanded handler (#353), in reading order: lines of one
+ * source, or an `INCLUDE` that could not be followed. A gap's `include` and
+ * `line` are the `INCLUDE` statement's.
+ */
+export type Segment =
+  | {
+      kind: 'source';
+      /** The source's include link. */
+      include: string;
+      /** That source's read `etag`, where SAP sent one. */
+      etag?: string | undefined;
+      firstLine: number;
+      lastLine: number;
+      /** This segment's lines only. */
+      text: string;
+    }
+  | {
+      kind: 'gap';
+      include: string;
+      line: number;
+      /** The included program as the statement names it, in upper case. */
+      name: string;
+      /** SAP refused the include's read: its failure, unchanged. */
+      reason: 'sap';
+      error: IAdtError;
+    }
+  | {
+      kind: 'gap';
+      include: string;
+      line: number;
+      name: string;
+      /** The object's kind gives the name no include link. */
+      reason: 'not_resolvable';
+    };
+
+/** An event handler whose body crosses `INCLUDE`, as ordered segments with their origin. */
+export interface ExpandedPart {
+  address: FullAddress;
+  /** The handler's statement as written, blanks collapsed. */
+  header: string;
+  segments: readonly Segment[];
+  /** `false` when any segment is a gap. */
+  complete: boolean;
+}
+
 /** A short-form candidate that dropped out of resolution, as `not_found` carries it. */
 export interface DroppedCandidate {
   address: FullAddress;

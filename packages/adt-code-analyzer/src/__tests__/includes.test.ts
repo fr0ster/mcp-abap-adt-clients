@@ -5,7 +5,13 @@
  */
 import * as assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { canHold, includeOf, parseInclude, resolveLink } from '../includes';
+import {
+  canHold,
+  includeLinkFor,
+  includeOf,
+  parseInclude,
+  resolveLink,
+} from '../includes';
 
 describe('parseInclude', () => {
   const rows: [string, unknown][] = [
@@ -222,5 +228,48 @@ describe('canHold', () => {
       ),
       false,
     );
+  });
+});
+
+describe('includeLinkFor', () => {
+  it('a program and a program include: the program include, lower case and URI-encoded', () => {
+    assert.equal(
+      includeLinkFor({ type: 'PROG/P', name: 'ZP' }, 'ZP_I1'),
+      '/sap/bc/adt/programs/includes/zp_i1/source/main',
+    );
+    assert.equal(
+      includeLinkFor({ type: 'PROG/I', name: 'ZP_I1' }, '/ABC/ZP_I2'),
+      '/sap/bc/adt/programs/includes/%2fabc%2fzp_i2/source/main',
+    );
+  });
+  it("a function group: the group's function include", () => {
+    assert.equal(
+      includeLinkFor({ type: 'FUGR/F', name: 'ZFG' }, 'LZFGF01'),
+      '/sap/bc/adt/functions/groups/zfg/includes/lzfgf01/source/main',
+    );
+  });
+  it('each link it builds parses as the include it names', () => {
+    for (const [object, name] of [
+      [{ type: 'PROG/P', name: 'ZP' }, '/ABC/ZP_I1'],
+      [{ type: 'FUGR/F', name: '/ABC/FG' }, '/ABC/LFGF01'],
+    ] as const) {
+      const link = includeLinkFor(object, name);
+      assert.ok(link !== undefined && parseInclude(link) !== undefined);
+    }
+  });
+  it('anything else, and no name: undefined (not_resolvable)', () => {
+    assert.equal(
+      includeLinkFor({ type: 'CLAS/OC', name: 'ZCL_A' }, 'ZP_I1'),
+      undefined,
+    );
+    assert.equal(
+      includeLinkFor({ type: 'INTF/OI', name: 'ZIF_A' }, 'ZP_I1'),
+      undefined,
+    );
+    assert.equal(
+      includeLinkFor({ type: 'FUGR/FF', name: 'Z_F', group: 'ZFG' }, 'LZFGF01'),
+      undefined,
+    );
+    assert.equal(includeLinkFor({ type: 'PROG/P', name: 'ZP' }, ''), undefined);
   });
 });

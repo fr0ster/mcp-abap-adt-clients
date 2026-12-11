@@ -65,7 +65,11 @@ describe('handlerWalk', () => {
     assert.ok(first.kind === 'ok' && first.next.kind === 'include');
     assert.deepEqual(
       stepped(resumeWalk(MAIN, SCREEN, first.next.resumeAt, NONE)),
-      { lines: '32-32', header: undefined, next: { kind: 'end' } },
+      {
+        lines: '32-32',
+        header: undefined,
+        next: { kind: 'end', closed: true },
+      },
     );
   });
 
@@ -103,14 +107,14 @@ describe('continueWalk', () => {
     assert.deepEqual(stepped(resumeWalk(text, I1, first.next.resumeAt, NONE)), {
       lines: '3-3',
       header: undefined,
-      next: { kind: 'end' },
+      next: { kind: 'end', closed: false },
     });
   });
 
   it('ends i3 before the statement that opens AT USER-COMMAND', () => {
     assert.deepEqual(
       stepped(continueWalk(fixture('report-events-i3.abap.txt'), I3, NONE)),
-      { lines: '1-1', header: undefined, next: { kind: 'end' } },
+      { lines: '1-1', header: undefined, next: { kind: 'end', closed: true } },
     );
   });
 
@@ -122,14 +126,14 @@ describe('continueWalk', () => {
     );
     assert.ok(step.kind === 'ok');
     assert.ok(step.lastLine < step.firstLine);
-    assert.deepEqual(step.next, { kind: 'end' });
+    assert.deepEqual(step.next, { kind: 'end', closed: true });
   });
 
   it('gives an empty step for a source with no statement', () => {
     const step = continueWalk('* nothing here', ZX, NONE);
     assert.ok(step.kind === 'ok');
     assert.ok(step.lastLine < step.firstLine);
-    assert.deepEqual(step.next, { kind: 'end' });
+    assert.deepEqual(step.next, { kind: 'end', closed: false });
   });
 
   it('refuses a block opener inside the body bad_nesting', () => {
@@ -164,7 +168,7 @@ describe('continueWalk', () => {
       stepped(
         continueWalk(lines('CHECK 1 = 1.', 'FORM f.', 'ENDFORM.'), ZX, NONE),
       ),
-      { lines: '1-1', header: undefined, next: { kind: 'end' } },
+      { lines: '1-1', header: undefined, next: { kind: 'end', closed: true } },
     );
   });
 });
@@ -180,7 +184,7 @@ describe('what is no include step', () => {
     assert.deepEqual(stepped(handlerWalk(text, SCREEN, 1, NONE, [])), {
       lines: '1-4',
       header: 'AT SELECTION-SCREEN',
-      next: { kind: 'end' },
+      next: { kind: 'end', closed: false },
     });
   });
 
@@ -195,7 +199,7 @@ describe('what is no include step', () => {
     assert.deepEqual(stepped(handlerWalk(text, SCREEN, 1, NONE, [])), {
       lines: '1-5',
       header: 'AT SELECTION-SCREEN',
-      next: { kind: 'end' },
+      next: { kind: 'end', closed: false },
     });
   });
 });

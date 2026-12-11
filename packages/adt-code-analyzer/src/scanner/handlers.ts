@@ -105,13 +105,13 @@ export function findHandler(
 /**
  * How a handler's body, walked from statement `from`, stops (the end rule):
  * `end` before a statement that opens a handler or a `FORM`, `MODULE`,
- * `FUNCTION`, `CLASS … IMPLEMENTATION`, or at the source's end, `last` its
- * last statement's index (`from - 1` when it has none); `include` at a
+ * `FUNCTION`, `CLASS … IMPLEMENTATION` (`closed`), or at the source's end,
+ * `last` its last statement's index (`from - 1` when it has none); `include` at a
  * top-level `INCLUDE <program>`; `bad_nesting` at another block opener, a
  * single `CLASS` / `INTERFACE` statement or a macro start.
  */
 export type BodyStop =
-  | { kind: 'end'; last: number }
+  | { kind: 'end'; last: number; closed: boolean }
   | { kind: 'include'; index: number }
   | { kind: 'bad_nesting'; index: number };
 
@@ -126,7 +126,8 @@ export function walkBody(
     const walked = statements[index];
     if (walked === undefined) break;
     const { role } = walked;
-    if (opensHandler(walked, getHandlers)) break;
+    if (opensHandler(walked, getHandlers))
+      return { kind: 'end', last, closed: true };
     if (
       role.kind === 'opener' &&
       (role.block === 'FORM' ||
@@ -134,7 +135,7 @@ export function walkBody(
         role.block === 'FUNCTION' ||
         role.block === 'CLASS_IMPLEMENTATION')
     )
-      break;
+      return { kind: 'end', last, closed: true };
     if (
       role.kind === 'opener' ||
       role.kind === 'single' ||
@@ -144,7 +145,7 @@ export function walkBody(
     if (role.kind === 'include') return { kind: 'include', index };
     last = index;
   }
-  return { kind: 'end', last };
+  return { kind: 'end', last, closed: false };
 }
 
 /** The handler `address` names, in `text`, the include the outline names. */

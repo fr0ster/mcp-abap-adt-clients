@@ -28,7 +28,16 @@ export interface IncludedProgram {
 }
 
 export type WalkNext =
-  | { kind: 'end' }
+  | {
+      kind: 'end';
+      /**
+       * A statement that opens a handler or a `FORM`, `MODULE`, `FUNCTION`,
+       * `CLASS … IMPLEMENTATION` ended the body: the handler is over. `false`
+       * when the source ran out first, so an included source's caller walks on
+       * after its `INCLUDE`.
+       */
+      closed: boolean;
+    }
   | {
       kind: 'include';
       /** Every include the statement names, in order: one unless chained. */
@@ -84,7 +93,7 @@ function step(
       kind: 'ok',
       firstLine,
       lastLine: last?.period.line ?? firstLine - 1,
-      next: { kind: 'end' },
+      next: { kind: 'end', closed: stop.closed },
     };
   }
   const statement = statements[stop.index];
