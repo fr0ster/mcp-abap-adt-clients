@@ -140,7 +140,7 @@ export interface LocatedPart {
   lastLine: number;
   columns?: { start: number; end: number } | undefined;
   shares: Shares;
-  /** An event handler's statement as written, blanks collapsed. */
+  /** An event handler's statement in upper case, blanks collapsed. */
   header?: string | undefined;
 }
 
@@ -183,7 +183,7 @@ export type Segment =
 /** An event handler whose body crosses `INCLUDE`, as ordered segments with their origin. */
 export interface ExpandedPart {
   address: FullAddress;
-  /** The handler's statement as written, blanks collapsed. */
+  /** The handler's statement in upper case, blanks collapsed. */
   header: string;
   segments: readonly Segment[];
   /** `false` when any segment is a gap. */
@@ -376,7 +376,7 @@ export type LocatedBlock =
       lastLine: number;
       shares: Shares;
       /** The handler statement's collapsed name; set by `handler` alone. */
-      header?: string;
+      header?: string | undefined;
     }
   | AnalyzerRefusal;
 
@@ -432,7 +432,7 @@ export type WalkStep =
        */
       lastLine: number;
       /** The handler's statement, blanks collapsed: the first step only. */
-      header?: string;
+      header?: string | undefined;
       next: WalkNext;
     }
   | AnalyzerRefusal;
