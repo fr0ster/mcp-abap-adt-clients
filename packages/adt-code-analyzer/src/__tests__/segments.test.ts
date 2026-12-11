@@ -63,7 +63,7 @@ describe('handlerWalk', () => {
       {
         lines: '32-32',
         header: undefined,
-        next: { kind: 'end', closed: true },
+        next: { kind: 'end', closed: true, line: 33 },
       },
     );
   });
@@ -109,7 +109,11 @@ describe('continueWalk', () => {
   it('ends i3 before the statement that opens AT USER-COMMAND', () => {
     assert.deepEqual(
       stepped(continueWalk(fixture('report-events-i3.abap.txt'), I3, NONE)),
-      { lines: '1-1', header: undefined, next: { kind: 'end', closed: true } },
+      {
+        lines: '1-1',
+        header: undefined,
+        next: { kind: 'end', closed: true, line: 2 },
+      },
     );
   });
 
@@ -121,7 +125,7 @@ describe('continueWalk', () => {
     );
     assert.ok(step.kind === 'ok');
     assert.ok(step.lastLine < step.firstLine);
-    assert.deepEqual(step.next, { kind: 'end', closed: true });
+    assert.deepEqual(step.next, { kind: 'end', closed: true, line: 1 });
   });
 
   it('gives an empty step for a source with no statement', () => {
@@ -163,8 +167,46 @@ describe('continueWalk', () => {
       stepped(
         continueWalk(lines('CHECK 1 = 1.', 'FORM f.', 'ENDFORM.'), ZX, NONE),
       ),
-      { lines: '1-1', header: undefined, next: { kind: 'end', closed: true } },
+      {
+        lines: '1-1',
+        header: undefined,
+        next: { kind: 'end', closed: true, line: 2 },
+      },
     );
+  });
+});
+
+describe('resumeWalk', () => {
+  it('starts on the line after the INCLUDE statement’s period, a comment line included', () => {
+    const text = lines(
+      'START-OF-SELECTION.',
+      '  WRITE a.',
+      '  INCLUDE zi.',
+      '* a comment',
+      '  WRITE b.',
+    );
+    const first = handlerWalk(text, at('START-OF-SELECTION'), 1, NONE, []);
+    assert.ok(first.kind === 'ok' && first.next.kind === 'include');
+    assert.equal(`${first.firstLine}-${first.lastLine}`, '1-3');
+    assert.deepEqual(
+      stepped(resumeWalk(text, SCREEN, first.next.resumeAt, NONE)),
+      { lines: '4-5', header: undefined, next: { kind: 'end', closed: false } },
+    );
+  });
+
+  it('leaves a statement on the INCLUDE line to the step before: the resumed step is empty', () => {
+    const text = lines(
+      'START-OF-SELECTION.',
+      '  INCLUDE zi. WRITE b.',
+      'END-OF-SELECTION.',
+    );
+    const first = handlerWalk(text, at('START-OF-SELECTION'), 1, NONE, []);
+    assert.ok(first.kind === 'ok' && first.next.kind === 'include');
+    const resumed = resumeWalk(text, SCREEN, first.next.resumeAt, NONE);
+    assert.ok(resumed.kind === 'ok');
+    assert.equal(resumed.firstLine, 3);
+    assert.ok(resumed.lastLine < resumed.firstLine);
+    assert.deepEqual(resumed.next, { kind: 'end', closed: true, line: 3 });
   });
 });
 

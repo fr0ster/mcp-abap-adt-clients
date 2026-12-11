@@ -393,11 +393,19 @@ export type WalkNext =
       kind: 'end';
       /**
        * A statement that opens a handler or a `FORM`, `MODULE`, `FUNCTION`,
-       * `CLASS … IMPLEMENTATION` ended the body: the handler is over. `false`
-       * when the source ran out first, so an included source's caller walks on
+       * `CLASS … IMPLEMENTATION` ended the body: the handler is over.
+       */
+      closed: true;
+      /** The closing statement's first line. */
+      line: number;
+    }
+  | {
+      kind: 'end';
+      /**
+       * The source ran out first, so an included source's caller walks on
        * after its `INCLUDE`.
        */
-      closed: boolean;
+      closed: false;
     }
   | {
       kind: 'include';
@@ -412,7 +420,16 @@ export type WalkNext =
 export type WalkStep =
   | {
       kind: 'ok';
+      /**
+       * The handler's statement's line on its first step; line 1 on an
+       * included source's first step; the line after the `INCLUDE`
+       * statement's period on a resumed step.
+       */
       firstLine: number;
+      /**
+       * The last statement's period line (the `INCLUDE` statement's when the
+       * step ends there); below `firstLine` when no statement ends after it.
+       */
       lastLine: number;
       /** The handler's statement, blanks collapsed: the first step only. */
       header?: string;

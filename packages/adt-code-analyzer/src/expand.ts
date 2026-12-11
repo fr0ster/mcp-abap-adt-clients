@@ -53,32 +53,43 @@ export function handlersOnly(match: Match): Match {
   return refuse.notReadableAddress(address, 'informational');
 }
 
-/** One source being walked: its link and its text as read. */
+/** One source being walked: its link, its text as read, and whether an `INCLUDE` reached it. */
 interface Walked {
   include: string;
   read: IncludeText;
+  included: boolean;
 }
 
 /** What walking a source left: the handler still open at its end, or over. */
 type Outcome = Located<'open' | 'closed'>;
 
-/** A step's lines as a segment; an empty step none. */
-function sourceSegment(
-  source: Walked,
-  firstLine: number,
-  lastLine: number,
-): Segment | undefined {
-  if (lastLine < firstLine) return undefined;
+/** The number of lines of `lines`, a newline ending the last one counting none. */
+function lineCount(lines: readonly string[]): number {
+  return lines.at(-1) === '' ? lines.length - 1 : lines.length;
+}
+
+/**
+ * A step's lines as a segment; an empty step none. In an included source a
+ * step that ends the walk runs on to the source's last line, or to the line
+ * before the statement that closed the handler there, so its comments stay.
+ */
+function sourceSegment(source: Walked, step: WalkStep): Segment | undefined {
+  if (step.kind !== 'ok') return undefined;
+  const { firstLine, next } = step;
+  if (step.lastLine < firstLine) return undefined;
   const { text, etag } = source.read;
+  const lines = splitLines(text);
+  const lastLine =
+    !source.included || next.kind !== 'end'
+      ? step.lastLine
+      : Math.max(step.lastLine, next.closed ? next.line - 1 : lineCount(lines));
   return {
     kind: 'source',
     include: source.include,
     ...(etag === undefined ? {} : { etag }),
     firstLine,
     lastLine,
-    text: splitLines(text)
-      .slice(firstLine - 1, lastLine)
-      .join('\n'),
+    text: lines.slice(firstLine - 1, lastLine).join('\n'),
   };
 }
 
@@ -109,7 +120,7 @@ async function follow(
   let current = step;
   for (;;) {
     if (current.kind !== 'ok') return current;
-    const lines = sourceSegment(source, current.firstLine, current.lastLine);
+    const lines = sourceSegment(source, current);
     if (lines !== undefined) segments.push(lines);
     const { next } = current;
     if (next.kind === 'end') return OK(next.closed ? 'closed' : 'open');
@@ -130,7 +141,7 @@ async function follow(
       }
       const inner = await follow(
         expansion,
-        { include: link, read: read.value },
+        { include: link, read: read.value, included: true },
         scanner.continueWalk(
           read.value.text,
           { ...address, include: link },
@@ -172,7 +183,7 @@ export async function expandHandler(
   const segments: Segment[] = [];
   const walked = await follow(
     { object, scanner, session, address, getHandlers, segments },
-    { include, read: held.value },
+    { include, read: held.value, included: false },
     first,
   );
   if (walked.kind !== 'ok') return walked;

@@ -5,12 +5,19 @@
  * the caller can walk on in the included source (`continueWalk`) and then
  * back after the `INCLUDE` statement (`resumeWalk`).
  *
- * A step's `lastLine` is its last statement's period, the `INCLUDE`
- * statement's when it ends there; a step with no statement has
- * `lastLine < firstLine`. A chained `INCLUDE: a, b.` yields every include,
- * in order. Refusals are `handler`'s own and name the address the caller
- * passes: the handler's, its `include` naming the source being walked
- * (for `continueWalk` / `resumeWalk`, the included source's link).
+ * A step's `firstLine` is the handler statement's line on the first step,
+ * line 1 on an included source's first step, and the line after the
+ * `INCLUDE` statement's period on a resumed step: segments are line ranges,
+ * so a statement on the `INCLUDE` statement's line stays in the step before.
+ * Its `lastLine` is its last statement's period, the `INCLUDE` statement's
+ * when it ends there; a step with no statement after `firstLine` has
+ * `lastLine < firstLine`. A closed end names its closing statement's line,
+ * so the caller can end an included source's segment just before it.
+ *
+ * A chained `INCLUDE: a, b.` yields every include, in order. Refusals are
+ * `handler`'s own and name the address the caller passes: the handler's,
+ * its `include` naming the source being walked (for `continueWalk` /
+ * `resumeWalk`, the included source's link).
  */
 
 import type { Statement } from '../lexer/lexer';
@@ -36,29 +43,35 @@ function included(statement: Statement): IncludedProgram[] {
 }
 
 /**
- * One step: from the handler's statement `opening` when given, its body
- * walked from `from`; else from statement `from` itself.
+ * One step: its body walked from statement `from`, its lines from
+ * `firstLine` to the last statement's period (the `INCLUDE` statement's when
+ * the step ends there).
  */
 function step(
   prepared: Prepared,
   address: FullAddress,
-  opening: number | undefined,
+  firstLine: number,
   from: number,
   getHandlers: GetHandlers,
 ): WalkStep {
   const statements = prepared.lexed.statements;
-  const first = opening ?? from;
-  const firstLine =
-    statements[first]?.first.line ??
-    (statements[first - 1]?.period.line ?? 0) + 1;
   const stop = walkBody(prepared.walk.statements, from, getHandlers);
   if (stop.kind === 'end') {
-    const last = stop.last >= first ? statements[stop.last] : undefined;
+    const lastLine = statements[stop.last]?.period.line ?? firstLine - 1;
+    if (!stop.closed)
+      return {
+        kind: 'ok',
+        firstLine,
+        lastLine,
+        next: { kind: 'end', closed: false },
+      };
+    const closer = statements[stop.last + 1];
+    if (closer === undefined) return refuse.badNesting(address, 0, '');
     return {
       kind: 'ok',
       firstLine,
-      lastLine: last?.period.line ?? firstLine - 1,
-      next: { kind: 'end', closed: stop.closed },
+      lastLine,
+      next: { kind: 'end', closed: true, line: closer.first.line },
     };
   }
   const statement = statements[stop.index];
@@ -79,18 +92,28 @@ function step(
   };
 }
 
-/** The source walked from statement `from`, the step starting there. */
+/**
+ * The source walked from statement `from`, the step starting on line
+ * `firstLine(statements)`.
+ */
 function walkFrom(
   text: string,
   address: FullAddress,
   from: number,
+  firstLine: (statements: readonly Statement[]) => number,
   getHandlers: GetHandlers,
 ): WalkStep {
   const prepared = prepare(text, address);
   if (prepared.kind === 'refusal') return prepared;
   if (prepared.walk.error !== undefined)
     return nestingRefusal(prepared.walk.error, address);
-  return step(prepared, address, undefined, from, getHandlers);
+  return step(
+    prepared,
+    address,
+    firstLine(prepared.lexed.statements),
+    from,
+    getHandlers,
+  );
 }
 
 /** The first step of the handler `address` names, from its statement on. */
@@ -110,25 +133,41 @@ export function handlerWalk(
   );
   if (found.kind === 'refusal') return found;
   const { prepared, start, header } = found;
-  const first = step(prepared, address, start, start + 1, getHandlers);
+  const first = step(
+    prepared,
+    address,
+    prepared.lexed.statements[start]?.first.line ?? 0,
+    start + 1,
+    getHandlers,
+  );
   return first.kind === 'ok' ? { ...first, header } : first;
 }
 
-/** The walk over an included source, from its first statement. */
+/** The walk over an included source, from its first statement; the step from line 1. */
 export function continueWalk(
   text: string,
   address: FullAddress,
   getHandlers: GetHandlers,
 ): WalkStep {
-  return walkFrom(text, address, 0, getHandlers);
+  return walkFrom(text, address, 0, () => 1, getHandlers);
 }
 
-/** The walk resumed at statement `resumeAt`, the one after an `INCLUDE`. */
+/**
+ * The walk resumed at statement `resumeAt`, the one after an `INCLUDE`; the
+ * step from the line after the `INCLUDE` statement's period, so a statement
+ * on that line stays in the step before.
+ */
 export function resumeWalk(
   text: string,
   address: FullAddress,
   resumeAt: number,
   getHandlers: GetHandlers,
 ): WalkStep {
-  return walkFrom(text, address, resumeAt, getHandlers);
+  return walkFrom(
+    text,
+    address,
+    resumeAt,
+    (statements) => (statements[resumeAt - 1]?.period.line ?? 0) + 1,
+    getHandlers,
+  );
 }

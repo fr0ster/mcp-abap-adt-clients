@@ -192,6 +192,98 @@ describe('expand: the report’s handlers across INCLUDE (recorded)', () => {
   });
 });
 
+describe('expand: every line of the handler and its includes', () => {
+  /** The answer's source segments' texts, in order. */
+  const texts = (result: Located<readonly Located<ExpandedPart>[]>) =>
+    (first(result)?.segments ?? []).flatMap((each) =>
+      each.kind === 'source' ? [each.text] : [],
+    );
+
+  it('a comment line after the INCLUDE is in the resumed root segment', async () => {
+    const { analyzer } = world({
+      texts: { [REPORT]: reportWith(31, '* a comment') },
+    });
+    const result = await analyzer.expand(REPORT_PROG, [SCREEN]);
+    assert.deepEqual(shape(result), [
+      {
+        header: 'AT SELECTION-SCREEN',
+        complete: true,
+        segments: [
+          `${REPORT} 29-31`,
+          `${REPORT_I1} 1-2`,
+          `${REPORT_I2} 1-1`,
+          `${REPORT_I1} 3-3`,
+          `${REPORT} 32-33`,
+        ],
+      },
+    ]);
+    assert.equal(texts(result).at(-1), '* a comment\n  CHECK 2 = 2.');
+  });
+
+  it("an include with SE38's header comment block is one segment, 1 to its last line", async () => {
+    const i2 = [
+      '*&---------------------------------------------------------------------*',
+      '*& Include ZPROBE_EVT_ABBR_I2',
+      '*&---------------------------------------------------------------------*',
+      '  CHECK p_b IS NOT INITIAL.',
+      '* the end of the include',
+      '',
+    ].join('\n');
+    const { analyzer } = world({ texts: { [REPORT_I2]: i2 } });
+    const result = await analyzer.expand(REPORT_PROG, [SCREEN]);
+    const part = first(result);
+    assert.deepEqual(part?.segments.map(segment)[2], `${REPORT_I2} 1-5`);
+    assert.equal(texts(result)[2], i2.slice(0, -1));
+  });
+
+  it('a handler closed inside an include keeps its leading comments and the lines before the closer', async () => {
+    const i3 = [
+      '*& Include ZPROBE_EVT_ABBR_I3',
+      "  WRITE / 'y'.",
+      '* before the closer',
+      'AT USER-COMMAND.',
+      '  CHECK sy-ucomm IS NOT INITIAL.',
+      '',
+    ].join('\n');
+    const { analyzer } = world({ texts: { [REPORT_I3]: i3 } });
+    const result = await analyzer.expand(REPORT_PROG, [START]);
+    assert.deepEqual(shape(result), [
+      {
+        header: 'START-OF-SELECTION',
+        complete: true,
+        segments: [`${REPORT} 33-35`, `${REPORT_I3} 1-3`],
+      },
+    ]);
+    assert.equal(
+      texts(result)[1],
+      "*& Include ZPROBE_EVT_ABBR_I3\n  WRITE / 'y'.\n* before the closer",
+    );
+  });
+
+  it('a statement on the INCLUDE line stays in the segment before the include only', async () => {
+    const { analyzer } = world({
+      texts: {
+        [REPORT]: reportReplacing(
+          31,
+          '  INCLUDE zprobe_evt_abbr_i1. CHECK 3 = 3.',
+        ),
+      },
+    });
+    const result = await analyzer.expand(REPORT_PROG, [SCREEN]);
+    assert.deepEqual(first(result)?.segments.map(segment), [
+      `${REPORT} 29-31`,
+      `${REPORT_I1} 1-2`,
+      `${REPORT_I2} 1-1`,
+      `${REPORT_I1} 3-3`,
+      `${REPORT} 32-32`,
+    ]);
+    assert.equal(
+      texts(result).filter((each) => each.includes('CHECK 3 = 3.')).length,
+      1,
+    );
+  });
+});
+
 describe('expand: a chained INCLUDE', () => {
   it('INCLUDE: a, b. expands both, in order, then resumes after the statement', async () => {
     const { connection, analyzer } = world({
