@@ -18,6 +18,7 @@ export type {
   ExpandedPart,
   FullAddress,
   GetHandlers,
+  HandlerWalkStep,
   IncludedProgram,
   IncludeReaders,
   InformationalReason,

@@ -431,10 +431,15 @@ export type WalkStep =
        * step ends there); below `firstLine` when no statement ends after it.
        */
       lastLine: number;
-      /** The handler's statement, blanks collapsed: the first step only. */
+      /** The handler's identity name: `handlerWalk`'s step only. */
       header?: string | undefined;
       next: WalkNext;
     }
+  | AnalyzerRefusal;
+
+/** A handler's first step (`handlerWalk`): its `header` always answered. */
+export type HandlerWalkStep =
+  | (Extract<WalkStep, { kind: 'ok' }> & { header: string })
   | AnalyzerRefusal;
 
 export interface BlockEndScanner {
@@ -487,7 +492,7 @@ export interface BlockEndScanner {
     outlineCount: number,
     getHandlers: GetHandlers,
     eventNames: readonly string[],
-  ): WalkStep;
+  ): HandlerWalkStep;
   /**
    * The walk over an included source from its first statement; `address` is
    * the handler's, its `include` the included source's link.

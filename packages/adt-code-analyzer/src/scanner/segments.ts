@@ -25,6 +25,7 @@ import { refuse } from '../refusals';
 import type {
   FullAddress,
   GetHandlers,
+  HandlerWalkStep,
   IncludedProgram,
   WalkStep,
 } from '../types';
@@ -123,7 +124,7 @@ export function handlerWalk(
   outlineCount: number,
   getHandlers: GetHandlers,
   eventNames: readonly string[],
-): WalkStep {
+): HandlerWalkStep {
   const found = findHandler(
     text,
     address,

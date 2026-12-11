@@ -191,7 +191,7 @@ export async function expandHandler(
   if (walked.kind !== 'ok') return walked;
   return OK({
     address,
-    header: first.header ?? address.name,
+    header: first.header,
     segments,
     complete: segments.every((each) => each.kind === 'source'),
   });

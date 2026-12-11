@@ -14,6 +14,7 @@ import type {
   Resolved,
   SourcePartRefusal,
   SourcePartRefusalCode,
+  WalkStep,
 } from '../../types';
 
 declare const address: FullAddress;
@@ -148,6 +149,20 @@ scanner.handler('', address, 1, ['GET PERNR']);
 
 // The walks (#353): a step, its end saying whether a statement closed the handler.
 const walked = scanner.handlerWalk('', address, 1, [], []);
+if (walked.kind === 'ok') {
+  // handlerWalk's step always carries the header.
+  const header: string = walked.header;
+  void header;
+}
+const headerless: WalkStep = {
+  kind: 'ok',
+  firstLine: 1,
+  lastLine: 1,
+  next: { kind: 'end', closed: false },
+};
+// @ts-expect-error a scanner's handlerWalk must answer the header
+const noHeader: BlockEndScanner['handlerWalk'] = () => headerless;
+void noHeader;
 if (walked.kind === 'ok' && walked.next.kind === 'end') {
   const closed: boolean = walked.next.closed;
   void closed;
