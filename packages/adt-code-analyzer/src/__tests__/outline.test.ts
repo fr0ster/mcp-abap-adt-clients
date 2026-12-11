@@ -246,9 +246,16 @@ describe('a report’s event handlers (recorded: abbreviated names are parts)', 
       occurrence: 1,
     });
   });
-  it('a handler opening inside an include has that include', () => {
+  it('a handler opening inside an include has that include, from its own link', () => {
+    // The outline lists ZPROBE_EVT_ABBR_I2 after …_I3 and its xml:base is
+    // the program: neither the last include listed nor the base gives …_I3.
     const [command] = find(outline.elements, 'PROG/PE', 'AT USER-COMMAND');
     assert.equal(command?.address?.include, i3);
+    assert.equal(command?.include, i3);
+    assert.equal(
+      decodeRef(command?.ref ?? '')?.link,
+      `${i3}?context=%2fsap%2fbc%2fadt%2fprograms%2fprograms%2fzprobe_evt_abbr#type=PROG%2FPE;name=AT%20USER-COMMAND`,
+    );
   });
   it('each handler’s ref carries the handler names of its include', () => {
     const inMain = handlers
