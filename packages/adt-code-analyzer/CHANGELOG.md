@@ -18,16 +18,17 @@ On `@mcp-abap-adt/adt-clients` ^49.0.0, `@mcp-abap-adt/adt-strategies`
   any word standing for a hyphenated word's first part (e.g. `VALUE` for
   `VALUE-REQUEST`, measured); and the 30-character truncation
   (`TOP-OF-PAGE DURING LINE-SELECT`). R1: the address and the `ref` keep
-  SAP's name; `LocatedPart.header` is the full statement in upper case,
-  blanks collapsed. The `ref` gains `event_names` (the include's handler
-  names in the outline); a 0.1.x handler `ref` without it decodes them as
-  `[address.name]`. A handler statement the name matches that also fits
-  another, different outline name of the same include is refused
-  `abbreviation_ambiguous` (`address`, `include`, `lines`). Every `...`
-  name is a part: one the rules match to no handler statement is refused
-  `event_not_found` when `part` or `expand` reads it, and `not_readable`
-  `abbreviated_name` is no longer produced. Measured on premise,
-  2026-12-11.
+  SAP's name; `LocatedPart.header` is the handler's identity name as the
+  scanner matches it (upper case, blanks collapsed, a `GET <node>` without
+  its `FIELDS` list), not the whole statement. The `ref` gains
+  `event_names` (the include's handler names in the outline); a 0.1.x
+  handler `ref` without it decodes them as `[address.name]`. A handler
+  statement the name matches that also fits another, different outline
+  name of the same include is refused `abbreviation_ambiguous`
+  (`address`, `include`, `lines`). Every `...` name is a part: one the
+  rules match to no handler statement is refused `event_not_found` when
+  `part` or `expand` reads it, and `not_readable` `abbreviated_name` is no
+  longer produced. Measured on premise, 2026-12-11.
 - **`expand(object, targets, { outline? })`** (fr0ster/mcp-abap-adt-clients#353),
   active version only: an event handler whose body crosses `INCLUDE`, as an
   `ExpandedPart` `{ address, header, segments, complete }`. A `Segment` is a
@@ -57,8 +58,15 @@ On `@mcp-abap-adt/adt-clients` ^49.0.0, `@mcp-abap-adt/adt-strategies`
   to the include's end. In the measured report the two coincide.
 - No `INCLUDE` cycle guard: a cyclic include does not activate, and
   `expand` reads active sources only.
-- Segments are line ranges: a statement on the `INCLUDE` statement's line
-  stays in the segment before the include.
+- Segments are line ranges, never cut by columns: a statement on the
+  `INCLUDE` statement's line stays in the segment before the include, and a
+  statement and the next handler's opener on one line inside an included
+  source (`WRITE / 1. AT USER-COMMAND.`) keep that line in the include's
+  last segment.
+- Nesting is checked per source, before expansion: a processing block
+  opened inside an include and closed in its includer
+  (`START-OF-SELECTION. … INCLUDE zi. ENDFORM.`, with `FORM f.` in `zi`) is
+  refused `unbalanced`.
 - In a function group, an `INCLUDE` of a program include outside the group
   is a `sap` gap: the include link is the group's.
 

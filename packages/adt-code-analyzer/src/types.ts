@@ -140,7 +140,11 @@ export interface LocatedPart {
   lastLine: number;
   columns?: { start: number; end: number } | undefined;
   shares: Shares;
-  /** An event handler's statement in upper case, blanks collapsed. */
+  /**
+   * An event handler's identity name as the scanner matches it, not the
+   * whole statement: upper case, blanks collapsed, a `GET <node>` without
+   * its `FIELDS` list.
+   */
   header?: string | undefined;
 }
 
@@ -183,7 +187,11 @@ export type Segment =
 /** An event handler whose body crosses `INCLUDE`, as ordered segments with their origin. */
 export interface ExpandedPart {
   address: FullAddress;
-  /** The handler's statement in upper case, blanks collapsed. */
+  /**
+   * The handler's identity name as the scanner matches it, not the whole
+   * statement: upper case, blanks collapsed, a `GET <node>` without its
+   * `FIELDS` list.
+   */
   header: string;
   segments: readonly Segment[];
   /** `false` when any segment is a gap. */
@@ -375,7 +383,7 @@ export type LocatedBlock =
       firstLine: number;
       lastLine: number;
       shares: Shares;
-      /** The handler statement's collapsed name; set by `handler` alone. */
+      /** The handler's identity name (as `LocatedPart.header`); set by `handler` alone. */
       header?: string | undefined;
     }
   | AnalyzerRefusal;
@@ -472,7 +480,8 @@ export interface BlockEndScanner {
    * any block's. `outlineCount` is how many handlers of that event the
    * outline lists in that include; `getHandlers` the `GET` handlers the
    * outline names; `eventNames` the outline names of every handler in that
-   * include, repeats kept. The answer's `header` is the statement found.
+   * include, repeats kept. The answer's `header` is the found handler's
+   * identity name.
    */
   handler(
     text: string,

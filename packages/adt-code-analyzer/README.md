@@ -121,10 +121,12 @@ names it among the program's events (`GET PERNR`): its name is
 `GET <node>`, with `LATE` when present, without the `FIELDS` list; every
 other `GET` is ordinary.
 
-**`LocatedPart.header`** is an event handler's statement in upper case,
-blanks collapsed (`AT SELECTION-SCREEN ON VALUE-REQUEST FOR P_A`), where the
-outline's name is SAP's abbreviated `AT ... VALUE ... P_A`; the address and
-the `ref` keep SAP's name.
+**`header`** (`LocatedPart.header`, `ExpandedPart.header`) is the
+handler's identity name as the scanner matches it, not the whole statement:
+upper case, blanks collapsed, a `GET <node>` without its `FIELDS` list
+(`AT SELECTION-SCREEN ON VALUE-REQUEST FOR P_A`, where the outline's name is
+SAP's abbreviated `AT ... VALUE ... P_A`); the address and the `ref` keep
+SAP's name.
 
 **`expand` follows `INCLUDE`.** `part` still refuses a handler that holds an
 `INCLUDE` (`crosses_include`): a part is one range of one include, and a
@@ -153,12 +155,19 @@ nothing and is no gap. A target that is no handler is refused
 `not_readable` (`informational`). There is no `INCLUDE` cycle guard: a
 cyclic include does not activate, and only active sources are read.
 
-Two limitations of `expand`:
+Limitations of `expand`:
 
-- **Segments are line ranges.** A statement on the same line after
-  `INCLUDE x.` (`INCLUDE x. WRITE b.`) is not cut out by columns: it stays
-  in the segment that ends with the `INCLUDE` line, and the source goes on
-  from the next line, so no line appears twice.
+- **Segments are line ranges**, never cut by columns. A statement on the
+  same line after `INCLUDE x.` (`INCLUDE x. WRITE b.`) stays in the segment
+  that ends with the `INCLUDE` line, and the source goes on from the next
+  line, so no line appears twice. Likewise, a statement and the next
+  handler's opener on one line inside an included source
+  (`WRITE / 1. AT USER-COMMAND.`) keep that line in the include's last
+  segment.
+- **Nesting is checked per source, before expansion.** A processing block
+  opened inside an include and closed in its includer
+  (`START-OF-SELECTION. … INCLUDE zi. ENDFORM.`, with `FORM f.` in `zi`) is
+  refused `unbalanced`.
 - **A function group reads every `INCLUDE` as one of its own includes.**
   The include link is the group's (`…/functions/groups/<group>/includes/<name>`),
   so an `INCLUDE` of a program include outside the group is a `sap` gap.
