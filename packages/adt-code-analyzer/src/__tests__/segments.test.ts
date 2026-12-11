@@ -27,6 +27,16 @@ const at = (name: string): FullAddress => ({
   occurrence: 1,
 });
 const SCREEN = at('AT SELECTION-SCREEN');
+const link = (program: string) =>
+  `/sap/bc/adt/programs/includes/${program}/source/main`;
+/** The handler's address, its include the walked source's. */
+const walking = (program: string): FullAddress => ({
+  ...SCREEN,
+  include: link(program),
+});
+const I1 = walking('zprobe_evt_abbr_i1');
+const I3 = walking('zprobe_evt_abbr_i3');
+const ZX = walking('zx');
 const lines = (...text: string[]) => text.join('\n');
 
 /** The step's lines, header and next, or its refusal's code. */
@@ -47,8 +57,7 @@ describe('handlerWalk', () => {
       header: 'AT SELECTION-SCREEN',
       next: {
         kind: 'include',
-        name: 'ZPROBE_EVT_ABBR_I1',
-        ifFound: false,
+        includes: [{ name: 'ZPROBE_EVT_ABBR_I1', ifFound: false }],
         line: 31,
         resumeAt: 28,
       },
@@ -79,28 +88,28 @@ describe('handlerWalk', () => {
 describe('continueWalk', () => {
   it('walks i1 to its INCLUDE of i2, then resumes on line 3', () => {
     const text = fixture('report-events-i1.abap.txt');
-    const first = continueWalk(text, SCREEN, NONE);
+    const first = continueWalk(text, I1, NONE);
     assert.deepEqual(stepped(first), {
       lines: '1-2',
       header: undefined,
       next: {
         kind: 'include',
-        name: 'ZPROBE_EVT_ABBR_I2',
-        ifFound: false,
+        includes: [{ name: 'ZPROBE_EVT_ABBR_I2', ifFound: false }],
         line: 2,
         resumeAt: 2,
       },
     });
     assert.ok(first.kind === 'ok' && first.next.kind === 'include');
-    assert.deepEqual(
-      stepped(resumeWalk(text, SCREEN, first.next.resumeAt, NONE)),
-      { lines: '3-3', header: undefined, next: { kind: 'end' } },
-    );
+    assert.deepEqual(stepped(resumeWalk(text, I1, first.next.resumeAt, NONE)), {
+      lines: '3-3',
+      header: undefined,
+      next: { kind: 'end' },
+    });
   });
 
   it('ends i3 before the statement that opens AT USER-COMMAND', () => {
     assert.deepEqual(
-      stepped(continueWalk(fixture('report-events-i3.abap.txt'), SCREEN, NONE)),
+      stepped(continueWalk(fixture('report-events-i3.abap.txt'), I3, NONE)),
       { lines: '1-1', header: undefined, next: { kind: 'end' } },
     );
   });
@@ -108,7 +117,7 @@ describe('continueWalk', () => {
   it('gives an empty step when the first statement ends the handler', () => {
     const step = continueWalk(
       lines('AT USER-COMMAND.', '  CHECK 1 = 1.'),
-      SCREEN,
+      ZX,
       NONE,
     );
     assert.ok(step.kind === 'ok');
@@ -117,7 +126,7 @@ describe('continueWalk', () => {
   });
 
   it('gives an empty step for a source with no statement', () => {
-    const step = continueWalk('* nothing here', SCREEN, NONE);
+    const step = continueWalk('* nothing here', ZX, NONE);
     assert.ok(step.kind === 'ok');
     assert.ok(step.lastLine < step.firstLine);
     assert.deepEqual(step.next, { kind: 'end' });
@@ -128,7 +137,7 @@ describe('continueWalk', () => {
       stepped(
         continueWalk(
           lines('CHECK 1 = 1.', 'INTERFACE lif.', 'ENDINTERFACE.'),
-          SCREEN,
+          ZX,
           NONE,
         ),
       ),
@@ -136,14 +145,24 @@ describe('continueWalk', () => {
     );
   });
 
+  it("names the walked source's include in a bad_nesting refusal", () => {
+    const step = continueWalk(lines('CHECK 1 = 1.', 'DEFINE m.'), ZX, NONE);
+    assert.ok(step.kind === 'refusal' && step.refusal.code === 'bad_nesting');
+    assert.equal(step.refusal.address.include, link('zx'));
+    assert.equal(step.refusal.line, 2);
+  });
+
+  it('refuses a terminator that closes nothing unbalanced, naming the walked source', () => {
+    const step = continueWalk(lines('CHECK 1 = 1.', 'ENDFORM.'), ZX, NONE);
+    assert.ok(step.kind === 'refusal' && step.refusal.code === 'unbalanced');
+    assert.equal(step.refusal.address.include, link('zx'));
+    assert.equal(step.refusal.line, 2);
+  });
+
   it('ends at a FORM opener', () => {
     assert.deepEqual(
       stepped(
-        continueWalk(
-          lines('CHECK 1 = 1.', 'FORM f.', 'ENDFORM.'),
-          SCREEN,
-          NONE,
-        ),
+        continueWalk(lines('CHECK 1 = 1.', 'FORM f.', 'ENDFORM.'), ZX, NONE),
       ),
       { lines: '1-1', header: undefined, next: { kind: 'end' } },
     );
@@ -185,7 +204,7 @@ describe('INCLUDE … IF FOUND', () => {
   it('gives ifFound: true', () => {
     const step = continueWalk(
       lines('CHECK 1 = 1.', 'INCLUDE zx IF FOUND.'),
-      SCREEN,
+      ZX,
       NONE,
     );
     assert.deepEqual(stepped(step), {
@@ -193,11 +212,51 @@ describe('INCLUDE … IF FOUND', () => {
       header: undefined,
       next: {
         kind: 'include',
-        name: 'ZX',
-        ifFound: true,
+        includes: [{ name: 'ZX', ifFound: true }],
         line: 2,
         resumeAt: 2,
       },
     });
+  });
+});
+
+describe('a chained INCLUDE', () => {
+  const chained = (statement: string) =>
+    handlerWalk(
+      lines(
+        'AT SELECTION-SCREEN.',
+        '  CHECK 1 = 1.',
+        statement,
+        '  CHECK 2 = 2.',
+      ),
+      SCREEN,
+      1,
+      NONE,
+      [],
+    );
+
+  it('yields every include, in order', () => {
+    assert.deepEqual(stepped(chained('  INCLUDE: za, zb.')), {
+      lines: '1-3',
+      header: 'AT SELECTION-SCREEN',
+      next: {
+        kind: 'include',
+        includes: [
+          { name: 'ZA', ifFound: false },
+          { name: 'ZB', ifFound: false },
+        ],
+        line: 3,
+        resumeAt: 3,
+      },
+    });
+  });
+
+  it('reads IF FOUND per part', () => {
+    const step = chained('  INCLUDE: za IF FOUND, zb.');
+    assert.ok(step.kind === 'ok' && step.next.kind === 'include');
+    assert.deepEqual(step.next.includes, [
+      { name: 'ZA', ifFound: true },
+      { name: 'ZB', ifFound: false },
+    ]);
   });
 });

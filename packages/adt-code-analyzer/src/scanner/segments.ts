@@ -7,8 +7,10 @@
  *
  * A step's `lastLine` is its last statement's period, the `INCLUDE`
  * statement's when it ends there; a step with no statement has
- * `lastLine < firstLine`. Refusals are `handler`'s own; they name the
- * address the caller passes, the handler's.
+ * `lastLine < firstLine`. A chained `INCLUDE: a, b.` yields every include,
+ * in order. Refusals are `handler`'s own and name the address the caller
+ * passes: the handler's, its `include` naming the source being walked
+ * (for `continueWalk` / `resumeWalk`, the included source's link).
  */
 
 import type { Statement } from '../lexer/lexer';
@@ -17,14 +19,20 @@ import type { AnalyzerRefusal, FullAddress, GetHandlers } from '../types';
 import { findHandler, walkBody } from './handlers';
 import { nestingRefusal, type Prepared, prepare } from './prepare';
 
+/** One include an `INCLUDE` statement names. */
+export interface IncludedProgram {
+  /** The included program, in upper case. */
+  name: string;
+  /** `INCLUDE … IF FOUND`: an absent include is no gap. */
+  ifFound: boolean;
+}
+
 export type WalkNext =
   | { kind: 'end' }
   | {
       kind: 'include';
-      /** The included program, in upper case. */
-      name: string;
-      /** `INCLUDE … IF FOUND`: an absent include is no gap. */
-      ifFound: boolean;
+      /** Every include the statement names, in order: one unless chained. */
+      includes: readonly IncludedProgram[];
       /** The `INCLUDE` statement's line. */
       line: number;
       /** The index of the statement after the `INCLUDE` statement. */
@@ -42,13 +50,15 @@ export type WalkStep =
     }
   | AnalyzerRefusal;
 
-/** The included program and `IF FOUND`, from the `INCLUDE` statement's words. */
-function included(statement: Statement): { name: string; ifFound: boolean } {
-  const [, name, second, third] = statement.words;
-  return {
-    name: name?.upper ?? '',
-    ifFound: second?.upper === 'IF' && third?.upper === 'FOUND',
-  };
+/** The included programs and `IF FOUND`, one per part of the `INCLUDE` statement. */
+function included(statement: Statement): IncludedProgram[] {
+  return statement.parts.map((part) => {
+    const [name, second, third] = part;
+    return {
+      name: name?.upper ?? '',
+      ifFound: second?.upper === 'IF' && third?.upper === 'FOUND',
+    };
+  });
 }
 
 /**
@@ -88,7 +98,7 @@ function step(
     lastLine: statement.period.line,
     next: {
       kind: 'include',
-      ...included(statement),
+      includes: included(statement),
       line,
       resumeAt: stop.index + 1,
     },
