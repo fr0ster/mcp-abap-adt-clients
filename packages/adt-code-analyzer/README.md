@@ -137,8 +137,8 @@ only (it takes no `version`), as ordered `Segment`s:
   segment starts at line 1 and runs to its last line, or, when a statement
   in it ends the handler, to the line before that statement, so its comment
   lines stay. After the `INCLUDE`, the source goes on from the line after
-  the statement's period to the handler's end. A step with no statement
-  gives no segment;
+  the statement's period to the handler's end. In the root, a step with no
+  statement gives no segment;
 - a `gap` where an include could not be read, with the `INCLUDE`
   statement's `include`, `line` and `name`: `reason: 'sap'` carries SAP's
   `error` unchanged, `reason: 'not_resolvable'` means the object's kind

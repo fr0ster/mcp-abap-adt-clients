@@ -260,6 +260,56 @@ describe('expand: every line of the handler and its includes', () => {
     );
   });
 
+  it('an include of comments only is one segment, 1 to its last line', async () => {
+    const { analyzer } = world({
+      texts: { [REPORT_I2]: '* only\n* comments\n' },
+    });
+    const result = await analyzer.expand(REPORT_PROG, [SCREEN]);
+    assert.deepEqual(
+      first(result)?.segments.map(segment)[2],
+      `${REPORT_I2} 1-2`,
+    );
+    assert.equal(texts(result)[2], '* only\n* comments');
+  });
+
+  it('a header block followed by the closing statement is 1 to the line before it', async () => {
+    const i3 = [
+      '*&---------------------------------------------------------------------*',
+      '*& Include ZPROBE_EVT_ABBR_I3',
+      '*&---------------------------------------------------------------------*',
+      'AT USER-COMMAND.',
+      '  CHECK sy-ucomm IS NOT INITIAL.',
+      '',
+    ].join('\n');
+    const { analyzer } = world({ texts: { [REPORT_I3]: i3 } });
+    const result = await analyzer.expand(REPORT_PROG, [START]);
+    assert.deepEqual(shape(result), [
+      {
+        header: 'START-OF-SELECTION',
+        complete: true,
+        segments: [`${REPORT} 33-35`, `${REPORT_I3} 1-3`],
+      },
+    ]);
+  });
+
+  it('a comments-only tail after a statement on the INCLUDE line of an include is kept', async () => {
+    const { analyzer } = world({
+      texts: {
+        [REPORT_I1]:
+          '  CHECK p_a IS NOT INITIAL.\n  INCLUDE zprobe_evt_abbr_i2. CHECK p_d IS INITIAL.\n* tail\n',
+      },
+    });
+    const result = await analyzer.expand(REPORT_PROG, [SCREEN]);
+    assert.deepEqual(first(result)?.segments.map(segment), [
+      `${REPORT} 29-31`,
+      `${REPORT_I1} 1-2`,
+      `${REPORT_I2} 1-1`,
+      `${REPORT_I1} 3-3`,
+      `${REPORT} 32-32`,
+    ]);
+    assert.equal(texts(result)[3], '* tail');
+  });
+
   it('a statement on the INCLUDE line stays in the segment before the include only', async () => {
     const { analyzer } = world({
       texts: {

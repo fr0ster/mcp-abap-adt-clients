@@ -69,20 +69,22 @@ function lineCount(lines: readonly string[]): number {
 }
 
 /**
- * A step's lines as a segment; an empty step none. In an included source a
- * step that ends the walk runs on to the source's last line, or to the line
- * before the statement that closed the handler there, so its comments stay.
+ * A step's lines as a segment, none when its range is empty. In an included
+ * source a step that ends the walk runs on to the source's last line, or to
+ * the line before the statement that closed the handler there, so its
+ * comment lines stay even when it holds no statement; in the root, a step
+ * with no statement gives none.
  */
 function sourceSegment(source: Walked, step: WalkStep): Segment | undefined {
   if (step.kind !== 'ok') return undefined;
   const { firstLine, next } = step;
-  if (step.lastLine < firstLine) return undefined;
   const { text, etag } = source.read;
   const lines = splitLines(text);
   const lastLine =
     !source.included || next.kind !== 'end'
       ? step.lastLine
       : Math.max(step.lastLine, next.closed ? next.line - 1 : lineCount(lines));
+  if (lastLine < firstLine) return undefined;
   return {
     kind: 'source',
     include: source.include,
