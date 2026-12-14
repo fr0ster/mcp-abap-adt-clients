@@ -106,7 +106,7 @@ const CASES: readonly IVersionCase[] = [
     feedUrl: `${BINDING}/versions`,
     contentUri: `${BINDING}/versions/20250402175921/00006/content`,
     contentAccept: 'application/json',
-    contentBody: '{"formatVersion":"1","header":{},"binding":{}}',
+    contentBody: '{"formatVersion":"1","header":{},"services":[]}',
     list: (c) =>
       c.getServiceBinding().getVersions({ bindingName: 'ZSB_API_O2' }),
     listRead: (c) =>

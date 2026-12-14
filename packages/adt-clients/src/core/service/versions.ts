@@ -30,8 +30,9 @@ export async function getServiceBindingVersions(
 
 /**
  * The content of one version, by the `contentUri` its entry carried. It is
- * JSON — `formatVersion`, `header`, `binding` (measured on premise,
- * 2026-12-14) — while the binding's own document is XML.
+ * JSON — `formatVersion`, `header`, `bindingType`, `bindingTypeCategory`,
+ * `services` (measured on premise, 2026-12-14) — while the binding's own
+ * document is XML.
  */
 export async function getServiceBindingVersionSource(
   connection: IAbapConnection,
