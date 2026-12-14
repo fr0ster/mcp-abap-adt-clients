@@ -47,9 +47,12 @@ async function legacyVariantGates(
   await legacy.getClass().readTransport({ className: 'ZCL_GATE' });
   // @ts-expect-error -- 7.40's `DDLS/DF` lists no `versions`
   await legacy.getDdl().getVersions({ ddlName: 'ZI_GATE' });
-  // @ts-expect-error -- 7.40's `PROG/I` lists no `versions`
+  // The versions of an include and a function group: 7.40's `PROG/I` and
+  // `FUGR/F` list `versions` (interfaces-adt 34.7.0, measured on 7.40 SP04),
+  // so the inherited members compile on the legacy client.
   await legacy.getInclude().getVersions({ includeName: 'ZGATE_INC' });
-  // @ts-expect-error -- 7.40's `FUGR/F` lists no `versions`
+  await legacy.getInclude().getVersionSource('/x');
+  await legacy.getFunctionGroup().getVersions({ functionGroupName: 'ZFG' });
   await legacy.getFunctionGroup().getVersionSource('/x');
   // @ts-expect-error -- 7.40's `DOMA/DD` lists no `versionList`
   await legacy.getDomain().getVersions({ domainName: 'ZDO' });
