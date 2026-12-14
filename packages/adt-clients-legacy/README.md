@@ -233,7 +233,7 @@ type system.
 | `readTransport` | **refused** — `404` |
 | `checkDeletion` | **refused** |
 | `updateMetadata`, `readEnhancementElements`, `readEnhancementOptions` | kept, not measured |
-| `getVersions`, `getVersionSource` | **refused** — not measured on 7.40 (7.40's table lists no `versions`; adt-clients 49.2.0 serves them on premise) |
+| `getVersions`, `getVersionSource` | sends, inherited from adt-clients: `getVersions` one `GET …/source/main/versions` (`200`, the Atom feed; the group's own `…/<name>/versions` answers `404` and is not asked), `getVersionSource` one `GET <contentUri>` (`200 text/plain`) — measured on the system's group `SVIM` (since 0.13.3) |
 
 ### Function module — `getFunctionModule()`
 
@@ -272,7 +272,7 @@ Its members take the group (`functionGroupName`), required by type.
 | `delete` | sends one `DELETE /programs/includes/<name>?lockHandle=` under your lock (`200`; the read afterwards `404`) |
 | `checkDeletion` | **refused** |
 | `updateMetadata` | **refused** — not measured on 7.40 (7.40's table lists none) |
-| `getVersions`, `getVersionSource` | **refused** — not measured on 7.40 (7.40's table lists no `versions`; adt-clients 49.2.0 serves them on premise) |
+| `getVersions`, `getVersionSource` | sends, inherited from adt-clients: `getVersions` one `GET …/programs/includes/<name>/source/main/versions` (`200`, the Atom feed), `getVersionSource` one `GET <contentUri>` (`200 text/plain`) — measured on the system's include `LSVIMTOP` (since 0.13.3) |
 | `readEnhancementElements`, `readEnhancementOptions` | kept, not measured |
 
 ### DDL source — `getDdl()`

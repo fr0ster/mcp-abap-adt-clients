@@ -155,6 +155,7 @@ would.
 | `LegacyUnitTests.test.ts` | `legacy_unit_runners` | class, program, function group `run`/`runSync` and function module `runSync` send one testruns POST with `<options>` and answer the fixtures' methods |
 | `LegacyFunctionInclude.test.ts` | `legacy_function_include` | a function include created with the v1 pair, written under its lock, activated (its group is created and deleted by the test) |
 | `LegacyTransports.test.ts` | `legacy_transports` | `list` and `readMetadata` send one GET to `/sap/bc/cts/transportrequests` and answer the user's list |
+| `LegacyVersions.test.ts` | `legacy_versions` | the version history of the system's include `LSVIMTOP` and function group `SVIM`, read only: `getVersions` sends one `GET …/source/main/versions` (`200`, the Atom feed), `getVersionSource` one `GET <contentUri>` (`200`, `text/plain`); first run on 7.40 SP04 on 2026-12-14 |
 | `LegacyTransportable.test.ts` | `legacy_transportable` | in package `ZLG7_TEST` on the environment's request: create, lock → update with `corrNr` → unlock; the list and `readMetadata` name the request; lock → `DELETE ?lockHandle=&corrNr=` → unlock — the delete with `corrNr` and the populated list were measured by this suite on 2026-10-26 |
 
 The cycle suites (`src/__tests__/integration/legacy/cycles/`) run one live
@@ -198,9 +199,10 @@ The sections and keys the 7.40 system's overlay sets beside the root package's
 (`legacy_740.test_cases[<case>].enabled: true`, the form in
 `src/__tests__/helpers/overlays/legacy.yaml`). They run only when
 `environment.is_legacy` is `true` and `environment.connection_type` is `"rfc"`.
-Every name carries the prefix `ZLG7` (`ZCL_LG7_*`, `ZIF_LG7_*`, `ZLG7*`,
-`Z_LG7_*`), the prefix the test environment (`npm run legacy:setup` /
-`legacy:teardown`) cleans and removes.
+Every name of an object a check creates or writes carries the prefix `ZLG7`
+(`ZCL_LG7_*`, `ZIF_LG7_*`, `ZLG7*`, `Z_LG7_*`), the prefix the test
+environment (`npm run legacy:setup` / `legacy:teardown`) cleans and removes;
+`legacy_versions` names two of the system's own objects, which it only reads.
 
 | Case | Params |
 |---|---|
@@ -210,6 +212,7 @@ Every name carries the prefix `ZLG7` (`ZCL_LG7_*`, `ZIF_LG7_*`, `ZLG7*`,
 | `legacy_function_include` | `function_group_name`, `include_name` (`L<group>F01`): created and deleted by the test |
 | `legacy_transports` | none |
 | `legacy_transportable` | `program_name`: created in package `ZLG7_TEST` on the environment's request |
+| `legacy_versions` | `include_name` (`LSVIMTOP`), `function_group_name` (`SVIM`): the system's own objects, read and never changed |
 | `legacy_cycle_class`, `legacy_cycle_program`, `legacy_cycle_interface`, `legacy_cycle_function_group`, `legacy_cycle_function_include`, `legacy_cycle_include`, `legacy_cycle_ddl`, `legacy_cycle_message_class`, `legacy_utils_readers` | the names of the objects the cycle creates and deletes (`ZLG7_C_*`; a kind with a prefix of its own in the environment's guard — class `ZCL_LG7_`, interface `ZIF_LG7_`, function module `Z_LG7_`, function include `LZLG7` — keeps it), and for a DDL source its SQL view name |
 
 The 7.40 system's overlay also sets `legacy_env.software_component` and
