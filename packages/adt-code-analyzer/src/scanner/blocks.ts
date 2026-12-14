@@ -2,8 +2,9 @@
  * The closed table of blocks (design §5.2): which statement opens a block of
  * the table, which closes one, and the statements the scanner must see —
  * macros, `INCLUDE`, `GET` and the event statements. Keywords are compared
- * case-insensitively by the statement's leading words; anything else is an
- * ordinary statement.
+ * case-insensitively by the statement's leading words; an assignment (its
+ * second word an assignment operator) and anything else is an ordinary
+ * statement.
  */
 
 import type { Statement } from '../lexer/lexer';
@@ -61,11 +62,28 @@ function hasSequence(words: readonly string[], ...sequence: string[]): boolean {
   return false;
 }
 
+/**
+ * The assignment operators: a statement whose second word is one assigns to
+ * a data object named by its first word (`function = pr_funcsafe.` in SVIM's
+ * LSVIMFXP), whatever keyword that name spells.
+ */
+const ASSIGNMENTS: readonly string[] = [
+  '=',
+  '?=',
+  '+=',
+  '-=',
+  '*=',
+  '/=',
+  '&&=',
+];
+
 /** What a statement is to the scanner. */
 export function roleOf(statement: Statement): StatementRole {
   const words = upperWords(statement);
   const [first, second, third] = words;
   if (first === undefined) return { kind: 'other' };
+  if (second !== undefined && ASSIGNMENTS.includes(second))
+    return { kind: 'other' };
   const name = statement.words[1]?.text ?? '';
   const opener = OPENERS[first];
   if (opener !== undefined) return { kind: 'opener', block: opener, name };
