@@ -16,7 +16,7 @@ The tags made before the packages moved under `packages/` are
 
 ## [0.30.6] - 2026-12-14
 
-Released with adt-clients 49.3.1. On `@mcp-abap-adt/interfaces-adt` ^34.7.0
+Released with adt-clients 49.4.0. On `@mcp-abap-adt/interfaces-adt` ^34.7.0
 (was ^34.6.0), the range adt-clients declares, so the two take the same
 version (with 34.6.0 under this package and 34.7.0 under adt-clients, the
 exact typechecks of adt-clients failed with TS2742). No change to any

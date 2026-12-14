@@ -2121,7 +2121,7 @@ function group and a service binding are versionable on premise only (since
 49.2.0), so `getInclude().getVersions(…)` compiles on `AdtClientOnPrem` and is
 a compile error on the cloud client and the default modern one; the include
 and the function group compile on the SAP_BASIS 7.40 variant too (since
-49.3.1, interfaces-adt 34.7.0). A domain and
+49.4.0, interfaces-adt 34.7.0). A domain and
 a data element have a version list on premise only (since 49.3.0):
 `getDomain().getVersions(…)` compiles on `AdtClientOnPrem`, and neither has a
 `getVersionSource` — SAP refuses their version content. See
@@ -2167,7 +2167,7 @@ contracts (`IAbapDebugger`, `IAmdpDebugger`, `IMemorySnapshots`, 13.1.0). This
 package no longer declares or exports any contract type — every contract name it uses is
 sourced from the contract packages.
 
-> **Version pairing.** `adt-clients` 49.3 pairs with `interfaces-adt` `^34.7.0` (since 49.3.1) and `interfaces-adt-connection` `^5.3.0`, and depends on `adt-strategies` `^0.30.6`, which declares the same `interfaces-adt` range (`^34.7.0`) and `interfaces-adt-connection` `^5.3.0`; its own tests run over `@mcp-abap-adt/connection` `^25.2.0` (a dev dependency: the consumer brings its connection). Because the types are sourced rather than copied, `@mcp-abap-adt/interfaces-adt` and `@mcp-abap-adt/interfaces-adt-connection` are hard peers of this package's public API. A major bump there implies a bump here; keep the two in step rather than letting a resolver pick a mismatched pair.
+> **Version pairing.** `adt-clients` 49.4 pairs with `interfaces-adt` `^34.7.0` (since 49.4.0) and `interfaces-adt-connection` `^5.3.0`, and depends on `adt-strategies` `^0.30.6`, which declares the same `interfaces-adt` range (`^34.7.0`) and `interfaces-adt-connection` `^5.3.0`; its own tests run over `@mcp-abap-adt/connection` `^25.2.0` (a dev dependency: the consumer brings its connection). Because the types are sourced rather than copied, `@mcp-abap-adt/interfaces-adt` and `@mcp-abap-adt/interfaces-adt-connection` are hard peers of this package's public API. A major bump there implies a bump here; keep the two in step rather than letting a resolver pick a mismatched pair.
 
 ### Release variants and type codes
 

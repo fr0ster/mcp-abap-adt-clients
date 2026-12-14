@@ -6,11 +6,11 @@ one changelog per package.
 
 ## [0.13.3] - 2026-12-14
 
-For adt-clients 49.3.1: a peer `@mcp-abap-adt/adt-clients` ^49.3.1 (was
+For adt-clients 49.4.0: a peer `@mcp-abap-adt/adt-clients` ^49.4.0 (was
 ^49.3.0), on `@mcp-abap-adt/interfaces-adt` ^34.7.0 (was ^34.6.0; 34.7.0
 lists `versions` for `PROG/I` and `FUGR/F` in `ADT_TYPES_BASIS_740`, measured
 on 7.40 SP04). The legacy client's type gates are evaluated through
-adt-clients' copy of interfaces-adt, so 49.3.1, on ^34.7.0, is the peer that
+adt-clients' copy of interfaces-adt, so 49.4.0, on ^34.7.0, is the peer that
 opens them.
 
 A patch, not a minor: no member is added. `getVersions` and
