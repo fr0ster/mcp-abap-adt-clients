@@ -24,6 +24,19 @@ same consequence of independent versions.
   
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) and the package follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [49.3.1] - 2026-12-14
+
+On `@mcp-abap-adt/interfaces-adt` ^34.7.0 (was ^34.6.0), and on
+`@mcp-abap-adt/adt-strategies` ^0.30.6 (was ^0.30.5), which declares the same
+`interfaces-adt` range. 34.7.0 lists `versions` for `PROG/I` and `FUGR/F` in
+`ADT_TYPES_BASIS_740` (measured on 7.40 SP04, 2026-12-14), so
+`getInclude().getVersions` / `getVersionSource` and
+`getFunctionGroup().getVersions` / `getVersionSource` now compile on
+`AdtClient<'basis740'>` too; nothing in this package's code changed, and it
+sends the same requests. The legacy client's type gates are evaluated through
+this package's copy of interfaces-adt, so `@mcp-abap-adt/adt-clients-legacy`
+0.13.3, which serves the two members on 7.40, goes with this release.
+
 ## [49.3.0] - 2026-12-14
 
 On `@mcp-abap-adt/interfaces-adt` ^34.6.0 (was ^34.5.0), and on
