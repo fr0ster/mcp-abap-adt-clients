@@ -25,9 +25,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   ABAP cloud and SAP_BASIS 7.40 are not measured and list none. Code that maps
   `AdtTypeCodeWith<'onprem', 'versions'>` or `AdtApiWith<'onprem', 'versions'>`
   (or a union derived from them) exhaustively sees the three codes and their
-  APIs `include`, `functionGroup` and `serviceBinding`, and adds them — an
-  operation listed for an existing code, as 34.2.0 did for `mainPrograms` on
-  ABAP cloud; no code, API or kind is new.
+  APIs `include`, `functionGroup` and `serviceBinding`: such a map stops
+  compiling until it adds them. **Migration:** add a key (or a case) for
+  `'PROG/I'`, `'FUGR/F'` and `'SRVB/SVB'` (`'include'`, `'functionGroup'`,
+  `'serviceBinding'`). A minor, as 34.2.0 was for `mainPrograms` on ABAP cloud:
+  an operation listed for an existing code; no code, API or kind is new.
 - **`versions` and `versionSource` on `IIncludeResults`, `IFunctionGroupResults`
   and `IServiceResults`**: the readings of `IAdtVersionable`'s `getVersions`
   and `getVersionSource`, as the other versioned types have them. Optional

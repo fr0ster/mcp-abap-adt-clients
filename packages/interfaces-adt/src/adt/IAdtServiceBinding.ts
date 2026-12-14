@@ -180,8 +180,9 @@ export interface IServiceResults {
   /**
    * One version's content, read from an entry's `contentUri`. **Not text:**
    * SAP answers `application/json`, an object with `formatVersion`, `header`
-   * and `binding` (measured on premise, 2026-12-14), where every other
-   * versioned type answers its source as `text/plain`.
+   * and `binding` (measured on premise, 2026-12-14) — not the XML of the
+   * binding's own document, and not the `text/plain` an include's or a
+   * function group's version content is.
    * Optional, as `versions`.
    */
   readonly versionSource?: IResultStrategy<unknown>;

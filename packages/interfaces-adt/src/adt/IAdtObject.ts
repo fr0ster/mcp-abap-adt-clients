@@ -78,7 +78,7 @@ export const AdtObjectErrorCodes = {
   LOCK_FAILED: 'ADT_LOCK_FAILED',
   /** Unlock operation failed */
   UNLOCK_FAILED: 'ADT_UNLOCK_FAILED',
-  /** Operation not supported for this object type (e.g. version history on a non-source object) */
+  /** Operation not supported for this object type (e.g. version history on a type with no version resource) */
   UNSUPPORTED_OPERATION: 'ADT_UNSUPPORTED_OPERATION',
 } as const;
 

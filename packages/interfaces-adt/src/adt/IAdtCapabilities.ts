@@ -771,11 +771,12 @@ export interface IAdtVersionable<
   ): Promise<IAdtResponse<TVersions>>;
 
   /**
-   * Fetch the content of a specific version. Its media type is the object
-   * type's: the source as `text/plain` for a source object; for a service
-   * binding a JSON document (`application/json`) — its version content, where
-   * the binding's own document is XML. `TSource` is what the implementation
-   * reads it as.
+   * Fetch the content of a specific version: what `contentUri` answers, in
+   * the media type that resource answers in — not necessarily the object's own
+   * document's. Measured on premise (2026-12-14): an include's and a function
+   * group's version content is `text/plain` source; a service binding's is
+   * `application/json`, while the binding's own document is XML. `TSource` is
+   * what the implementation reads it as.
    * @param contentUri the opaque, complete `contentUri` from a getVersions() entry.
    *
    * Answers like its pair above: a version resource that cannot be read is a
