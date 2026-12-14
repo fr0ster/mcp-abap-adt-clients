@@ -42,7 +42,7 @@ import type {
  * `404`) and `…/businessservices/bindings/{name}/versions`; an entry's
  * content answers `200 text/plain` for the two sources and `200
  * application/json` for the binding (its `formatVersion`, `header`,
- * `binding`).
+ * `bindingType`, `bindingTypeCategory`, `services`).
  */
 export const ADT_TYPES_ONPREM = {
   class: {
