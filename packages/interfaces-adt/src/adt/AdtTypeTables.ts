@@ -1138,9 +1138,14 @@ export const ADT_TYPES_ONPREM = {
  * feature toggle (`FTG2/FT`), each only read here. The cloud has no program
  * or include of one's own — its discovery gives neither collection an
  * `app:accept`, and the create is refused (`403`, S_DEVELOP) — so they list
- * what a delivered one answers (measured): the reads, the check, the versions,
- * the deletion check, the enhancement reads, for an include its main programs
- * (since 34.2.0) and, for a program, the ABAP Unit runs. Its transport is `404`, and running or profiling it is refused.
+ * what a delivered one answers (measured): the reads, the check, the
+ * deletion check, the enhancement reads, for a program its versions and ABAP
+ * Unit runs, and for an include its main programs (since 34.2.0). Its
+ * transport is `404`, and running or profiling it is refused.
+ *
+ * One operation more differs: `versions` of an include (`PROG/I`), a function
+ * group (`FUGR/F`) and a service binding (`SRVB/SVB`) is measured on premise
+ * only (34.5.0), and listed only there.
  *
  * A read is listed where the release's discovery has its endpoint. An
  * operation that changes an object (`create`, `update`, `updateMetadata`,
