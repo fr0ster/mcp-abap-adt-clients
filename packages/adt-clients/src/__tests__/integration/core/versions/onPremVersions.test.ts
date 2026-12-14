@@ -39,6 +39,7 @@ import { AdtClientOnPrem } from '../../../../clients/AdtClientVariants';
 import { functionGroupDocuments } from '../../../../core/functionGroup/types';
 import { includeDocuments } from '../../../../core/include/types';
 import { serviceDocuments } from '../../../../core/service/types';
+import { wireItself } from '../../../../utils/resultStrategy';
 import { assertCompare, assertContains } from '../../../helpers/assertions';
 import {
   configuredCase,
@@ -187,9 +188,12 @@ describe('Object version history, on premise', () => {
     "lists a service binding's versions and reads a version's JSON",
     async () => {
       const bindingName = paramOf('service_binding_versions', 'binding_name');
+      // The content as the wire carried it, so the test sees whether the
+      // connector kept the text (`rawText`) rather than parsing it.
       const binding = client.getServiceBinding({
         ...serviceDocuments,
         versions: objectVersions,
+        versionSource: wireItself,
       });
       const entries = entriesOf(
         await binding.getVersions(
@@ -205,7 +209,9 @@ describe('Object version history, on premise', () => {
         `service binding ${bindingName} version content`,
       );
       // SAP's answer, from outside the type system: read with checks.
-      const parsed: unknown = JSON.parse(content);
+      const text: unknown = content.data;
+      assert.equal(typeof text, 'string', 'the content came as text');
+      const parsed: unknown = JSON.parse(String(text));
       assert.equal(typeof parsed === 'object' && parsed !== null, true);
       for (const key of ['formatVersion', 'header', 'services']) {
         assert.equal(

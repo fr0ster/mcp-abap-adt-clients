@@ -28,7 +28,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) 
 
 On `@mcp-abap-adt/interfaces-adt` ^34.5.0 (was ^34.3.0), and on
 `@mcp-abap-adt/adt-strategies` ^0.30.4 (was ^0.30.0), which declares the same
-`interfaces-adt` range, so the installed tree holds one copy of it.
+`interfaces-adt` range, so the installed tree holds one copy of it. A legacy
+consumer upgrades `@mcp-abap-adt/adt-clients-legacy` to 0.13.1 with it:
+0.13.0 accepts 49.2.0 as its peer, and its include, function group and
+service binding handlers would inherit the new version members unrefused,
+sending their requests to a 7.40 system.
 
 **Added:**
 
