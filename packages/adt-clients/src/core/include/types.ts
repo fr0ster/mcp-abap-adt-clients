@@ -74,6 +74,17 @@ export type IncludeDeletionResult = string;
 export type IncludeUpdated = undefined;
 
 /**
+ * The result set `AdtInclude` takes: interfaces-adt's `IIncludeResults` with
+ * the version slots required — `getVersions` and `getVersionSource` read their
+ * answers through them, so a set without them would leave a member with no
+ * reading. interfaces-adt keeps them optional so a set written before them
+ * still is an `IIncludeResults`; here a set names them, spreading
+ * `includeDocuments` or giving its own.
+ */
+export type AdtIncludeResults = IIncludeResults &
+  Required<Pick<IIncludeResults, 'versions' | 'versionSource'>>;
+
+/**
  * The shipped default: every member answers its document as it arrived.
  *
  * `satisfies`, never an annotation — see `classDocuments` for why.
@@ -91,7 +102,9 @@ export const includeDocuments = {
   updated: nothing,
   metadataUpdated: rawDocument,
   deletionCheck: rawDocument,
-} satisfies IIncludeResults;
+  versions: rawDocument,
+  versionSource: rawDocument,
+} satisfies AdtIncludeResults;
 
 /**
  * The shape of the create builder's argument, formerly in

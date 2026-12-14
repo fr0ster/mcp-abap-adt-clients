@@ -31,10 +31,8 @@ import type {
   IDomainResults,
   IEnhancementResults,
   IFeatureToggleResults,
-  IFunctionGroupResults,
   IFunctionIncludeResults,
   IFunctionModuleResults,
-  IIncludeResults,
   IInterfaceResults,
   IMessageClassMessageResults,
   IMessageClassResults,
@@ -44,7 +42,6 @@ import type {
   IScalarFunctionImplementationResults,
   IScalarFunctionResults,
   IServiceDefinitionResults,
-  IServiceResults,
   IStructureResults,
   ITableResults,
   ITableSettingsResults,
@@ -112,6 +109,7 @@ import {
 } from '../core/featureToggle';
 import {
   AdtFunctionGroup,
+  type AdtFunctionGroupResults,
   type FunctionGroupValues,
   functionGroupDocuments,
 } from '../core/functionGroup';
@@ -127,6 +125,7 @@ import {
 } from '../core/functionModule';
 import {
   AdtInclude,
+  type AdtIncludeResults,
   type IncludeValues,
   includeDocuments,
 } from '../core/include';
@@ -170,6 +169,7 @@ import {
 } from '../core/scalarFunctionImplementation';
 import {
   AdtServiceBinding,
+  type AdtServiceResults,
   type ServiceValues,
   serviceDocuments,
 } from '../core/service';
@@ -408,8 +408,10 @@ export class AdtClient<V extends AdtVariant = AdtModernVariant> {
    *
    * A different resource from a program and from a function-group include —
    * see `src/core/include/index.ts` for the three-way comparison. The return
-   * type names only the capabilities an include has: nothing measured says it
-   * is versionable, so it does not claim to be.
+   * type names only the capabilities an include has. Its versions are on
+   * premise only (`ADT_TYPES_ONPREM` lists `versions` for `PROG/I`, measured
+   * 2026-12-14; the cloud table does not), so `getVersions` and
+   * `getVersionSource` compile on an on-premise client alone.
    *
    * Creatable on modern on-prem only, where discovery gives the includes
    * collection an `app:accept`.
@@ -417,13 +419,13 @@ export class AdtClient<V extends AdtVariant = AdtModernVariant> {
   getInclude(
     this: this & AdtServedBy<'include'>,
   ): AdtInclude<ResultValuesOf<typeof includeDocuments>, V>;
-  getInclude<R extends IIncludeResults>(
+  getInclude<R extends AdtIncludeResults>(
     this: this & AdtServedBy<'include'>,
     results: R,
   ): AdtInclude<ResultValuesOf<R>, V>;
   getInclude(
     this: this & AdtServedBy<'include'>,
-    results: IIncludeResults = includeDocuments,
+    results: AdtIncludeResults = includeDocuments,
   ): AdtInclude<IncludeValues, V> {
     this.assertConnected();
     return new AdtInclude<IncludeValues, V>(this.connection, {
@@ -755,13 +757,13 @@ export class AdtClient<V extends AdtVariant = AdtModernVariant> {
   getFunctionGroup(
     this: this & AdtServedBy<'functionGroup'>,
   ): AdtFunctionGroup<ResultValuesOf<typeof functionGroupDocuments>, V>;
-  getFunctionGroup<R extends IFunctionGroupResults>(
+  getFunctionGroup<R extends AdtFunctionGroupResults>(
     this: this & AdtServedBy<'functionGroup'>,
     results: R,
   ): AdtFunctionGroup<ResultValuesOf<R>, V>;
   getFunctionGroup(
     this: this & AdtServedBy<'functionGroup'>,
-    results: IFunctionGroupResults = functionGroupDocuments,
+    results: AdtFunctionGroupResults = functionGroupDocuments,
   ): AdtFunctionGroup<FunctionGroupValues, V> {
     this.assertConnected();
     return new AdtFunctionGroup<FunctionGroupValues, V>(this.connection, {
@@ -1080,13 +1082,13 @@ export class AdtClient<V extends AdtVariant = AdtModernVariant> {
   getServiceBinding(
     this: this & AdtServedBy<'serviceBinding'>,
   ): AdtServiceBinding<ResultValuesOf<typeof serviceDocuments>, V>;
-  getServiceBinding<R extends IServiceResults>(
+  getServiceBinding<R extends AdtServiceResults>(
     this: this & AdtServedBy<'serviceBinding'>,
     results: R,
   ): AdtServiceBinding<ResultValuesOf<R>, V>;
   getServiceBinding(
     this: this & AdtServedBy<'serviceBinding'>,
-    results: IServiceResults = serviceDocuments,
+    results: AdtServiceResults = serviceDocuments,
   ): AdtServiceBinding<ServiceValues, V> {
     this.assertConnected();
     return new AdtServiceBinding<ServiceValues, V>(this.connection, {

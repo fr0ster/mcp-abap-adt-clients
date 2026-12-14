@@ -35,9 +35,9 @@ import type {
   IAdtUpdatable,
   IAdtUpdateOptions,
   IAdtValidatable,
+  IAdtVersionable,
   IAnalyse,
   IIncludeConfig,
-  IIncludeResults,
 } from '@mcp-abap-adt/interfaces-adt';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import type { ILogger } from '@mcp-abap-adt/interfaces-utils';
@@ -73,9 +73,10 @@ import {
 import { includeUrl, lockInclude } from './lock';
 import { getIncludeMainPrograms } from './mainPrograms';
 import { getIncludeMetadata, getIncludeSource } from './read';
-import type { includeDocuments } from './types';
+import type { AdtIncludeResults, includeDocuments } from './types';
 import { unlockInclude } from './unlock';
 import { uploadIncludeSource } from './update';
+import { getIncludeVersionSource, getIncludeVersions } from './versions';
 
 function requireName(
   config: AdtObjectIdentity<IIncludeConfig, 'includeName'>,
@@ -84,7 +85,9 @@ function requireName(
 }
 
 /** What each slot of an include's result set answers. */
-export type IncludeValues = { readonly [K in keyof IIncludeResults]: unknown };
+export type IncludeValues = {
+  readonly [K in keyof AdtIncludeResults]: unknown;
+};
 
 export class AdtInclude<
   T extends IncludeValues = ResultValuesOf<typeof includeDocuments>,
@@ -124,7 +127,13 @@ export class AdtInclude<
       'includeName' | 'packageName'
     >,
     IAdtActivatable<IIncludeConfig, T['activation'], 'includeName'>,
-    IAdtLockable<IIncludeConfig, 'includeName'>
+    IAdtLockable<IIncludeConfig, 'includeName'>,
+    IAdtVersionable<
+      IIncludeConfig,
+      T['versions'],
+      T['versionSource'],
+      'includeName'
+    >
 {
   /**
    * The release variant this serves, as a type only — never set. The
@@ -741,6 +750,57 @@ export class AdtInclude<
         return unlocked;
       },
       nothing,
+      options?.analyse,
+    );
+  }
+
+  /**
+   * Version history of the include's source, from `…/source/main/versions`.
+   *
+   * On premise only: ADT_TYPES_ONPREM lists `versions` for this type, the
+   * cloud table does not (not measured there).
+   */
+  getVersions<E extends IAdtError>(
+    this: this & AdtPerformedBy<'include', 'versions'>,
+    config: AdtObjectIdentity<IIncludeConfig, 'includeName'>,
+    options: IAdtAnalyseOptions<E> & { analyse: IAnalyse<E> },
+  ): Promise<IAdtResponse<T['versions'], E | IAdtError>>;
+  getVersions(
+    this: this & AdtPerformedBy<'include', 'versions'>,
+    config: AdtObjectIdentity<IIncludeConfig, 'includeName'>,
+    options?: IAdtAnalyseOptions<IAdtError>,
+  ): Promise<IAdtResponse<T['versions'], IAdtError>>;
+  async getVersions<E extends IAdtError = IAdtError>(
+    this: this & AdtPerformedBy<'include', 'versions'>,
+    config: AdtObjectIdentity<IIncludeConfig, 'includeName'>,
+    options?: IAdtAnalyseOptions<E>,
+  ): Promise<IAdtResponse<T['versions'], E | IAdtError>> {
+    return answering(
+      () => getIncludeVersions(this.connection, config),
+      this.results.versions,
+      options?.analyse,
+    );
+  }
+
+  /** Source of one version, by the `contentUri` its entry carried: `text/plain`. */
+  getVersionSource<E extends IAdtError>(
+    this: this & AdtPerformedBy<'include', 'versions'>,
+    contentUri: string,
+    options: IAdtAnalyseOptions<E> & { analyse: IAnalyse<E> },
+  ): Promise<IAdtResponse<T['versionSource'], E | IAdtError>>;
+  getVersionSource(
+    this: this & AdtPerformedBy<'include', 'versions'>,
+    contentUri: string,
+    options?: IAdtAnalyseOptions<IAdtError>,
+  ): Promise<IAdtResponse<T['versionSource'], IAdtError>>;
+  async getVersionSource<E extends IAdtError = IAdtError>(
+    this: this & AdtPerformedBy<'include', 'versions'>,
+    contentUri: string,
+    options?: IAdtAnalyseOptions<E>,
+  ): Promise<IAdtResponse<T['versionSource'], E | IAdtError>> {
+    return answering(
+      () => getIncludeVersionSource(this.connection, contentUri),
+      this.results.versionSource,
       options?.analyse,
     );
   }

@@ -84,6 +84,7 @@ export {
 } from './core/featureToggle';
 export {
   AdtFunctionGroup,
+  type AdtFunctionGroupResults,
   type FunctionGroupValues,
   type IFunctionGroupChanges,
   patchFunctionGroupDocument,
@@ -132,6 +133,7 @@ export {
 } from './core/scalarFunctionImplementation';
 export {
   AdtServiceBinding,
+  type AdtServiceResults,
   resolveBindingVariant,
   type ServiceValues,
 } from './core/service';

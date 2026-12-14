@@ -22,6 +22,7 @@
 export { AdtBatchConnection } from './batch';
 export {
   AdtInclude,
+  type AdtIncludeResults,
   CT_INCLUDE,
   type IncludeValues,
 } from './core/include';
