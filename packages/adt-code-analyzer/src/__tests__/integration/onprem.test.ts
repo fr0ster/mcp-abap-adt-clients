@@ -67,6 +67,16 @@ const GROUP: SourceObject = { type: 'FUGR/F', name: 'SEWORKINGAREA' };
 const CLASS: SourceObject = { type: 'CLAS/OC', name: 'CL_ABAP_TYPEDESCR' };
 /** A delivered program with an event handled twice. */
 const REPEATED: SourceObject = { type: 'PROG/P', name: 'RSA1H000' };
+/**
+ * Holders of other objects' include programs: SAPLSYSF includes the program
+ * include RSLSTF00, a view-maintenance group SVIM's `LSVIM…` includes, and
+ * MV45ATOP (a program include) the program includes it includes.
+ */
+const INCLUDERS: readonly SourceObject[] = [
+  { type: 'FUGR/F', name: 'SYSF' },
+  { type: 'FUGR/F', name: 'FAGL_SETTINGS' },
+  { type: 'PROG/I', name: 'MV45ATOP' },
+];
 
 describe('the analyzer on premise, read only', { skip }, () => {
   let watched: Watched;
@@ -497,6 +507,34 @@ describe('the analyzer on premise, read only', { skip }, () => {
         process.env.ANALYZER_LIVE_RECORD,
         `${JSON.stringify(record, null, 1)}\n`,
       );
+  });
+
+  it('an include program another object owns: every element its outline names there is one this object can hold', async () => {
+    for (const object of INCLUDERS) {
+      const outline = await outlineOf(object);
+      const result = await analyzer.part(object, targetsOf(outline), {
+        version: 'active',
+        outline,
+      });
+      assert.equal(result.kind, 'ok', `${object.name}: the call`);
+      if (result.kind !== 'ok') continue;
+      const counts = tally(result.value);
+      process.stderr.write(`${object.name} parts: ${JSON.stringify(counts)}\n`);
+      // An include's outline is its main program's (MV45ATOP's names
+      // SAPMV45A's own LOAD-OF-PROGRAM): an element in a program's source is
+      // in no include program, so it stays `foreign_include`.
+      const readable = outline.elements.filter((element) => element.readable);
+      for (const [index, part] of result.value.entries())
+        if (part.kind === 'refusal' && part.refusal.code === 'ref_invalid')
+          assert.ok(
+            object.type === 'PROG/I' &&
+              (readable[index]?.include ?? '').startsWith(
+                '/sap/bc/adt/programs/programs/',
+              ),
+            `${object.name}: ${JSON.stringify(readable[index])} ref_invalid`,
+          );
+      assert.ok((counts.ok ?? 0) > 0, `${object.name}: parts located`);
+    }
   });
 
   it('no request was refused 401', () => {
