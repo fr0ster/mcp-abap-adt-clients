@@ -21,6 +21,7 @@ import {
   type includeDocuments,
   PROGRAM_INCLUDE,
   type ResultValuesOf,
+  versionsUri,
   withCallTimeout,
 } from '@mcp-abap-adt/adt-clients';
 import type {
@@ -179,12 +180,12 @@ export class AdtIncludeLegacy<
   ): Promise<IAdtResponse<T['versions'], IAdtError>>;
   override async getVersions<E extends IAdtError = IAdtError>(
     this: this & AdtPerformedBy<'include', 'versions'>,
-    _config: AdtObjectIdentity<IIncludeConfig, 'includeName'>,
+    config: AdtObjectIdentity<IIncludeConfig, 'includeName'>,
     _options?: IAdtAnalyseOptions<E>,
   ): Promise<IAdtResponse<T['versions'], E | IAdtError>> {
     return legacyNotMeasuredRefusal<T['versions']>(
       'getVersions',
-      'GET /sap/bc/adt/programs/includes/{name}/source/main/versions',
+      `GET ${versionsUri(`${PROGRAM_INCLUDE.uri(config.includeName)}/source/main`)}`,
     );
   }
 

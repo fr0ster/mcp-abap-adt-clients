@@ -381,8 +381,11 @@ overridden with the refusal.
 `getInclude(results)`, `getFunctionGroup(results)` and
 `getServiceBinding(results)` take a result set that names `versions` and
 `versionSource` (`AdtIncludeResults`, `AdtFunctionGroupResults`,
-`AdtServiceResults`): a set spread from the shipped `<x>Documents` is
-unchanged; one written out in full adds the two slots. The version members
+`AdtServiceResults`): a set spread from the shipped `<x>Documents` and left
+to inference (or checked with `satisfies`) is unchanged; one written out in
+full adds the two slots; one annotated as `IIncludeResults`,
+`IFunctionGroupResults` or `IServiceResults` is annotated as the matching
+`Adt…Results` instead (or checked with `satisfies`). The version members
 these handlers inherit are refused with no request (not measured on 7.40).
 
 ## Migrating to 0.13.0

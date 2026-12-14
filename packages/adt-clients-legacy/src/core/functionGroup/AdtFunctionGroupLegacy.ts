@@ -24,6 +24,7 @@ import {
   type functionGroupDocuments,
   type ResultValuesOf,
   requestHeaders,
+  versionsUri,
   withCallTimeout,
 } from '@mcp-abap-adt/adt-clients';
 import type {
@@ -209,12 +210,12 @@ export class AdtFunctionGroupLegacy<
   ): Promise<IAdtResponse<T['versions'], IAdtError>>;
   override async getVersions<E extends IAdtError = IAdtError>(
     this: this & AdtPerformedBy<'functionGroup', 'versions'>,
-    _config: AdtObjectIdentity<IFunctionGroupConfig, 'functionGroupName'>,
+    config: AdtObjectIdentity<IFunctionGroupConfig, 'functionGroupName'>,
     _options?: IAdtAnalyseOptions<E>,
   ): Promise<IAdtResponse<T['versions'], E | IAdtError>> {
     return legacyNotMeasuredRefusal<T['versions']>(
       'getVersions',
-      'GET /sap/bc/adt/functions/groups/{name}/source/main/versions',
+      `GET ${versionsUri(`${FUNCTION_GROUP.uri(config.functionGroupName)}/source/main`)}`,
     );
   }
 
