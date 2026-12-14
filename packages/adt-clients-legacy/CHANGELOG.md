@@ -15,9 +15,10 @@ opens them.
 
 A patch, not a minor: no member is added. `getVersions` and
 `getVersionSource` were already members of `AdtIncludeLegacy` and
-`AdtFunctionGroupLegacy` (inherited since 0.13.1) and of the contract
-interfaces-adt types them by; this release stops refusing them, and the
-calls compile because interfaces-adt 34.7.0's 7.40 table now lists them.
+`AdtFunctionGroupLegacy` (since 0.13.1, overridden there with the refusal)
+and of the contract interfaces-adt types them by; this release removes the
+overrides, so the two classes inherit adt-clients' members, and the calls
+compile because interfaces-adt 34.7.0's 7.40 table now lists them.
 
 Run live on 7.40 SP04 over RFC (2026-12-14): `LegacyVersions.test.ts`, 2/2 —
 the version history of the system's include `LSVIMTOP` and function group
