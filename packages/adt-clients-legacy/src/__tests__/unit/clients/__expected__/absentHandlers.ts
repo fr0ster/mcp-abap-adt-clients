@@ -39,6 +39,12 @@ export const EXPECTED: Readonly<Record<string, unknown>> = {
           message:
             'Domain is not supported on this SAP system: a legacy system (7.40 SP04) was measured not to serve /sap/bc/adt/ddic/domains, the endpoint this type needs.',
         },
+        getVersions: {
+          origin: 'refusal',
+          code: 'ADT_UNSUPPORTED_OPERATION',
+          message:
+            'Domain is not supported on this SAP system: a legacy system (7.40 SP04) was measured not to serve /sap/bc/adt/ddic/domains, the endpoint this type needs.',
+        },
         lock: {
           origin: 'refusal',
           code: 'ADT_UNSUPPORTED_OPERATION',
@@ -106,6 +112,12 @@ export const EXPECTED: Readonly<Record<string, unknown>> = {
             'DataElement is not supported on this SAP system: a legacy system (7.40 SP04) was measured not to serve /sap/bc/adt/ddic/dataelements, the endpoint this type needs.',
         },
         delete: {
+          origin: 'refusal',
+          code: 'ADT_UNSUPPORTED_OPERATION',
+          message:
+            'DataElement is not supported on this SAP system: a legacy system (7.40 SP04) was measured not to serve /sap/bc/adt/ddic/dataelements, the endpoint this type needs.',
+        },
+        getVersions: {
           origin: 'refusal',
           code: 'ADT_UNSUPPORTED_OPERATION',
           message:

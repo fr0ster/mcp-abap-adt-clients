@@ -51,6 +51,10 @@ async function legacyVariantGates(
   await legacy.getInclude().getVersions({ includeName: 'ZGATE_INC' });
   // @ts-expect-error -- 7.40's `FUGR/F` lists no `versions`
   await legacy.getFunctionGroup().getVersionSource('/x');
+  // @ts-expect-error -- 7.40's `DOMA/DD` lists no `versionList`
+  await legacy.getDomain().getVersions({ domainName: 'ZDO' });
+  // @ts-expect-error -- 7.40's `DTEL/DE` lists no `versionList`
+  await legacy.getDataElement().getVersions({ dataElementName: 'ZDE' });
   // @ts-expect-error -- 7.40's transport request lists no `createTask`
   await legacy.getRequest().createTask('TRKORR01', {
     headers: { accept: 'application/xml', contentType: 'application/xml' },

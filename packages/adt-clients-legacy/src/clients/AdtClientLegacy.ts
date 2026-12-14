@@ -31,8 +31,10 @@ import {
   AdtClient,
   AdtContentTypesBase,
   type AdtDataElement,
+  type AdtDataElementResults,
   type AdtDdicTableType,
   type AdtDomain,
+  type AdtDomainResults,
   type AdtEnhancement,
   type AdtFeatureToggle,
   type AdtFunctionGroupResults,
@@ -150,9 +152,7 @@ import type {
   IAuthorizationFieldResults,
   IBehaviorDefinitionResults,
   IClassResults,
-  IDataElementResults,
   IDdlResults,
-  IDomainResults,
   IEnhancementResults,
   IFeatureToggleResults,
   IFunctionIncludeResults,
@@ -609,15 +609,15 @@ export class AdtClientLegacy extends AdtClient<'basis740'> {
 
   override getDomain(
     this: this & AdtServedBy<'domain'>,
-  ): AdtDomain<ResultValuesOf<typeof domainDocuments>>;
-  override getDomain<R extends IDomainResults>(
+  ): AdtDomain<ResultValuesOf<typeof domainDocuments>, 'basis740'>;
+  override getDomain<R extends AdtDomainResults>(
     this: this & AdtServedBy<'domain'>,
     results: R,
-  ): AdtDomain<ResultValuesOf<R>>;
+  ): AdtDomain<ResultValuesOf<R>, 'basis740'>;
   override getDomain(
     this: this & AdtServedBy<'domain'>,
-    results: IDomainResults = domainDocuments,
-  ): AdtDomain<DomainValues> {
+    results: AdtDomainResults = domainDocuments,
+  ): AdtDomain<DomainValues, 'basis740'> {
     this.assertConnected();
     return new AdtDomainAbsentLegacy(this.connection, {
       logger: this.logger,
@@ -629,15 +629,15 @@ export class AdtClientLegacy extends AdtClient<'basis740'> {
 
   override getDataElement(
     this: this & AdtServedBy<'dataElement'>,
-  ): AdtDataElement<ResultValuesOf<typeof dataElementDocuments>>;
-  override getDataElement<R extends IDataElementResults>(
+  ): AdtDataElement<ResultValuesOf<typeof dataElementDocuments>, 'basis740'>;
+  override getDataElement<R extends AdtDataElementResults>(
     this: this & AdtServedBy<'dataElement'>,
     results: R,
-  ): AdtDataElement<ResultValuesOf<R>>;
+  ): AdtDataElement<ResultValuesOf<R>, 'basis740'>;
   override getDataElement(
     this: this & AdtServedBy<'dataElement'>,
-    results: IDataElementResults = dataElementDocuments,
-  ): AdtDataElement<DataElementValues> {
+    results: AdtDataElementResults = dataElementDocuments,
+  ): AdtDataElement<DataElementValues, 'basis740'> {
     this.assertConnected();
     return new AdtDataElementAbsentLegacy(this.connection, {
       logger: this.logger,
