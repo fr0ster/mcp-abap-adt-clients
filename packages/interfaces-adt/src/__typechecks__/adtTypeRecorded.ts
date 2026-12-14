@@ -5,8 +5,8 @@
 // what the library serves. The equality is exact, so adding or removing one
 // operation, or changing one parent, in a table fails here: the edit has to
 // be made twice, on purpose. Cloud is asserted equal to on-premise except for
-// one name length (`SRVD/SRV`), the program, the include and the
-// feature toggle. Name lengths and collections are not recorded
+// one name length (`SRVD/SRV`), the program, the include, the feature toggle,
+// the type group, and the `versions` of `FUGR/F` and `SRVB/SVB`. Name lengths and collections are not recorded
 // here: the conformance check in `@mcp-abap-adt/adt-clients` holds them to the
 // releases' recorded answers.
 
@@ -149,6 +149,7 @@ type RecordedOnPremise = {
         | 'unlock'
         | 'activate'
         | 'validate'
+        | 'versions'
         | 'deletionCheck'
         | 'delete'
         | 'readEnhancementElements'
@@ -171,6 +172,7 @@ type RecordedOnPremise = {
         | 'activate'
         | 'check'
         | 'validate'
+        | 'versions'
         | 'deletionCheck'
         | 'delete'
         | 'transport'
@@ -513,6 +515,7 @@ type RecordedOnPremise = {
         | 'activate'
         | 'check'
         | 'validate'
+        | 'versions'
         | 'deletionCheck'
         | 'delete'
         | 'transport'
@@ -830,7 +833,12 @@ type Flat<T> = { [K in keyof T]: T[K] };
 type RecordedCloud = Flat<
   Omit<
     RecordedOnPremise,
-    'program' | 'include' | 'featureToggle' | 'typeGroup'
+    | 'program'
+    | 'include'
+    | 'featureToggle'
+    | 'typeGroup'
+    | 'functionGroup'
+    | 'serviceBinding'
   > & {
     // A type group: only what was measured served; the create answered an
     // authorization refusal (403 S_DEVELOP), so no write could be measured.
@@ -892,6 +900,26 @@ type RecordedCloud = Flat<
           | 'readEnhancementElements'
           | 'readEnhancementOptions'
           | 'mainPrograms';
+      };
+    };
+    // A function group's and a service binding's versions are measured on
+    // premise only (2026-12-14); the cloud lists everything else alike.
+    functionGroup: {
+      'FUGR/F': {
+        parent: null;
+        operations: Exclude<
+          RecordedOnPremise['functionGroup']['FUGR/F']['operations'],
+          'versions'
+        >;
+      };
+    };
+    serviceBinding: {
+      'SRVB/SVB': {
+        parent: null;
+        operations: Exclude<
+          RecordedOnPremise['serviceBinding']['SRVB/SVB']['operations'],
+          'versions'
+        >;
       };
     };
   }
@@ -1152,13 +1180,50 @@ export type RecordedTables = [
 ];
 
 // Cloud is on-premise but for the evidence it cites, one name length, the
-// program, the include and the feature toggle.
+// program, the include, the feature toggle, the type group, and the `versions`
+// of a function group and a service binding (measured on premise only).
 type Shared<T> = Omit<T, 'program' | 'include' | 'featureToggle' | 'typeGroup'>;
+
+/** An operations tuple without `versions`, its order kept. */
+type DropVersions<T> = T extends readonly [infer H, ...infer R]
+  ? H extends 'versions'
+    ? DropVersions<R>
+    : readonly [H, ...DropVersions<R>]
+  : readonly [];
+
+/** The codes whose `versions` is measured on premise only (34.5.0). */
+type OnPremiseOnlyVersions = 'FUGR/F' | 'SRVB/SVB';
+
+/**
+ * Table `T` with `versions` dropped from the operations of the codes
+ * {@link OnPremiseOnlyVersions}, and nothing else changed: another code of
+ * the same API is still compared whole.
+ */
+type AsCloudVersions<T> = {
+  [A in keyof T]: {
+    [F in keyof T[A]]: F extends 'codes'
+      ? {
+          [C in keyof T[A][F]]: C extends OnPremiseOnlyVersions
+            ? {
+                [G in keyof T[A][F][C]]: G extends 'operations'
+                  ? DropVersions<T[A][F][C][G]>
+                  : T[A][F][C][G];
+              }
+            : T[A][F][C];
+        }
+      : T[A][F];
+  };
+};
+
 export type CloudIsOnPremise = [
   Assert<
     Equal<
       Shared<Without<typeof ADT_TYPES_CLOUD, 'evidence' | 'nameMaxLength'>>,
-      Shared<Without<typeof ADT_TYPES_ONPREM, 'evidence' | 'nameMaxLength'>>
+      Shared<
+        AsCloudVersions<
+          Without<typeof ADT_TYPES_ONPREM, 'evidence' | 'nameMaxLength'>
+        >
+      >
     >
   >,
   Assert<
@@ -1168,7 +1233,7 @@ export type CloudIsOnPremise = [
         'serviceDefinition'
       >,
       Omit<
-        Shared<Without<typeof ADT_TYPES_ONPREM, 'evidence'>>,
+        Shared<AsCloudVersions<Without<typeof ADT_TYPES_ONPREM, 'evidence'>>>,
         'serviceDefinition'
       >
     >

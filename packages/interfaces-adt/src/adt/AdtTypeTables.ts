@@ -33,6 +33,16 @@ import type {
  * the releases do — `SRVD/SRV` takes 40 characters here and 30 on ABAP
  * cloud, and a program or an include is created and changed, a program run,
  * and a feature toggle created, changed and switched, only here.
+ *
+ * `versions` is listed for a program include (`PROG/I`), a function group
+ * (`FUGR/F`) and a service binding (`SRVB/SVB`) here alone: measured on an
+ * on-premise system (SAP_BASIS 816, 2026-12-14), not on ABAP cloud. Their
+ * feeds are `…/programs/includes/{name}/source/main/versions`,
+ * `…/functions/groups/{name}/source/main/versions` (`…/{name}/versions` is
+ * `404`) and `…/businessservices/bindings/{name}/versions`; an entry's
+ * content answers `200 text/plain` for the two sources and `200
+ * application/json` for the binding (its `formatVersion`, `header`,
+ * `binding`).
  */
 export const ADT_TYPES_ONPREM = {
   class: {
@@ -158,6 +168,7 @@ export const ADT_TYPES_ONPREM = {
           'unlock',
           'activate',
           'validate',
+          'versions',
           'deletionCheck',
           'delete',
           'readEnhancementElements',
@@ -188,6 +199,7 @@ export const ADT_TYPES_ONPREM = {
           'activate',
           'check',
           'validate',
+          'versions',
           'deletionCheck',
           'delete',
           'transport',
@@ -703,6 +715,7 @@ export const ADT_TYPES_ONPREM = {
           'activate',
           'check',
           'validate',
+          'versions',
           'deletionCheck',
           'delete',
           'transport',
@@ -1122,12 +1135,19 @@ export const ADT_TYPES_ONPREM = {
  * What the library serves on **ABAP cloud** (measured on the BTP trial), API by
  * API. The same operations as {@link ADT_TYPES_ONPREM}, and this release's
  * name lengths, but for a program (`PROG/P`), an include (`PROG/I`) and a
- * feature toggle (`FTG2/FT`), each only read here. The cloud has no program
+ * feature toggle (`FTG2/FT`), each only read here, and a type group
+ * (`TYPE/DG`), only validated, read and its versions listed (its create was
+ * refused `403` S_DEVELOP, so no write is). The cloud has no program
  * or include of one's own — its discovery gives neither collection an
  * `app:accept`, and the create is refused (`403`, S_DEVELOP) — so they list
- * what a delivered one answers (measured): the reads, the check, the versions,
- * the deletion check, the enhancement reads, for an include its main programs
- * (since 34.2.0) and, for a program, the ABAP Unit runs. Its transport is `404`, and running or profiling it is refused.
+ * what a delivered one answers (measured): the reads, the deletion check,
+ * the enhancement reads, for a program its check, versions and ABAP Unit
+ * runs, and for an include its main programs (since 34.2.0). Its
+ * transport is `404`, and running or profiling it is refused.
+ *
+ * One operation more differs: `versions` of an include (`PROG/I`), a function
+ * group (`FUGR/F`) and a service binding (`SRVB/SVB`) is measured on premise
+ * only (34.5.0), and listed only there.
  *
  * A read is listed where the release's discovery has its endpoint. An
  * operation that changes an object (`create`, `update`, `updateMetadata`,

@@ -750,11 +750,12 @@ export interface IAdtVersionable<
   TRequired extends keyof TConfig,
 > {
   /**
-   * List the version history of this object's source. Identity is passed per
+   * List the version history of this object — of its source, or for a type
+   * with no source (a service binding) of its document. Identity is passed per
    * call (the implementations are stateless factories) — e.g.
    * `getVersions({ className: 'ZCL_X' })`.
    * An object with no version resource — SAP answers 404 or 406, or the type
-   * has no source at all — is a failure in the answer, and the strategy names it
+   * has none at all — is a failure in the answer, and the strategy names it
    * in {@link IAdtError.code} as `AdtObjectErrorCodes.UNSUPPORTED_OPERATION`, so
    * a consumer branches on it without a cast. Not an exception: a caller asking
    * a type it did not choose is the normal case here, and a normal case belongs
@@ -770,7 +771,12 @@ export interface IAdtVersionable<
   ): Promise<IAdtResponse<TVersions>>;
 
   /**
-   * Fetch the source code of a specific version.
+   * Fetch the content of a specific version: what `contentUri` answers, in
+   * the media type that resource answers in — not necessarily the object's own
+   * document's. Measured on premise (2026-12-14): an include's and a function
+   * group's version content is `text/plain` source; a service binding's is
+   * `application/json`, while the binding's own document is XML. `TSource` is
+   * what the implementation reads it as.
    * @param contentUri the opaque, complete `contentUri` from a getVersions() entry.
    *
    * Answers like its pair above: a version resource that cannot be read is a
