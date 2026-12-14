@@ -26,6 +26,7 @@ import type {
   IAdtUpdatable,
   IAdtValidatable,
   IAdtVersionable,
+  IAdtVersionListable,
 } from '../adt/IAdtCapabilities';
 import type {
   IFeatureToggleConfig,
@@ -126,6 +127,7 @@ type C = IAdtCheckable<Cfg, string, K>;
 type A = IAdtActivatable<Cfg, string, K>;
 type L = IAdtLockable<Cfg, K>;
 type VR = IAdtVersionable<Cfg, string, string, K>;
+type VL = IAdtVersionListable<Cfg, string, K>;
 type T = IAdtTransportAware<Cfg, string, K>;
 type U = IAdtUpdatable<Cfg, string, K, 'source'>;
 type MU = IAdtMetadataUpdatable<Cfg, string, K, 'source'>;
@@ -149,6 +151,7 @@ export type _EveryIdentifyingOverload = [
   Assert<BothConfigs<L['lock'], Id>>,
   Assert<BothConfigs<L['unlock'], Id>>,
   Assert<BothConfigs<VR['getVersions'], Id>>,
+  Assert<BothConfigs<VL['getVersions'], Id>>,
   Assert<BothConfigs<T['readTransport'], Id>>,
   Assert<BothConfigs<U['update'], Id>>,
   Assert<BothConfigs<MU['updateMetadata'], Id>>,

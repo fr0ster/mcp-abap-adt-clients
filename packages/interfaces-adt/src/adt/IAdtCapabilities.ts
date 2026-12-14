@@ -18,8 +18,11 @@
  * `readMetadata` with the identical request; they were split in 36.0.0.
  *
  * The grain comes from ADT itself: a lock and its unlock are one operation seen
- * from two ends, and a version list is useless without the source behind an
- * entry, so each pair is honoured or refused whole. `update` and `delete` were
+ * from two ends, so the pair is honoured or refused whole. A version list and
+ * the content behind its entries were taken for such a pair too, and on most
+ * types are one (`IAdtVersionable`); a domain and a data element showed they
+ * are not — SAP served their list and refused an entry's content, measured on premise — so the
+ * list is its own atom, `IAdtVersionListable` (34.6.0). `update` and `delete` were
  * taken for a third such pair until 15.0.0 and are not one: nothing in ADT ties
  * changing an object to removing it.
  *
@@ -743,6 +746,50 @@ export interface IAdtLockable<TConfig, TRequired extends keyof TConfig> {
   ): Promise<IAdtResponse<void>>;
 }
 
+/**
+ * The version list alone: `getVersions`, for a type whose feed SAP serves and
+ * whose entries' content it refuses — on premise a domain's and a data
+ * element's (`versionList` in the type tables; their content answered `403`
+ * `ExceptionActionNotSupported` — for a data element "Request version for DTEL
+ * is not supported" — for every revision and `Accept` tried, one object of
+ * each, SAP_BASIS 816, measured 2026-12-14). An entry
+ * still says who changed the object, when, and under which request.
+ * `IAdtVersionable` declares the same `getVersions` with the content beside
+ * it; a type implements one of the two, as its table row lists `versionList`
+ * or `versions`.
+ */
+export interface IAdtVersionListable<
+  TConfig,
+  TVersions,
+  TRequired extends keyof TConfig,
+> {
+  /**
+   * List the version history of this object — of its source, or for a type
+   * with no source (a service binding) of its document. Identity is passed per
+   * call (the implementations are stateless factories) — e.g.
+   * `getVersions({ className: 'ZCL_X' })`.
+   * An object with no version resource — SAP answers 404 or 406, or the type
+   * has none at all — is a failure in the answer, and the strategy names it
+   * in {@link IAdtError.code} as `AdtObjectErrorCodes.UNSUPPORTED_OPERATION`, so
+   * a consumer branches on it without a cast. Not an exception: a caller asking
+   * a type it did not choose is the normal case here, and a normal case belongs
+   * in the return type.
+   */
+  getVersions<E extends IAdtError>(
+    config: AdtObjectIdentity<TConfig, TRequired>,
+    options: IAdtAnalyseOptions<E> & { analyse: IAnalyse<E> },
+  ): Promise<IAdtResponse<TVersions, E | IAdtError>>;
+  getVersions(
+    config: AdtObjectIdentity<TConfig, TRequired>,
+    options?: IAdtAnalyseOptions,
+  ): Promise<IAdtResponse<TVersions>>;
+}
+
+/**
+ * The version list and the content behind its entries (`versions` in the type
+ * tables). Its `getVersions` is {@link IAdtVersionListable}'s, declared again
+ * rather than inherited: no contract extends another (decision 23).
+ */
 export interface IAdtVersionable<
   TConfig,
   TVersions,

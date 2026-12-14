@@ -22,7 +22,8 @@ ADT contracts: object operations, runtime analysis, execution, feeds and service
 - Since 29.0.0 `ITableSettings.translation` is an `ITableTranslation`, the `ts:translation` element's four attributes, where 28.0.0 had a string: a `ts:translation` element written with an attribute missing is refused (400 `00/001`), and an absent element is accepted (both measured on both systems). See "Migrating to 29.0.0".
 - Since 28.0.0 a table's technical settings (`TABL/DTT`, `tableSettings` in the on-premise and cloud tables) are their own contract: `ITableSettingsConfig`, `ITableSettingsUpdateConfig` with the full `ITableSettings`, the write atom `IAdtTableSettingsUpdatable` and `ITableSettingsResults`. A map over `AdtApiName`, `AdtTypeCode`, `AdtObjectKind`, `CodesOfMain<'TABL'>` or a union derived from the tables (`AdtApi<V>`, `AdtTypeCodeOf<V>`, `AdtApiWith<V, Op>`, …) adds the new member — the reason for the major. See "A table's technical settings" and "Migrating to 28.0.0".
 - Since 27.0.0 `IUtilResults` requires `objectActivation`, the reading of the new atom `IAdtObjectActivation` (`activateObjects`, the synchronous `POST /activation` for several objects); `activate` takes `IAdtActivationOptions` (`preauditRequested`); and `IAnalyse` takes an optional third parameter, `IAdtAnalyseContext`. See "Activation" and "Migrating to 27.0.0".
-- Since 34.5.0 the on-premise table lists `versions` for a program include (`PROG/I`), a function group (`FUGR/F`) and a service binding (`SRVB/SVB`) — measured on premise; ABAP cloud and 7.40, not measured, list none — and `IIncludeResults`, `IFunctionGroupResults` and `IServiceResults` have optional `versions` and `versionSource` slots. A binding's version content is `application/json`, not text. A map or exhaustive switch over `AdtTypeCodeWith<'onprem', 'versions'>` (or `AdtApiWith`) adds the three; no code, API or kind is new.
+- Since 34.6.0 the on-premise table lists `versionList` for a domain (`DOMA/DD`) and a data element (`DTEL/DE`): their version feed is served and an entry's content is refused (`403` for every revision and `Accept` tried, one object of each, measured on premise; ABAP cloud and 7.40, not measured, list none). `versionList` is `getVersions` alone, the atom `IAdtVersionListable`; `versions` stays the pair with `getVersionSource`, and a code lists one or the other. `IDomainResults` and `IDataElementResults` have an optional `versions` slot and no `versionSource`. An exhaustive switch over `AdtOperation` adds `'versionList'`, and an exhaustive map over `keyof IDomainResults` / `keyof IDataElementResults` adds `'versions'`; code that finds versioned types by `versions` adds `AdtTypeCodeWith<'onprem', 'versionList'>` for the list. See "Version lists without content (34.6.0)".
+- Since 34.5.0 the on-premise table lists `versions` for a program include (`PROG/I`), a function group (`FUGR/F`) and a service binding (`SRVB/SVB`) — measured on premise; ABAP cloud and 7.40, not measured, list none — and `IIncludeResults`, `IFunctionGroupResults` and `IServiceResults` have optional `versions` and `versionSource` slots. A binding's version content is `application/json`, not text: an object with `formatVersion`, `header`, `bindingType`, `bindingTypeCategory` and `services` (measured; 34.5.0 named `binding`, corrected in 34.6.0). A map or exhaustive switch over `AdtTypeCodeWith<'onprem', 'versions'>` (or `AdtApiWith`) adds the three; no code, API or kind is new.
 - Since 34.3.0 `IGetSqlQueryParams` takes `lineBreak?: SqlLineBreak | undefined` (`SqlLineBreak = 'crlf' | 'lf'`, exported): the line break written between the statement's lines — every line break in the statement and every one the 255-column wrap inserts. Not given = `'crlf'`: SAP_BASIS 751 ends a line of the statement only at CRLF (mcp-abap-adt#363); newer releases treat CR, LF and CRLF alike. Additions only.
 - Since 34.2.1 `read`, `readMetadata` and `IReadOptions` take `ifNoneMatch`, the `ETag` of an answer the caller holds, sent as `If-None-Match`; SAP answers `304` with no body when it is still current, and the result carries `notModified: true`. A program, a program include, an interface, a function group and a class's local includes answer `304`; a class's own `source/main` answers `200` with the whole body (in the cloud always, on premise for some classes); a class's metadata answers `304`. Additions only.
 - Since 25.2.0 `update` and `updateMetadata` take `IAdtUpdateOptions`: `IAdtOperationOptions` with `ifMatch`, the ETag a read answered, sent as `If-Match` so the system refuses a write over a changed document (`412`). Additions only.
@@ -105,8 +106,9 @@ an empty `codes` that `satisfies` cannot see.
 
 **Operations** come from one closed vocabulary, `AdtOperation`: `create`,
 `read`, `source`, `readMetadata`, `update`, `updateMetadata`, `lock`,
-`unlock`, `activate`, `check`, `validate`, `versions`, `deletionCheck`,
-`delete`, `transport`; the families of one API (`readEnhancementElements`,
+`unlock`, `activate`, `check`, `validate`, `versions` (`getVersions` and
+`getVersionSource`), `versionList` (`getVersions` alone; 34.6.0),
+`deletionCheck`, `delete`, `transport`; the families of one API (`readEnhancementElements`,
 `readEnhancementOptions`, `activateTestClasses`, `checkCdsTestDoubles`, the
 feature toggle's `switchOn`, `switchOff`, `getRuntimeState`, `checkState`, the
 service binding's `getServiceBindingTypes`, `getServiceGroup`, the transport
@@ -286,6 +288,34 @@ reads `<object uri>/objectstructure` for an `AdtOutlineCode`;
 include's source, sent as the request's `text/plain` body (with it, a local class's outline link
 navigates to its `CLASS … DEFINITION`; without it, the request has no body). Each is its own atom;
 their readings are the optional `IUtilResults.objectOutline` and `IUtilResults.navigationTarget`.
+
+## Version lists without content (34.6.0)
+
+A version history is two requests: the feed, which lists the revisions, and
+each entry's `contentUri`, which reads one. On most types SAP serves both, and
+the row lists `versions` — `IAdtVersionable`, `getVersions` and
+`getVersionSource`. On premise a domain and a data element are served the
+first and refused the second:
+
+| code | feed | an entry's content |
+|---|---|---|
+| `DOMA/DD` | `/sap/bc/adt/ddic/domains/{name}/versions`: `200`, an Atom feed | `403` `ExceptionActionNotSupported` |
+| `DTEL/DE` | `/sap/bc/adt/ddic/dataelements/{name}/versions`: `200`, an Atom feed | `403` `ExceptionActionNotSupported`, "Request version for DTEL is not supported" |
+
+(measured on SAP_BASIS 816, 2026-12-14, one object of each, for every `Accept`
+and every revision tried.) The
+two rows list `versionList` — `getVersions` alone — and an implementation
+declares `IAdtVersionListable<TConfig, TVersions, TRequired>`, with its
+reading in the optional `versions` slot of `IDomainResults` /
+`IDataElementResults`; there is no `versionSource` slot. The list still says
+who changed the object, when, and under which request. A code lists
+`versions` or `versionList`, never both, and ABAP cloud and 7.40 list neither
+for these two: not measured.
+
+```typescript
+type Listing = IAdtVersionListable<IDataElementConfig, unknown, 'dataElementName'>;
+type Lists = AdtTypeCodeWith<'onprem', 'versions'> | AdtTypeCodeWith<'onprem', 'versionList'>;
+```
 
 ## Type groups
 

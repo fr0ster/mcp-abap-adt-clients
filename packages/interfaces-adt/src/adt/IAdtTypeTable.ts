@@ -79,6 +79,7 @@ export type AdtApiName =
  * | `check` | `check` |
  * | `validate` | `validate` |
  * | `versions` | `getVersions`, `getVersionSource` |
+ * | `versionList` | `getVersions` alone: the feed is served and an entry's content is refused (34.6.0) — measured on premise for one data element and one domain (SAP_BASIS 816, 2026-12-14): every revision and `Accept` tried answered `403` `ExceptionActionNotSupported` ("Request version for DTEL is not supported" for the data element). A code lists `versions` or `versionList`, never both |
  * | `deletionCheck` | `checkDeletion` |
  * | `delete` | `delete` |
  * | `transport` | `readTransport` |
@@ -112,6 +113,7 @@ export type AdtOperation =
   | 'check'
   | 'validate'
   | 'versions'
+  | 'versionList'
   | 'deletionCheck'
   | 'delete'
   | 'transport'

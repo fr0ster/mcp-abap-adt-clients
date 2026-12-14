@@ -6,7 +6,8 @@
 // operation, or changing one parent, in a table fails here: the edit has to
 // be made twice, on purpose. Cloud is asserted equal to on-premise except for
 // one name length (`SRVD/SRV`), the program, the include, the feature toggle,
-// the type group, and the `versions` of `FUGR/F` and `SRVB/SVB`. Name lengths and collections are not recorded
+// the type group, the `versions` of `FUGR/F` and `SRVB/SVB`, and the
+// `versionList` of `DOMA/DD` and `DTEL/DE`. Name lengths and collections are not recorded
 // here: the conformance check in `@mcp-abap-adt/adt-clients` holds them to the
 // releases' recorded answers.
 
@@ -375,6 +376,7 @@ type RecordedOnPremise = {
         | 'activate'
         | 'check'
         | 'validate'
+        | 'versionList'
         | 'deletionCheck'
         | 'delete'
         | 'transport';
@@ -392,6 +394,7 @@ type RecordedOnPremise = {
         | 'activate'
         | 'check'
         | 'validate'
+        | 'versionList'
         | 'deletionCheck'
         | 'delete'
         | 'transport';
@@ -839,6 +842,8 @@ type RecordedCloud = Flat<
     | 'typeGroup'
     | 'functionGroup'
     | 'serviceBinding'
+    | 'domain'
+    | 'dataElement'
   > & {
     // A type group: only what was measured served; the create answered an
     // authorization refusal (403 S_DEVELOP), so no write could be measured.
@@ -919,6 +924,26 @@ type RecordedCloud = Flat<
         operations: Exclude<
           RecordedOnPremise['serviceBinding']['SRVB/SVB']['operations'],
           'versions'
+        >;
+      };
+    };
+    // A domain's and a data element's version list is measured on premise
+    // only (2026-12-14); the cloud lists everything else alike.
+    domain: {
+      'DOMA/DD': {
+        parent: null;
+        operations: Exclude<
+          RecordedOnPremise['domain']['DOMA/DD']['operations'],
+          'versionList'
+        >;
+      };
+    };
+    dataElement: {
+      'DTEL/DE': {
+        parent: null;
+        operations: Exclude<
+          RecordedOnPremise['dataElement']['DTEL/DE']['operations'],
+          'versionList'
         >;
       };
     };
@@ -1180,33 +1205,42 @@ export type RecordedTables = [
 ];
 
 // Cloud is on-premise but for the evidence it cites, one name length, the
-// program, the include, the feature toggle, the type group, and the `versions`
-// of a function group and a service binding (measured on premise only).
+// program, the include, the feature toggle, the type group, the `versions`
+// of a function group and a service binding, and the `versionList` of a
+// domain and a data element (each measured on premise only).
 type Shared<T> = Omit<T, 'program' | 'include' | 'featureToggle' | 'typeGroup'>;
 
-/** An operations tuple without `versions`, its order kept. */
-type DropVersions<T> = T extends readonly [infer H, ...infer R]
-  ? H extends 'versions'
-    ? DropVersions<R>
-    : readonly [H, ...DropVersions<R>]
+/** An operations tuple without `Op`, its order kept. */
+type DropOperation<T, Op> = T extends readonly [infer H, ...infer R]
+  ? H extends Op
+    ? DropOperation<R, Op>
+    : readonly [H, ...DropOperation<R, Op>]
   : readonly [];
 
-/** The codes whose `versions` is measured on premise only (34.5.0). */
-type OnPremiseOnlyVersions = 'FUGR/F' | 'SRVB/SVB';
+/**
+ * The codes whose version operation is measured on premise only, each with
+ * that one operation: `versions` (34.5.0), `versionList` (34.6.0).
+ */
+type OnPremiseOnlyVersions = {
+  'FUGR/F': 'versions';
+  'SRVB/SVB': 'versions';
+  'DOMA/DD': 'versionList';
+  'DTEL/DE': 'versionList';
+};
 
 /**
- * Table `T` with `versions` dropped from the operations of the codes
- * {@link OnPremiseOnlyVersions}, and nothing else changed: another code of
- * the same API is still compared whole.
+ * Table `T` with each code of {@link OnPremiseOnlyVersions} short of its one
+ * operation there, and nothing else changed: another operation of the code,
+ * and another code of the same API, are still compared whole.
  */
 type AsCloudVersions<T> = {
   [A in keyof T]: {
     [F in keyof T[A]]: F extends 'codes'
       ? {
-          [C in keyof T[A][F]]: C extends OnPremiseOnlyVersions
+          [C in keyof T[A][F]]: C extends keyof OnPremiseOnlyVersions
             ? {
                 [G in keyof T[A][F][C]]: G extends 'operations'
-                  ? DropVersions<T[A][F][C][G]>
+                  ? DropOperation<T[A][F][C][G], OnPremiseOnlyVersions[C]>
                   : T[A][F][C][G];
               }
             : T[A][F][C];
