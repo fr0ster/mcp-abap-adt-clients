@@ -62,14 +62,14 @@ export interface IIncludeResults {
    * The version history of the include's source — an Atom feed;
    * `objectVersions` reads it. Its resource is
    * `…/programs/includes/{name}/source/main/versions`.
-   * Optional, so a results set written before 34.4.0 still is one; an
+   * Optional, so a results set written before 34.5.0 still is one; an
    * implementation that serves `getVersions` requires it in its own set.
    */
-  readonly versions?: IResultStrategy<unknown> | undefined;
+  readonly versions?: IResultStrategy<unknown>;
   /**
    * One version's content, read from an entry's `contentUri`: the source,
    * `text/plain` (measured on premise, 2026-12-14).
    * Optional, as `versions`.
    */
-  readonly versionSource?: IResultStrategy<unknown> | undefined;
+  readonly versionSource?: IResultStrategy<unknown>;
 }

@@ -770,7 +770,10 @@ export interface IAdtVersionable<
   ): Promise<IAdtResponse<TVersions>>;
 
   /**
-   * Fetch the source code of a specific version.
+   * Fetch the content of a specific version. Its media type is the object
+   * type's: the source as `text/plain` for a source object, a JSON document
+   * (`application/json`) for a service binding — `TSource` is what the
+   * implementation reads it as.
    * @param contentUri the opaque, complete `contentUri` from a getVersions() entry.
    *
    * Answers like its pair above: a version resource that cannot be read is a

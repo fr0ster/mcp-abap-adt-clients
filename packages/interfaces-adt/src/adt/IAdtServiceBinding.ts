@@ -173,10 +173,10 @@ export interface IServiceResults {
   /**
    * The version history of the binding — an Atom feed; `objectVersions`
    * reads it. Its resource is `…/businessservices/bindings/{name}/versions`.
-   * Optional, so a results set written before 34.4.0 still is one; an
+   * Optional, so a results set written before 34.5.0 still is one; an
    * implementation that serves `getVersions` requires it in its own set.
    */
-  readonly versions?: IResultStrategy<unknown> | undefined;
+  readonly versions?: IResultStrategy<unknown>;
   /**
    * One version's content, read from an entry's `contentUri`. **Not text:**
    * SAP answers `application/json`, an object with `formatVersion`, `header`
@@ -184,7 +184,7 @@ export interface IServiceResults {
    * versioned type answers its source as `text/plain`.
    * Optional, as `versions`.
    */
-  readonly versionSource?: IResultStrategy<unknown> | undefined;
+  readonly versionSource?: IResultStrategy<unknown>;
   /** What classifying the binding answers. */
 }
 
