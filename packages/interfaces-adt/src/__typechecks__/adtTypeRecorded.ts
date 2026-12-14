@@ -1191,27 +1191,28 @@ type DropVersions<T> = T extends readonly [infer H, ...infer R]
     : readonly [H, ...DropVersions<R>]
   : readonly [];
 
-/** The on-premise APIs whose `versions` the cloud does not list. */
-type OnPremiseOnlyVersions = 'functionGroup' | 'serviceBinding';
+/** The codes whose `versions` is measured on premise only (34.5.0). */
+type OnPremiseOnlyVersions = 'FUGR/F' | 'SRVB/SVB';
 
 /**
- * Table `T` with `versions` dropped from the operations of every code of
- * {@link OnPremiseOnlyVersions}, and nothing else changed.
+ * Table `T` with `versions` dropped from the operations of the codes
+ * {@link OnPremiseOnlyVersions}, and nothing else changed: another code of
+ * the same API is still compared whole.
  */
 type AsCloudVersions<T> = {
-  [A in keyof T]: A extends OnPremiseOnlyVersions
-    ? {
-        [F in keyof T[A]]: F extends 'codes'
-          ? {
-              [C in keyof T[A][F]]: {
+  [A in keyof T]: {
+    [F in keyof T[A]]: F extends 'codes'
+      ? {
+          [C in keyof T[A][F]]: C extends OnPremiseOnlyVersions
+            ? {
                 [G in keyof T[A][F][C]]: G extends 'operations'
                   ? DropVersions<T[A][F][C][G]>
                   : T[A][F][C][G];
-              };
-            }
-          : T[A][F];
-      }
-    : T[A];
+              }
+            : T[A][F][C];
+        }
+      : T[A][F];
+  };
 };
 
 export type CloudIsOnPremise = [
