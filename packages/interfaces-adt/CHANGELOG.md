@@ -7,6 +7,42 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [34.7.0] - 2026-12-14
+
+### Added
+
+- **`versions` on the SAP_BASIS 7.40 rows of `PROG/I` and `FUGR/F`.** A
+  program include's and a function group's version feed, and each entry's
+  content, read on 7.40 as on premise (measured on SAP_BASIS 7.40 SP04,
+  2026-12-14, one object of each with a history):
+
+  | code | feed | an entry's content |
+  |---|---|---|
+  | `PROG/I` | `/sap/bc/adt/programs/includes/{name}/source/main/versions`: `200`, an Atom feed | `200 text/plain` |
+  | `FUGR/F` | `/sap/bc/adt/functions/groups/{name}/source/main/versions`: `200`, an Atom feed (`…/{name}/versions` is `404`) | `200 text/plain` |
+
+  On the same system a domain's, a data element's and a service binding's
+  feed (`/sap/bc/adt/ddic/domains/{name}/versions`,
+  `/sap/bc/adt/ddic/dataelements/{name}/versions`,
+  `/sap/bc/adt/businessservices/bindings/{name}/versions`) answered `404`;
+  their APIs are not in the 7.40 table, and nothing is added for them. ABAP
+  cloud is still not measured and lists `versions` for neither code.
+  The 7.40 table now agrees with the on-premise one on `versions` for these
+  two codes; the recorded tables and the doc comments that said "on premise
+  only" for them say "on premise and on 7.40 SP04".
+
+  **Migration.** Code that maps `AdtTypeCodeWith<'basis740', 'versions'>` or
+  `AdtApiWith<'basis740', 'versions'>` (or a union derived from them)
+  exhaustively sees `'PROG/I'` and `'FUGR/F'` (`'include'`,
+  `'functionGroup'`) and adds a key or a case for each. The slots
+  `IIncludeResults.versions` / `versionSource` and
+  `IFunctionGroupResults.versions` / `versionSource` (34.5.0) are unchanged:
+  a 7.40 implementation that serves the versions requires them in its own
+  set, as an on-premise one does. Strictly by SemVer a widened union breaks
+  such a map; it is released as a minor, as 34.5.0 and 34.2.0 were: an
+  operation listed for an existing code; no code, API or kind is new. Types
+  and documentation, no logic.
+
 ## [34.6.0] - 2026-12-14
 
 ### Added
