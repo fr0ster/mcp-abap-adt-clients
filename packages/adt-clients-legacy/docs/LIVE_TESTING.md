@@ -71,8 +71,12 @@ theirs to agree with the group's owner.
 A run of the live checks uses the fixtures and leaves them; only
 `legacy:teardown` removes them.
 
+From `packages/adt-clients-legacy`, name the overlay by its absolute path: the
+runner resolves a relative one under `.test-build/adt-clients` and refuses it
+(measured 2026-12-14), though `check:config` accepts it.
+
 ```bash
-export MCP_TEST_OVERLAY=src/__tests__/helpers/test-config.overlay.<system>.yaml
+export MCP_TEST_OVERLAY=$PWD/../adt-clients/src/__tests__/helpers/test-config.overlay.<system>.yaml
 export MCP_ENV_PATH=$HOME/.config/mcp-abap-adt/sessions/<system>.env
 export SAPNWRFC_HOME=$HOME/sap/nwrfcsdk PATH=$HOME/sap/nwrfcsdk/lib:$PATH \
   LD_LIBRARY_PATH=$HOME/.local/lib/sap-rfc-lite:$HOME/sap/nwrfcsdk/lib:$LD_LIBRARY_PATH
@@ -137,7 +141,7 @@ refused, never ignored.
 
 ## The live checks
 
-The suites below, and the nine cycle suites after them, were run whole on 7.40 SP04 on 2026-10-27: 15 suites, 385 tests, all passed (`T6-20261027`, recorded in [LEGACY.md](LEGACY.md)).
+The suites below (all but `LegacyVersions.test.ts`, added later and first run on 2026-12-14), and the nine cycle suites after them, were run whole on 7.40 SP04 on 2026-10-27: 15 suites, 385 tests, all passed (`T6-20261027`, recorded in [LEGACY.md](LEGACY.md)).
 Each runs under `describeLegacyRfc` — only when the loaded configuration says
 `is_legacy: true` and `connection_type: "rfc"`, a skipped test naming the reason
 otherwise — and every case is a `legacy_740` test case of the configuration

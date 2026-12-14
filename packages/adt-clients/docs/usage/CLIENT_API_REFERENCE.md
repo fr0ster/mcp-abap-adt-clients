@@ -574,8 +574,9 @@ Contract notes:
   POST target. Cloud answers `403 S_DEVELOP` for the type.
 - The return type offers create/read/update/delete, validate, activate, lock and
   unlock, the main programs and enhancement reads (see the enhancement hosts
-  above), and on premise its version history (`getVersions`,
-  `getVersionSource`, since 49.2.0). It is not checkable or transport-aware,
+  above), and its version history (`getVersions`, `getVersionSource`) on
+  premise since 49.2.0 and on SAP_BASIS 7.40 since 49.4.0 (served by
+  `@mcp-abap-adt/adt-clients-legacy` since 0.13.3). It is not checkable or transport-aware,
   because nothing measured says an include is.
 - An include is created with `getInclude().create(…)`, never through
   `getProgram()`: a program create takes no program type since 43.0.0 (SAP
