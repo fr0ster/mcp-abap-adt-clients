@@ -132,6 +132,13 @@ legacy_740:
       description: "Message class: create, lock → unlock, readMetadata, updateMetadata refused; message 001 create, read, update, read, delete, read; lock → delete → unlock, readMetadata an empty 200"
       params:
         message_class_name: "ZLG7_C_MSAG"        # up to 20 characters
+    - name: "legacy_versions"
+      enabled: false
+      description: "Version history, read only: an include's and a function group's getVersions (source/main/versions, the Atom feed) and getVersionSource of one entry (text/plain)"
+      params:
+        # The system's own objects, read and never changed.
+        include_name: "LSVIMTOP"
+        function_group_name: "SVIM"
     - name: "legacy_utils_readers"
       enabled: false
       description: "Utils readers on a program of its own: search, getObjectStructure, fetchNodeStructure of $TMP, discovery, getInactiveObjects before and after activateObjects, activateObjectsGroup refused"
