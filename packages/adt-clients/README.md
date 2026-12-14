@@ -2236,7 +2236,12 @@ A consumer composes the contract it accepts from interfaces-adt alone — the
 factories it calls, each answering the atoms whose members it calls, generic
 over the result-set contract it is given — and types its code against it. The
 compiler checks, where the client is taken, that `AdtClient`,
-`AdtClientLegacy` or the consumer's own implementation satisfies it:
+`AdtClientLegacy` or the consumer's own implementation satisfies it. Where a
+factory's members read slots the interfaces-adt set keeps optional, the
+factory takes this package's set that requires them: `getUtils` takes
+`AdtUtilResults`, and since 49.2.0 `getInclude`, `getFunctionGroup` and
+`getServiceBinding` take `AdtIncludeResults`, `AdtFunctionGroupResults` and
+`AdtServiceResults` (the `versions` and `versionSource` slots):
 
 ```typescript
 import type {
