@@ -1,7 +1,8 @@
 // Compile-only assertions. If these stop compiling, the types regressed.
 //
 // 34.6.0: a domain's and a data element's version feed is served on premise
-// and every entry's content is refused (`403`, measured 2026-12-14). The
+// and an entry's content is refused (`403` for every revision and `Accept`
+// tried, one object of each, SAP_BASIS 816, measured 2026-12-14). The
 // tables say so with `versionList` — `getVersions` alone — on `DOMA/DD` and
 // `DTEL/DE`, never `versions`, the pair; the list is its own atom,
 // `IAdtVersionListable`; and their results name one optional slot,

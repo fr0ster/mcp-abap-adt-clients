@@ -21,7 +21,7 @@
  * from two ends, so the pair is honoured or refused whole. A version list and
  * the content behind its entries were taken for such a pair too, and on most
  * types are one (`IAdtVersionable`); a domain and a data element showed they
- * are not — SAP serves their list and refuses an entry's content — so the
+ * are not — SAP served their list and refused an entry's content, measured on premise — so the
  * list is its own atom, `IAdtVersionListable` (34.6.0). `update` and `delete` were
  * taken for a third such pair until 15.0.0 and are not one: nothing in ADT ties
  * changing an object to removing it.
@@ -749,8 +749,10 @@ export interface IAdtLockable<TConfig, TRequired extends keyof TConfig> {
 /**
  * The version list alone: `getVersions`, for a type whose feed SAP serves and
  * whose entries' content it refuses — on premise a domain's and a data
- * element's (`versionList` in the type tables; their content answers `403`
- * "Request version for DTEL is not supported", measured 2026-12-14). An entry
+ * element's (`versionList` in the type tables; their content answered `403`
+ * `ExceptionActionNotSupported` — for a data element "Request version for DTEL
+ * is not supported" — for every revision and `Accept` tried, one object of
+ * each, SAP_BASIS 816, measured 2026-12-14). An entry
  * still says who changed the object, when, and under which request.
  * `IAdtVersionable` declares the same `getVersions` with the content beside
  * it; a type implements one of the two, as its table row lists `versionList`
