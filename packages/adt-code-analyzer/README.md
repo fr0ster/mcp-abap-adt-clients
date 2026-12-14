@@ -225,7 +225,11 @@ const scanner: BlockEndScanner = {
   `METHOD`, `CLASS … DEFINITION` (not `DEFERRED`, `LOAD`, `LOCAL FRIENDS`),
   `CLASS … IMPLEMENTATION` (holding `METHOD`s only), `INTERFACE` (not
   `DEFERRED`, `LOAD`), each closed by its own terminator; macro bodies
-  skipped.
+  skipped. A keyword counts only as a statement's first word, and a
+  statement whose second word is an assignment operator (`=`, `?=`, `+=`,
+  `-=`, `*=`, `/=`, `&&=`) is an assignment, whatever its first word spells
+  (`function = pr_funcsafe.` opens nothing, nor does `endform = 1.` close
+  anything, nor `initialization = 1.` start a handler).
 - **Event statements** (`src/scanner/events.ts`): `LOAD-OF-PROGRAM`,
   `INITIALIZATION`, `AT SELECTION-SCREEN …`, `START-OF-SELECTION`,
   `END-OF-SELECTION`, `TOP-OF-PAGE …`, `END-OF-PAGE`, `AT LINE-SELECTION`,

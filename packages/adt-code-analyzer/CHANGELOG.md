@@ -19,13 +19,21 @@ This package's own changelog. Tags are `adt-code-analyzer-v<version>`.
   module only their own sources. A program already held any program
   include and now also holds a function include. Measured on premise
   2026-12-15: SYSF 64 parts of 64 (15 `ref_invalid` before), FAGL_SETTINGS
-  232 parts and no `ref_invalid` (282 before; the other 57 are now read and
-  refused `bad_nesting`, a scanner defect of its own: SVIM's
-  `CLEAR status-delete. function = pr_funcsafe.` is taken for a `FUNCTION`
-  statement), MV45ATOP 2163 parts of 2164 (2136
-  `ref_invalid` before). The one left is an element in the include's main
+  289 of 289 (282 `ref_invalid` before; with the next fix), MV45ATOP 2163
+  parts of 2164 (2136 `ref_invalid` before). The one left is an element in the include's main
   program's own source (an include's outline is its main program's), which
   is in no include program and stays `foreign_include`.
+- **An assignment is no block statement.** The scanner took a statement
+  for an opener, terminator, event or `INCLUDE` by its first word alone, so
+  an assignment to a data object named like a keyword was one: SVIM's
+  `CLEAR status-delete. function = pr_funcsafe.` (LSVIMFXP, line 533)
+  opened a `FUNCTION` inside a `FORM`, and every element of that include
+  was refused `bad_nesting` (57 of FAGL_SETTINGS once its SVIM includes
+  were read). A statement whose second word is an assignment operator
+  (`=`, `?=`, `+=`, `-=`, `*=`, `/=`, `&&=`) is now an ordinary statement,
+  whatever its first word spells (`form`, `method`, `endfunction`,
+  `include`, `initialization`, …). Measured on premise 2026-12-15:
+  FAGL_SETTINGS 289 parts, no `bad_nesting`.
 - **README**: a function group's `INCLUDE` of an include outside the group
   is not always a `sap` gap; ADT served the group's link for the two
   measured on premise (RSLSTF00 under SYSF, LSVIMFXX under FAGL_SETTINGS).
