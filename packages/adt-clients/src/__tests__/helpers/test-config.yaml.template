@@ -2373,9 +2373,11 @@ conditional_read:
 # only: nothing is created or changed. On premise only — ADT_TYPES_ONPREM
 # lists `versions` for PROG/I, FUGR/F and SRVB/SVB, and `versionList` (the
 # feed alone) for DOMA/DD and DTEL/DE; the cloud table lists neither.
-# Each case lists the object's feed, reads the content of its first entry and
-# expects a non-empty answer, so the object must have at least one version
-# (VRSD, or any active REPS object for an include). class_enhancement_includes
+# Each versionable case lists the object's feed, reads the content of its
+# first entry and expects a non-empty answer, so the object must have at least
+# one version (VRSD, or any active REPS object for an include). The domain and
+# data element cases list the feed alone (SAP refuses an entry's content) and
+# expect at least two entries. class_enhancement_includes
 # reads the two includes of a class enhancement (ENHO/XH): its name padded
 # with "=" to 30 characters, then "E" and "EIMP". Off until the overlay turns
 # each case on and names an object of this system.

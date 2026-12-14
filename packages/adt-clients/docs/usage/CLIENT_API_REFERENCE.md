@@ -2172,8 +2172,9 @@ await client.getMessageClass().delete({ name: 'ZMY_MSG' }, { headers });
 ### Object version history
 
 A handler whose object **has** version history exposes `getVersions(config)` (list it)
-and `getVersionSource(contentUri)` (fetch one version's source). Identity is passed per
-call, like the other handler methods.
+and `getVersionSource(contentUri)` (fetch one version's source) — except a domain and a
+data element, whose history is a list only (`getVersions` alone, below). Identity is
+passed per call, like the other handler methods.
 
 Since 12.0.0 a handler whose object has none carries neither method — `getPackage()`, `getMessageClass()`,
 `getAuthorizationField()`, `getFeatureToggle()`, `getRequest()`

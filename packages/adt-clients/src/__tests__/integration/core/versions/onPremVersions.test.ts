@@ -47,6 +47,11 @@ import { domainDocuments } from '../../../../core/domain/types';
 import { functionGroupDocuments } from '../../../../core/functionGroup/types';
 import { includeDocuments } from '../../../../core/include/types';
 import { serviceDocuments } from '../../../../core/service/types';
+import {
+  DATA_ELEMENT,
+  DOMAIN,
+  versionsUri,
+} from '../../../../endpoints/objects';
 import { wireItself } from '../../../../utils/resultStrategy';
 import { assertCompare, assertContains } from '../../../helpers/assertions';
 import {
@@ -235,14 +240,20 @@ describe('Object version history, on premise', () => {
     },
   );
 
-  /** A list-only feed: at least two entries, each under the object's `…/versions`. */
+  /**
+   * A list-only feed: at least two entries, each under the object's
+   * `…/versions`. Compared case-insensitively: the object's address is the
+   * registry's (a namespace's `/` escaped), and SAP's escapes may differ in
+   * case.
+   */
   function listOnly(entries: IObjectVersion[], objectUri: string): void {
     assertCompare(entries.length, '>', 1);
+    const under = versionsUri(objectUri).toLowerCase();
     for (const entry of entries) {
       assert.equal(
-        entry.contentUri.startsWith(`${objectUri}/versions/`),
+        entry.contentUri.toLowerCase().startsWith(`${under}/`),
         true,
-        `${entry.contentUri} is under ${objectUri}/versions/`,
+        `${entry.contentUri} is under ${under}/`,
       );
     }
   }
@@ -257,7 +268,7 @@ describe('Object version history, on premise', () => {
       await domain.getVersions({ domainName }, { analyse: analyseException }),
       `domain ${domainName}`,
     );
-    listOnly(entries, `/sap/bc/adt/ddic/domains/${domainName.toLowerCase()}`);
+    listOnly(entries, DOMAIN.uri(domainName));
   });
 
   gate(SECTION, 'data_element_versions')(
@@ -278,10 +289,7 @@ describe('Object version history, on premise', () => {
         ),
         `data element ${dataElementName}`,
       );
-      listOnly(
-        entries,
-        `/sap/bc/adt/ddic/dataelements/${dataElementName.toLowerCase()}`,
-      );
+      listOnly(entries, DATA_ELEMENT.uri(dataElementName));
     },
   );
 
