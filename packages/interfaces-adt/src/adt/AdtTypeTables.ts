@@ -39,8 +39,9 @@ import type {
  * on-premise system (SAP_BASIS 816, 2026-12-14). ABAP cloud is not measured
  * for them and lists none. The include and the function group are measured on
  * SAP_BASIS 7.40 SP04 too (2026-12-14, 34.7.0), and
- * {@link ADT_TYPES_BASIS_740} lists them there; a binding's feed requested
- * there answered `404`, and the 7.40 table has no binding API. Their feeds
+ * {@link ADT_TYPES_BASIS_740} lists them there. The 7.40 table has no
+ * binding API (`…/bindings/x/versions` answered `404` there, for a name not
+ * known to exist). Their feeds
  * are `…/programs/includes/{name}/source/main/versions`,
  * `…/functions/groups/{name}/source/main/versions` (`…/{name}/versions` is
  * `404`) and `…/businessservices/bindings/{name}/versions`; an entry's
@@ -2234,9 +2235,10 @@ export const ADT_TYPES_CLOUD = {
  * each with a history): `…/programs/includes/{name}/source/main/versions` and
  * `…/functions/groups/{name}/source/main/versions` answered `200`, an Atom
  * feed, and the entry content read `200 text/plain`, as on premise;
- * `…/functions/groups/{name}/versions` is `404`. A domain's, a data
- * element's and a service binding's feed answered `404` here, and their APIs
- * are absent anyway.
+ * `…/functions/groups/{name}/versions` is `404`. `…/ddic/domains/mandt/versions`,
+ * `…/ddic/dataelements/mandt/versions` and `…/businessservices/bindings/x/versions`
+ * (a binding `x` not known to exist) answered `404` here; the three APIs
+ * are not in this table.
  */
 export const ADT_TYPES_BASIS_740 = {
   class: {

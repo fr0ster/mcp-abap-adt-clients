@@ -54,8 +54,8 @@ export type VersionResultSlots = [
 
 // The three codes list `versions` on premise; ABAP cloud is not measured for
 // them and lists none. On SAP_BASIS 7.40 SP04 the include and the function
-// group list it (measured 2026-12-14, 34.7.0); a binding's feed requested
-// there answered `404`, and the 7.40 table has no binding API.
+// group list it (measured 2026-12-14, 34.7.0). The 7.40 table has no binding
+// API (`…/bindings/x/versions` answered `404`, a name not known to exist).
 type Three = 'PROG/I' | 'FUGR/F' | 'SRVB/SVB';
 export type VersionRows = [
   Assert<Equal<Extract<AdtTypeCodeWith<'onprem', 'versions'>, Three>, Three>>,

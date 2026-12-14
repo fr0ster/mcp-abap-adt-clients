@@ -931,8 +931,9 @@ type RecordedCloud = Flat<
       };
     };
     // A domain's and a data element's version list is measured on premise
-    // (2026-12-14) and not on ABAP cloud (on 7.40 both feeds answered `404`,
-    // and its table has neither API); the cloud lists everything else alike.
+    // (2026-12-14) and not on ABAP cloud (on 7.40 both feeds answered `404`
+    // for `MANDT`, and its table has neither API); the cloud lists everything
+    // else alike.
     domain: {
       'DOMA/DD': {
         parent: null;

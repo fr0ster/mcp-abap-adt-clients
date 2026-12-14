@@ -30,8 +30,8 @@ type Equal<A, B> =
 type Two = 'DOMA/DD' | 'DTEL/DE';
 
 // The rows: the two codes list `versionList` on premise and nothing else
-// does; ABAP cloud is not measured and 7.40 answers `404` for both feeds
-// (2026-12-14), so neither lists it; neither
+// does; ABAP cloud is not measured, and 7.40 answered `404` for both feeds
+// of `MANDT` (2026-12-14) and has neither API, so neither lists it; neither
 // code lists `versions`, and no code of any table lists both.
 export type VersionListRows = [
   Assert<Equal<AdtTypeCodeWith<'onprem', 'versionList'>, Two>>,

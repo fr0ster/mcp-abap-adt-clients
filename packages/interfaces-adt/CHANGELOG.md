@@ -21,11 +21,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   | `PROG/I` | `/sap/bc/adt/programs/includes/{name}/source/main/versions`: `200`, an Atom feed | `200 text/plain` |
   | `FUGR/F` | `/sap/bc/adt/functions/groups/{name}/source/main/versions`: `200`, an Atom feed (`…/{name}/versions` is `404`) | `200 text/plain` |
 
-  On the same system a domain's, a data element's and a service binding's
-  feed (`/sap/bc/adt/ddic/domains/{name}/versions`,
-  `/sap/bc/adt/ddic/dataelements/{name}/versions`,
-  `/sap/bc/adt/businessservices/bindings/{name}/versions`) answered `404`;
-  their APIs are not in the 7.40 table, and nothing is added for them. ABAP
+  On the same system `/sap/bc/adt/ddic/domains/mandt/versions` and
+  `/sap/bc/adt/ddic/dataelements/mandt/versions` answered `404`, and so did
+  `/sap/bc/adt/businessservices/bindings/x/versions` (whether a binding `x`
+  exists there was not checked). Separately, the 7.40 table has no domain,
+  data element or service binding API; nothing is added for them. ABAP
   cloud is still not measured and lists `versions` for neither code.
   The 7.40 table now agrees with the on-premise one on `versions` for these
   two codes; the recorded tables and the doc comments that said "on premise
