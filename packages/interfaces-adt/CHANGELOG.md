@@ -38,8 +38,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   list requires it in its own set (`Required<Pick<…, 'versions'>>`). There is
   no `versionSource` slot: there is no content to read.
 
-  **Migration.** An exhaustive switch or map over `AdtOperation` adds a case
-  for `'versionList'`, and an exhaustive map over `keyof IDomainResults` or
+  **Migration.** An exhaustive switch or map over `AdtOperation` — or over
+  the operations of the on-premise `DOMA/DD` or `DTEL/DE` row
+  (`typeof ADT_TYPES_ONPREM.domain.codes['DOMA/DD']['operations'][number]`,
+  or a union derived from the rows) — adds a case for `'versionList'`, and an exhaustive map over `keyof IDomainResults` or
   `keyof IDataElementResults` adds `'versions'` (or keeps its own key set with
   `Exclude<keyof …, 'versions'>`). Code that finds the versioned types from
   `AdtTypeCodeWith<'onprem', 'versions'>` (or `AdtApiWith`) does not see the
