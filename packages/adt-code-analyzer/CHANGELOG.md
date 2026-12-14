@@ -19,7 +19,10 @@ This package's own changelog. Tags are `adt-code-analyzer-v<version>`.
   module only their own sources. A program already held any program
   include and now also holds a function include. Measured on premise
   2026-12-15: SYSF 64 parts of 64 (15 `ref_invalid` before), FAGL_SETTINGS
-  no `ref_invalid` (282 before), MV45ATOP 2163 parts of 2164 (2136
+  232 parts and no `ref_invalid` (282 before; the other 57 are now read and
+  refused `bad_nesting`, a scanner defect of its own: SVIM's
+  `CLEAR status-delete. function = pr_funcsafe.` is taken for a `FUNCTION`
+  statement), MV45ATOP 2163 parts of 2164 (2136
   `ref_invalid` before). The one left is an element in the include's main
   program's own source (an include's outline is its main program's), which
   is in no include program and stays `foreign_include`.
