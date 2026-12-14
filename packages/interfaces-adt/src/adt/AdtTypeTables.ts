@@ -1140,9 +1140,9 @@ export const ADT_TYPES_ONPREM = {
  * refused `403` S_DEVELOP, so no write is). The cloud has no program
  * or include of one's own — its discovery gives neither collection an
  * `app:accept`, and the create is refused (`403`, S_DEVELOP) — so they list
- * what a delivered one answers (measured): the reads, the check, the
- * deletion check, the enhancement reads, for a program its versions and ABAP
- * Unit runs, and for an include its main programs (since 34.2.0). Its
+ * what a delivered one answers (measured): the reads, the deletion check,
+ * the enhancement reads, for a program its check, versions and ABAP Unit
+ * runs, and for an include its main programs (since 34.2.0). Its
  * transport is `404`, and running or profiling it is refused.
  *
  * One operation more differs: `versions` of an include (`PROG/I`), a function
