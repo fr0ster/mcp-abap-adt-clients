@@ -31,7 +31,7 @@ On `@mcp-abap-adt/interfaces-adt` ^34.7.0 (was ^34.6.0), and on
 `interfaces-adt` range. A minor: with 34.7.0 the SAP_BASIS 7.40 variant gains
 two capabilities at type level. The legacy client's type gates are evaluated
 through this package's copy of interfaces-adt, so
-`@mcp-abap-adt/adt-clients-legacy` 0.13.3, which serves the two members on
+`@mcp-abap-adt/adt-clients-legacy` 0.14.0, which serves the two members on
 7.40, goes with this release.
 
 **Added:**

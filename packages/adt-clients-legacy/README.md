@@ -233,7 +233,7 @@ type system.
 | `readTransport` | **refused** — `404` |
 | `checkDeletion` | **refused** |
 | `updateMetadata`, `readEnhancementElements`, `readEnhancementOptions` | kept, not measured |
-| `getVersions`, `getVersionSource` | sends, inherited from adt-clients: `getVersions` one `GET …/source/main/versions` (`200`, the Atom feed; the group's own `…/<name>/versions` answers `404` and is not asked), `getVersionSource` one `GET <contentUri>` (`200 text/plain`) — measured on the system's group `SVIM` (since 0.13.3) |
+| `getVersions`, `getVersionSource` | sends, inherited from adt-clients: `getVersions` one `GET …/source/main/versions` (`200`, the Atom feed; the group's own `…/<name>/versions` answers `404` and is not asked), `getVersionSource` one `GET <contentUri>` (`200 text/plain`) — measured on the system's group `SVIM` (since 0.14.0) |
 
 ### Function module — `getFunctionModule()`
 
@@ -272,7 +272,7 @@ Its members take the group (`functionGroupName`), required by type.
 | `delete` | sends one `DELETE /programs/includes/<name>?lockHandle=` under your lock (`200`; the read afterwards `404`) |
 | `checkDeletion` | **refused** |
 | `updateMetadata` | **refused** — not measured on 7.40 (7.40's table lists none) |
-| `getVersions`, `getVersionSource` | sends, inherited from adt-clients: `getVersions` one `GET …/programs/includes/<name>/source/main/versions` (`200`, the Atom feed), `getVersionSource` one `GET <contentUri>` (`200 text/plain`) — measured on the system's include `LSVIMTOP` (since 0.13.3) |
+| `getVersions`, `getVersionSource` | sends, inherited from adt-clients: `getVersions` one `GET …/programs/includes/<name>/source/main/versions` (`200`, the Atom feed), `getVersionSource` one `GET <contentUri>` (`200 text/plain`) — measured on the system's include `LSVIMTOP` (since 0.14.0) |
 | `readEnhancementElements`, `readEnhancementOptions` | kept, not measured |
 
 ### DDL source — `getDdl()`
@@ -375,9 +375,9 @@ is a subclass of the modern one (`AdtDomainAbsentLegacy` extends `AdtDomain`,
 …): `instanceof` the modern class is true, and each public operation is
 overridden with the refusal.
 
-## Migrating to 0.13.3
+## Migrating to 0.14.0
 
-0.13.3 goes with `@mcp-abap-adt/adt-clients` 49.4.0 (peer `^49.4.0`).
+0.14.0 goes with `@mcp-abap-adt/adt-clients` 49.4.0 (peer `^49.4.0`).
 `getInclude().getVersions` / `getVersionSource` and
 `getFunctionGroup().getVersions` / `getVersionSource` now compile on
 `AdtClientLegacy` and send their requests instead of answering the refusal; a

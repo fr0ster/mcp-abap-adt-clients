@@ -4,7 +4,7 @@ All notable changes to this package are documented here. The package follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html); the repository keeps
 one changelog per package.
 
-## [0.13.3] - 2026-12-14
+## [0.14.0] - 2026-12-14
 
 For adt-clients 49.4.0: a peer `@mcp-abap-adt/adt-clients` ^49.4.0 (was
 ^49.3.0), on `@mcp-abap-adt/interfaces-adt` ^34.7.0 (was ^34.6.0; 34.7.0
@@ -13,12 +13,13 @@ on 7.40 SP04). The legacy client's type gates are evaluated through
 adt-clients' copy of interfaces-adt, so 49.4.0, on ^34.7.0, is the peer that
 opens them.
 
-A patch, not a minor: no member is added. `getVersions` and
-`getVersionSource` were already members of `AdtIncludeLegacy` and
-`AdtFunctionGroupLegacy` (since 0.13.1, overridden there with the refusal)
-and of the contract interfaces-adt types them by; this release removes the
-overrides, so the two classes inherit adt-clients' members, and the calls
-compile because interfaces-adt 34.7.0's 7.40 table now lists them.
+A minor, as adt-clients 49.4.0 is: on 7.40 the include's and the function
+group's `getVersions` and `getVersionSource` now send their requests instead
+of refusing. They were already members of `AdtIncludeLegacy` and
+`AdtFunctionGroupLegacy` (since 0.13.1, overridden there with the refusal);
+this release removes the overrides, so the two classes inherit adt-clients'
+members, and the calls compile because interfaces-adt 34.7.0's 7.40 table
+now lists them.
 
 Run live on 7.40 SP04 over RFC (2026-12-14): `LegacyVersions.test.ts`, 2/2 —
 the version history of the system's include `LSVIMTOP` and function group

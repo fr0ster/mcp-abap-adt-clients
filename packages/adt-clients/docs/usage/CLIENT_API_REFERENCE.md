@@ -576,7 +576,7 @@ Contract notes:
   unlock, the main programs and enhancement reads (see the enhancement hosts
   above), and its version history (`getVersions`, `getVersionSource`) on
   premise since 49.2.0 and on SAP_BASIS 7.40 since 49.4.0 (served by
-  `@mcp-abap-adt/adt-clients-legacy` since 0.13.3). It is not checkable or transport-aware,
+  `@mcp-abap-adt/adt-clients-legacy` since 0.14.0). It is not checkable or transport-aware,
   because nothing measured says an include is.
 - An include is created with `getInclude().create(…)`, never through
   `getProgram()`: a program create takes no program type since 43.0.0 (SAP
@@ -2201,7 +2201,7 @@ On SAP_BASIS 7.40 the include and the function group have the same history:
 `ADT_TYPES_BASIS_740` of interfaces-adt 34.7.0 lists `versions` for `PROG/I`
 and `FUGR/F` (measured on 7.40 SP04, 2026-12-14: the same two feeds answer
 `200`, a version's content `200 text/plain`), so the two members compile on
-`AdtClient<'basis740'>` as well; `@mcp-abap-adt/adt-clients-legacy` 0.13.3
+`AdtClient<'basis740'>` as well; `@mcp-abap-adt/adt-clients-legacy` 0.14.0
 serves them. The service binding stays on premise only.
 
 A class enhancement's includes (`<enhancement name padded with "=" to 30>E`
