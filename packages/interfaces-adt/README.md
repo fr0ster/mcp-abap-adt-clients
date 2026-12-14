@@ -302,7 +302,8 @@ first and refused the second:
 | `DOMA/DD` | `/sap/bc/adt/ddic/domains/{name}/versions`: `200`, an Atom feed | `403` `ExceptionActionNotSupported` |
 | `DTEL/DE` | `/sap/bc/adt/ddic/dataelements/{name}/versions`: `200`, an Atom feed | `403` `ExceptionActionNotSupported`, "Request version for DTEL is not supported" |
 
-(measured on SAP_BASIS 816, 2026-12-14, for any `Accept` and any revision.) The
+(measured on SAP_BASIS 816, 2026-12-14, one object of each, for every `Accept`
+and every revision tried.) The
 two rows list `versionList` — `getVersions` alone — and an implementation
 declares `IAdtVersionListable<TConfig, TVersions, TRequired>`, with its
 reading in the optional `versions` slot of `IDomainResults` /

@@ -13,13 +13,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **`versionList`, a version feed whose content is refused, on the on-premise
   rows of `DOMA/DD` and `DTEL/DE`.** A domain's and a data element's feed
-  answers, and every entry's content does not (measured on premise, SAP_BASIS
+  answers, and an entry's content does not (measured on premise, SAP_BASIS
   816, 2026-12-14, one object of each with 27 revisions):
 
   | code | feed | an entry's content |
   |---|---|---|
   | `DOMA/DD` | `/sap/bc/adt/ddic/domains/{name}/versions` | `403` `ExceptionActionNotSupported`, as for a data element |
-  | `DTEL/DE` | `/sap/bc/adt/ddic/dataelements/{name}/versions` | `403` `ExceptionActionNotSupported`, "Request version for DTEL is not supported" (BLUE_SDK_MSGS 041), for any `Accept` and any revision |
+  | `DTEL/DE` | `/sap/bc/adt/ddic/dataelements/{name}/versions` | `403` `ExceptionActionNotSupported`, "Request version for DTEL is not supported" (BLUE_SDK_MSGS 041), for every `Accept` and every revision tried |
 
   `AdtOperation` gains `'versionList'`: `getVersions` alone. `versions` stays
   the pair, `getVersions` and `getVersionSource`, so listing it on the two
