@@ -532,7 +532,12 @@ describe('the analyzer on premise, read only', { skip }, () => {
       });
       assert.equal(result.kind, 'ok', `${object.name}: the call`);
       if (result.kind !== 'ok') continue;
-      const counts = JSON.stringify(tally(result.value));
+      const counted = tally(result.value);
+      const counts = JSON.stringify(counted);
+      // No assignment taken for a block statement (SVIM's
+      // `function = pr_funcsafe.`): every element read is a part or the one
+      // ref_invalid below.
+      assert.equal(counted.bad_nesting, undefined, `${object.name}: ${counts}`);
       // The include it does not own: named by the outline, read, and a part.
       assert.ok(
         result.value.some(
