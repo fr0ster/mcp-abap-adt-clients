@@ -210,7 +210,7 @@ member that joined them (`runWithProfiling`) left in 19.0.0.
 ## Object Workflow Pattern (capability atoms)
 
 Object implementations follow a common shape:
-- `validate`, `create`, `read`, `readMetadata`, `readTransport`, `update`, `delete`, `checkDeletion`, `activate`, `check`, `lock`, `unlock`, and `getVersions`/`getVersionSource` where the type has version history — each an atom, each one request.
+- `validate`, `create`, `read`, `readMetadata`, `readTransport`, `update`, `delete`, `checkDeletion`, `activate`, `check`, `lock`, `unlock`, and `getVersions`/`getVersionSource` where the type has version history (`getVersions` alone where only the list is served: a domain, a data element, on premise) — each an atom, each one request.
 - typed `config` input, the object's identity required (48.0.0); the answer is `IAdtResponse<T, E | IAdtError>` with `analyse` given (the overload pair of interfaces-adt 32: `E` from the `analyse` passed, `IAdtError` where the library's own verdict stands), `IAdtResponse<T>` without.
 - `update` requires `options.lockHandle` (`IAdtLockedWrite`) and sends it as given; the writes that take no lock (a binding's publication, a transport's document) refuse one by type.
 

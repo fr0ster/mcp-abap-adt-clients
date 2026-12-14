@@ -28,8 +28,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) 
 
 On `@mcp-abap-adt/interfaces-adt` ^34.6.0 (was ^34.5.0), and on
 `@mcp-abap-adt/adt-strategies` ^0.30.5 (was ^0.30.4), which declares the same
-`interfaces-adt` range, so every copy in the installed tree is 34.6.0 (with
-34.5.0 beside it, the exact typechecks failed with TS2742). A legacy
+`interfaces-adt` range, so this package, adt-strategies and
+adt-clients-legacy all take 34.6.0 (with 34.5.0 under adt-strategies, the
+exact typechecks failed with TS2742). A legacy
 consumer upgrades `@mcp-abap-adt/adt-clients-legacy` to 0.13.2 with it:
 0.13.1 accepts 49.3.0 as its peer, and its absent domain and data element
 handlers would inherit `getVersions` unrefused, sending the request to a 7.40
