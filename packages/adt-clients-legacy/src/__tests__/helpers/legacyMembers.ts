@@ -588,6 +588,8 @@ const ABSENT = {
     'delete',
     'getServiceBindingTypes',
     'getServiceGroup',
+    'getVersionSource',
+    'getVersions',
     'lock',
     'read',
     'readMetadata',
@@ -729,6 +731,8 @@ export const LEGACY_REFUSED: Record<string, Rows<RefusedRow>> = {
   getFunctionGroup: Object.fromEntries([
     fugr.refused('checkDeletion', '§5'),
     fugr.refused('readTransport', '§2 measured in B4'),
+    fugr.refused('getVersions', 'not measured on 7.40'),
+    fugr.refused('getVersionSource', 'not measured on 7.40'),
   ]),
   getFunctionModule: Object.fromEntries([
     func.refused('checkDeletion', '§5'),
@@ -755,6 +759,8 @@ export const LEGACY_REFUSED: Record<string, Rows<RefusedRow>> = {
     incl.refused('checkDeletion', '§5'),
     incl.refused('updateMetadata', 'not measured on 7.40'),
     incl.refused('readMainPrograms', 'not measured on 7.40'),
+    incl.refused('getVersions', 'not measured on 7.40'),
+    incl.refused('getVersionSource', 'not measured on 7.40'),
   ]),
   getMessageClass: Object.fromEntries([
     msag.refused('checkDeletion', '§5'),

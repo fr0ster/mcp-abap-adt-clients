@@ -3,6 +3,7 @@ export {
   type ServiceValues,
 } from './AdtService';
 export type {
+  AdtServiceResults,
   DesiredPublicationState,
   GeneratedServiceType,
   IActivateServiceBindingParams,

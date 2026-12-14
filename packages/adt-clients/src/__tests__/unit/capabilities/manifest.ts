@@ -236,13 +236,17 @@ export const HANDLERS = {
       activate: '/sap/bc/adt/activation',
       lock: '/sap/bc/adt/programs/includes/zguard_inc',
       unlock: '/sap/bc/adt/programs/includes/zguard_inc',
+      getVersions:
+        '/sap/bc/adt/programs/includes/zguard_inc/source/main/versions',
     },
     why:
-      'A PROG/I include is not versionable, checkable or transport-aware here ' +
-      'because nothing measured says it is. Discovery lists the collection and ' +
-      'a captured Eclipse create shows the whole chain — create, lock, write ' +
-      'source, unlock, activate — and no version, checkrun or transport call ' +
-      'appears in it. Additive the moment one is measured.',
+      'A PROG/I include is not checkable or transport-aware here because ' +
+      'nothing measured says it is. Discovery lists the collection and a ' +
+      'captured Eclipse create shows the whole chain — create, lock, write ' +
+      'source, unlock, activate — and no checkrun or transport call appears ' +
+      'in it. Additive the moment one is measured. Its version feed was ' +
+      'measured on premise (2026-12-14): `…/source/main/versions`, each ' +
+      "entry's content text/plain.",
     capabilities: [
       'includeEnhancementHost',
       'mainProgramsReadable',
@@ -255,6 +259,7 @@ export const HANDLERS = {
       'activatable',
       'lockable',
       'metadataUpdatable',
+      'versionable',
     ],
   },
   program: {
@@ -1006,6 +1011,10 @@ export const HANDLERS = {
       lock: '/sap/bc/adt/functions/groups/zguard_fg',
       unlock: '/sap/bc/adt/functions/groups/zguard_fg',
       readTransport: '/sap/bc/adt/functions/groups/ZGUARD_FG/transport',
+      // Measured on premise (2026-12-14): the feed is under the main source;
+      // `…/{name}/versions` answered 404.
+      getVersions:
+        '/sap/bc/adt/functions/groups/zguard_fg/source/main/versions',
     },
     capabilities: [
       'enhancementHost',
@@ -1020,8 +1029,8 @@ export const HANDLERS = {
       'activatable',
       'lockable',
       'transportAware',
+      'versionable',
     ],
-    why: 'ADT exposes no versions resource for a function group.',
   },
   package: {
     factory: (c: AdtClient) => c.getPackage(),
@@ -1224,6 +1233,9 @@ export const HANDLERS = {
       readTransport: '/sap/bc/adt/cts/transportchecks',
       lock: '/sap/bc/adt/businessservices/bindings/zguard_srvb',
       unlock: '/sap/bc/adt/businessservices/bindings/zguard_srvb',
+      // A binding has no source: the feed is on the object (measured on
+      // premise, 2026-12-14), and a version's content is JSON.
+      getVersions: '/sap/bc/adt/businessservices/bindings/zguard_srvb/versions',
     },
     capabilities: [
       'creatable',
@@ -1237,9 +1249,10 @@ export const HANDLERS = {
       'transportAware',
       'lockable',
       'metadataUpdatable',
+      'versionable',
     ],
     why:
-      'No versions resource. It DOES lock: measured from Eclipse on an ABAP Cloud system, ' +
+      'It DOES lock: measured from Eclipse on an ABAP Cloud system, ' +
       '`_action=LOCK&accessMode=MODIFY` before a publish job and `_action=UNLOCK` ' +
       'when the editor closes — publishing is what editing a binding is. ' +
       'This entry used to say ADT offers no lock, which was never checked.',

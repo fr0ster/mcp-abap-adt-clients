@@ -573,8 +573,10 @@ Contract notes:
   the includes collection an `app:accept`, and a collection without one is not a
   POST target. Cloud answers `403 S_DEVELOP` for the type.
 - The return type offers create/read/update/delete, validate, activate, lock and
-  unlock — and nothing else. It is not versionable, checkable or
-  transport-aware, because nothing measured says an include is.
+  unlock, the main programs and enhancement reads (see the enhancement hosts
+  above), and on premise its version history (`getVersions`,
+  `getVersionSource`, since 49.2.0). It is not checkable or transport-aware,
+  because nothing measured says an include is.
 - An include is created with `getInclude().create(…)`, never through
   `getProgram()`: a program create takes no program type since 43.0.0 (SAP
   ignores one on create, measured), so it cannot make an include.
@@ -2082,9 +2084,12 @@ lifecycle atoms — create, read, metadata, update (the publication), delete and
 its check, validate, check, activate, transport, lock — and the binding's two
 reads beyond them, `getServiceBindingTypes()` (the catalogue of binding types
 the system offers) and `getServiceGroup(params)`, both atoms of
-`@mcp-abap-adt/interfaces-adt` 13.2.0. That is every method the class has, and
-a compile-time check keeps each of them declared by an interfaces-adt atom. Each is one request; measured on premise and
-on the cloud.
+`@mcp-abap-adt/interfaces-adt` 13.2.0, and on premise its version history
+(`getVersions`, `getVersionSource`, since 49.2.0; see "Object version
+history"). That is every method the class has, and
+a compile-time check keeps each of them declared by an interfaces-adt atom. Each is one request; the lifecycle atoms and the
+two reads are measured on premise and on the cloud, the version members on
+premise only.
 
 Gone in 27.0.0, with what to call instead:
 - `generateServiceBinding(params)` sent the very request `getServiceGroup` sends
@@ -2171,9 +2176,37 @@ and `getVersionSource(contentUri)` (fetch one version's source). Identity is pas
 call, like the other handler methods.
 
 Since 12.0.0 a handler whose object has none carries neither method — `getDomain()`,
-`getDataElement()`, `getFunctionGroup()`, `getPackage()`, `getMessageClass()`,
-`getAuthorizationField()`, `getFeatureToggle()`, `getServiceBinding()`, `getRequest()`
+`getDataElement()`, `getPackage()`, `getMessageClass()`,
+`getAuthorizationField()`, `getFeatureToggle()`, `getRequest()`
 and the unit-test handlers. The call does not compile, rather than throwing at runtime.
+
+A type whose history only one release table lists carries the two methods
+behind that table's gate: the call compiles on a client of that variant only.
+Since 49.2.0 a program include (`getInclude()`), a function group
+(`getFunctionGroup()`) and a service binding (`getServiceBinding()`) are
+versionable **on premise** — `ADT_TYPES_ONPREM` of interfaces-adt 34.5.0 lists
+`versions` for `PROG/I`, `FUGR/F` and `SRVB/SVB`, the cloud table does not
+(not measured there) — so they compile on `AdtClientOnPrem` (`createAdtClient(…,
+{ variant: 'onprem' })`) and not on the cloud client or the default modern one.
+Measured on premise (SAP_BASIS 816, 2026-12-14):
+
+| handler | feed | a version's content |
+|---|---|---|
+| `getInclude()` | `/sap/bc/adt/programs/includes/{name}/source/main/versions` | `text/plain` |
+| `getFunctionGroup()` | `/sap/bc/adt/functions/groups/{name}/source/main/versions` (`…/{name}/versions` is `404`) | `text/plain`, the function pool's main program |
+| `getServiceBinding()` | `/sap/bc/adt/businessservices/bindings/{name}/versions` | `application/json`: `formatVersion`, `header`, `bindingType`, `bindingTypeCategory`, `services` |
+
+A class enhancement's includes (`<enhancement name padded with "=" to 30>E`
+and `…EIMP`) read through `getInclude()`'s versions: their `/source/main` is
+refused (`500`, `SADT_RESOURCE 028`), their feed answers, with the active
+version.
+
+Their result sets require the two slots: `AdtIncludeResults`,
+`AdtFunctionGroupResults` and `AdtServiceResults` (exported) are
+interfaces-adt's `IIncludeResults`, `IFunctionGroupResults` and
+`IServiceResults` with `versions` and `versionSource` required. A set built by
+spreading the shipped `<x>Documents` names them already; a set written out in
+full adds them (`rawDocument`, or a strategy of its own).
 
 Each handler asks for the version history at the address ADT itself links as
 `rel=versions` on the object. For DDL sources, access controls and table types

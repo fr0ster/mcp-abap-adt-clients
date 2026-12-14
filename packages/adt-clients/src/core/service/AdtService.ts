@@ -26,10 +26,10 @@ import type {
   IAdtTransportAware,
   IAdtUpdateOptions,
   IAdtValidatable,
+  IAdtVersionable,
   IAnalyse,
   IServiceBindingPublicationConfig,
   IServiceGroupParams,
-  IServiceResults,
   ServiceBindingVariant,
 } from '@mcp-abap-adt/interfaces-adt';
 import type {
@@ -84,11 +84,19 @@ import type {
   IServiceBindingPublicationParams,
   ITransportCheckServiceBindingParams,
 } from './types';
-import { resolveBindingVariant, type serviceDocuments } from './types';
+import {
+  type AdtServiceResults,
+  resolveBindingVariant,
+  type serviceDocuments,
+} from './types';
+import {
+  getServiceBindingVersionSource,
+  getServiceBindingVersions,
+} from './versions';
 
 /** What each slot of the result set answers. */
 export type ServiceValues = {
-  readonly [K in keyof IServiceResults]: unknown;
+  readonly [K in keyof AdtServiceResults]: unknown;
 };
 
 export class AdtServiceBinding<
@@ -122,7 +130,13 @@ export class AdtServiceBinding<
     IAdtTransportAware<IServiceBindingConfig, T['transport'], 'bindingName'>,
     IAdtLockable<IServiceBindingConfig, 'bindingName'>,
     IAdtServiceBindingTypes<T['bindingTypes']>,
-    IAdtServiceGroupReadable<T['odata']>
+    IAdtServiceGroupReadable<T['odata']>,
+    IAdtVersionable<
+      IServiceBindingConfig,
+      T['versions'],
+      T['versionSource'],
+      'bindingName'
+    >
 {
   /**
    * The release variant this serves, as a type only — never set. The
@@ -1286,5 +1300,56 @@ export class AdtServiceBinding<
           `application/vnd.sap.adt.businessservices.${params.serviceType}.v2+xml`,
       },
     });
+  }
+
+  /**
+   * Version history of the binding's document, from `…/bindings/{name}/versions`.
+   *
+   * On premise only: ADT_TYPES_ONPREM lists `versions` for this type, the
+   * cloud table does not (not measured there).
+   */
+  getVersions<E extends IAdtError>(
+    this: this & AdtPerformedBy<'serviceBinding', 'versions'>,
+    config: AdtObjectIdentity<IServiceBindingConfig, 'bindingName'>,
+    options: IAdtAnalyseOptions<E> & { analyse: IAnalyse<E> },
+  ): Promise<IAdtResponse<T['versions'], E | IAdtError>>;
+  getVersions(
+    this: this & AdtPerformedBy<'serviceBinding', 'versions'>,
+    config: AdtObjectIdentity<IServiceBindingConfig, 'bindingName'>,
+    options?: IAdtAnalyseOptions<IAdtError>,
+  ): Promise<IAdtResponse<T['versions'], IAdtError>>;
+  async getVersions<E extends IAdtError = IAdtError>(
+    this: this & AdtPerformedBy<'serviceBinding', 'versions'>,
+    config: AdtObjectIdentity<IServiceBindingConfig, 'bindingName'>,
+    options?: IAdtAnalyseOptions<E>,
+  ): Promise<IAdtResponse<T['versions'], E | IAdtError>> {
+    return answering(
+      () => getServiceBindingVersions(this.connection, config),
+      this.results.versions,
+      options?.analyse,
+    );
+  }
+
+  /** Content of one version, by the `contentUri` its entry carried: JSON, while the binding's own document is XML. */
+  getVersionSource<E extends IAdtError>(
+    this: this & AdtPerformedBy<'serviceBinding', 'versions'>,
+    contentUri: string,
+    options: IAdtAnalyseOptions<E> & { analyse: IAnalyse<E> },
+  ): Promise<IAdtResponse<T['versionSource'], E | IAdtError>>;
+  getVersionSource(
+    this: this & AdtPerformedBy<'serviceBinding', 'versions'>,
+    contentUri: string,
+    options?: IAdtAnalyseOptions<IAdtError>,
+  ): Promise<IAdtResponse<T['versionSource'], IAdtError>>;
+  async getVersionSource<E extends IAdtError = IAdtError>(
+    this: this & AdtPerformedBy<'serviceBinding', 'versions'>,
+    contentUri: string,
+    options?: IAdtAnalyseOptions<E>,
+  ): Promise<IAdtResponse<T['versionSource'], E | IAdtError>> {
+    return answering(
+      () => getServiceBindingVersionSource(this.connection, contentUri),
+      this.results.versionSource,
+      options?.analyse,
+    );
   }
 }

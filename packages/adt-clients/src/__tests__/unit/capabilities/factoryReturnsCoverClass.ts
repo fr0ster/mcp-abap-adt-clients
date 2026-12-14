@@ -36,6 +36,7 @@ import type {
   IAdtTransportAware,
   IAdtUpdatable,
   IAdtValidatable,
+  IAdtVersionable,
   IFeatureToggleObject,
 } from '@mcp-abap-adt/interfaces-adt';
 import type { AdtClient } from '../../../clients/AdtClient';
@@ -97,6 +98,7 @@ type ServiceBindingAtoms = LifecycleAtoms &
   IAdtMetadataUpdatable<U, U, never> &
   IAdtTransportAware<U, U, never> &
   IAdtServiceBindingTypes<U> &
+  IAdtVersionable<U, U, U, never> &
   IAdtServiceGroupReadable<U>;
 
 /**

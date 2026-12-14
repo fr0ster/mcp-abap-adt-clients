@@ -4,6 +4,30 @@ All notable changes to this package are documented here. The package follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html); the repository keeps
 one changelog per package.
 
+## [0.13.1] - 2026-12-14
+
+For adt-clients 49.2.0: a peer `@mcp-abap-adt/adt-clients` ^49.2.0 (was
+^49.0.0), on `@mcp-abap-adt/interfaces-adt` ^34.5.0 (was ^34.2.0; 34.5.0 lists
+`versions` for `PROG/I`, `FUGR/F` and `SRVB/SVB` on premise only, nothing the
+legacy client serves).
+
+**Not run live on the legacy system this release:** the change is covered by
+unit tests only; the legacy client sends nothing new.
+
+### Changed
+
+- **`getInclude(results)`, `getFunctionGroup(results)` and
+  `getServiceBinding(results)` take adt-clients' `AdtIncludeResults`,
+  `AdtFunctionGroupResults` and `AdtServiceResults`**, which name the
+  `versions` and `versionSource` slots, as adt-clients' factories do. A set
+  spread from the shipped `<x>Documents` names them already; a set written
+  out in full adds them.
+- **`getVersions` and `getVersionSource`, inherited from adt-clients 49.2.0,
+  are refused with no request** on `AdtIncludeLegacy` and
+  `AdtFunctionGroupLegacy` (not measured on 7.40: 7.40 SP04's type table lists
+  no `versions` for them, so the calls do not compile on `AdtClientLegacy`),
+  and on the absent service binding handler, as its every operation is.
+
 ## [0.13.0] - 2026-11-29
 
 For adt-clients 49.0.0: a peer `@mcp-abap-adt/adt-clients` ^49.0.0 (was

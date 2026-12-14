@@ -713,6 +713,14 @@ export class AdtServiceBindingAbsentLegacy extends AdtServiceBinding<
   override async getServiceGroup(): Promise<IAdtResponse<never>> {
     return failed(this.#absence());
   }
+
+  override async getVersions(): Promise<IAdtResponse<never>> {
+    return failed(this.#absence());
+  }
+
+  override async getVersionSource(): Promise<IAdtResponse<never>> {
+    return failed(this.#absence());
+  }
 }
 
 /** AdtBehaviorDefinition on a legacy system: every operation refuses, nothing is sent. */

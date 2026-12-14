@@ -24,6 +24,66 @@ same consequence of independent versions.
   
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) and the package follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [49.2.0] - 2026-12-14
+
+On `@mcp-abap-adt/interfaces-adt` ^34.5.0 (was ^34.3.0), and on
+`@mcp-abap-adt/adt-strategies` ^0.30.4 (was ^0.30.0), which declares the same
+`interfaces-adt` range, so the installed tree holds one copy of it. A legacy
+consumer upgrades `@mcp-abap-adt/adt-clients-legacy` to 0.13.1 with it:
+0.13.0 accepts 49.2.0 as its peer, and its include, function group and
+service binding handlers would inherit the new version members unrefused,
+sending their requests to a 7.40 system.
+
+**Added:**
+
+- **Version reads on a program include, a function group and a service
+  binding, on premise.** `AdtInclude`, `AdtFunctionGroup` and
+  `AdtServiceBinding` implement `IAdtVersionable`: `getVersions(config,
+  options?)` lists the Atom feed, `getVersionSource(contentUri, options?)`
+  reads one version, each one GET answered through the result set's
+  `versions` and `versionSource` slots (`rawDocument` in the shipped sets;
+  adt-strategies' `objectVersions` reads the feed into entries). Gated by
+  `ADT_TYPES_ONPREM`, which lists `versions` for `PROG/I`, `FUGR/F` and
+  `SRVB/SVB` since interfaces-adt 34.5.0: the members compile on
+  `AdtClientOnPrem`, not on the cloud client or the default modern one.
+  Measured on premise (SAP_BASIS 816, 2026-12-14):
+
+  | handler | feed | a version's content (`Accept`) |
+  |---|---|---|
+  | `getInclude()` | `/sap/bc/adt/programs/includes/{name}/source/main/versions` | `text/plain` |
+  | `getFunctionGroup()` | `/sap/bc/adt/functions/groups/{name}/source/main/versions` (`…/{name}/versions` is `404`) | `text/plain`, the function pool's main program |
+  | `getServiceBinding()` | `/sap/bc/adt/businessservices/bindings/{name}/versions` | `application/json`: `formatVersion`, `header`, `bindingType`, `bindingTypeCategory`, `services` — read as the text SAP sent (`rawText`; a connector that honours it, such as `@mcp-abap-adt/connection` 25.2.0 or later, keeps it unparsed) |
+
+  A class enhancement's includes (`<enhancement name padded with "=" to
+  30>E` and `…EIMP`) read through the include versions, whose feed answers
+  where their `/source/main` is refused. `getInclude()` no longer says an
+  include is not versionable. Live:
+  `integration/core/versions/onPremVersions.test.ts`, read only, off until the
+  overlay names the objects (`object_versions.test_cases[…]`,
+  `docs/development/TEST_CONFIG_SCHEMA.md`). See
+  [Object version history](docs/usage/CLIENT_API_REFERENCE.md#object-version-history).
+
+**Changed:**
+
+- **The three result sets require the version slots.** `getInclude(results)`,
+  `getFunctionGroup(results)` and `getServiceBinding(results)` take
+  `AdtIncludeResults`, `AdtFunctionGroupResults` and `AdtServiceResults`
+  (exported): interfaces-adt's `IIncludeResults`, `IFunctionGroupResults` and
+  `IServiceResults` with `versions` and `versionSource` required, since the
+  new members read their answers through them, as `AdtUtilResults` does for
+  the outline and the navigation. `includeDocuments`,
+  `functionGroupDocuments` and `serviceDocuments` name both (`rawDocument`),
+  so a set spread from them and left to inference (or checked with
+  `satisfies`) is unchanged. **Migration:** a result set written out in full,
+  without spreading the shipped one, adds `versions` and `versionSource`
+  (`rawDocument`, or a strategy of its own); a set annotated as
+  `IIncludeResults`, `IFunctionGroupResults` or `IServiceResults` keeps the
+  two slots optional even when spread, so annotate it as the package's
+  `AdtIncludeResults`, `AdtFunctionGroupResults` or `AdtServiceResults`, or
+  check it with `satisfies` instead. Until it does, the factory call does not
+  compile. Released as a minor, as interfaces-adt
+  34.5.0 was: the members are new and a spread set is untouched.
+
 ## [49.1.1] - 2026-12-05
 
 **Fixed:**

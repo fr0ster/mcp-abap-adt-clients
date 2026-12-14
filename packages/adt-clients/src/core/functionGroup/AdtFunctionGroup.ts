@@ -45,7 +45,7 @@ import type {
   IAdtUpdatable,
   IAdtUpdateOptions,
   IAdtValidatable,
-  IFunctionGroupResults,
+  IAdtVersionable,
 } from '@mcp-abap-adt/interfaces-adt';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import type { ILogger } from '@mcp-abap-adt/interfaces-utils';
@@ -82,14 +82,22 @@ import {
   getFunctionGroupSource,
   getFunctionGroupTransport,
 } from './read';
-import type { functionGroupDocuments, IFunctionGroupConfig } from './types';
+import type {
+  AdtFunctionGroupResults,
+  functionGroupDocuments,
+  IFunctionGroupConfig,
+} from './types';
 import { unlockFunctionGroup } from './unlock';
 import { updateFunctionGroup, uploadFunctionGroupSource } from './update';
 import { validateFunctionGroupName } from './validation';
+import {
+  getFunctionGroupVersionSource,
+  getFunctionGroupVersions,
+} from './versions';
 
 /** What each slot of the result set answers. */
 export type FunctionGroupValues = {
-  readonly [K in keyof IFunctionGroupResults]: unknown;
+  readonly [K in keyof AdtFunctionGroupResults]: unknown;
 };
 
 export class AdtFunctionGroup<
@@ -134,6 +142,12 @@ export class AdtFunctionGroup<
     IAdtTransportAware<
       IFunctionGroupConfig,
       T['transport'],
+      'functionGroupName'
+    >,
+    IAdtVersionable<
+      IFunctionGroupConfig,
+      T['versions'],
+      T['versionSource'],
       'functionGroupName'
     >
 {
@@ -740,6 +754,57 @@ export class AdtFunctionGroup<
         return result;
       },
       nothing,
+      options?.analyse,
+    );
+  }
+
+  /**
+   * Version history of the group's main source, from `…/source/main/versions`.
+   *
+   * On premise only: ADT_TYPES_ONPREM lists `versions` for this type, the
+   * cloud table does not (not measured there).
+   */
+  getVersions<E extends IAdtError>(
+    this: this & AdtPerformedBy<'functionGroup', 'versions'>,
+    config: AdtObjectIdentity<IFunctionGroupConfig, 'functionGroupName'>,
+    options: IAdtAnalyseOptions<E> & { analyse: IAnalyse<E> },
+  ): Promise<IAdtResponse<T['versions'], E | IAdtError>>;
+  getVersions(
+    this: this & AdtPerformedBy<'functionGroup', 'versions'>,
+    config: AdtObjectIdentity<IFunctionGroupConfig, 'functionGroupName'>,
+    options?: IAdtAnalyseOptions<IAdtError>,
+  ): Promise<IAdtResponse<T['versions'], IAdtError>>;
+  async getVersions<E extends IAdtError = IAdtError>(
+    this: this & AdtPerformedBy<'functionGroup', 'versions'>,
+    config: AdtObjectIdentity<IFunctionGroupConfig, 'functionGroupName'>,
+    options?: IAdtAnalyseOptions<E>,
+  ): Promise<IAdtResponse<T['versions'], E | IAdtError>> {
+    return answering(
+      () => getFunctionGroupVersions(this.connection, config),
+      this.results.versions,
+      options?.analyse,
+    );
+  }
+
+  /** Source of one version, by the `contentUri` its entry carried: the function pool's main source, `text/plain`. */
+  getVersionSource<E extends IAdtError>(
+    this: this & AdtPerformedBy<'functionGroup', 'versions'>,
+    contentUri: string,
+    options: IAdtAnalyseOptions<E> & { analyse: IAnalyse<E> },
+  ): Promise<IAdtResponse<T['versionSource'], E | IAdtError>>;
+  getVersionSource(
+    this: this & AdtPerformedBy<'functionGroup', 'versions'>,
+    contentUri: string,
+    options?: IAdtAnalyseOptions<IAdtError>,
+  ): Promise<IAdtResponse<T['versionSource'], IAdtError>>;
+  async getVersionSource<E extends IAdtError = IAdtError>(
+    this: this & AdtPerformedBy<'functionGroup', 'versions'>,
+    contentUri: string,
+    options?: IAdtAnalyseOptions<E>,
+  ): Promise<IAdtResponse<T['versionSource'], E | IAdtError>> {
+    return answering(
+      () => getFunctionGroupVersionSource(this.connection, contentUri),
+      this.results.versionSource,
       options?.analyse,
     );
   }

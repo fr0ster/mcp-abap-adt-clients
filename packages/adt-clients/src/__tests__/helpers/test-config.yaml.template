@@ -2369,6 +2369,38 @@ conditional_read:
         class_name: "CL_ABAP_CONTEXT_INFO"     # optional: a delivered class the user may read
         interface_name: "IF_OO_ADT_CLASSRUN"   # optional: a delivered interface the user may read
 
+# Version reads of existing objects (getVersions / getVersionSource), read
+# only: nothing is created or changed. On premise only — ADT_TYPES_ONPREM
+# lists `versions` for PROG/I, FUGR/F and SRVB/SVB, the cloud table does not.
+# Each case lists the object's feed, reads the content of its first entry and
+# expects a non-empty answer, so the object must have at least one version
+# (VRSD, or any active REPS object for an include). class_enhancement_includes
+# reads the two includes of a class enhancement (ENHO/XH): its name padded
+# with "=" to 30 characters, then "E" and "EIMP". Off until the overlay turns
+# each case on and names an object of this system.
+object_versions:
+  test_cases:
+    - name: "include_versions"
+      enabled: false                # optional: true to read an include's versions
+      available_in: ["onprem"]
+      params:
+        include_name: "<INCLUDE>"   # optional: a PROG/I include with a version history
+    - name: "function_group_versions"
+      enabled: false                # optional: true to read a function group's versions
+      available_in: ["onprem"]
+      params:
+        function_group_name: "<FUNCTION_GROUP>"   # optional: a function group with a version history
+    - name: "service_binding_versions"
+      enabled: false                # optional: true to read a service binding's versions
+      available_in: ["onprem"]
+      params:
+        binding_name: "<SERVICE_BINDING>"   # optional: a service binding with a version history
+    - name: "class_enhancement_includes"
+      enabled: false                # optional: true to read a class enhancement's includes
+      available_in: ["onprem"]
+      params:
+        enhancement_name: "<CLASS_ENHANCEMENT>"   # optional: an active class enhancement (ENHO/XH)
+
 # Create CDS Unit Test
 # NOTE: run_program_unit_test and run_function_group_unit_test were added to the
 # template after many local configs were made from it. A config without them

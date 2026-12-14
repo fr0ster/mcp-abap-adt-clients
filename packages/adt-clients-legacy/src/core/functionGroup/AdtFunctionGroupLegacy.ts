@@ -5,6 +5,8 @@
  * Overrides delete() to send `DELETE <URI>?lockHandle=…` under the lock handle the
  * caller holds (7.40 SP04 has no /sap/bc/adt/deletion/ API).
  * checkDeletion() is refused without a request: 7.40 has no deletion API.
+ * getVersions() and getVersionSource() are refused without a request: not
+ * measured on 7.40.
  * activate() sends the group alone, as before: its main program as a second
  * reference is measured on S/4HANA 2025 and ABAP cloud only.
  * read() and update() of the group's source (`source/main`) are the base
@@ -22,11 +24,13 @@ import {
   type functionGroupDocuments,
   type ResultValuesOf,
   requestHeaders,
+  versionsUri,
   withCallTimeout,
 } from '@mcp-abap-adt/adt-clients';
 import type {
   AdtObjectIdentity,
   IAdtActivationOptions,
+  IAdtAnalyseOptions,
   IAdtError,
   IAdtHeaders,
   IAdtOperationOptions,
@@ -35,7 +39,11 @@ import type {
   IFunctionGroupConfig,
 } from '@mcp-abap-adt/interfaces-adt';
 import { deleteObjectDirect } from '../shared/deleteLegacy';
-import { noDeletionCheck, noTransportResource } from '../shared/refusalLegacy';
+import {
+  legacyNotMeasuredRefusal,
+  noDeletionCheck,
+  noTransportResource,
+} from '../shared/refusalLegacy';
 
 export class AdtFunctionGroupLegacy<
   T extends FunctionGroupValues = ResultValuesOf<typeof functionGroupDocuments>,
@@ -183,6 +191,56 @@ export class AdtFunctionGroupLegacy<
         }),
       this.results.activation,
       options?.analyse,
+    );
+  }
+
+  /**
+   * Refused without a request until measured: 7.40 SP04's type table lists no
+   * `versions` for this type, and no run there has sent the GET of its feed.
+   */
+  override getVersions<E extends IAdtError>(
+    this: this & AdtPerformedBy<'functionGroup', 'versions'>,
+    _config: AdtObjectIdentity<IFunctionGroupConfig, 'functionGroupName'>,
+    _options: IAdtAnalyseOptions<E> & { analyse: IAnalyse<E> },
+  ): Promise<IAdtResponse<T['versions'], E | IAdtError>>;
+  override getVersions(
+    this: this & AdtPerformedBy<'functionGroup', 'versions'>,
+    _config: AdtObjectIdentity<IFunctionGroupConfig, 'functionGroupName'>,
+    _options?: IAdtAnalyseOptions<IAdtError>,
+  ): Promise<IAdtResponse<T['versions'], IAdtError>>;
+  override async getVersions<E extends IAdtError = IAdtError>(
+    this: this & AdtPerformedBy<'functionGroup', 'versions'>,
+    config: AdtObjectIdentity<IFunctionGroupConfig, 'functionGroupName'>,
+    _options?: IAdtAnalyseOptions<E>,
+  ): Promise<IAdtResponse<T['versions'], E | IAdtError>> {
+    return legacyNotMeasuredRefusal<T['versions']>(
+      'getVersions',
+      `GET ${versionsUri(`${FUNCTION_GROUP.uri(config.functionGroupName)}/source/main`)}`,
+    );
+  }
+
+  /**
+   * Refused without a request until measured: its `contentUri` comes from the
+   * feed `getVersions` does not send on 7.40.
+   */
+  override getVersionSource<E extends IAdtError>(
+    this: this & AdtPerformedBy<'functionGroup', 'versions'>,
+    _contentUri: string,
+    _options: IAdtAnalyseOptions<E> & { analyse: IAnalyse<E> },
+  ): Promise<IAdtResponse<T['versionSource'], E | IAdtError>>;
+  override getVersionSource(
+    this: this & AdtPerformedBy<'functionGroup', 'versions'>,
+    _contentUri: string,
+    _options?: IAdtAnalyseOptions<IAdtError>,
+  ): Promise<IAdtResponse<T['versionSource'], IAdtError>>;
+  override async getVersionSource<E extends IAdtError = IAdtError>(
+    this: this & AdtPerformedBy<'functionGroup', 'versions'>,
+    _contentUri: string,
+    _options?: IAdtAnalyseOptions<E>,
+  ): Promise<IAdtResponse<T['versionSource'], E | IAdtError>> {
+    return legacyNotMeasuredRefusal<T['versionSource']>(
+      'getVersionSource',
+      'GET <contentUri>',
     );
   }
 }

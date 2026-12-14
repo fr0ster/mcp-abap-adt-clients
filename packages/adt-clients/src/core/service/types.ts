@@ -35,6 +35,17 @@ export function resolveBindingVariant(variant: ServiceBindingVariant): {
 }
 
 /**
+ * The result set `AdtServiceBinding` takes: interfaces-adt's `IServiceResults`
+ * with the version slots required — `getVersions` and `getVersionSource` read
+ * their answers through them, so a set without them would leave a member with
+ * no reading. interfaces-adt keeps them optional so a set written before them
+ * still is an `IServiceResults`; here a set names them, spreading
+ * `serviceDocuments` or giving its own.
+ */
+export type AdtServiceResults = IServiceResults &
+  Required<Pick<IServiceResults, 'versions' | 'versionSource'>>;
+
+/**
  * The shipped default: every member answers its document as it arrived.
  *
  * `satisfies`, never an annotation — see `classDocuments` for why.
@@ -54,7 +65,9 @@ export const serviceDocuments = {
   odata: rawDocument,
   publication: rawDocument,
   deletionCheck: rawDocument,
-} satisfies IServiceResults;
+  versions: rawDocument,
+  versionSource: rawDocument,
+} satisfies AdtServiceResults;
 
 /**
  * What a publication job needs, which is not the same for the two protocols.

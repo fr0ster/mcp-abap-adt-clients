@@ -111,6 +111,7 @@ const ENHANCEMENT = 'enhancement.test_cases';
 const ABAP_UNIT = 'run_abap_unit.test_cases';
 const IF_MATCH = 'if_match.test_cases';
 const CONDITIONAL_READ = 'conditional_read.test_cases';
+const OBJECT_VERSIONS = 'object_versions.test_cases';
 
 /** `[path, rule]` → the frozen key rule the loader reads. */
 function overlayKey([keyPath, rule]) {
@@ -273,6 +274,31 @@ const ALLOWED_OVERLAY_KEYS = Object.freeze(
     [`${CONDITIONAL_READ}[conditional_read_delivered].params.class_name`, {}],
     [
       `${CONDITIONAL_READ}[conditional_read_delivered].params.interface_name`,
+      {},
+    ],
+    // Version reads of existing objects (on premise, read only): off until
+    // turned on, each with an object of the system that has a history.
+    [`${OBJECT_VERSIONS}[include_versions].enabled`, { type: 'boolean' }],
+    [`${OBJECT_VERSIONS}[include_versions].params.include_name`, {}],
+    [
+      `${OBJECT_VERSIONS}[function_group_versions].enabled`,
+      { type: 'boolean' },
+    ],
+    [
+      `${OBJECT_VERSIONS}[function_group_versions].params.function_group_name`,
+      {},
+    ],
+    [
+      `${OBJECT_VERSIONS}[service_binding_versions].enabled`,
+      { type: 'boolean' },
+    ],
+    [`${OBJECT_VERSIONS}[service_binding_versions].params.binding_name`, {}],
+    [
+      `${OBJECT_VERSIONS}[class_enhancement_includes].enabled`,
+      { type: 'boolean' },
+    ],
+    [
+      `${OBJECT_VERSIONS}[class_enhancement_includes].params.enhancement_name`,
       {},
     ],
     // The type group cycle's package and transport: a transportable package

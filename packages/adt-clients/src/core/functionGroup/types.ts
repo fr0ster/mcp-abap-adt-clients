@@ -74,6 +74,17 @@ export type FunctionGroupUpdated = string;
 export type FunctionGroupTransport = string;
 
 /**
+ * The result set `AdtFunctionGroup` takes: interfaces-adt's
+ * `IFunctionGroupResults` with the version slots required — `getVersions` and
+ * `getVersionSource` read their answers through them, so a set without them
+ * would leave a member with no reading. interfaces-adt keeps them optional so
+ * a set written before them still is an `IFunctionGroupResults`; here a set
+ * names them, spreading `functionGroupDocuments` or giving its own.
+ */
+export type AdtFunctionGroupResults = IFunctionGroupResults &
+  Required<Pick<IFunctionGroupResults, 'versions' | 'versionSource'>>;
+
+/**
  * The shipped default: every member answers its document as it arrived.
  *
  * `satisfies`, never an annotation — see `classDocuments` for why.
@@ -92,7 +103,9 @@ export const functionGroupDocuments = {
   metadataUpdated: rawDocument,
   transport: rawDocument,
   deletionCheck: rawDocument,
-} satisfies IFunctionGroupResults;
+  versions: rawDocument,
+  versionSource: rawDocument,
+} satisfies AdtFunctionGroupResults;
 
 /**
  * The shapes below describe the argument of the request builders in this
