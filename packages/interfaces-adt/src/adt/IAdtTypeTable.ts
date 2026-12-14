@@ -79,6 +79,7 @@ export type AdtApiName =
  * | `check` | `check` |
  * | `validate` | `validate` |
  * | `versions` | `getVersions`, `getVersionSource` |
+ * | `versionList` | `getVersions` alone: the feed is served and an entry's content is refused (34.6.0) — a data element's and a domain's on premise answer `403` "Request version for DTEL is not supported" (`… for DOMA …`). A code lists `versions` or `versionList`, never both |
  * | `deletionCheck` | `checkDeletion` |
  * | `delete` | `delete` |
  * | `transport` | `readTransport` |
@@ -112,6 +113,7 @@ export type AdtOperation =
   | 'check'
   | 'validate'
   | 'versions'
+  | 'versionList'
   | 'deletionCheck'
   | 'delete'
   | 'transport'

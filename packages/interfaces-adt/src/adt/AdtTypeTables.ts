@@ -43,6 +43,15 @@ import type {
  * content answers `200 text/plain` for the two sources and `200
  * application/json` for the binding (its `formatVersion`, `header`,
  * `bindingType`, `bindingTypeCategory`, `services`).
+ *
+ * `versionList` is listed for a domain (`DOMA/DD`) and a data element
+ * (`DTEL/DE`) here alone (34.6.0): their feeds `…/ddic/domains/{name}/versions`
+ * and `…/ddic/dataelements/{name}/versions` answer `200`, an Atom feed, and
+ * every entry's content answers `403` `ExceptionActionNotSupported`, "Request
+ * version for DTEL is not supported" (`… for DOMA …`; BLUE_SDK_MSGS 041), for
+ * any `Accept` and any revision (measured on premise, SAP_BASIS 816,
+ * 2026-12-14). So the list is served and the content is not: `versions` would
+ * say both.
  */
 export const ADT_TYPES_ONPREM = {
   class: {
@@ -519,6 +528,7 @@ export const ADT_TYPES_ONPREM = {
           'activate',
           'check',
           'validate',
+          'versionList',
           'deletionCheck',
           'delete',
           'transport',
@@ -544,6 +554,7 @@ export const ADT_TYPES_ONPREM = {
           'activate',
           'check',
           'validate',
+          'versionList',
           'deletionCheck',
           'delete',
           'transport',
