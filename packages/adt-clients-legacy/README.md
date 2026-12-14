@@ -375,6 +375,15 @@ is a subclass of the modern one (`AdtDomainAbsentLegacy` extends `AdtDomain`,
 …): `instanceof` the modern class is true, and each public operation is
 overridden with the refusal.
 
+## Migrating to 0.13.3
+
+0.13.3 goes with `@mcp-abap-adt/adt-clients` 49.3.1 (peer `^49.3.1`).
+`getInclude().getVersions` / `getVersionSource` and
+`getFunctionGroup().getVersions` / `getVersionSource` now compile on
+`AdtClientLegacy` and send their requests instead of answering the refusal; a
+caller that handled that refusal gets the feed and the version's text, or
+SAP's answer through its `analyse`. Nothing else changes.
+
 ## Migrating to 0.13.2
 
 0.13.2 goes with `@mcp-abap-adt/adt-clients` 49.3.0 (peer `^49.3.0`).
