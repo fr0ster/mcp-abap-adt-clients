@@ -2,6 +2,30 @@
 
 This package's own changelog. Tags are `adt-code-analyzer-v<version>`.
 
+## [0.2.1] - 2026-12-15
+
+### Fixed
+
+- **An include program another object owns is no longer `ref_invalid`.**
+  `INCLUDE` may name any include program, and ADT's outline names the
+  elements found there under that include's own link. A function group
+  refused every program include (SAPLSYSF's RSLSTF00) and every other
+  group's function include (a view-maintenance group's SVIM `LSVIM…`), and
+  a program include refused every include but itself (MV45ATOP's
+  VBAPDATA …): those elements were `ref_invalid` `foreign_include`, their
+  code missing. A program, a program include and a function group now hold
+  any program include and any function include; a function group still
+  holds only its own modules, and a class, an interface and a function
+  module only their own sources. A program already held any program
+  include and now also holds a function include. Measured on premise
+  2026-12-15: SYSF 64 parts of 64 (15 `ref_invalid` before), FAGL_SETTINGS
+  no `ref_invalid` (282 before), MV45ATOP 2163 parts of 2164 (2136
+  `ref_invalid` before). The one left is an element in the include's main
+  program's own source (an include's outline is its main program's), which
+  is in no include program and stays `foreign_include`.
+- **README**: a function group's `INCLUDE` of a program include outside the
+  group is not a `sap` gap; ADT serves the group's link for it.
+
 ## [0.2.0] - 2026-12-11
 
 On `@mcp-abap-adt/adt-clients` ^49.0.0, `@mcp-abap-adt/adt-strategies`
