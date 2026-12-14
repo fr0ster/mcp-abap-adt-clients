@@ -11,8 +11,10 @@ For adt-clients 49.3.0: a peer `@mcp-abap-adt/adt-clients` ^49.3.0 (was
 lists `versionList` for `DOMA/DD` and `DTEL/DE` on premise only, nothing the
 legacy client serves).
 
-**Not run live on the legacy system this release:** the change is covered by
-unit tests only; the legacy client sends nothing new.
+Run live on 7.40 SP04 over RFC (2026-12-14): `LegacyRefusals.test.ts`,
+391/391 — every refused member, the domain's and the data element's
+`getVersions` among them, answers the refusal and sends nothing. The legacy
+client sends nothing new.
 
 ### Changed
 
