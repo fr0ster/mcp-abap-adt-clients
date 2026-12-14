@@ -41,6 +41,7 @@ import type {
   IAdtUpdatable,
   IAdtValidatable,
   IAdtVersionable,
+  IAdtVersionListable,
 } from '@mcp-abap-adt/interfaces-adt';
 import type { Atom, HANDLERS } from './manifest';
 
@@ -141,15 +142,28 @@ type OffersAtom<T, A extends string> = A extends 'enhancementHost'
                             ? Offers<T, IAdtLockable<any, never>>
                             : A extends 'versionable'
                               ? Offers<T, IAdtVersionable<any, any, any, never>>
-                              : A extends 'transportAware'
-                                ? Offers<T, IAdtTransportAware<any, any, never>>
-                                : // An atom this chain does not know resolves to
-                                  // `never`, and `never extends true` is vacuously true
-                                  // — so it would drop out of the product and be checked
-                                  // by nothing at all. `everyAtomIsMapped` below refuses
-                                  // to compile if a new atom is added to the manifest
-                                  // without a line here.
-                                  never;
+                              : A extends 'versionListable'
+                                ? // Every versionable handler offers the list
+                                  // too; the list atom is `getVersions` with
+                                  // no `getVersionSource` beside it.
+                                  T extends { getVersionSource: unknown }
+                                  ? false
+                                  : Offers<
+                                      T,
+                                      IAdtVersionListable<any, any, never>
+                                    >
+                                : A extends 'transportAware'
+                                  ? Offers<
+                                      T,
+                                      IAdtTransportAware<any, any, never>
+                                    >
+                                  : // An atom this chain does not know resolves to
+                                    // `never`, and `never extends true` is vacuously true
+                                    // — so it would drop out of the product and be checked
+                                    // by nothing at all. `everyAtomIsMapped` below refuses
+                                    // to compile if a new atom is added to the manifest
+                                    // without a line here.
+                                    never;
 
 /**
  * Every atom in the manifest has a line in the chain above.

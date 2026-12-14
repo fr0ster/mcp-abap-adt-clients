@@ -129,3 +129,8 @@
 # "object_versions.test_cases[service_binding_versions].params.binding_name": "<SERVICE_BINDING>"
 # "object_versions.test_cases[class_enhancement_includes].enabled": true
 # "object_versions.test_cases[class_enhancement_includes].params.enhancement_name": "<CLASS_ENHANCEMENT>"
+# The version lists of a domain and a data element: the feed alone (SAP refuses an entry's content). Name one with at least two versions.
+# "object_versions.test_cases[domain_versions].enabled": true
+# "object_versions.test_cases[domain_versions].params.domain_name": "<DOMAIN>"
+# "object_versions.test_cases[data_element_versions].enabled": true
+# "object_versions.test_cases[data_element_versions].params.data_element_name": "<DATA_ELEMENT>"

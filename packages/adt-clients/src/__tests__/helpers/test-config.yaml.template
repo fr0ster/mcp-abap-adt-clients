@@ -2371,7 +2371,8 @@ conditional_read:
 
 # Version reads of existing objects (getVersions / getVersionSource), read
 # only: nothing is created or changed. On premise only — ADT_TYPES_ONPREM
-# lists `versions` for PROG/I, FUGR/F and SRVB/SVB, the cloud table does not.
+# lists `versions` for PROG/I, FUGR/F and SRVB/SVB, and `versionList` (the
+# feed alone) for DOMA/DD and DTEL/DE; the cloud table lists neither.
 # Each case lists the object's feed, reads the content of its first entry and
 # expects a non-empty answer, so the object must have at least one version
 # (VRSD, or any active REPS object for an include). class_enhancement_includes
@@ -2400,6 +2401,16 @@ object_versions:
       available_in: ["onprem"]
       params:
         enhancement_name: "<CLASS_ENHANCEMENT>"   # optional: an active class enhancement (ENHO/XH)
+    - name: "domain_versions"
+      enabled: false                # optional: true to list a domain's versions
+      available_in: ["onprem"]
+      params:
+        domain_name: "<DOMAIN>"     # optional: a domain with at least two versions
+    - name: "data_element_versions"
+      enabled: false                # optional: true to list a data element's versions
+      available_in: ["onprem"]
+      params:
+        data_element_name: "<DATA_ELEMENT>"   # optional: a data element with at least two versions
 
 # Create CDS Unit Test
 # NOTE: run_program_unit_test and run_function_group_unit_test were added to the
