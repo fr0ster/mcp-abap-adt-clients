@@ -137,12 +137,19 @@ export function parseInclude(include: string): IncludeRef | undefined {
   return undefined;
 }
 
+/** An include program, whoever's: what an `INCLUDE` statement may name. */
+function anyIncludeProgram(ref: IncludeRef): boolean {
+  return ref.kind === 'program_include' || ref.kind === 'function_include';
+}
+
 /**
  * Whether an object can hold an include of this shape (spec §4.1, `ref`): a
- * class its own source and local includes; an interface and a program
- * include their own source; a program its own source and any program
- * include; a function group any include or module of its own; a function
- * module its own source.
+ * class its own source and local includes; an interface its own source; a
+ * function module its own source. A program, a program include and a
+ * function group hold their own source (a group: its modules) and any
+ * include program, since `INCLUDE` may name any: a program include, or
+ * another group's function include (a view-maintenance group pulls in
+ * SVIM's `LSVIM…`, SAPLSYSF pulls in RSLSTF00; measured on premise).
  */
 export function canHold(object: SourceObject, include: string): boolean {
   const ref = parseInclude(include);
@@ -157,16 +164,16 @@ export function canHold(object: SourceObject, include: string): boolean {
     case 'INTF/OI':
       return ref.kind === 'interface' && ref.interfaceName === name;
     case 'PROG/I':
-      return ref.kind === 'program_include' && ref.includeName === name;
+      return anyIncludeProgram(ref);
     case 'PROG/P':
       return (
         (ref.kind === 'program' && ref.programName === name) ||
-        ref.kind === 'program_include'
+        anyIncludeProgram(ref)
       );
     case 'FUGR/F':
       return (
-        (ref.kind === 'function_include' || ref.kind === 'function_module') &&
-        ref.functionGroupName === name
+        (ref.kind === 'function_module' && ref.functionGroupName === name) ||
+        anyIncludeProgram(ref)
       );
     case 'FUGR/FF':
       return (
