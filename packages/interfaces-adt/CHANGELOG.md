@@ -39,7 +39,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   no `versionSource` slot: there is no content to read.
 
   **Migration.** An exhaustive switch or map over `AdtOperation` adds a case
-  for `'versionList'`. Code that finds the versioned types from
+  for `'versionList'`, and an exhaustive map over `keyof IDomainResults` or
+  `keyof IDataElementResults` adds `'versions'` (or keeps its own key set with
+  `Exclude<keyof …, 'versions'>`). Code that finds the versioned types from
   `AdtTypeCodeWith<'onprem', 'versions'>` (or `AdtApiWith`) does not see the
   domain and the data element there; asking for the list alone, it reads
   `AdtTypeCodeWith<'onprem', 'versions'> | AdtTypeCodeWith<'onprem',

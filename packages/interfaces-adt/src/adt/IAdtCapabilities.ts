@@ -21,7 +21,7 @@
  * from two ends, so the pair is honoured or refused whole. A version list and
  * the content behind its entries were taken for such a pair too, and on most
  * types are one (`IAdtVersionable`); a domain and a data element showed they
- * are not — SAP serves their list and refuses every entry's content — so the
+ * are not — SAP serves their list and refuses an entry's content — so the
  * list is its own atom, `IAdtVersionListable` (34.6.0). `update` and `delete` were
  * taken for a third such pair until 15.0.0 and are not one: nothing in ADT ties
  * changing an object to removing it.
