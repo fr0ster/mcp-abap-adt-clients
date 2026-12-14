@@ -69,6 +69,27 @@ async function variantGates(
   await onprem.getInclude().readMainPrograms({ includeName: 'ZGATE_INC' });
   await cloud.getInclude().readMainPrograms({ includeName: 'ZGATE_INC' });
   await modern.getInclude().readMainPrograms({ includeName: 'ZGATE_INC' });
+  // The versions of an include, a function group and a service binding: only
+  // ADT_TYPES_ONPREM lists them (interfaces-adt 34.5.0), so the cloud client
+  // and the modern default are refused.
+  await onprem.getInclude().getVersions({ includeName: 'ZGATE_INC' });
+  await onprem.getInclude().getVersionSource('/x');
+  await onprem.getFunctionGroup().getVersions({ functionGroupName: 'ZFG' });
+  await onprem.getFunctionGroup().getVersionSource('/x');
+  await onprem.getServiceBinding().getVersions({ bindingName: 'ZSB' });
+  await onprem.getServiceBinding().getVersionSource('/x');
+  // @ts-expect-error -- ADT_TYPES_CLOUD's `PROG/I` lists no `versions`
+  await cloud.getInclude().getVersions({ includeName: 'ZGATE_INC' });
+  // @ts-expect-error -- ADT_TYPES_CLOUD's `PROG/I` lists no `versions`
+  await modern.getInclude().getVersionSource('/x');
+  // @ts-expect-error -- ADT_TYPES_CLOUD's `FUGR/F` lists no `versions`
+  await cloud.getFunctionGroup().getVersions({ functionGroupName: 'ZFG' });
+  // @ts-expect-error -- ADT_TYPES_CLOUD's `FUGR/F` lists no `versions`
+  await modern.getFunctionGroup().getVersionSource('/x');
+  // @ts-expect-error -- ADT_TYPES_CLOUD's `SRVB/SVB` lists no `versions`
+  await cloud.getServiceBinding().getVersions({ bindingName: 'ZSB' });
+  // @ts-expect-error -- ADT_TYPES_CLOUD's `SRVB/SVB` lists no `versions`
+  await modern.getServiceBinding().getVersionSource('/x');
   // …and one the API lacks on one variant: 7.40's `ddl` lists no `versions`.
   await onprem.getDdl().getVersions({ ddlName: 'ZI_GATE' });
   // @ts-expect-error -- ADT_TYPES_BASIS_740's `ddl` lists no `versions`
