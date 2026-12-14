@@ -14,7 +14,7 @@
  * system's own, read only (their names are the case's params). Runs on a
  * legacy configuration over RFC with case `legacy_740/legacy_versions`
  * enabled:
- * npm run test:live -- integration/legacy/LegacyVersions
+ * npm run test:live -- src/__tests__/integration/legacy/LegacyVersions.test.ts
  */
 
 import assert from 'node:assert/strict';
@@ -27,6 +27,8 @@ import {
   versionsUri,
 } from '@mcp-abap-adt/adt-clients';
 import { analyseException, objectVersions } from '@mcp-abap-adt/adt-strategies';
+import type { IResultStrategy } from '@mcp-abap-adt/interfaces-adt';
+import type { IAdtWireResponse } from '@mcp-abap-adt/interfaces-adt-connection';
 import {
   assertCompare,
   assertContains,
@@ -46,13 +48,27 @@ import {
 } from '../../helpers/legacyLive';
 import { describeLegacyRfc } from '../../helpers/legacyRfc';
 
-/** The feed read into entries; the content stays the shipped text. */
-const versionStrategies = { versions: objectVersions };
+/** The answer as it arrived, so the test reads its status, headers and body. */
+const wire: IResultStrategy<IAdtWireResponse> = (answer) => answer;
+
+/** The feed read into entries; a version's content answered whole. */
+const versionStrategies = { versions: objectVersions, versionSource: wire };
+
+/** A response header's value, its name compared without case. */
+function responseHeader(answer: IAdtWireResponse, name: string): string {
+  const key = Object.keys(answer.headers).find(
+    (k) => k.toLowerCase() === name.toLowerCase(),
+  );
+  return key === undefined ? '' : String(answer.headers[key]);
+}
 
 describeLegacyRfc('Legacy 7.40 SP04 over RFC — version history', () => {
   withLegacyCase('legacy_versions', (params) => {
     let session: LegacySession | undefined;
-    const current = () => session as LegacySession;
+    const current = (): LegacySession => {
+      assert.ok(session, 'the before hook opened no legacy session');
+      return session;
+    };
 
     before(async () => {
       session = await openLegacySession();
@@ -105,12 +121,13 @@ describeLegacyRfc('Legacy 7.40 SP04 over RFC — version history', () => {
 
     for (const subject of subjects) {
       it(`${subject.what}: getVersions sends the one GET of source/main/versions, then getVersionSource reads one entry's text`, async () => {
-        const { recorder } = current();
+        const live = current();
+        const { recorder } = live;
         const source = subject.source();
 
         let mark = recorder.requests.length;
         const versions = expectResult(
-          await subject.list(current()),
+          await subject.list(live),
           `getVersions ${subject.what}`,
         );
         const [feed] = expectSent(recorder, mark, [
@@ -122,15 +139,19 @@ describeLegacyRfc('Legacy 7.40 SP04 over RFC — version history', () => {
         assertContains(contentUri.toLowerCase(), `${versionsUri(source)}/`);
 
         mark = recorder.requests.length;
-        const text = expectResult(
-          await subject.content(current(), contentUri),
+        const answer = expectResult(
+          await subject.content(live, contentUri),
           `getVersionSource ${subject.what}`,
         );
         const [read] = expectSent(recorder, mark, [
           [`GET ${contentUri.split('?')[0]}`, 200],
         ]);
+        // The member sends the entry's URI as it came, query included.
+        assert.equal(read?.url, contentUri);
         assert.equal(headerOf(read, 'Accept'), 'text/plain');
-        assert.notEqual(String(text ?? '').trim(), '');
+        assertContains(responseHeader(answer, 'content-type'), 'text/plain');
+        assert.equal(typeof answer.data, 'string');
+        assert.notEqual(String(answer.data).trim(), '');
       });
     }
   });
