@@ -170,9 +170,11 @@ Limitations of `expand`:
   refused `unbalanced`.
 - **A function group reads every `INCLUDE` as one of its own includes.**
   The include link is the group's (`…/functions/groups/<group>/includes/<name>`),
-  also for a program include outside the group: ADT serves it there
-  (`…/sysf/includes/rslstf00` answers RSLSTF00, measured on premise
-  2026-12-15), so the segment names that link, not the outline's.
+  also for an include outside the group, and the segment names that link,
+  not the outline's. Where ADT refuses that read the gap is `sap`; on
+  premise it served the two measured (2026-12-15): `…/sysf/includes/rslstf00`
+  (the program include RSLSTF00) and `…/fagl_settings/includes/lsvimfxx`
+  (SVIM's LSVIMFXX).
 
 **The end is derived, always.** SAP's block end (a class's and an
 interface's positions) is only compared: another line is `end_mismatch`.

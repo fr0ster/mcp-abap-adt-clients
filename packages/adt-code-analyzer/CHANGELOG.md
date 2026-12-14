@@ -11,8 +11,8 @@ This package's own changelog. Tags are `adt-code-analyzer-v<version>`.
   elements found there under that include's own link. A function group
   refused every program include (SAPLSYSF's RSLSTF00) and every other
   group's function include (a view-maintenance group's SVIM `LSVIM…`), and
-  a program include refused every include but itself (MV45ATOP's
-  VBAPDATA …): those elements were `ref_invalid` `foreign_include`, their
+  a program include refused every include but itself (MV45ATOP, whose
+  outline is SAPMV45A's, names MV45ALCL, MV45AFLI …): those elements were `ref_invalid` `foreign_include`, their
   code missing. A program, a program include and a function group now hold
   any program include and any function include; a function group still
   holds only its own modules, and a class, an interface and a function
@@ -26,8 +26,9 @@ This package's own changelog. Tags are `adt-code-analyzer-v<version>`.
   `ref_invalid` before). The one left is an element in the include's main
   program's own source (an include's outline is its main program's), which
   is in no include program and stays `foreign_include`.
-- **README**: a function group's `INCLUDE` of a program include outside the
-  group is not a `sap` gap; ADT serves the group's link for it.
+- **README**: a function group's `INCLUDE` of an include outside the group
+  is not always a `sap` gap; ADT served the group's link for the two
+  measured on premise (RSLSTF00 under SYSF, LSVIMFXX under FAGL_SETTINGS).
 
 ## [0.2.0] - 2026-12-11
 
