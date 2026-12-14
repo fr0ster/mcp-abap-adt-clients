@@ -170,7 +170,9 @@ Limitations of `expand`:
   refused `unbalanced`.
 - **A function group reads every `INCLUDE` as one of its own includes.**
   The include link is the group's (`…/functions/groups/<group>/includes/<name>`),
-  so an `INCLUDE` of a program include outside the group is a `sap` gap.
+  also for a program include outside the group: ADT serves it there
+  (`…/sysf/includes/rslstf00` answers RSLSTF00, measured on premise
+  2026-12-15), so the segment names that link, not the outline's.
 
 **The end is derived, always.** SAP's block end (a class's and an
 interface's positions) is only compared: another line is `end_mismatch`.
@@ -272,6 +274,13 @@ const scanner: BlockEndScanner = {
   `includes/{implementations,definitions,macros,testclasses}`; an
   interface's, a program's and a program include's `source/main`; a
   function group's includes and modules, and its `source/main`.
+- **Which includes an object holds** (a `ref`'s include, else `ref_invalid`
+  `foreign_include`): a class its own source and local includes; an
+  interface and a function module their own source; a program its own
+  source, a function group its own modules, a program include its own
+  source — and each of these three any include program, because `INCLUDE`
+  may name any: a program include or another group's function include
+  (SAPLSYSF includes RSLSTF00, a view-maintenance group SVIM's `LSVIM…`).
 
 ## The refusals
 
