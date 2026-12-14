@@ -47,4 +47,19 @@ export interface IFunctionGroupResults {
   readonly transport: IResultStrategy<unknown>;
   /** What a deletion check answers: `del:checkResponse`. */
   readonly deletionCheck: IResultStrategy<unknown>;
+  /**
+   * The version history of the function pool's main source — an Atom feed;
+   * `objectVersions` reads it. Its resource is
+   * `…/functions/groups/{name}/source/main/versions`; `…/{name}/versions` is
+   * `404`.
+   * Optional, so a results set written before 34.4.0 still is one; an
+   * implementation that serves `getVersions` requires it in its own set.
+   */
+  readonly versions?: IResultStrategy<unknown> | undefined;
+  /**
+   * One version's content, read from an entry's `contentUri`: the main
+   * source, `text/plain` (measured on premise, 2026-12-14).
+   * Optional, as `versions`.
+   */
+  readonly versionSource?: IResultStrategy<unknown> | undefined;
 }

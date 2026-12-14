@@ -170,6 +170,21 @@ export interface IServiceResults {
   readonly odata: IResultStrategy<unknown>;
   /** What publishing or withdrawing answers. */
   readonly publication: IResultStrategy<unknown>;
+  /**
+   * The version history of the binding — an Atom feed; `objectVersions`
+   * reads it. Its resource is `…/businessservices/bindings/{name}/versions`.
+   * Optional, so a results set written before 34.4.0 still is one; an
+   * implementation that serves `getVersions` requires it in its own set.
+   */
+  readonly versions?: IResultStrategy<unknown> | undefined;
+  /**
+   * One version's content, read from an entry's `contentUri`. **Not text:**
+   * SAP answers `application/json`, an object with `formatVersion`, `header`
+   * and `binding` (measured on premise, 2026-12-14), where every other
+   * versioned type answers its source as `text/plain`.
+   * Optional, as `versions`.
+   */
+  readonly versionSource?: IResultStrategy<unknown> | undefined;
   /** What classifying the binding answers. */
 }
 
