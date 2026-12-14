@@ -723,6 +723,18 @@ export const EXPECTED: Readonly<Record<string, unknown>> = {
           message:
             'ServiceBinding is not supported on this SAP system: /sap/bc/adt/businessservices/bindings, the endpoint this type needs, is absent from the discovery of a legacy system (7.40 SP04): not advertised, not measured, so the type is refused until a run measures it.',
         },
+        getVersionSource: {
+          origin: 'refusal',
+          code: 'ADT_UNSUPPORTED_OPERATION',
+          message:
+            'ServiceBinding is not supported on this SAP system: /sap/bc/adt/businessservices/bindings, the endpoint this type needs, is absent from the discovery of a legacy system (7.40 SP04): not advertised, not measured, so the type is refused until a run measures it.',
+        },
+        getVersions: {
+          origin: 'refusal',
+          code: 'ADT_UNSUPPORTED_OPERATION',
+          message:
+            'ServiceBinding is not supported on this SAP system: /sap/bc/adt/businessservices/bindings, the endpoint this type needs, is absent from the discovery of a legacy system (7.40 SP04): not advertised, not measured, so the type is refused until a run measures it.',
+        },
         lock: {
           origin: 'refusal',
           code: 'ADT_UNSUPPORTED_OPERATION',

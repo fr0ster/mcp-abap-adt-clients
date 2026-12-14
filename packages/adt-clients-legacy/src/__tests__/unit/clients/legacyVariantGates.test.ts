@@ -47,6 +47,10 @@ async function legacyVariantGates(
   await legacy.getClass().readTransport({ className: 'ZCL_GATE' });
   // @ts-expect-error -- 7.40's `DDLS/DF` lists no `versions`
   await legacy.getDdl().getVersions({ ddlName: 'ZI_GATE' });
+  // @ts-expect-error -- 7.40's `PROG/I` lists no `versions`
+  await legacy.getInclude().getVersions({ includeName: 'ZGATE_INC' });
+  // @ts-expect-error -- 7.40's `FUGR/F` lists no `versions`
+  await legacy.getFunctionGroup().getVersionSource('/x');
   // @ts-expect-error -- 7.40's transport request lists no `createTask`
   await legacy.getRequest().createTask('TRKORR01', {
     headers: { accept: 'application/xml', contentType: 'application/xml' },

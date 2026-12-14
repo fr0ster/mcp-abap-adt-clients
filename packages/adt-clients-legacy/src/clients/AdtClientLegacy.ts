@@ -35,6 +35,8 @@ import {
   type AdtDomain,
   type AdtEnhancement,
   type AdtFeatureToggle,
+  type AdtFunctionGroupResults,
+  type AdtIncludeResults,
   type AdtMetadataExtension,
   type AdtModernVariant,
   type AdtScalarFunction,
@@ -42,6 +44,7 @@ import {
   type AdtServedBy,
   type AdtServiceBinding,
   type AdtServiceDefinition,
+  type AdtServiceResults,
   type AdtStructure,
   type AdtTable,
   type AdtTableSettings,
@@ -152,10 +155,8 @@ import type {
   IDomainResults,
   IEnhancementResults,
   IFeatureToggleResults,
-  IFunctionGroupResults,
   IFunctionIncludeResults,
   IFunctionModuleResults,
-  IIncludeResults,
   IInterfaceResults,
   IMessageClassResults,
   IMetadataExtensionResults,
@@ -164,7 +165,6 @@ import type {
   IScalarFunctionImplementationResults,
   IScalarFunctionResults,
   IServiceDefinitionResults,
-  IServiceResults,
   IStructureResults,
   ITableResults,
   ITableSettingsResults,
@@ -305,13 +305,13 @@ export class AdtClientLegacy extends AdtClient<'basis740'> {
   override getInclude(
     this: this & AdtServedBy<'include'>,
   ): AdtIncludeLegacy<ResultValuesOf<typeof includeDocuments>>;
-  override getInclude<R extends IIncludeResults>(
+  override getInclude<R extends AdtIncludeResults>(
     this: this & AdtServedBy<'include'>,
     results: R,
   ): AdtIncludeLegacy<ResultValuesOf<R>>;
   override getInclude(
     this: this & AdtServedBy<'include'>,
-    results: IIncludeResults = includeDocuments,
+    results: AdtIncludeResults = includeDocuments,
   ): AdtIncludeLegacy<IncludeValues> {
     this.assertConnected();
     return new AdtIncludeLegacy<IncludeValues>(this.connection, {
@@ -451,13 +451,13 @@ export class AdtClientLegacy extends AdtClient<'basis740'> {
   override getFunctionGroup(
     this: this & AdtServedBy<'functionGroup'>,
   ): AdtFunctionGroupLegacy<ResultValuesOf<typeof functionGroupDocuments>>;
-  override getFunctionGroup<R extends IFunctionGroupResults>(
+  override getFunctionGroup<R extends AdtFunctionGroupResults>(
     this: this & AdtServedBy<'functionGroup'>,
     results: R,
   ): AdtFunctionGroupLegacy<ResultValuesOf<R>>;
   override getFunctionGroup(
     this: this & AdtServedBy<'functionGroup'>,
-    results: IFunctionGroupResults = functionGroupDocuments,
+    results: AdtFunctionGroupResults = functionGroupDocuments,
   ): AdtFunctionGroupLegacy<FunctionGroupValues> {
     this.assertConnected();
     return new AdtFunctionGroupLegacy<FunctionGroupValues>(this.connection, {
@@ -797,13 +797,13 @@ export class AdtClientLegacy extends AdtClient<'basis740'> {
   override getServiceBinding(
     this: this & AdtServedBy<'serviceBinding'>,
   ): AdtServiceBinding<ResultValuesOf<typeof serviceDocuments>, 'basis740'>;
-  override getServiceBinding<R extends IServiceResults>(
+  override getServiceBinding<R extends AdtServiceResults>(
     this: this & AdtServedBy<'serviceBinding'>,
     results: R,
   ): AdtServiceBinding<ResultValuesOf<R>, 'basis740'>;
   override getServiceBinding(
     this: this & AdtServedBy<'serviceBinding'>,
-    results: IServiceResults = serviceDocuments,
+    results: AdtServiceResults = serviceDocuments,
   ): AdtServiceBinding<ServiceValues, 'basis740'> {
     this.assertConnected();
     return new AdtServiceBindingAbsentLegacy(this.connection, {
