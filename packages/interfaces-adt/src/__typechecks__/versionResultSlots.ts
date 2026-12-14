@@ -52,10 +52,10 @@ export type VersionResultSlots = [
   Assert<Equal<Required<Pick<IServiceResults, Slots>>, Callable>>,
 ];
 
-// The three codes serve `versions` on premise, and not on ABAP cloud, where
-// nothing was measured. On SAP_BASIS 7.40 SP04 the include and the function
-// group serve it (measured 2026-12-14, 34.7.0); a binding has no feed there,
-// and its API is not in the 7.40 table.
+// The three codes list `versions` on premise; ABAP cloud is not measured for
+// them and lists none. On SAP_BASIS 7.40 SP04 the include and the function
+// group list it (measured 2026-12-14, 34.7.0); a binding's feed requested
+// there answered `404`, and the 7.40 table has no binding API.
 type Three = 'PROG/I' | 'FUGR/F' | 'SRVB/SVB';
 export type VersionRows = [
   Assert<Equal<Extract<AdtTypeCodeWith<'onprem', 'versions'>, Three>, Three>>,

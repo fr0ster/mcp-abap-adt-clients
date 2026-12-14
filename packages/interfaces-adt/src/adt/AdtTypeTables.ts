@@ -35,11 +35,13 @@ import type {
  * and a feature toggle created, changed and switched, only here.
  *
  * `versions` is listed for a program include (`PROG/I`), a function group
- * (`FUGR/F`) and a service binding (`SRVB/SVB`) here, not on ABAP cloud:
- * measured on an on-premise system (SAP_BASIS 816, 2026-12-14), not on the
- * cloud. The include and the function group are measured on SAP_BASIS 7.40
- * SP04 too (2026-12-14, 34.7.0), and {@link ADT_TYPES_BASIS_740} lists them
- * there; a binding has no version feed there (`404`). Their feeds are `…/programs/includes/{name}/source/main/versions`,
+ * (`FUGR/F`) and a service binding (`SRVB/SVB`) here: measured on an
+ * on-premise system (SAP_BASIS 816, 2026-12-14). ABAP cloud is not measured
+ * for them and lists none. The include and the function group are measured on
+ * SAP_BASIS 7.40 SP04 too (2026-12-14, 34.7.0), and
+ * {@link ADT_TYPES_BASIS_740} lists them there; a binding's feed requested
+ * there answered `404`, and the 7.40 table has no binding API. Their feeds
+ * are `…/programs/includes/{name}/source/main/versions`,
  * `…/functions/groups/{name}/source/main/versions` (`…/{name}/versions` is
  * `404`) and `…/businessservices/bindings/{name}/versions`; an entry's
  * content answers `200 text/plain` for the two sources and `200
@@ -1158,10 +1160,12 @@ export const ADT_TYPES_ONPREM = {
  * runs, and for an include its main programs (since 34.2.0). Its
  * transport is `404`, and running or profiling it is refused.
  *
- * One operation more differs: `versions` of an include (`PROG/I`), a function
- * group (`FUGR/F`) and a service binding (`SRVB/SVB`) is measured on premise
- * (34.5.0) — of the include and the function group on SAP_BASIS 7.40 SP04
- * too (34.7.0) — and not on ABAP cloud, so it is not listed here.
+ * Two operations more differ: `versions` of an include (`PROG/I`), a
+ * function group (`FUGR/F`) and a service binding (`SRVB/SVB`), measured on
+ * premise (34.5.0) — of the include and the function group on SAP_BASIS 7.40
+ * SP04 too (34.7.0) — and `versionList` of a domain (`DOMA/DD`) and a data
+ * element (`DTEL/DE`), measured on premise (34.6.0). Neither is measured on
+ * ABAP cloud, so neither is listed here.
  *
  * A read is listed where the release's discovery has its endpoint. An
  * operation that changes an object (`create`, `update`, `updateMetadata`,
@@ -2228,8 +2232,8 @@ export const ADT_TYPES_CLOUD = {
  * `versions` of a program include (`PROG/I`) and a function group (`FUGR/F`)
  * is listed since 34.7.0, measured on this release (2026-12-14, one object of
  * each with a history): `…/programs/includes/{name}/source/main/versions` and
- * `…/functions/groups/{name}/source/main/versions` answer `200`, an Atom
- * feed, and an entry's content `200 text/plain`, as on premise;
+ * `…/functions/groups/{name}/source/main/versions` answered `200`, an Atom
+ * feed, and the entry content read `200 text/plain`, as on premise;
  * `…/functions/groups/{name}/versions` is `404`. A domain's, a data
  * element's and a service binding's feed answered `404` here, and their APIs
  * are absent anyway.

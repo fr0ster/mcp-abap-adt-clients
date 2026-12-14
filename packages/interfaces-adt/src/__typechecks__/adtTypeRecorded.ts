@@ -910,7 +910,8 @@ type RecordedCloud = Flat<
     };
     // A function group's and a service binding's versions are measured on
     // premise (2026-12-14) — the function group's on 7.40 SP04 too (34.7.0)
-    // — and not on ABAP cloud; the cloud lists everything else alike.
+    // — and not measured on ABAP cloud; the cloud lists everything else
+    // alike.
     functionGroup: {
       'FUGR/F': {
         parent: null;
@@ -930,7 +931,8 @@ type RecordedCloud = Flat<
       };
     };
     // A domain's and a data element's version list is measured on premise
-    // only (2026-12-14); the cloud lists everything else alike.
+    // (2026-12-14) and not on ABAP cloud (on 7.40 both feeds answered `404`,
+    // and its table has neither API); the cloud lists everything else alike.
     domain: {
       'DOMA/DD': {
         parent: null;
