@@ -7,6 +7,55 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [34.6.0] - 2026-12-14
+
+### Added
+
+- **`versionList`, a version feed whose content is refused, on the on-premise
+  rows of `DOMA/DD` and `DTEL/DE`.** A domain's and a data element's feed
+  answers, and every entry's content does not (measured on premise, SAP_BASIS
+  816, 2026-12-14, one object of each with 27 revisions):
+
+  | code | feed | an entry's content |
+  |---|---|---|
+  | `DOMA/DD` | `/sap/bc/adt/ddic/domains/{name}/versions` | `403` `ExceptionActionNotSupported`, as for a data element |
+  | `DTEL/DE` | `/sap/bc/adt/ddic/dataelements/{name}/versions` | `403` `ExceptionActionNotSupported`, "Request version for DTEL is not supported" (BLUE_SDK_MSGS 041), for any `Accept` and any revision |
+
+  `AdtOperation` gains `'versionList'`: `getVersions` alone. `versions` stays
+  the pair, `getVersions` and `getVersionSource`, so listing it on the two
+  codes would say SAP serves a content it refuses; a code lists one of the two,
+  never both (a typecheck holds every table to it). ABAP cloud and SAP_BASIS
+  7.40 are not measured and list none.
+- **`IAdtVersionListable<TConfig, TVersions, TRequired>`**: the capability
+  atom of `versionList`, `getVersions` alone — the same member, same overloads,
+  that `IAdtVersionable` declares beside `getVersionSource`, declared again
+  rather than inherited (decision 23). An implementation of a domain or a data
+  element declares it; one of a type that lists `versions` keeps
+  `IAdtVersionable`.
+- **`versions` on `IDomainResults` and `IDataElementResults`**: the reading
+  of `getVersions`, optional (`?: IResultStrategy<unknown>`) as in 34.5.0, so
+  a results set written before is still one; an implementation that serves the
+  list requires it in its own set (`Required<Pick<…, 'versions'>>`). There is
+  no `versionSource` slot: there is no content to read.
+
+  **Migration.** An exhaustive switch or map over `AdtOperation` adds a case
+  for `'versionList'`. Code that finds the versioned types from
+  `AdtTypeCodeWith<'onprem', 'versions'>` (or `AdtApiWith`) does not see the
+  domain and the data element there; asking for the list alone, it reads
+  `AdtTypeCodeWith<'onprem', 'versions'> | AdtTypeCodeWith<'onprem',
+  'versionList'>`. Strictly by SemVer a widened union breaks such a switch;
+  it is released as a minor, as 34.5.0 and 34.2.0 were: no code, API or kind is
+  new. Types and documentation, no logic.
+
+### Fixed
+
+- **A service binding's version content: the keys are `formatVersion`,
+  `header`, `bindingType`, `bindingTypeCategory` and `services`** (measured
+  on premise, 2026-12-14). 34.5.0 named them `formatVersion`, `header` and
+  `binding` — in its entry below, in `IServiceResults.versionSource` and in the
+  on-premise table's documentation; the two documentation comments and the
+  README now name the measured keys. Documentation only.
+
 ## [34.5.0] - 2026-12-14
 
 ### Added
