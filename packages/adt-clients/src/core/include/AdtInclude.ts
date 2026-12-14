@@ -757,8 +757,9 @@ export class AdtInclude<
   /**
    * Version history of the include's source, from `…/source/main/versions`.
    *
-   * On premise only: ADT_TYPES_ONPREM lists `versions` for this type, the
-   * cloud table does not (not measured there).
+   * On premise and on SAP_BASIS 7.40: ADT_TYPES_ONPREM and (since
+   * interfaces-adt 34.7.0) ADT_TYPES_BASIS_740 list `versions` for this type,
+   * the cloud table does not (not measured there).
    */
   getVersions<E extends IAdtError>(
     this: this & AdtPerformedBy<'include', 'versions'>,

@@ -2116,12 +2116,12 @@ client.getClass().getVersions({ className: 'ZCL_X' });   // ✅ classes have ver
 client.getPackage().getVersions({ packageName: 'ZP_X' }); // ❌ compile error — a package has no version members
 ```
 
-A history only one release table lists is gated by that table: an include, a
-function group and a service binding are versionable on premise only (since
-49.2.0), so `getInclude().getVersions(…)` compiles on `AdtClientOnPrem` and is
-a compile error on the cloud client and the default modern one; the include
-and the function group compile on the SAP_BASIS 7.40 variant too (since
-49.4.0, interfaces-adt 34.7.0). A domain and
+A history only some release tables list is gated by them: an include and a
+function group are versionable on premise (since 49.2.0) and on SAP_BASIS 7.40
+(since 49.4.0, interfaces-adt 34.7.0), a service binding on premise only (since
+49.2.0), so `getInclude().getVersions(…)` compiles on `AdtClientOnPrem` and
+`AdtClient<'basis740'>` and is a compile error on the cloud client and the
+default modern one. A domain and
 a data element have a version list on premise only (since 49.3.0):
 `getDomain().getVersions(…)` compiles on `AdtClientOnPrem`, and neither has a
 `getVersionSource` — SAP refuses their version content. See
