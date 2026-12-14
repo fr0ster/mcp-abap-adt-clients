@@ -50,15 +50,17 @@ export interface IFunctionGroupResults {
   /**
    * The version history of the function pool's main source — an Atom feed;
    * `objectVersions` reads it. Its resource is
-   * `…/functions/groups/{name}/source/main/versions`; `…/{name}/versions` is
-   * `404`.
+   * `…/functions/groups/{name}/source/main/versions`, on premise and on
+   * SAP_BASIS 7.40 SP04; the group's own `…/{name}/versions` answered `404`
+   * on premise (34.5.0), and `…/svim/versions` on 7.40 (2026-12-14).
    * Optional, so a results set written before 34.5.0 still is one; an
    * implementation that serves `getVersions` requires it in its own set.
    */
   readonly versions?: IResultStrategy<unknown>;
   /**
    * One version's content, read from an entry's `contentUri`: the main
-   * source, `text/plain` (measured on premise, 2026-12-14).
+   * source, `text/plain` (measured on premise and on SAP_BASIS 7.40 SP04,
+   * 2026-12-14).
    * Optional, as `versions`.
    */
   readonly versionSource?: IResultStrategy<unknown>;

@@ -524,11 +524,18 @@ export type Basis740Refusals = [
     >
   >,
   Assert<Equal<AdtApiWith<'basis740', 'list'>, 'request'>>,
-  // `getVersions` is measured refused on a 7.40 DDL (`legacyMeasuredRefusal`).
+  // `getVersions` is measured refused on a 7.40 DDL (`legacyMeasuredRefusal`);
+  // an include's and a function group's are measured served (34.7.0).
   Assert<
     Equal<
       AdtTypeCodeWith<'basis740', 'versions'>,
-      'CLAS/OC' | 'INTF/OI' | 'PROG/P' | 'FUGR/FF' | 'FUGR/I'
+      | 'CLAS/OC'
+      | 'INTF/OI'
+      | 'PROG/P'
+      | 'PROG/I'
+      | 'FUGR/F'
+      | 'FUGR/FF'
+      | 'FUGR/I'
     >
   >,
   // A function include's deletion is refused on 7.40; a message class's

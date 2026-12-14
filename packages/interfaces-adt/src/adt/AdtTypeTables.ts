@@ -35,12 +35,18 @@ import type {
  * and a feature toggle created, changed and switched, only here.
  *
  * `versions` is listed for a program include (`PROG/I`), a function group
- * (`FUGR/F`) and a service binding (`SRVB/SVB`) here alone: measured on an
- * on-premise system (SAP_BASIS 816, 2026-12-14), not on ABAP cloud. Their
- * feeds are `…/programs/includes/{name}/source/main/versions`,
- * `…/functions/groups/{name}/source/main/versions` (`…/{name}/versions` is
- * `404`) and `…/businessservices/bindings/{name}/versions`; an entry's
- * content answers `200 text/plain` for the two sources and `200
+ * (`FUGR/F`) and a service binding (`SRVB/SVB`) here: measured on an
+ * on-premise system (SAP_BASIS 816, 2026-12-14). ABAP cloud is not measured
+ * for them and lists none. The include and the function group are measured on
+ * SAP_BASIS 7.40 SP04 too (2026-12-14, 34.7.0), and
+ * {@link ADT_TYPES_BASIS_740} lists them there. The 7.40 table has no
+ * binding API (`…/bindings/x/versions` answered `404` there, for a name not
+ * known to exist). Their feeds
+ * are `…/programs/includes/{name}/source/main/versions`,
+ * `…/functions/groups/{name}/source/main/versions` (the group's own
+ * `…/{name}/versions` answered `404` on premise, and `…/svim/versions` on
+ * 7.40) and `…/businessservices/bindings/{name}/versions`; on premise an
+ * entry's content answers `200 text/plain` for the two sources and `200
  * application/json` for the binding (its `formatVersion`, `header`,
  * `bindingType`, `bindingTypeCategory`, `services`).
  *
@@ -1156,9 +1162,12 @@ export const ADT_TYPES_ONPREM = {
  * runs, and for an include its main programs (since 34.2.0). Its
  * transport is `404`, and running or profiling it is refused.
  *
- * One operation more differs: `versions` of an include (`PROG/I`), a function
- * group (`FUGR/F`) and a service binding (`SRVB/SVB`) is measured on premise
- * only (34.5.0), and listed only there.
+ * Two operations more differ: `versions` of an include (`PROG/I`), a
+ * function group (`FUGR/F`) and a service binding (`SRVB/SVB`), measured on
+ * premise (34.5.0) — of the include and the function group on SAP_BASIS 7.40
+ * SP04 too (34.7.0) — and `versionList` of a domain (`DOMA/DD`) and a data
+ * element (`DTEL/DE`), measured on premise (34.6.0). Neither is measured on
+ * ABAP cloud, so neither is listed here.
  *
  * A read is listed where the release's discovery has its endpoint. An
  * operation that changes an object (`create`, `update`, `updateMetadata`,
@@ -2221,6 +2230,16 @@ export const ADT_TYPES_CLOUD = {
  * DDIC objects 7.40 does not serve through ADT. An operation the legacy
  * client refuses — `deletionCheck`, `transport`, `run`, `profile` — is absent
  * from its code.
+ *
+ * `versions` of a program include (`PROG/I`) and a function group (`FUGR/F`)
+ * is listed since 34.7.0, measured on this release (2026-12-14, one object of
+ * each with a history): `…/programs/includes/{name}/source/main/versions` and
+ * `…/functions/groups/{name}/source/main/versions` answered `200`, an Atom
+ * feed, and the entry content read `200 text/plain`, as on premise;
+ * `…/functions/groups/svim/versions` answered `404`. `…/ddic/domains/mandt/versions`,
+ * `…/ddic/dataelements/mandt/versions` and `…/businessservices/bindings/x/versions`
+ * (a binding `x` not known to exist) answered `404` here; the three APIs
+ * are not in this table.
  */
 export const ADT_TYPES_BASIS_740 = {
   class: {
@@ -2328,6 +2347,7 @@ export const ADT_TYPES_BASIS_740 = {
           'unlock',
           'activate',
           'validate',
+          'versions',
           'delete',
           'readEnhancementElements',
           'readEnhancementOptions',
@@ -2356,6 +2376,7 @@ export const ADT_TYPES_BASIS_740 = {
           'activate',
           'check',
           'validate',
+          'versions',
           'delete',
           'readEnhancementElements',
           'readEnhancementOptions',

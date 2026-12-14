@@ -7,6 +7,46 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [34.7.0] - 2026-12-14
+
+### Added
+
+- **`versions` on the SAP_BASIS 7.40 rows of `PROG/I` and `FUGR/F`.** A
+  program include's and a function group's version feed answered, and the
+  entry content read answered, as on premise (measured on SAP_BASIS 7.40
+  SP04, 2026-12-14, one object of each with a history):
+
+  | code | feed | the entry content read |
+  |---|---|---|
+  | `PROG/I` | `/sap/bc/adt/programs/includes/{name}/source/main/versions`: `200`, an Atom feed | `200 text/plain` |
+  | `FUGR/F` | `/sap/bc/adt/functions/groups/{name}/source/main/versions`: `200`, an Atom feed (`…/svim/versions` answered `404`) | `200 text/plain` |
+
+  On the same system `/sap/bc/adt/ddic/domains/mandt/versions` and
+  `/sap/bc/adt/ddic/dataelements/mandt/versions` answered `404`, and so did
+  `/sap/bc/adt/businessservices/bindings/x/versions` (whether a binding `x`
+  exists there was not checked). Separately, the 7.40 table has no domain,
+  data element or service binding API; nothing is added for them. ABAP
+  cloud is still not measured and lists `versions` for neither code.
+  The 7.40 table now agrees with the on-premise one on `versions` for these
+  two codes; the recorded tables and the doc comments that said "on premise
+  only" for them say "on premise and on 7.40 SP04".
+
+  **Migration.** Code that maps `AdtTypeCodeWith<'basis740', 'versions'>` or
+  `AdtApiWith<'basis740', 'versions'>` (or a union derived from them)
+  exhaustively sees `'PROG/I'` and `'FUGR/F'` (`'include'`,
+  `'functionGroup'`) and adds a key or a case for each; an exhaustive switch
+  or map over the operations of the 7.40 `PROG/I` or `FUGR/F` row
+  (`typeof ADT_TYPES_BASIS_740.include.codes['PROG/I']['operations'][number]`,
+  `typeof ADT_TYPES_BASIS_740.functionGroup.codes['FUGR/F']['operations'][number]`,
+  or a union derived from the rows) adds a case for `'versions'`. The slots
+  `IIncludeResults.versions` / `versionSource` and
+  `IFunctionGroupResults.versions` / `versionSource` (34.5.0) are unchanged:
+  a 7.40 implementation that serves the versions requires them in its own
+  set, as an on-premise one does. Strictly by SemVer a widened union breaks
+  such a map; it is released as a minor, as 34.5.0 and 34.2.0 were: an
+  operation listed for an existing code; no code, API or kind is new. Types
+  and documentation, no logic.
+
 ## [34.6.0] - 2026-12-14
 
 ### Added
