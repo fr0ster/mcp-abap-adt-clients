@@ -2235,7 +2235,7 @@ export const ADT_TYPES_CLOUD = {
  * each with a history): `…/programs/includes/{name}/source/main/versions` and
  * `…/functions/groups/{name}/source/main/versions` answered `200`, an Atom
  * feed, and the entry content read `200 text/plain`, as on premise;
- * `…/functions/groups/{name}/versions` is `404`. `…/ddic/domains/mandt/versions`,
+ * `…/functions/groups/svim/versions` answered `404`. `…/ddic/domains/mandt/versions`,
  * `…/ddic/dataelements/mandt/versions` and `…/businessservices/bindings/x/versions`
  * (a binding `x` not known to exist) answered `404` here; the three APIs
  * are not in this table.

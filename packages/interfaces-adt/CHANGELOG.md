@@ -19,7 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   | code | feed | the entry content read |
   |---|---|---|
   | `PROG/I` | `/sap/bc/adt/programs/includes/{name}/source/main/versions`: `200`, an Atom feed | `200 text/plain` |
-  | `FUGR/F` | `/sap/bc/adt/functions/groups/{name}/source/main/versions`: `200`, an Atom feed (`…/{name}/versions` is `404`) | `200 text/plain` |
+  | `FUGR/F` | `/sap/bc/adt/functions/groups/{name}/source/main/versions`: `200`, an Atom feed (`…/svim/versions` answered `404`) | `200 text/plain` |
 
   On the same system `/sap/bc/adt/ddic/domains/mandt/versions` and
   `/sap/bc/adt/ddic/dataelements/mandt/versions` answered `404`, and so did
