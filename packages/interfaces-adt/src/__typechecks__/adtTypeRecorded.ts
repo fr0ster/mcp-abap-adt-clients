@@ -5,8 +5,8 @@
 // what the library serves. The equality is exact, so adding or removing one
 // operation, or changing one parent, in a table fails here: the edit has to
 // be made twice, on purpose. Cloud is asserted equal to on-premise except for
-// one name length (`SRVD/SRV`), the program, the include and the
-// feature toggle. Name lengths and collections are not recorded
+// one name length (`SRVD/SRV`), the program, the include, the feature toggle,
+// the type group, and the `versions` of `FUGR/F` and `SRVB/SVB`. Name lengths and collections are not recorded
 // here: the conformance check in `@mcp-abap-adt/adt-clients` holds them to the
 // releases' recorded answers.
 

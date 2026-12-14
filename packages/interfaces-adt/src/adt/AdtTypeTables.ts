@@ -1135,7 +1135,9 @@ export const ADT_TYPES_ONPREM = {
  * What the library serves on **ABAP cloud** (measured on the BTP trial), API by
  * API. The same operations as {@link ADT_TYPES_ONPREM}, and this release's
  * name lengths, but for a program (`PROG/P`), an include (`PROG/I`) and a
- * feature toggle (`FTG2/FT`), each only read here. The cloud has no program
+ * feature toggle (`FTG2/FT`), each only read here, and a type group
+ * (`TYPE/DG`), only validated, read and its versions listed (its create was
+ * refused `403` S_DEVELOP, so no write is). The cloud has no program
  * or include of one's own — its discovery gives neither collection an
  * `app:accept`, and the create is refused (`403`, S_DEVELOP) — so they list
  * what a delivered one answers (measured): the reads, the check, the
