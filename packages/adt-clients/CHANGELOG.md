@@ -26,8 +26,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) 
 
 ## [49.2.0] - 2026-12-14
 
-On `@mcp-abap-adt/interfaces-adt` ^34.5.0 (was ^34.3.0), released with
-adt-strategies 0.30.4, which declares the same range.
+On `@mcp-abap-adt/interfaces-adt` ^34.5.0 (was ^34.3.0), and on
+`@mcp-abap-adt/adt-strategies` ^0.30.4 (was ^0.30.0), which declares the same
+`interfaces-adt` range, so the installed tree holds one copy of it.
 
 **Added:**
 
@@ -47,7 +48,7 @@ adt-strategies 0.30.4, which declares the same range.
   |---|---|---|
   | `getInclude()` | `/sap/bc/adt/programs/includes/{name}/source/main/versions` | `text/plain` |
   | `getFunctionGroup()` | `/sap/bc/adt/functions/groups/{name}/source/main/versions` (`…/{name}/versions` is `404`) | `text/plain`, the function pool's main program |
-  | `getServiceBinding()` | `/sap/bc/adt/businessservices/bindings/{name}/versions` | `application/json`: `formatVersion`, `header`, `bindingType`, `bindingTypeCategory`, `services` — read as the text SAP sent (`rawText`) |
+  | `getServiceBinding()` | `/sap/bc/adt/businessservices/bindings/{name}/versions` | `application/json`: `formatVersion`, `header`, `bindingType`, `bindingTypeCategory`, `services` — read as the text SAP sent (`rawText`; a connector that honours it, such as `@mcp-abap-adt/connection` 25.2.0 or later, keeps it unparsed) |
 
   A class enhancement's includes (`<enhancement name padded with "=" to
   30>E` and `…EIMP`) read through the include versions, whose feed answers
@@ -68,10 +69,15 @@ adt-strategies 0.30.4, which declares the same range.
   new members read their answers through them, as `AdtUtilResults` does for
   the outline and the navigation. `includeDocuments`,
   `functionGroupDocuments` and `serviceDocuments` name both (`rawDocument`),
-  so a set spread from them is unchanged. **Migration:** a result set written
-  out in full, without spreading the shipped one, adds `versions` and
-  `versionSource` (`rawDocument`, or a strategy of its own); until it does,
-  the factory call does not compile. Released as a minor, as interfaces-adt
+  so a set spread from them and left to inference (or checked with
+  `satisfies`) is unchanged. **Migration:** a result set written out in full,
+  without spreading the shipped one, adds `versions` and `versionSource`
+  (`rawDocument`, or a strategy of its own); a set annotated as
+  `IIncludeResults`, `IFunctionGroupResults` or `IServiceResults` keeps the
+  two slots optional even when spread, so annotate it as the package's
+  `AdtIncludeResults`, `AdtFunctionGroupResults` or `AdtServiceResults`, or
+  check it with `satisfies` instead. Until it does, the factory call does not
+  compile. Released as a minor, as interfaces-adt
   34.5.0 was: the members are new and a spread set is untouched.
 
 ## [49.1.1] - 2026-12-05

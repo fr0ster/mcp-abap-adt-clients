@@ -2086,8 +2086,9 @@ the system offers) and `getServiceGroup(params)`, both atoms of
 `@mcp-abap-adt/interfaces-adt` 13.2.0, and on premise its version history
 (`getVersions`, `getVersionSource`, since 49.2.0; see "Object version
 history"). That is every method the class has, and
-a compile-time check keeps each of them declared by an interfaces-adt atom. Each is one request; measured on premise and
-on the cloud.
+a compile-time check keeps each of them declared by an interfaces-adt atom. Each is one request; the lifecycle atoms and the
+two reads are measured on premise and on the cloud, the version members on
+premise only.
 
 Gone in 27.0.0, with what to call instead:
 - `generateServiceBinding(params)` sent the very request `getServiceGroup` sends
