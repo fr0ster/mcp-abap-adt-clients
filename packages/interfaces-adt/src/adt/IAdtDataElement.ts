@@ -71,9 +71,10 @@ export interface IDataElementResults {
    * Optional, so a results set written before 34.6.0 still is one; an
    * implementation that serves `getVersions` requires it in its own set.
    *
-   * **No `versionSource`.** SAP refuses an entry's content on premise
-   * (`403`, "Request version for DTEL is not supported", measured
-   * 2026-12-14), so there is no reading to type: the type is
+   * **No `versionSource`.** SAP refused an entry's content: on premise, for
+   * one data element (SAP_BASIS 816, measured 2026-12-14), every revision and
+   * `Accept` tried answered `403` `ExceptionActionNotSupported`, "Request
+   * version for DTEL is not supported", so there is no reading to type: the type is
    * `IAdtVersionListable`, `versionList` in the type tables.
    */
   readonly versions?: IResultStrategy<unknown>;
