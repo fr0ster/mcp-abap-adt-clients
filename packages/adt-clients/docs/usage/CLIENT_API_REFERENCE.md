@@ -2196,6 +2196,13 @@ Measured on premise (SAP_BASIS 816, 2026-12-14):
 | `getFunctionGroup()` | `/sap/bc/adt/functions/groups/{name}/source/main/versions` (`…/{name}/versions` is `404`) | `text/plain`, the function pool's main program |
 | `getServiceBinding()` | `/sap/bc/adt/businessservices/bindings/{name}/versions` | `application/json`: `formatVersion`, `header`, `bindingType`, `bindingTypeCategory`, `services` |
 
+On SAP_BASIS 7.40 the include and the function group have the same history:
+`ADT_TYPES_BASIS_740` of interfaces-adt 34.7.0 lists `versions` for `PROG/I`
+and `FUGR/F` (measured on 7.40 SP04, 2026-12-14: the same two feeds answer
+`200`, a version's content `200 text/plain`), so the two members compile on
+`AdtClient<'basis740'>` as well; `@mcp-abap-adt/adt-clients-legacy` 0.13.3
+serves them. The service binding stays on premise only.
+
 A class enhancement's includes (`<enhancement name padded with "=" to 30>E`
 and `…EIMP`) read through `getInclude()`'s versions: their `/source/main` is
 refused (`500`, `SADT_RESOURCE 028`), their feed answers, with the active
