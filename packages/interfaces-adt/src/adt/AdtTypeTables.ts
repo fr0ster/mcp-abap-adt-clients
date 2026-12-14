@@ -33,6 +33,16 @@ import type {
  * the releases do — `SRVD/SRV` takes 40 characters here and 30 on ABAP
  * cloud, and a program or an include is created and changed, a program run,
  * and a feature toggle created, changed and switched, only here.
+ *
+ * `versions` is listed for a program include (`PROG/I`), a function group
+ * (`FUGR/F`) and a service binding (`SRVB/SVB`) here alone: measured on an
+ * on-premise system (SAP_BASIS 816, 2026-12-14), not on ABAP cloud. Their
+ * feeds are `…/programs/includes/{name}/source/main/versions`,
+ * `…/functions/groups/{name}/source/main/versions` (`…/{name}/versions` is
+ * `404`) and `…/businessservices/bindings/{name}/versions`; an entry's
+ * content answers `200 text/plain` for the two sources and `200
+ * application/json` for the binding (its `formatVersion`, `header`,
+ * `binding`).
  */
 export const ADT_TYPES_ONPREM = {
   class: {
@@ -158,6 +168,7 @@ export const ADT_TYPES_ONPREM = {
           'unlock',
           'activate',
           'validate',
+          'versions',
           'deletionCheck',
           'delete',
           'readEnhancementElements',
@@ -188,6 +199,7 @@ export const ADT_TYPES_ONPREM = {
           'activate',
           'check',
           'validate',
+          'versions',
           'deletionCheck',
           'delete',
           'transport',
@@ -703,6 +715,7 @@ export const ADT_TYPES_ONPREM = {
           'activate',
           'check',
           'validate',
+          'versions',
           'deletionCheck',
           'delete',
           'transport',

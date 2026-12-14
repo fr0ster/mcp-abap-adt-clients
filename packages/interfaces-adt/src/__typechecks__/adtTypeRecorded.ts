@@ -149,6 +149,7 @@ type RecordedOnPremise = {
         | 'unlock'
         | 'activate'
         | 'validate'
+        | 'versions'
         | 'deletionCheck'
         | 'delete'
         | 'readEnhancementElements'
@@ -171,6 +172,7 @@ type RecordedOnPremise = {
         | 'activate'
         | 'check'
         | 'validate'
+        | 'versions'
         | 'deletionCheck'
         | 'delete'
         | 'transport'
@@ -513,6 +515,7 @@ type RecordedOnPremise = {
         | 'activate'
         | 'check'
         | 'validate'
+        | 'versions'
         | 'deletionCheck'
         | 'delete'
         | 'transport'
@@ -830,7 +833,12 @@ type Flat<T> = { [K in keyof T]: T[K] };
 type RecordedCloud = Flat<
   Omit<
     RecordedOnPremise,
-    'program' | 'include' | 'featureToggle' | 'typeGroup'
+    | 'program'
+    | 'include'
+    | 'featureToggle'
+    | 'typeGroup'
+    | 'functionGroup'
+    | 'serviceBinding'
   > & {
     // A type group: only what was measured served; the create answered an
     // authorization refusal (403 S_DEVELOP), so no write could be measured.
@@ -892,6 +900,26 @@ type RecordedCloud = Flat<
           | 'readEnhancementElements'
           | 'readEnhancementOptions'
           | 'mainPrograms';
+      };
+    };
+    // A function group's and a service binding's versions are measured on
+    // premise only (2026-12-14); the cloud lists everything else alike.
+    functionGroup: {
+      'FUGR/F': {
+        parent: null;
+        operations: Exclude<
+          RecordedOnPremise['functionGroup']['FUGR/F']['operations'],
+          'versions'
+        >;
+      };
+    };
+    serviceBinding: {
+      'SRVB/SVB': {
+        parent: null;
+        operations: Exclude<
+          RecordedOnPremise['serviceBinding']['SRVB/SVB']['operations'],
+          'versions'
+        >;
       };
     };
   }
@@ -1152,8 +1180,17 @@ export type RecordedTables = [
 ];
 
 // Cloud is on-premise but for the evidence it cites, one name length, the
-// program, the include and the feature toggle.
-type Shared<T> = Omit<T, 'program' | 'include' | 'featureToggle' | 'typeGroup'>;
+// program, the include, the feature toggle, the type group, and the versions
+// of a function group and a service binding (measured on premise only).
+type Shared<T> = Omit<
+  T,
+  | 'program'
+  | 'include'
+  | 'featureToggle'
+  | 'typeGroup'
+  | 'functionGroup'
+  | 'serviceBinding'
+>;
 export type CloudIsOnPremise = [
   Assert<
     Equal<
