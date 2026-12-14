@@ -28,8 +28,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   APIs `include`, `functionGroup` and `serviceBinding`: such a map stops
   compiling until it adds them. **Migration:** add a key (or a case) for
   `'PROG/I'`, `'FUGR/F'` and `'SRVB/SVB'` (`'include'`, `'functionGroup'`,
-  `'serviceBinding'`). A minor, as 34.2.0 was for `mainPrograms` on ABAP cloud:
-  an operation listed for an existing code; no code, API or kind is new.
+  `'serviceBinding'`). Strictly by SemVer that is a break for such a map; it
+  is released as a minor, as 34.2.0 was for `mainPrograms` on ABAP cloud: an
+  operation listed for an existing code; no code, API or kind is new.
 - **`versions` and `versionSource` on `IIncludeResults`, `IFunctionGroupResults`
   and `IServiceResults`**: the readings of `IAdtVersionable`'s `getVersions`
   and `getVersionSource`, as the other versioned types have them. Optional
@@ -40,7 +41,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   are then callable as typed).
   `IServiceResults.versionSource` says the content is JSON, and
   `IAdtVersionable.getVersionSource`'s documentation says a version's content
-  takes the object type's media type. Types and documentation, no logic.
+  comes in the media type the `contentUri` resource answers in — for a
+  binding JSON, while its own document is XML. Types and documentation, no
+  logic.
 
 ## [34.4.0] - 2026-12-05
 
