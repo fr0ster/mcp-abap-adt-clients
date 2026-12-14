@@ -68,15 +68,28 @@ const CLASS: SourceObject = { type: 'CLAS/OC', name: 'CL_ABAP_TYPEDESCR' };
 /** A delivered program with an event handled twice. */
 const REPEATED: SourceObject = { type: 'PROG/P', name: 'RSA1H000' };
 /**
- * Holders of other objects' include programs: SAPLSYSF includes the program
- * include RSLSTF00, a view-maintenance group SVIM's `LSVIM…` includes, and
- * MV45ATOP (a program include) the program includes it includes.
+ * Holders of other objects' include programs, each with one include it does
+ * not own: SAPLSYSF includes the program include RSLSTF00, a
+ * view-maintenance group SVIM's `LSVIMFXL`, and the outline of MV45ATOP (a
+ * program include; its outline is its main program SAPMV45A's) names the
+ * program include MV45ALCL (a local class).
  */
-const INCLUDERS: readonly SourceObject[] = [
-  { type: 'FUGR/F', name: 'SYSF' },
-  { type: 'FUGR/F', name: 'FAGL_SETTINGS' },
-  { type: 'PROG/I', name: 'MV45ATOP' },
+const INCLUDERS: readonly { object: SourceObject; foreign: string }[] = [
+  {
+    object: { type: 'FUGR/F', name: 'SYSF' },
+    foreign: '/sap/bc/adt/programs/includes/rslstf00/source/main',
+  },
+  {
+    object: { type: 'FUGR/F', name: 'FAGL_SETTINGS' },
+    foreign: '/sap/bc/adt/functions/groups/svim/includes/lsvimfxl/source/main',
+  },
+  {
+    object: { type: 'PROG/I', name: 'MV45ATOP' },
+    foreign: '/sap/bc/adt/programs/includes/mv45alcl/source/main',
+  },
 ];
+/** MV45ATOP's outline is SAPMV45A's: one element in the main program's own source. */
+const MAIN_SOURCE = '/sap/bc/adt/programs/programs/sapmv45a/source/main';
 
 describe('the analyzer on premise, read only', { skip }, () => {
   let watched: Watched;
@@ -510,30 +523,36 @@ describe('the analyzer on premise, read only', { skip }, () => {
   });
 
   it('an include program another object owns: every element its outline names there is one this object can hold', async () => {
-    for (const object of INCLUDERS) {
+    for (const { object, foreign } of INCLUDERS) {
       const outline = await outlineOf(object);
+      const readable = outline.elements.filter((element) => element.readable);
       const result = await analyzer.part(object, targetsOf(outline), {
         version: 'active',
         outline,
       });
       assert.equal(result.kind, 'ok', `${object.name}: the call`);
       if (result.kind !== 'ok') continue;
-      const counts = tally(result.value);
-      process.stderr.write(`${object.name} parts: ${JSON.stringify(counts)}\n`);
-      // An include's outline is its main program's (MV45ATOP's names
-      // SAPMV45A's own LOAD-OF-PROGRAM): an element in a program's source is
-      // in no include program, so it stays `foreign_include`.
-      const readable = outline.elements.filter((element) => element.readable);
-      for (const [index, part] of result.value.entries())
-        if (part.kind === 'refusal' && part.refusal.code === 'ref_invalid')
-          assert.ok(
-            object.type === 'PROG/I' &&
-              (readable[index]?.include ?? '').startsWith(
-                '/sap/bc/adt/programs/programs/',
-              ),
-            `${object.name}: ${JSON.stringify(readable[index])} ref_invalid`,
-          );
-      assert.ok((counts.ok ?? 0) > 0, `${object.name}: parts located`);
+      const counts = JSON.stringify(tally(result.value));
+      // The include it does not own: named by the outline, read, and a part.
+      assert.ok(
+        result.value.some(
+          (part) => part.kind === 'ok' && part.value.include === foreign,
+        ),
+        `${object.name}: a part read from ${foreign} (${counts})`,
+      );
+      for (const [index, part] of result.value.entries()) {
+        if (part.kind !== 'refusal' || part.refusal.code !== 'ref_invalid')
+          continue;
+        // An include's outline is its main program's: an element in that
+        // program's own source is in no include program, so it stays
+        // `foreign_include`.
+        assert.equal(
+          readable[index]?.include,
+          MAIN_SOURCE,
+          `${object.name}: ${JSON.stringify(readable[index])} ref_invalid (${counts})`,
+        );
+        assert.equal(part.refusal.reason, 'foreign_include');
+      }
     }
   });
 

@@ -151,14 +151,14 @@ describe('canHold', () => {
       false,
     );
   });
-  it('a program include: its own source and any include program it includes (MV45ATOP holds VBAPDATA)', () => {
+  it('a program include: its own source and any include program it includes (MV45ATOP holds MV45ALCL)', () => {
     const include = { type: 'PROG/I' as const, name: 'MV45ATOP' };
     assert.equal(
       canHold(include, '/sap/bc/adt/programs/includes/mv45atop/source/main'),
       true,
     );
     assert.equal(
-      canHold(include, '/sap/bc/adt/programs/includes/vbapdata/source/main'),
+      canHold(include, '/sap/bc/adt/programs/includes/mv45alcl/source/main'),
       true,
     );
     assert.equal(
