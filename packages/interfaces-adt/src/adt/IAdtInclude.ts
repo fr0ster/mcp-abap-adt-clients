@@ -68,7 +68,8 @@ export interface IIncludeResults {
   readonly versions?: IResultStrategy<unknown>;
   /**
    * One version's content, read from an entry's `contentUri`: the source,
-   * `text/plain` (measured on premise, 2026-12-14).
+   * `text/plain` (measured on premise and on SAP_BASIS 7.40 SP04,
+   * 2026-12-14).
    * Optional, as `versions`.
    */
   readonly versionSource?: IResultStrategy<unknown>;

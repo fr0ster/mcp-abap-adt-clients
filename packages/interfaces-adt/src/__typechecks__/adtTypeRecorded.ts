@@ -7,8 +7,9 @@
 // be made twice, on purpose. Cloud is asserted equal to on-premise except for
 // one name length (`SRVD/SRV`), the program, the include, the feature toggle,
 // the type group, the `versions` of `FUGR/F` and `SRVB/SVB`, and the
-// `versionList` of `DOMA/DD` and `DTEL/DE`. Name lengths and collections are not recorded
-// here: the conformance check in `@mcp-abap-adt/adt-clients` holds them to the
+// `versionList` of `DOMA/DD` and `DTEL/DE`. 7.40 is recorded on its own; its
+// `PROG/I` and `FUGR/F` list `versions` as on-premise does (34.7.0). Name
+// lengths and collections are not recorded here: the conformance check in `@mcp-abap-adt/adt-clients` holds them to the
 // releases' recorded answers.
 
 import type {
@@ -908,7 +909,8 @@ type RecordedCloud = Flat<
       };
     };
     // A function group's and a service binding's versions are measured on
-    // premise only (2026-12-14); the cloud lists everything else alike.
+    // premise (2026-12-14) — the function group's on 7.40 SP04 too (34.7.0)
+    // — and not on ABAP cloud; the cloud lists everything else alike.
     functionGroup: {
       'FUGR/F': {
         parent: null;
@@ -1027,6 +1029,7 @@ type RecordedBasis740 = {
         | 'unlock'
         | 'activate'
         | 'validate'
+        | 'versions'
         | 'delete'
         | 'readEnhancementElements'
         | 'readEnhancementOptions';
@@ -1047,6 +1050,7 @@ type RecordedBasis740 = {
         | 'activate'
         | 'check'
         | 'validate'
+        | 'versions'
         | 'delete'
         | 'readEnhancementElements'
         | 'readEnhancementOptions'
@@ -1207,7 +1211,8 @@ export type RecordedTables = [
 // Cloud is on-premise but for the evidence it cites, one name length, the
 // program, the include, the feature toggle, the type group, the `versions`
 // of a function group and a service binding, and the `versionList` of a
-// domain and a data element (each measured on premise only).
+// domain and a data element (each measured on premise, the function group's
+// `versions` on 7.40 SP04 too, none on ABAP cloud).
 type Shared<T> = Omit<T, 'program' | 'include' | 'featureToggle' | 'typeGroup'>;
 
 /** An operations tuple without `Op`, its order kept. */
@@ -1218,10 +1223,11 @@ type DropOperation<T, Op> = T extends readonly [infer H, ...infer R]
   : readonly [];
 
 /**
- * The codes whose version operation is measured on premise only, each with
- * that one operation: `versions` (34.5.0), `versionList` (34.6.0).
+ * The codes whose version operation is not measured on ABAP cloud, each with
+ * that one operation: `versions` (34.5.0; `FUGR/F` measured on 7.40 SP04 too,
+ * 34.7.0), `versionList` (34.6.0).
  */
-type OnPremiseOnlyVersions = {
+type NotOnCloudVersions = {
   'FUGR/F': 'versions';
   'SRVB/SVB': 'versions';
   'DOMA/DD': 'versionList';
@@ -1229,7 +1235,7 @@ type OnPremiseOnlyVersions = {
 };
 
 /**
- * Table `T` with each code of {@link OnPremiseOnlyVersions} short of its one
+ * Table `T` with each code of {@link NotOnCloudVersions} short of its one
  * operation there, and nothing else changed: another operation of the code,
  * and another code of the same API, are still compared whole.
  */
@@ -1237,10 +1243,10 @@ type AsCloudVersions<T> = {
   [A in keyof T]: {
     [F in keyof T[A]]: F extends 'codes'
       ? {
-          [C in keyof T[A][F]]: C extends keyof OnPremiseOnlyVersions
+          [C in keyof T[A][F]]: C extends keyof NotOnCloudVersions
             ? {
                 [G in keyof T[A][F][C]]: G extends 'operations'
-                  ? DropOperation<T[A][F][C][G], OnPremiseOnlyVersions[C]>
+                  ? DropOperation<T[A][F][C][G], NotOnCloudVersions[C]>
                   : T[A][F][C][G];
               }
             : T[A][F][C];

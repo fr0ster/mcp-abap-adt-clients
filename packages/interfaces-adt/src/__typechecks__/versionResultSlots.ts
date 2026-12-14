@@ -53,9 +53,17 @@ export type VersionResultSlots = [
 ];
 
 // The three codes serve `versions` on premise, and not on ABAP cloud, where
-// nothing was measured.
+// nothing was measured. On SAP_BASIS 7.40 SP04 the include and the function
+// group serve it (measured 2026-12-14, 34.7.0); a binding has no feed there,
+// and its API is not in the 7.40 table.
 type Three = 'PROG/I' | 'FUGR/F' | 'SRVB/SVB';
 export type VersionRows = [
   Assert<Equal<Extract<AdtTypeCodeWith<'onprem', 'versions'>, Three>, Three>>,
   Assert<Equal<Extract<AdtTypeCodeWith<'cloud', 'versions'>, Three>, never>>,
+  Assert<
+    Equal<
+      Extract<AdtTypeCodeWith<'basis740', 'versions'>, Three>,
+      'PROG/I' | 'FUGR/F'
+    >
+  >,
 ];
