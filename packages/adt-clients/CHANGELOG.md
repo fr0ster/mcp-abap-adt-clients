@@ -24,6 +24,63 @@ same consequence of independent versions.
   
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) and the package follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [49.3.0] - 2026-12-14
+
+On `@mcp-abap-adt/interfaces-adt` ^34.6.0 (was ^34.5.0), and on
+`@mcp-abap-adt/adt-strategies` ^0.30.5 (was ^0.30.4), which declares the same
+`interfaces-adt` range, so this package, adt-strategies and
+adt-clients-legacy all take 34.6.0 (with 34.5.0 under adt-strategies, the
+exact typechecks failed with TS2742). A legacy
+consumer upgrades `@mcp-abap-adt/adt-clients-legacy` to 0.13.2 with it:
+0.13.1 accepts 49.3.0 as its peer, and its absent domain and data element
+handlers would inherit `getVersions` unrefused, sending the request to a 7.40
+system.
+
+**Added:**
+
+- **Version lists of a domain and a data element, on premise.** `AdtDomain`
+  and `AdtDataElement` implement `IAdtVersionListable` (interfaces-adt
+  34.6.0): `getVersions(config, options?)` lists the Atom feed, one GET
+  answered through the result set's `versions` slot (`rawDocument` in the
+  shipped sets; adt-strategies' `objectVersions` reads the feed into entries).
+  Gated by `ADT_TYPES_ONPREM`, which lists `versionList` for `DOMA/DD` and
+  `DTEL/DE` since interfaces-adt 34.6.0: the member compiles on
+  `AdtClientOnPrem`, not on the cloud client or the default modern one. There
+  is no `getVersionSource`: SAP refuses an entry's content with `403
+  ExceptionActionNotSupported` ("Request version for DTEL is not supported",
+  `BLUE_SDK_MSGS 041`) for every `Accept` and every revision tried. Measured
+  on premise (SAP_BASIS 816, 2026-12-14):
+
+  | handler | feed |
+  |---|---|
+  | `getDomain()` | `/sap/bc/adt/ddic/domains/{name}/versions` |
+  | `getDataElement()` | `/sap/bc/adt/ddic/dataelements/{name}/versions` |
+
+  `AdtDomain` and `AdtDataElement` carry the client's variant (`V`, as
+  `AdtFunctionGroup` does), so `getDomain()` and `getDataElement()` answer
+  `AdtDomain<…, V>` and `AdtDataElement<…, V>`. Live:
+  `integration/core/versions/onPremVersions.test.ts` (`domain_versions`,
+  `data_element_versions`), read only, off until the overlay names the
+  objects (`docs/development/TEST_CONFIG_SCHEMA.md`). See
+  [Object version history](docs/usage/CLIENT_API_REFERENCE.md#object-version-history).
+
+**Changed:**
+
+- **The two result sets require the `versions` slot.** `getDomain(results)`
+  and `getDataElement(results)` take `AdtDomainResults` and
+  `AdtDataElementResults` (exported): interfaces-adt's `IDomainResults` and
+  `IDataElementResults` with `versions` required, since the new member reads
+  its answer through it. `domainDocuments` and `dataElementDocuments` name it
+  (`rawDocument`), so a set spread from them and left to inference (or checked
+  with `satisfies`) is unchanged. **Migration:** a result set written out in
+  full, without spreading the shipped one, adds `versions` (`rawDocument`, or
+  a strategy of its own); a set annotated as `IDomainResults` or
+  `IDataElementResults` keeps the slot optional even when spread, so annotate
+  it as `AdtDomainResults` or `AdtDataElementResults`, or check it with
+  `satisfies` instead. Until it does, the factory call does not compile.
+  Released as a minor, as interfaces-adt 34.6.0 was: the member is new and a
+  spread set is untouched.
+
 ## [49.2.0] - 2026-12-14
 
 On `@mcp-abap-adt/interfaces-adt` ^34.5.0 (was ^34.3.0), and on

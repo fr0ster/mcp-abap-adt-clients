@@ -90,6 +90,19 @@ async function variantGates(
   await cloud.getServiceBinding().getVersions({ bindingName: 'ZSB' });
   // @ts-expect-error -- ADT_TYPES_CLOUD's `SRVB/SVB` lists no `versions`
   await modern.getServiceBinding().getVersionSource('/x');
+  // The version lists of a domain and a data element: only ADT_TYPES_ONPREM
+  // lists `versionList` for them (interfaces-adt 34.6.0), and neither has a
+  // `getVersionSource` — SAP refuses an entry's content.
+  await onprem.getDomain().getVersions({ domainName: 'ZDO' });
+  await onprem.getDataElement().getVersions({ dataElementName: 'ZDE' });
+  // @ts-expect-error -- ADT_TYPES_CLOUD's `DOMA/DD` lists no `versionList`
+  await cloud.getDomain().getVersions({ domainName: 'ZDO' });
+  // @ts-expect-error -- ADT_TYPES_CLOUD's `DTEL/DE` lists no `versionList`
+  await modern.getDataElement().getVersions({ dataElementName: 'ZDE' });
+  // @ts-expect-error -- a domain's version content is refused: no member
+  await onprem.getDomain().getVersionSource('/x');
+  // @ts-expect-error -- a data element's version content is refused: no member
+  await onprem.getDataElement().getVersionSource('/x');
   // …and one the API lacks on one variant: 7.40's `ddl` lists no `versions`.
   await onprem.getDdl().getVersions({ ddlName: 'ZI_GATE' });
   // @ts-expect-error -- ADT_TYPES_BASIS_740's `ddl` lists no `versions`

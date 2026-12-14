@@ -26,9 +26,7 @@ import type {
   IAuthorizationFieldResults,
   IBehaviorDefinitionResults,
   IClassResults,
-  IDataElementResults,
   IDdlResults,
-  IDomainResults,
   IEnhancementResults,
   IFeatureToggleResults,
   IFunctionIncludeResults,
@@ -92,11 +90,17 @@ import {
 } from '../core/class';
 import {
   AdtDataElement,
+  type AdtDataElementResults,
   type DataElementValues,
   dataElementDocuments,
 } from '../core/dataElement';
 import { AdtDdl, type DdlValues, ddlDocuments } from '../core/ddl';
-import { AdtDomain, type DomainValues, domainDocuments } from '../core/domain';
+import {
+  AdtDomain,
+  type AdtDomainResults,
+  type DomainValues,
+  domainDocuments,
+} from '../core/domain';
 import {
   AdtEnhancement,
   type EnhancementValues,
@@ -464,20 +468,25 @@ export class AdtClient<V extends AdtVariant = AdtModernVariant> {
   /**
    * Get high-level operations for Domain objects
    * @returns IAdtObject instance for Domain operations
+   *
+   * Its version list is on premise only (`ADT_TYPES_ONPREM` lists
+   * `versionList` for `DOMA/DD`, measured 2026-12-14; the cloud table does
+   * not), so `getVersions` compiles on an on-premise client alone. There is
+   * no `getVersionSource`: SAP refuses a domain's version content.
    */
   getDomain(
     this: this & AdtServedBy<'domain'>,
-  ): AdtDomain<ResultValuesOf<typeof domainDocuments>>;
-  getDomain<R extends IDomainResults>(
+  ): AdtDomain<ResultValuesOf<typeof domainDocuments>, V>;
+  getDomain<R extends AdtDomainResults>(
     this: this & AdtServedBy<'domain'>,
     results: R,
-  ): AdtDomain<ResultValuesOf<R>>;
+  ): AdtDomain<ResultValuesOf<R>, V>;
   getDomain(
     this: this & AdtServedBy<'domain'>,
-    results: IDomainResults = domainDocuments,
-  ): AdtDomain<DomainValues> {
+    results: AdtDomainResults = domainDocuments,
+  ): AdtDomain<DomainValues, V> {
     this.assertConnected();
-    return new AdtDomain<DomainValues>(this.connection, {
+    return new AdtDomain<DomainValues, V>(this.connection, {
       logger: this.logger,
       systemContext: this.systemContext,
       lockRegistry: this.lockRegistry,
@@ -540,20 +549,25 @@ export class AdtClient<V extends AdtVariant = AdtModernVariant> {
   /**
    * Get high-level operations for DataElement objects
    * @returns IAdtObject instance for DataElement operations
+   *
+   * Its version list is on premise only (`ADT_TYPES_ONPREM` lists
+   * `versionList` for `DTEL/DE`, measured 2026-12-14; the cloud table does
+   * not), so `getVersions` compiles on an on-premise client alone. There is
+   * no `getVersionSource`: SAP refuses a data element's version content.
    */
   getDataElement(
     this: this & AdtServedBy<'dataElement'>,
-  ): AdtDataElement<ResultValuesOf<typeof dataElementDocuments>>;
-  getDataElement<R extends IDataElementResults>(
+  ): AdtDataElement<ResultValuesOf<typeof dataElementDocuments>, V>;
+  getDataElement<R extends AdtDataElementResults>(
     this: this & AdtServedBy<'dataElement'>,
     results: R,
-  ): AdtDataElement<ResultValuesOf<R>>;
+  ): AdtDataElement<ResultValuesOf<R>, V>;
   getDataElement(
     this: this & AdtServedBy<'dataElement'>,
-    results: IDataElementResults = dataElementDocuments,
-  ): AdtDataElement<DataElementValues> {
+    results: AdtDataElementResults = dataElementDocuments,
+  ): AdtDataElement<DataElementValues, V> {
     this.assertConnected();
-    return new AdtDataElement<DataElementValues>(this.connection, {
+    return new AdtDataElement<DataElementValues, V>(this.connection, {
       logger: this.logger,
       systemContext: this.systemContext,
       lockRegistry: this.lockRegistry,

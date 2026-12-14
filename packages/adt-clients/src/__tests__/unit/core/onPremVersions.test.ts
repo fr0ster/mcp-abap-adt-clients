@@ -1,12 +1,14 @@
 /**
  * The version members of a program include, a function group and a service
  * binding (interfaces-adt 34.5.0 lists `versions` for `PROG/I`, `FUGR/F` and
- * `SRVB/SVB` on premise only). Each feed is one GET of its measured address
- * with the Atom Accept; each version's content is one GET of the `contentUri`
- * as given — `text/plain` for the two sources, `application/json` for the
- * binding. The answers go through the result set's `versions` and
- * `versionSource` slots: the shipped sets answer them as they arrived, and
- * `objectVersions` of adt-strategies reads the feed into entries.
+ * `SRVB/SVB` on premise only), and the version lists of a domain and a data
+ * element (34.6.0 lists `versionList` for `DOMA/DD` and `DTEL/DE`: the feed
+ * alone, SAP refuses an entry's content). Each feed is one GET of its measured
+ * address with the Atom Accept; each version's content is one GET of the
+ * `contentUri` as given — `text/plain` for the two sources,
+ * `application/json` for the binding. The answers go through the result set's
+ * `versions` and `versionSource` slots: the shipped sets answer them as they
+ * arrived, and `objectVersions` of adt-strategies reads the feed into entries.
  */
 
 import assert from 'node:assert/strict';
@@ -18,6 +20,8 @@ import {
 import type { IAdtResponse } from '@mcp-abap-adt/interfaces-adt';
 import type { IAbapRequestOptions } from '@mcp-abap-adt/interfaces-adt-connection';
 import { AdtClientOnPrem } from '../../../clients/AdtClientVariants';
+import { dataElementDocuments } from '../../../core/dataElement/types';
+import { domainDocuments } from '../../../core/domain/types';
 import { functionGroupDocuments } from '../../../core/functionGroup/types';
 import { includeDocuments } from '../../../core/include/types';
 import { serviceDocuments } from '../../../core/service/types';
@@ -165,6 +169,82 @@ for (const tc of CASES) {
       // The binding's JSON is read as the text SAP sent, never parsed.
       assert.equal(sent[0]?.rawText, tc.rawText);
       assert.equal(answer.ok && answer.getResult().value, tc.contentBody);
+    });
+  });
+}
+
+/** A type whose versions are a list only: the feed, and no member for content. */
+interface IVersionListCase {
+  readonly label: string;
+  readonly feedUrl: string;
+  readonly contentUri: string;
+  readonly list: (client: AdtClientOnPrem) => Promise<IAdtResponse<string>>;
+  readonly listRead: (
+    client: AdtClientOnPrem,
+  ) => Promise<IAdtResponse<IObjectVersion[]>>;
+  readonly handler: (client: AdtClientOnPrem) => object;
+  /** The entry's content type as the system lists it (measured 2026-12-14). */
+  readonly contentType: string;
+}
+
+const DOMAIN = '/sap/bc/adt/ddic/domains/zdo_test';
+const DATA_ELEMENT = '/sap/bc/adt/ddic/dataelements/zde_test';
+
+const LIST_CASES: readonly IVersionListCase[] = [
+  {
+    label: 'domain',
+    feedUrl: `${DOMAIN}/versions`,
+    contentUri: `${DOMAIN}/versions/20250402175921/00003/content`,
+    list: (c) => c.getDomain().getVersions({ domainName: 'ZDO_TEST' }),
+    listRead: (c) =>
+      c
+        .getDomain({ ...domainDocuments, versions: objectVersions })
+        .getVersions({ domainName: 'ZDO_TEST' }),
+    handler: (c) => c.getDomain(),
+    contentType: 'application/vnd.sap.adt.domains.v2+xml',
+  },
+  {
+    label: 'data element',
+    feedUrl: `${DATA_ELEMENT}/versions`,
+    contentUri: `${DATA_ELEMENT}/versions/20250402175921/00007/content`,
+    list: (c) =>
+      c.getDataElement().getVersions({ dataElementName: 'ZDE_TEST' }),
+    listRead: (c) =>
+      c
+        .getDataElement({ ...dataElementDocuments, versions: objectVersions })
+        .getVersions({ dataElementName: 'ZDE_TEST' }),
+    handler: (c) => c.getDataElement(),
+    contentType: 'application/vnd.sap.adt.dataelements.v2+xml',
+  },
+];
+
+for (const tc of LIST_CASES) {
+  describe(`${tc.label} version list`, () => {
+    const feed = feedOf('Version List', tc.contentUri, tc.contentType);
+
+    it('getVersions GETs the feed on the object with the Atom Accept and answers it as it came', async () => {
+      const { client, sent } = clientAnswering(feed);
+      const answer = await tc.list(client);
+      assertLength(sent, 1);
+      assert.equal(sent[0]?.method, 'GET');
+      assert.equal(sent[0]?.url, tc.feedUrl);
+      assertEqual(sent[0]?.headers, FEED_ACCEPT);
+      assert.equal(answer.ok && answer.getResult().value, feed);
+    });
+
+    it('objectVersions reads the feed into its entry', async () => {
+      const { client } = clientAnswering(feed);
+      const answer = await tc.listRead(client);
+      assert.equal(answer.ok, true);
+      const entries = answer.ok ? answer.getResult().value : [];
+      assertLength(entries, 1);
+      assert.equal(entries[0]?.versionId, '00000');
+      assert.equal(entries[0]?.contentUri, tc.contentUri);
+    });
+
+    it("has no getVersionSource: SAP refuses an entry's content", () => {
+      const { client } = clientAnswering(feed);
+      assert.equal('getVersionSource' in tc.handler(client), false);
     });
   });
 }

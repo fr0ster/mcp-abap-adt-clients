@@ -14,6 +14,13 @@ Tags follow the same rule: these releases are tagged
 The tags made before the packages moved under `packages/` are
 `adt-strategies@<version>`.
 
+## [0.30.5] - 2026-12-14
+
+Released with adt-clients 49.3.0. On `@mcp-abap-adt/interfaces-adt` ^34.6.0
+(was ^34.5.0), the range adt-clients declares, so the two take the same
+version. No change to any strategy: `objectVersions` reads the domain and data
+element feeds as it reads every other (measured on premise, 2026-12-14).
+
 ## [0.30.4] - 2026-12-14
 
 Released with adt-clients 49.2.0. On `@mcp-abap-adt/interfaces-adt` ^34.5.0

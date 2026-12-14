@@ -58,6 +58,7 @@ export {
 export { startClassUnitTestRunSync } from './core/class/run';
 export {
   AdtDataElement,
+  type AdtDataElementResults,
   type DataElementValues,
   type IDataElementChanges,
   patchDataElementDocument,
@@ -68,6 +69,7 @@ export {
 } from './core/ddl';
 export {
   AdtDomain,
+  type AdtDomainResults,
   type DomainValues,
   type IDomainChanges,
   type IDomainFixedValue,

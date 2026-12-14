@@ -126,7 +126,7 @@ export function absentRefusal(
 }
 
 /** AdtDomain on a legacy system: every operation refuses, nothing is sent. */
-export class AdtDomainAbsentLegacy extends AdtDomain<DomainValues> {
+export class AdtDomainAbsentLegacy extends AdtDomain<DomainValues, 'basis740'> {
   /** The refusal every operation answers. */
   #absence(): IAdtError {
     return absentRefusal('Domain', DOMAIN.collection, 'measured');
@@ -175,10 +175,17 @@ export class AdtDomainAbsentLegacy extends AdtDomain<DomainValues> {
   override async unlock(): Promise<IAdtResponse<never>> {
     return failed(this.#absence());
   }
+
+  override async getVersions(): Promise<IAdtResponse<never>> {
+    return failed(this.#absence());
+  }
 }
 
 /** AdtDataElement on a legacy system: every operation refuses, nothing is sent. */
-export class AdtDataElementAbsentLegacy extends AdtDataElement<DataElementValues> {
+export class AdtDataElementAbsentLegacy extends AdtDataElement<
+  DataElementValues,
+  'basis740'
+> {
   /** The refusal every operation answers. */
   #absence(): IAdtError {
     return absentRefusal('DataElement', DATA_ELEMENT.collection, 'measured');
@@ -225,6 +232,10 @@ export class AdtDataElementAbsentLegacy extends AdtDataElement<DataElementValues
   }
 
   override async unlock(): Promise<IAdtResponse<never>> {
+    return failed(this.#absence());
+  }
+
+  override async getVersions(): Promise<IAdtResponse<never>> {
     return failed(this.#absence());
   }
 }

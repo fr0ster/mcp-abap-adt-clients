@@ -301,6 +301,10 @@ const ALLOWED_OVERLAY_KEYS = Object.freeze(
       `${OBJECT_VERSIONS}[class_enhancement_includes].params.enhancement_name`,
       {},
     ],
+    [`${OBJECT_VERSIONS}[domain_versions].enabled`, { type: 'boolean' }],
+    [`${OBJECT_VERSIONS}[domain_versions].params.domain_name`, {}],
+    [`${OBJECT_VERSIONS}[data_element_versions].enabled`, { type: 'boolean' }],
+    [`${OBJECT_VERSIONS}[data_element_versions].params.data_element_name`, {}],
     // The type group cycle's package and transport: a transportable package
     // and its request make the create, the write and the delete carry corrNr.
     ['type_groups.test_cases[adt_type_group].params.package_name', {}],

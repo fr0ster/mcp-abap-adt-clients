@@ -36,6 +36,7 @@ export const ATOM_METHODS = {
   activatable: ['activate'],
   lockable: ['lock', 'unlock'],
   versionable: ['getVersions', 'getVersionSource'],
+  versionListable: ['getVersions'],
   transportAware: ['readTransport'],
 } as const;
 
@@ -930,6 +931,9 @@ export const HANDLERS = {
       lock: '/sap/bc/adt/ddic/domains/zguard_dom',
       unlock: '/sap/bc/adt/ddic/domains/zguard_dom',
       readTransport: '/sap/bc/adt/ddic/domains/ZGUARD_DOM/transport',
+      // Measured on premise (2026-12-14): the feed is on the object; an
+      // entry's content is refused 403, so the list is all there is.
+      getVersions: '/sap/bc/adt/ddic/domains/zguard_dom/versions',
     },
     capabilities: [
       'creatable',
@@ -941,8 +945,12 @@ export const HANDLERS = {
       'activatable',
       'lockable',
       'transportAware',
+      'versionListable',
     ],
-    why: 'ADT exposes no versions resource for a domain.',
+    why:
+      'A version list, not versionable: ADT serves the feed, and refuses an ' +
+      "entry's content with 403 ExceptionActionNotSupported (measured on " +
+      'premise, 2026-12-14).',
   },
   dataElement: {
     factory: (c: AdtClient) => c.getDataElement(),
@@ -968,6 +976,9 @@ export const HANDLERS = {
       lock: '/sap/bc/adt/ddic/dataelements/zguard_dtel',
       unlock: '/sap/bc/adt/ddic/dataelements/zguard_dtel',
       readTransport: '/sap/bc/adt/ddic/dataelements/ZGUARD_DTEL/transport',
+      // Measured on premise (2026-12-14): the feed is on the object; an
+      // entry's content is refused 403, so the list is all there is.
+      getVersions: '/sap/bc/adt/ddic/dataelements/zguard_dtel/versions',
     },
     capabilities: [
       'creatable',
@@ -979,8 +990,12 @@ export const HANDLERS = {
       'activatable',
       'lockable',
       'transportAware',
+      'versionListable',
     ],
-    why: 'ADT exposes no versions resource for a data element.',
+    why:
+      'A version list, not versionable: ADT serves the feed, and refuses an ' +
+      "entry's content with 403 ExceptionActionNotSupported, 'Request version " +
+      "for DTEL is not supported' (measured on premise, 2026-12-14).",
   },
   functionGroup: {
     factory: (c: AdtClient) => c.getFunctionGroup(),

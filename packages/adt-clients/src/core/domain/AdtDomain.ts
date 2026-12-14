@@ -10,6 +10,7 @@
 import type {
   AdtObjectIdentity,
   AdtRequiredUpdateOptions,
+  AdtVariant,
   IAdtActivatable,
   IAdtActivationOptions,
   IAdtAnalyseOptions,
@@ -29,11 +30,12 @@ import type {
   IAdtTransportAware,
   IAdtUpdateOptions,
   IAdtValidatable,
+  IAdtVersionListable,
   IAnalyse,
-  IDomainResults,
 } from '@mcp-abap-adt/interfaces-adt';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import type { ILogger } from '@mcp-abap-adt/interfaces-utils';
+import type { AdtModernVariant, AdtPerformedBy } from '../../clients/variant';
 import { answering } from '../../utils/adtResponse';
 import { withCallTimeout } from '../../utils/callTimeout';
 import { lockHandleOf } from '../../utils/lockHandle';
@@ -58,18 +60,20 @@ import { create as createDomain } from './create';
 import { checkDeletion, deleteDomain } from './delete';
 import { lockDomain } from './lock';
 import { getDomain, getDomainTransport } from './read';
-import type { domainDocuments, IDomainConfig } from './types';
+import type { AdtDomainResults, domainDocuments, IDomainConfig } from './types';
 import { unlockDomain } from './unlock';
 import { updateDomain } from './update';
 import { validateDomainName } from './validation';
+import { getDomainVersions } from './versions';
 
 /** What each slot of the result set answers. */
 export type DomainValues = {
-  readonly [K in keyof IDomainResults]: unknown;
+  readonly [K in keyof AdtDomainResults]: unknown;
 };
 
 export class AdtDomain<
   T extends DomainValues = ResultValuesOf<typeof domainDocuments>,
+  V extends AdtVariant = AdtModernVariant,
 > implements
     IAdtCreatable<IDomainConfig, T['created']>,
     IAdtMetadataReadable<IDomainConfig, T['metadata'], 'domainName'>,
@@ -89,8 +93,14 @@ export class AdtDomain<
     IAdtCheckable<IDomainConfig, T['check'], 'domainName'>,
     IAdtActivatable<IDomainConfig, T['activation'], 'domainName'>,
     IAdtLockable<IDomainConfig, 'domainName'>,
-    IAdtTransportAware<IDomainConfig, T['transport'], 'domainName'>
+    IAdtTransportAware<IDomainConfig, T['transport'], 'domainName'>,
+    IAdtVersionListable<IDomainConfig, T['versions'], 'domainName'>
 {
+  /**
+   * The release variant this serves, as a type only — never set. The
+   * factories' and members' gates read it (see `clients/variant.ts`).
+   */
+  declare readonly variant?: V;
   protected readonly connection: IAbapConnection;
   protected readonly logger?: ILogger;
   protected readonly systemContext: IAdtSystemContext;
@@ -562,6 +572,36 @@ export class AdtDomain<
         }
       },
       nothing,
+      options?.analyse,
+    );
+  }
+
+  /**
+   * Version history of the domain, from `…/{name}/versions`.
+   *
+   * On premise only: ADT_TYPES_ONPREM lists `versionList` for this type, the
+   * cloud table does not (not measured there). The list alone — SAP refuses
+   * an entry's content (`403 ExceptionActionNotSupported`), so there is no
+   * `getVersionSource`.
+   */
+  getVersions<E extends IAdtError>(
+    this: this & AdtPerformedBy<'domain', 'versionList'>,
+    config: AdtObjectIdentity<IDomainConfig, 'domainName'>,
+    options: IAdtAnalyseOptions<E> & { analyse: IAnalyse<E> },
+  ): Promise<IAdtResponse<T['versions'], E | IAdtError>>;
+  getVersions(
+    this: this & AdtPerformedBy<'domain', 'versionList'>,
+    config: AdtObjectIdentity<IDomainConfig, 'domainName'>,
+    options?: IAdtAnalyseOptions<IAdtError>,
+  ): Promise<IAdtResponse<T['versions'], IAdtError>>;
+  async getVersions<E extends IAdtError = IAdtError>(
+    this: this & AdtPerformedBy<'domain', 'versionList'>,
+    config: AdtObjectIdentity<IDomainConfig, 'domainName'>,
+    options?: IAdtAnalyseOptions<E>,
+  ): Promise<IAdtResponse<T['versions'], E | IAdtError>> {
+    return answering(
+      () => getDomainVersions(this.connection, config),
+      this.results.versions,
       options?.analyse,
     );
   }

@@ -1,6 +1,7 @@
 /**
  * Live: the version reads of a program include, a function group and a
- * service binding (getVersions / getVersionSource), on premise only —
+ * service binding (getVersions / getVersionSource), and the version lists of a
+ * domain and a data element (getVersions), on premise only —
  * ADT_TYPES_ONPREM lists `versions` for `PROG/I`, `FUGR/F` and `SRVB/SVB`
  * (interfaces-adt 34.5.0), the cloud table does not.
  *
@@ -12,6 +13,11 @@
  * the two includes of a class enhancement (ENHO/XH) — its name padded with
  * `=` to 30 characters, then `E` and `EIMP` — through the include versions:
  * their `/source/main` is refused on premise, their feed answers.
+ *
+ * The domain and data element cases list the feed alone — ADT_TYPES_ONPREM
+ * lists `versionList` for `DOMA/DD` and `DTEL/DE` (interfaces-adt 34.6.0):
+ * SAP refuses an entry's content with 403 — and expect at least two entries,
+ * each with its content URI under the object's own `…/versions`.
  *
  * Read only: nothing is created, changed or locked. Off by default:
  * `object_versions.test_cases[<case>].enabled` and the object's name in the
@@ -36,9 +42,16 @@ import type {
 } from '@mcp-abap-adt/interfaces-adt-connection';
 import * as dotenv from 'dotenv';
 import { AdtClientOnPrem } from '../../../../clients/AdtClientVariants';
+import { dataElementDocuments } from '../../../../core/dataElement/types';
+import { domainDocuments } from '../../../../core/domain/types';
 import { functionGroupDocuments } from '../../../../core/functionGroup/types';
 import { includeDocuments } from '../../../../core/include/types';
 import { serviceDocuments } from '../../../../core/service/types';
+import {
+  DATA_ELEMENT,
+  DOMAIN,
+  versionsUri,
+} from '../../../../endpoints/objects';
 import { wireItself } from '../../../../utils/resultStrategy';
 import { assertCompare, assertContains } from '../../../helpers/assertions';
 import {
@@ -224,6 +237,59 @@ describe('Object version history, on premise', () => {
           }`,
         );
       }
+    },
+  );
+
+  /**
+   * A list-only feed: at least two entries, each under the object's
+   * `…/versions`. Compared case-insensitively: the object's address is the
+   * registry's (a namespace's `/` escaped), and SAP's escapes may differ in
+   * case.
+   */
+  function listOnly(entries: IObjectVersion[], objectUri: string): void {
+    assertCompare(entries.length, '>', 1);
+    const under = versionsUri(objectUri).toLowerCase();
+    for (const entry of entries) {
+      assert.equal(
+        entry.contentUri.toLowerCase().startsWith(`${under}/`),
+        true,
+        `${entry.contentUri} is under ${under}/`,
+      );
+    }
+  }
+
+  gate(SECTION, 'domain_versions')("lists a domain's versions", async () => {
+    const domainName = paramOf('domain_versions', 'domain_name');
+    const domain = client.getDomain({
+      ...domainDocuments,
+      versions: objectVersions,
+    });
+    const entries = entriesOf(
+      await domain.getVersions({ domainName }, { analyse: analyseException }),
+      `domain ${domainName}`,
+    );
+    listOnly(entries, DOMAIN.uri(domainName));
+  });
+
+  gate(SECTION, 'data_element_versions')(
+    "lists a data element's versions",
+    async () => {
+      const dataElementName = paramOf(
+        'data_element_versions',
+        'data_element_name',
+      );
+      const dataElement = client.getDataElement({
+        ...dataElementDocuments,
+        versions: objectVersions,
+      });
+      const entries = entriesOf(
+        await dataElement.getVersions(
+          { dataElementName },
+          { analyse: analyseException },
+        ),
+        `data element ${dataElementName}`,
+      );
+      listOnly(entries, DATA_ELEMENT.uri(dataElementName));
     },
   );
 

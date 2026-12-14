@@ -71,6 +71,17 @@ export type DomainUpdated = string;
 export type DomainTransport = string;
 
 /**
+ * The result set `AdtDomain` takes: interfaces-adt's `IDomainResults` with
+ * the `versions` slot required — `getVersions` reads its answer through it, so
+ * a set without it would leave the member with no reading. interfaces-adt
+ * keeps it optional so a set written before it still is an `IDomainResults`;
+ * here a set names it, spreading `domainDocuments` or giving its own. There is
+ * no `versionSource` slot: SAP refuses a domain's version content.
+ */
+export type AdtDomainResults = IDomainResults &
+  Required<Pick<IDomainResults, 'versions'>>;
+
+/**
  * The shipped default: every member answers its document as it arrived.
  *
  * `satisfies`, never an annotation — see `classDocuments` for why.
@@ -86,7 +97,8 @@ export const domainDocuments = {
   metadataUpdated: rawDocument,
   transport: rawDocument,
   deletionCheck: rawDocument,
-} satisfies IDomainResults;
+  versions: rawDocument,
+} satisfies AdtDomainResults;
 
 /**
  * The shapes below describe the argument of the request builders in this

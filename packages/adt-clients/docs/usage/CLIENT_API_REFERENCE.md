@@ -2172,11 +2172,11 @@ await client.getMessageClass().delete({ name: 'ZMY_MSG' }, { headers });
 ### Object version history
 
 A handler whose object **has** version history exposes `getVersions(config)` (list it)
-and `getVersionSource(contentUri)` (fetch one version's source). Identity is passed per
-call, like the other handler methods.
+and `getVersionSource(contentUri)` (fetch one version's source) — except a domain and a
+data element, whose history is a list only (`getVersions` alone, below). Identity is
+passed per call, like the other handler methods.
 
-Since 12.0.0 a handler whose object has none carries neither method — `getDomain()`,
-`getDataElement()`, `getPackage()`, `getMessageClass()`,
+Since 12.0.0 a handler whose object has none carries neither method — `getPackage()`, `getMessageClass()`,
 `getAuthorizationField()`, `getFeatureToggle()`, `getRequest()`
 and the unit-test handlers. The call does not compile, rather than throwing at runtime.
 
@@ -2207,6 +2207,28 @@ interfaces-adt's `IIncludeResults`, `IFunctionGroupResults` and
 `IServiceResults` with `versions` and `versionSource` required. A set built by
 spreading the shipped `<x>Documents` names them already; a set written out in
 full adds them (`rawDocument`, or a strategy of its own).
+
+A domain (`getDomain()`) and a data element (`getDataElement()`) have a version
+**list** on premise, since 49.3.0, and nothing more: `getVersions` alone
+(`IAdtVersionListable`), no `getVersionSource`. `ADT_TYPES_ONPREM` of
+interfaces-adt 34.6.0 lists `versionList` for `DOMA/DD` and `DTEL/DE`, the
+cloud table does not (not measured there), so the call compiles on
+`AdtClientOnPrem` only. Measured on premise (SAP_BASIS 816, 2026-12-14): the
+feed hangs off the object, as a binding's does, and each entry names a
+`contentUri` that SAP refuses with `403 ExceptionActionNotSupported`
+("Request version for DTEL is not supported", `BLUE_SDK_MSGS 041`) for every
+`Accept` and every revision tried — so the package offers no member to send it.
+
+| handler | feed | an entry's content |
+|---|---|---|
+| `getDomain()` | `/sap/bc/adt/ddic/domains/{name}/versions` | refused `403` |
+| `getDataElement()` | `/sap/bc/adt/ddic/dataelements/{name}/versions` | refused `403` |
+
+Their result sets require the one slot: `AdtDomainResults` and
+`AdtDataElementResults` (exported) are interfaces-adt's `IDomainResults` and
+`IDataElementResults` with `versions` required; `domainDocuments` and
+`dataElementDocuments` name it (`rawDocument`). `objectVersions` reads either
+feed into entries, as for any other type.
 
 Each handler asks for the version history at the address ADT itself links as
 `rel=versions` on the object. For DDL sources, access controls and table types

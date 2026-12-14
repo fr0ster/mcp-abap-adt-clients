@@ -4,6 +4,31 @@ All notable changes to this package are documented here. The package follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html); the repository keeps
 one changelog per package.
 
+## [0.13.2] - 2026-12-14
+
+For adt-clients 49.3.0: a peer `@mcp-abap-adt/adt-clients` ^49.3.0 (was
+^49.2.0), on `@mcp-abap-adt/interfaces-adt` ^34.6.0 (was ^34.5.0; 34.6.0
+lists `versionList` for `DOMA/DD` and `DTEL/DE` on premise only, nothing the
+legacy client serves).
+
+Run live on 7.40 SP04 over RFC (2026-12-14): `LegacyRefusals.test.ts`,
+391/391 — every refused member, the domain's and the data element's
+`getVersions` among them, answers the refusal and sends nothing. The legacy
+client sends nothing new.
+
+### Changed
+
+- **`getDomain(results)` and `getDataElement(results)` take adt-clients'
+  `AdtDomainResults` and `AdtDataElementResults`**, which name the `versions`
+  slot, as adt-clients' factories do, and answer `AdtDomain<…, 'basis740'>`
+  and `AdtDataElement<…, 'basis740'>` (adt-clients 49.3.0 gave the two
+  classes the variant parameter). A set spread from the shipped
+  `<x>Documents` names the slot already; a set written out in full adds it.
+- **`getVersions`, inherited from adt-clients 49.3.0, is refused with no
+  request** on the absent domain and data element handlers, as their every
+  operation is (7.40 serves neither type; 7.40 SP04's table lists no
+  `versionList`, so the call does not compile on `AdtClientLegacy`).
+
 ## [0.13.1] - 2026-12-14
 
 For adt-clients 49.2.0: a peer `@mcp-abap-adt/adt-clients` ^49.2.0 (was
