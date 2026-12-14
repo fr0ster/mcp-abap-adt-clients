@@ -7,6 +7,39 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [34.5.0] - 2026-12-14
+
+### Added
+
+- **`versions` on the on-premise rows of `PROG/I`, `FUGR/F` and `SRVB/SVB`.**
+  A program include, a function group and a service binding serve a version
+  feed, and each entry's content reads (measured on premise, SAP_BASIS 816,
+  2026-12-14, one object of each with a history):
+
+  | code | feed | an entry's content |
+  |---|---|---|
+  | `PROG/I` | `/sap/bc/adt/programs/includes/{name}/source/main/versions` | `200 text/plain` |
+  | `FUGR/F` | `/sap/bc/adt/functions/groups/{name}/source/main/versions` (`…/{name}/versions` is `404`) | `200 text/plain`, the function pool's main source |
+  | `SRVB/SVB` | `/sap/bc/adt/businessservices/bindings/{name}/versions` | `200 application/json`: `formatVersion`, `header`, `binding` |
+
+  ABAP cloud and SAP_BASIS 7.40 are not measured and list none. Code that maps
+  `AdtTypeCodeWith<'onprem', 'versions'>` or `AdtApiWith<'onprem', 'versions'>`
+  (or a union derived from them) exhaustively sees the three codes and their
+  APIs `include`, `functionGroup` and `serviceBinding`, and adds them — an
+  operation listed for an existing code, as 34.2.0 did for `mainPrograms` on
+  ABAP cloud; no code, API or kind is new.
+- **`versions` and `versionSource` on `IIncludeResults`, `IFunctionGroupResults`
+  and `IServiceResults`**: the readings of `IAdtVersionable`'s `getVersions`
+  and `getVersionSource`, as the other versioned types have them. Optional
+  (`?: IResultStrategy<unknown>`, as `IUtilResults.objectOutline`), so a
+  results set written before is still one; an implementation that serves the
+  versions requires them in its own set
+  (`Required<Pick<…, 'versions' | 'versionSource'>>`, whose two strategies
+  are then callable as typed).
+  `IServiceResults.versionSource` says the content is JSON, and
+  `IAdtVersionable.getVersionSource`'s documentation says a version's content
+  takes the object type's media type. Types and documentation, no logic.
+
 ## [34.4.0] - 2026-12-05
 
 ### Added
@@ -22,28 +55,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   options, as `IAdtMetadataUpdatable` already does. The default `never` requires
   nothing, so every existing use compiles unchanged. Types and documentation,
   no logic.
-- **`versions` on the on-premise rows of `PROG/I`, `FUGR/F` and `SRVB/SVB`**
-  (2026-12-14). A program include, a function group and a service binding
-  serve a version feed, and each entry's content reads (measured on premise,
-  SAP_BASIS 816, 2026-12-14, one object of each with a history):
-
-  | code | feed | an entry's content |
-  |---|---|---|
-  | `PROG/I` | `/sap/bc/adt/programs/includes/{name}/source/main/versions` | `200 text/plain` |
-  | `FUGR/F` | `/sap/bc/adt/functions/groups/{name}/source/main/versions` (`…/{name}/versions` is `404`) | `200 text/plain`, the function pool's main source |
-  | `SRVB/SVB` | `/sap/bc/adt/businessservices/bindings/{name}/versions` | `200 application/json`: `formatVersion`, `header`, `binding` |
-
-  ABAP cloud and SAP_BASIS 7.40 are not measured and list none. Code that maps
-  `AdtTypeCodeWith<'onprem', 'versions'>` (or a union derived from it) sees
-  the three codes.
-- **`versions` and `versionSource` on `IIncludeResults`, `IFunctionGroupResults`
-  and `IServiceResults`** (2026-12-14): the readings of `IAdtVersionable`'s
-  `getVersions` and `getVersionSource`, as the other versioned types have
-  them. Optional (`?: IResultStrategy<unknown> | undefined`), so a results set
-  written before is still one; an implementation that serves the versions
-  requires them in its own set (`Required<Pick<…, 'versions' | 'versionSource'>>`).
-  `IServiceResults.versionSource` says the content is JSON. Types and
-  documentation, no logic.
 
 ## [34.3.0] - 2026-12-04
 
