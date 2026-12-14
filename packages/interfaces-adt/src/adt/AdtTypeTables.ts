@@ -47,8 +47,8 @@ import type {
  * `versionList` is listed for a domain (`DOMA/DD`) and a data element
  * (`DTEL/DE`) here alone (34.6.0): their feeds `…/ddic/domains/{name}/versions`
  * and `…/ddic/dataelements/{name}/versions` answer `200`, an Atom feed, and
- * every entry's content answers `403` `ExceptionActionNotSupported`, "Request
- * version for DTEL is not supported" (`… for DOMA …`; BLUE_SDK_MSGS 041), for
+ * every entry's content answers `403` `ExceptionActionNotSupported` (BLUE_SDK_MSGS
+ * 041; "Request version for DTEL is not supported" for a data element), for
  * any `Accept` and any revision (measured on premise, SAP_BASIS 816,
  * 2026-12-14). So the list is served and the content is not: `versions` would
  * say both.

@@ -65,4 +65,16 @@ export interface IDataElementResults {
   readonly transport: IResultStrategy<unknown>;
   /** What a deletion check answers: `del:checkResponse`. */
   readonly deletionCheck: IResultStrategy<unknown>;
+  /**
+   * The version history of the data element — an Atom feed; `objectVersions`
+   * reads it. Its resource is `…/ddic/dataelements/{name}/versions`.
+   * Optional, so a results set written before 34.6.0 still is one; an
+   * implementation that serves `getVersions` requires it in its own set.
+   *
+   * **No `versionSource`.** SAP refuses every entry's content on premise
+   * (`403`, "Request version for DTEL is not supported", measured
+   * 2026-12-14), so there is no reading to type: the type is
+   * `IAdtVersionListable`, `versionList` in the type tables.
+   */
+  readonly versions?: IResultStrategy<unknown>;
 }

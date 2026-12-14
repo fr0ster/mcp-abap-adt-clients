@@ -79,6 +79,7 @@ import type {
   IAdtUpdatable,
   IAdtValidatable,
   IAdtVersionable,
+  IAdtVersionListable,
   IAdtVirtualFolders,
   IAdtWhereUsed,
   IAmdpDebugger,
@@ -355,6 +356,9 @@ export type _HeadersIAdtLockable = Assert<
 >;
 export type _HeadersIAdtVersionable = Assert<
   EveryMemberTakesHeaders<IAdtVersionable<Probe, Probe, Probe, keyof Probe>>
+>;
+export type _HeadersIAdtVersionListable = Assert<
+  EveryMemberTakesHeaders<IAdtVersionListable<Probe, Probe, keyof Probe>>
 >;
 export type _HeadersIAdtTransportAware = Assert<
   EveryMemberTakesHeaders<IAdtTransportAware<Probe, Probe, keyof Probe>>

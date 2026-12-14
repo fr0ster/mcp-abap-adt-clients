@@ -170,6 +170,7 @@ export type {
   IAdtUpdatable,
   IAdtValidatable,
   IAdtVersionable,
+  IAdtVersionListable,
 } from './adt/IAdtCapabilities';
 export type {
   IClassConfig,

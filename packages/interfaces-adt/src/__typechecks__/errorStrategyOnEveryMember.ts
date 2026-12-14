@@ -67,6 +67,7 @@ import type {
   IAdtUpdatable,
   IAdtValidatable,
   IAdtVersionable,
+  IAdtVersionListable,
   IAdtVirtualFolders,
   IAdtWhereUsed,
   IAmdpDebugger,
@@ -231,6 +232,9 @@ export type _IAdtLockable = Assert<
 >;
 export type _IAdtVersionable = Assert<
   EveryMemberTakesAnalyse<IAdtVersionable<Probe, Probe, Probe, keyof Probe>>
+>;
+export type _IAdtVersionListable = Assert<
+  EveryMemberTakesAnalyse<IAdtVersionListable<Probe, Probe, keyof Probe>>
 >;
 export type _IAdtTransportAware = Assert<
   EveryMemberTakesAnalyse<IAdtTransportAware<Probe, Probe, keyof Probe>>
