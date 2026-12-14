@@ -120,3 +120,12 @@
 # "conditional_read.test_cases[conditional_read_interface].enabled": true
 # "conditional_read.test_cases[conditional_read_interface].params.package_name": "$TMP"
 # "conditional_read.test_cases[conditional_read_delivered].enabled": true
+# Version reads of existing objects (read only; off by default): turn each on and name an object of this system that has a version history. The class enhancement case names an active class enhancement (ENHO/XH); its two includes are read through the include versions.
+# "object_versions.test_cases[include_versions].enabled": true
+# "object_versions.test_cases[include_versions].params.include_name": "<INCLUDE>"
+# "object_versions.test_cases[function_group_versions].enabled": true
+# "object_versions.test_cases[function_group_versions].params.function_group_name": "<FUNCTION_GROUP>"
+# "object_versions.test_cases[service_binding_versions].enabled": true
+# "object_versions.test_cases[service_binding_versions].params.binding_name": "<SERVICE_BINDING>"
+# "object_versions.test_cases[class_enhancement_includes].enabled": true
+# "object_versions.test_cases[class_enhancement_includes].params.enhancement_name": "<CLASS_ENHANCEMENT>"
