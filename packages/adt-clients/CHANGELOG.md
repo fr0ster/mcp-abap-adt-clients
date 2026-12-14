@@ -47,7 +47,7 @@ adt-strategies 0.30.4, which declares the same range.
   |---|---|---|
   | `getInclude()` | `/sap/bc/adt/programs/includes/{name}/source/main/versions` | `text/plain` |
   | `getFunctionGroup()` | `/sap/bc/adt/functions/groups/{name}/source/main/versions` (`…/{name}/versions` is `404`) | `text/plain`, the function pool's main program |
-  | `getServiceBinding()` | `/sap/bc/adt/businessservices/bindings/{name}/versions` | `application/json`: `formatVersion`, `header`, `bindingType`, `bindingTypeCategory`, `services` |
+  | `getServiceBinding()` | `/sap/bc/adt/businessservices/bindings/{name}/versions` | `application/json`: `formatVersion`, `header`, `bindingType`, `bindingTypeCategory`, `services` — read as the text SAP sent (`rawText`) |
 
   A class enhancement's includes (`<enhancement name padded with "=" to
   30>E` and `…EIMP`) read through the include versions, whose feed answers

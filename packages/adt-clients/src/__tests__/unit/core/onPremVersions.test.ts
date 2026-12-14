@@ -37,6 +37,7 @@ interface IVersionCase {
   readonly contentUri: string;
   readonly contentAccept: string;
   readonly contentBody: string;
+  readonly rawText: true | undefined;
   readonly list: (client: AdtClientOnPrem) => Promise<IAdtResponse<string>>;
   readonly listRead: (
     client: AdtClientOnPrem,
@@ -60,6 +61,7 @@ const CASES: readonly IVersionCase[] = [
     feedUrl: `${INCLUDE}/source/main/versions`,
     contentUri: `${INCLUDE}/source/main/versions/19700101071123/00027/content`,
     contentAccept: 'text/plain',
+    rawText: undefined,
     contentBody: 'FORM get_information.\nENDFORM.',
     list: (c) => c.getInclude().getVersions({ includeName: 'ZINC_F01' }),
     listRead: (c) =>
@@ -75,6 +77,7 @@ const CASES: readonly IVersionCase[] = [
     feedUrl: `${ENHANCEMENT_INCLUDE}/source/main/versions`,
     contentUri: `${ENHANCEMENT_INCLUDE}/source/main/versions/19700101071123/00000/content`,
     contentAccept: 'text/plain',
+    rawText: undefined,
     contentBody: 'ENHANCEMENT 1 .\nENDENHANCEMENT.',
     list: (c) =>
       c.getInclude().getVersions({ includeName: ENHANCEMENT_INCLUDE_NAME }),
@@ -89,6 +92,7 @@ const CASES: readonly IVersionCase[] = [
     feedUrl: `${GROUP}/source/main/versions`,
     contentUri: `${GROUP}/source/main/versions/20250402175921/00024/content`,
     contentAccept: 'text/plain',
+    rawText: undefined,
     contentBody: 'FUNCTION-POOL zfg_titles.',
     list: (c) =>
       c.getFunctionGroup().getVersions({ functionGroupName: 'ZFG_TITLES' }),
@@ -106,6 +110,7 @@ const CASES: readonly IVersionCase[] = [
     feedUrl: `${BINDING}/versions`,
     contentUri: `${BINDING}/versions/20250402175921/00006/content`,
     contentAccept: 'application/json',
+    rawText: true,
     contentBody: '{"formatVersion":"1","header":{},"services":[]}',
     list: (c) =>
       c.getServiceBinding().getVersions({ bindingName: 'ZSB_API_O2' }),
@@ -157,6 +162,8 @@ for (const tc of CASES) {
       assert.equal(sent[0]?.method, 'GET');
       assert.equal(sent[0]?.url, tc.contentUri);
       assertEqual(sent[0]?.headers, { Accept: tc.contentAccept });
+      // The binding's JSON is read as the text SAP sent, never parsed.
+      assert.equal(sent[0]?.rawText, tc.rawText);
       assert.equal(answer.ok && answer.getResult().value, tc.contentBody);
     });
   });
