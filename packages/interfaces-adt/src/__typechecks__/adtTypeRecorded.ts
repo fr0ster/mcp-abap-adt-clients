@@ -1180,22 +1180,49 @@ export type RecordedTables = [
 ];
 
 // Cloud is on-premise but for the evidence it cites, one name length, the
-// program, the include, the feature toggle, the type group, and the versions
+// program, the include, the feature toggle, the type group, and the `versions`
 // of a function group and a service binding (measured on premise only).
-type Shared<T> = Omit<
-  T,
-  | 'program'
-  | 'include'
-  | 'featureToggle'
-  | 'typeGroup'
-  | 'functionGroup'
-  | 'serviceBinding'
->;
+type Shared<T> = Omit<T, 'program' | 'include' | 'featureToggle' | 'typeGroup'>;
+
+/** An operations tuple without `versions`, its order kept. */
+type DropVersions<T> = T extends readonly [infer H, ...infer R]
+  ? H extends 'versions'
+    ? DropVersions<R>
+    : readonly [H, ...DropVersions<R>]
+  : readonly [];
+
+/** The on-premise APIs whose `versions` the cloud does not list. */
+type OnPremiseOnlyVersions = 'functionGroup' | 'serviceBinding';
+
+/**
+ * Table `T` with `versions` dropped from the operations of every code of
+ * {@link OnPremiseOnlyVersions}, and nothing else changed.
+ */
+type AsCloudVersions<T> = {
+  [A in keyof T]: A extends OnPremiseOnlyVersions
+    ? {
+        [F in keyof T[A]]: F extends 'codes'
+          ? {
+              [C in keyof T[A][F]]: {
+                [G in keyof T[A][F][C]]: G extends 'operations'
+                  ? DropVersions<T[A][F][C][G]>
+                  : T[A][F][C][G];
+              };
+            }
+          : T[A][F];
+      }
+    : T[A];
+};
+
 export type CloudIsOnPremise = [
   Assert<
     Equal<
       Shared<Without<typeof ADT_TYPES_CLOUD, 'evidence' | 'nameMaxLength'>>,
-      Shared<Without<typeof ADT_TYPES_ONPREM, 'evidence' | 'nameMaxLength'>>
+      Shared<
+        AsCloudVersions<
+          Without<typeof ADT_TYPES_ONPREM, 'evidence' | 'nameMaxLength'>
+        >
+      >
     >
   >,
   Assert<
@@ -1205,7 +1232,7 @@ export type CloudIsOnPremise = [
         'serviceDefinition'
       >,
       Omit<
-        Shared<Without<typeof ADT_TYPES_ONPREM, 'evidence'>>,
+        Shared<AsCloudVersions<Without<typeof ADT_TYPES_ONPREM, 'evidence'>>>,
         'serviceDefinition'
       >
     >
