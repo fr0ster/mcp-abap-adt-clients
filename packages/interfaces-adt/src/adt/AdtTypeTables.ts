@@ -43,9 +43,10 @@ import type {
  * binding API (`…/bindings/x/versions` answered `404` there, for a name not
  * known to exist). Their feeds
  * are `…/programs/includes/{name}/source/main/versions`,
- * `…/functions/groups/{name}/source/main/versions` (`…/{name}/versions` is
- * `404`) and `…/businessservices/bindings/{name}/versions`; an entry's
- * content answers `200 text/plain` for the two sources and `200
+ * `…/functions/groups/{name}/source/main/versions` (the group's own
+ * `…/{name}/versions` answered `404` on premise, and `…/svim/versions` on
+ * 7.40) and `…/businessservices/bindings/{name}/versions`; on premise an
+ * entry's content answers `200 text/plain` for the two sources and `200
  * application/json` for the binding (its `formatVersion`, `header`,
  * `bindingType`, `bindingTypeCategory`, `services`).
  *
