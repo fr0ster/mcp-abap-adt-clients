@@ -24,6 +24,27 @@ same consequence of independent versions.
   
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) and the package follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [49.4.0] - 2026-12-14
+
+On `@mcp-abap-adt/interfaces-adt` ^34.7.0 (was ^34.6.0), and on
+`@mcp-abap-adt/adt-strategies` ^0.30.6 (was ^0.30.5), which declares the same
+`interfaces-adt` range. A minor: with 34.7.0 the SAP_BASIS 7.40 variant gains
+two capabilities at type level. The legacy client's type gates are evaluated
+through this package's copy of interfaces-adt, so
+`@mcp-abap-adt/adt-clients-legacy` 0.14.0, which serves the two members on
+7.40, goes with this release.
+
+**Added:**
+
+- **The version history of an include and a function group on the 7.40
+  variant.** `ADT_TYPES_BASIS_740` of interfaces-adt 34.7.0 lists `versions`
+  for `PROG/I` and `FUGR/F` (measured on 7.40 SP04, 2026-12-14), so
+  `getInclude().getVersions` / `getVersionSource` and
+  `getFunctionGroup().getVersions` / `getVersionSource` compile on
+  `AdtClient<'basis740'>` too. No code of this package changed: the members
+  send the same requests as on premise (`…/source/main/versions`, then
+  `GET <contentUri>`).
+
 ## [49.3.0] - 2026-12-14
 
 On `@mcp-abap-adt/interfaces-adt` ^34.6.0 (was ^34.5.0), and on

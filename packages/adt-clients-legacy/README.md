@@ -18,7 +18,7 @@ behind each claim, and what is not measured, are in
 npm install @mcp-abap-adt/adt-clients-legacy @mcp-abap-adt/adt-clients
 ```
 
-`@mcp-abap-adt/adt-clients` is a peer dependency (`^49.3.0`): the consumer installs it, and the
+`@mcp-abap-adt/adt-clients` is a peer dependency (`^49.4.0`): the consumer installs it, and the
 legacy classes extend that one copy, so `AdtClientLegacy` is an `AdtClient` of the consumer's own
 version. npm warns when the installed version is outside the range.
 
@@ -48,7 +48,7 @@ const program = client.getProgram();                          // the getters 7.4
   a 7.40 system is not a supported wire (no logon without a workaround, a write
   under a lock answers `423`, some reads disagree with RFC; the records are in
   LEGACY.md). The package does not detect the wire and has no branch for it.
-- The package takes `@mcp-abap-adt/adt-clients` `^49.3.0` as a peer dependency (above). It also exports
+- The package takes `@mcp-abap-adt/adt-clients` `^49.4.0` as a peer dependency (above). It also exports
   `AdtRequestLegacy`.
 - **Each getter answers a class** (since 0.2.0): its legacy class
   (`getProgram(): AdtProgramLegacy<…>`, `getInclude(): AdtIncludeLegacy<…>`, …)
@@ -233,7 +233,7 @@ type system.
 | `readTransport` | **refused** — `404` |
 | `checkDeletion` | **refused** |
 | `updateMetadata`, `readEnhancementElements`, `readEnhancementOptions` | kept, not measured |
-| `getVersions`, `getVersionSource` | **refused** — not measured on 7.40 (7.40's table lists no `versions`; adt-clients 49.2.0 serves them on premise) |
+| `getVersions`, `getVersionSource` | sends, inherited from adt-clients: `getVersions` one `GET …/source/main/versions` (`200`, the Atom feed; the group's own `…/<name>/versions` answers `404` and is not asked), `getVersionSource` one `GET <contentUri>` (`200 text/plain`) — measured on the system's group `SVIM` (since 0.14.0) |
 
 ### Function module — `getFunctionModule()`
 
@@ -272,7 +272,7 @@ Its members take the group (`functionGroupName`), required by type.
 | `delete` | sends one `DELETE /programs/includes/<name>?lockHandle=` under your lock (`200`; the read afterwards `404`) |
 | `checkDeletion` | **refused** |
 | `updateMetadata` | **refused** — not measured on 7.40 (7.40's table lists none) |
-| `getVersions`, `getVersionSource` | **refused** — not measured on 7.40 (7.40's table lists no `versions`; adt-clients 49.2.0 serves them on premise) |
+| `getVersions`, `getVersionSource` | sends, inherited from adt-clients: `getVersions` one `GET …/programs/includes/<name>/source/main/versions` (`200`, the Atom feed), `getVersionSource` one `GET <contentUri>` (`200 text/plain`) — measured on the system's include `LSVIMTOP` (since 0.14.0) |
 | `readEnhancementElements`, `readEnhancementOptions` | kept, not measured |
 
 ### DDL source — `getDdl()`
@@ -374,6 +374,15 @@ out a handler and every member of it is **refused**. Since 0.12.0 that handler
 is a subclass of the modern one (`AdtDomainAbsentLegacy` extends `AdtDomain`,
 …): `instanceof` the modern class is true, and each public operation is
 overridden with the refusal.
+
+## Migrating to 0.14.0
+
+0.14.0 goes with `@mcp-abap-adt/adt-clients` 49.4.0 (peer `^49.4.0`).
+`getInclude().getVersions` / `getVersionSource` and
+`getFunctionGroup().getVersions` / `getVersionSource` now compile on
+`AdtClientLegacy` and send their requests instead of answering the refusal; a
+caller that handled that refusal gets the feed and the version's text, or
+SAP's answer through its `analyse`. Nothing else changes.
 
 ## Migrating to 0.13.2
 

@@ -4,6 +4,41 @@ All notable changes to this package are documented here. The package follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html); the repository keeps
 one changelog per package.
 
+## [0.14.0] - 2026-12-14
+
+For adt-clients 49.4.0: a peer `@mcp-abap-adt/adt-clients` ^49.4.0 (was
+^49.3.0), on `@mcp-abap-adt/interfaces-adt` ^34.7.0 (was ^34.6.0; 34.7.0
+lists `versions` for `PROG/I` and `FUGR/F` in `ADT_TYPES_BASIS_740`, measured
+on 7.40 SP04). The legacy client's type gates are evaluated through
+adt-clients' copy of interfaces-adt, so 49.4.0, on ^34.7.0, is the peer that
+opens them.
+
+A minor, as adt-clients 49.4.0 is: on 7.40 the include's and the function
+group's `getVersions` and `getVersionSource` now send their requests instead
+of refusing. They were already members of `AdtIncludeLegacy` and
+`AdtFunctionGroupLegacy` (since 0.13.1, overridden there with the refusal);
+this release removes the overrides, so the two classes inherit adt-clients'
+members, and the calls compile because interfaces-adt 34.7.0's 7.40 table
+now lists them.
+
+Run live on 7.40 SP04 over RFC (2026-12-14): `LegacyVersions.test.ts`, 2/2 —
+the version history of the system's include `LSVIMTOP` and function group
+`SVIM`, read only; `LegacyRefusals.test.ts`, 387/387 — every member still
+refused answers the refusal and sends nothing (four fewer rows than 0.13.2's
+391: the two members on the two handlers).
+
+### Changed
+
+- **`getVersions` and `getVersionSource` on `AdtIncludeLegacy` and
+  `AdtFunctionGroupLegacy` send their requests** — adt-clients' own members,
+  inherited, no longer overridden with the refusal: `getVersions` one
+  `GET …/source/main/versions` (`200`, the Atom feed — for a function group
+  the group's own `…/<name>/versions` answers `404` on 7.40 and is not asked),
+  `getVersionSource` one `GET <contentUri>` (`200 text/plain`). Their result
+  sets already name the `versions` and `versionSource` slots
+  (`AdtIncludeResults`, `AdtFunctionGroupResults`, since 0.13.1); read the
+  feed with `objectVersions` from `@mcp-abap-adt/adt-strategies`.
+
 ## [0.13.2] - 2026-12-14
 
 For adt-clients 49.3.0: a peer `@mcp-abap-adt/adt-clients` ^49.3.0 (was

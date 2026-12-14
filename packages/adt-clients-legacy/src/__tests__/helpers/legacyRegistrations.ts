@@ -225,10 +225,7 @@ export const REFUSED_WITHOUT_REQUEST: [IHandlerClass, string[]][] = [
   [AdtLocalMacrosLegacy, ['readTransport']],
   [AdtProgramLegacy, ['checkDeletion', 'readTransport', 'updateMetadata']],
   [AdtInterfaceLegacy, ['checkDeletion', 'readTransport', 'updateMetadata']],
-  [
-    AdtFunctionGroupLegacy,
-    ['checkDeletion', 'readTransport', 'getVersions', 'getVersionSource'],
-  ],
+  [AdtFunctionGroupLegacy, ['checkDeletion', 'readTransport']],
   [
     AdtFunctionModuleLegacy,
     ['checkDeletion', 'readTransport', 'updateMetadata'],
@@ -245,16 +242,7 @@ export const REFUSED_WITHOUT_REQUEST: [IHandlerClass, string[]][] = [
       'updateMetadata',
     ],
   ],
-  [
-    AdtIncludeLegacy,
-    [
-      'checkDeletion',
-      'updateMetadata',
-      'readMainPrograms',
-      'getVersions',
-      'getVersionSource',
-    ],
-  ],
+  [AdtIncludeLegacy, ['checkDeletion', 'updateMetadata', 'readMainPrograms']],
   [AdtFunctionIncludeLegacy, ['checkDeletion', 'delete']],
   [AdtMessageClassLegacy, ['checkDeletion', 'updateMetadata']],
   // A legacy run is answered finished, with no run id to ask about; the

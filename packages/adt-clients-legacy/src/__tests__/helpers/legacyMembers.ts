@@ -733,8 +733,6 @@ export const LEGACY_REFUSED: Record<string, Rows<RefusedRow>> = {
   getFunctionGroup: Object.fromEntries([
     fugr.refused('checkDeletion', '§5'),
     fugr.refused('readTransport', '§2 measured in B4'),
-    fugr.refused('getVersions', 'not measured on 7.40'),
-    fugr.refused('getVersionSource', 'not measured on 7.40'),
   ]),
   getFunctionModule: Object.fromEntries([
     func.refused('checkDeletion', '§5'),
@@ -761,8 +759,6 @@ export const LEGACY_REFUSED: Record<string, Rows<RefusedRow>> = {
     incl.refused('checkDeletion', '§5'),
     incl.refused('updateMetadata', 'not measured on 7.40'),
     incl.refused('readMainPrograms', 'not measured on 7.40'),
-    incl.refused('getVersions', 'not measured on 7.40'),
-    incl.refused('getVersionSource', 'not measured on 7.40'),
   ]),
   getMessageClass: Object.fromEntries([
     msag.refused('checkDeletion', '§5'),
@@ -1141,6 +1137,12 @@ export const LEGACY_SENDS: Record<string, Rows<SendsRow>> = {
     fugr.sends('readEnhancementOptions', '§10.3 kept', [
       get(FUNCTION_GROUP.enhancementOptions('ZGUARD_FG')),
     ]),
+    fugr.sends('getVersions', 'measured on 7.40 SP04, 2026-12-14', [
+      get(versionsUri(sourceUri(GROUP_URI))),
+    ]),
+    fugr.sends('getVersionSource', 'measured on 7.40 SP04, 2026-12-14', [
+      get(VERSION_URI),
+    ]),
   ]),
   getFunctionModule: Object.fromEntries([
     func.sends('create', '§10.3 measured', [
@@ -1205,6 +1207,12 @@ export const LEGACY_SENDS: Record<string, Rows<SendsRow>> = {
     ]),
     incl.sends('readEnhancementOptions', '§10.3 kept', [
       get(PROGRAM_INCLUDE.enhancementOptions('ZGUARD_INC')),
+    ]),
+    incl.sends('getVersions', 'measured on 7.40 SP04, 2026-12-14', [
+      get(versionsUri(sourceUri(INCLUDE_URI))),
+    ]),
+    incl.sends('getVersionSource', 'measured on 7.40 SP04, 2026-12-14', [
+      get(VERSION_URI),
     ]),
   ]),
   getMessageClass: Object.fromEntries([

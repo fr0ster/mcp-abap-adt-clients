@@ -6,11 +6,13 @@
  * - checkDeletion() — refused without a request: 7.40 has no deletion API.
  * - updateMetadata() — refused without a request: not measured on 7.40.
  * - readMainPrograms() — refused without a request: not measured on 7.40.
- * - getVersions(), getVersionSource() — refused without a request: not
- *   measured on 7.40.
  * - delete() — `DELETE <URI>?lockHandle=…` under the lock handle the caller
  *   holds (measured on 7.40 SP04: `200`, a read afterwards answers `404`;
  *   record B4-cycles-20261026-2019).
+ *
+ * getVersions() and getVersionSource() are the base class's, inherited: on
+ * 7.40 SP04 `GET …/source/main/versions` answered `200` with the Atom feed,
+ * and an entry's content `200 text/plain` (2026-12-14, include LSVIMTOP).
  */
 
 import {
@@ -21,13 +23,11 @@ import {
   type includeDocuments,
   PROGRAM_INCLUDE,
   type ResultValuesOf,
-  versionsUri,
   withCallTimeout,
 } from '@mcp-abap-adt/adt-clients';
 import type {
   AdtObjectIdentity,
   AdtRequiredUpdateOptions,
-  IAdtAnalyseOptions,
   IAdtError,
   IAdtHeaders,
   IAdtLockedWrite,
@@ -161,56 +161,6 @@ export class AdtIncludeLegacy<
         ),
       this.results.deletion,
       options?.analyse,
-    );
-  }
-
-  /**
-   * Refused without a request until measured: 7.40 SP04's type table lists no
-   * `versions` for this type, and no run there has sent the GET of its feed.
-   */
-  override getVersions<E extends IAdtError>(
-    this: this & AdtPerformedBy<'include', 'versions'>,
-    _config: AdtObjectIdentity<IIncludeConfig, 'includeName'>,
-    _options: IAdtAnalyseOptions<E> & { analyse: IAnalyse<E> },
-  ): Promise<IAdtResponse<T['versions'], E | IAdtError>>;
-  override getVersions(
-    this: this & AdtPerformedBy<'include', 'versions'>,
-    _config: AdtObjectIdentity<IIncludeConfig, 'includeName'>,
-    _options?: IAdtAnalyseOptions<IAdtError>,
-  ): Promise<IAdtResponse<T['versions'], IAdtError>>;
-  override async getVersions<E extends IAdtError = IAdtError>(
-    this: this & AdtPerformedBy<'include', 'versions'>,
-    config: AdtObjectIdentity<IIncludeConfig, 'includeName'>,
-    _options?: IAdtAnalyseOptions<E>,
-  ): Promise<IAdtResponse<T['versions'], E | IAdtError>> {
-    return legacyNotMeasuredRefusal<T['versions']>(
-      'getVersions',
-      `GET ${versionsUri(`${PROGRAM_INCLUDE.uri(config.includeName)}/source/main`)}`,
-    );
-  }
-
-  /**
-   * Refused without a request until measured: its `contentUri` comes from the
-   * feed `getVersions` does not send on 7.40.
-   */
-  override getVersionSource<E extends IAdtError>(
-    this: this & AdtPerformedBy<'include', 'versions'>,
-    _contentUri: string,
-    _options: IAdtAnalyseOptions<E> & { analyse: IAnalyse<E> },
-  ): Promise<IAdtResponse<T['versionSource'], E | IAdtError>>;
-  override getVersionSource(
-    this: this & AdtPerformedBy<'include', 'versions'>,
-    _contentUri: string,
-    _options?: IAdtAnalyseOptions<IAdtError>,
-  ): Promise<IAdtResponse<T['versionSource'], IAdtError>>;
-  override async getVersionSource<E extends IAdtError = IAdtError>(
-    this: this & AdtPerformedBy<'include', 'versions'>,
-    _contentUri: string,
-    _options?: IAdtAnalyseOptions<E>,
-  ): Promise<IAdtResponse<T['versionSource'], E | IAdtError>> {
-    return legacyNotMeasuredRefusal<T['versionSource']>(
-      'getVersionSource',
-      'GET <contentUri>',
     );
   }
 }

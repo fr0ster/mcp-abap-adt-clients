@@ -20,6 +20,7 @@ const LEGACY_CASES = Object.freeze([
   'legacy_function_include',
   'legacy_transports',
   'legacy_transportable',
+  'legacy_versions',
   // One live cycle per type 7.40 SP04 serves through ADT, and the utils
   // readers (spec §4).
   'legacy_cycle_class',

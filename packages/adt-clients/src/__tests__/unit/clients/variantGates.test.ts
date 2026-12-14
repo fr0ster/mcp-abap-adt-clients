@@ -90,6 +90,12 @@ async function variantGates(
   await cloud.getServiceBinding().getVersions({ bindingName: 'ZSB' });
   // @ts-expect-error -- ADT_TYPES_CLOUD's `SRVB/SVB` lists no `versions`
   await modern.getServiceBinding().getVersionSource('/x');
+  // ADT_TYPES_BASIS_740 lists `versions` for `PROG/I` and `FUGR/F` too
+  // (interfaces-adt 34.7.0, measured on 7.40 SP04), not for `SRVB/SVB`.
+  await basis740.getInclude().getVersions({ includeName: 'ZGATE_INC' });
+  await basis740.getInclude().getVersionSource('/x');
+  await basis740.getFunctionGroup().getVersions({ functionGroupName: 'ZFG' });
+  await basis740.getFunctionGroup().getVersionSource('/x');
   // The version lists of a domain and a data element: only ADT_TYPES_ONPREM
   // lists `versionList` for them (interfaces-adt 34.6.0), and neither has a
   // `getVersionSource` — SAP refuses an entry's content.
