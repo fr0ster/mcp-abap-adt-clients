@@ -11,6 +11,7 @@
 import type {
   AdtObjectIdentity,
   AdtRequiredUpdateOptions,
+  AdtVariant,
   IAdtActivatable,
   IAdtActivationOptions,
   IAdtAnalyseOptions,
@@ -30,11 +31,12 @@ import type {
   IAdtTransportAware,
   IAdtUpdateOptions,
   IAdtValidatable,
+  IAdtVersionListable,
   IAnalyse,
-  IDataElementResults,
 } from '@mcp-abap-adt/interfaces-adt';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import type { ILogger } from '@mcp-abap-adt/interfaces-utils';
+import type { AdtModernVariant, AdtPerformedBy } from '../../clients/variant';
 import { answering } from '../../utils/adtResponse';
 import { withCallTimeout } from '../../utils/callTimeout';
 import { lockHandleOf } from '../../utils/lockHandle';
@@ -59,18 +61,24 @@ import { create as createDataElement } from './create';
 import { checkDeletion, deleteDataElement } from './delete';
 import { lockDataElement } from './lock';
 import { getDataElement, getDataElementTransport } from './read';
-import type { dataElementDocuments, IDataElementConfig } from './types';
+import type {
+  AdtDataElementResults,
+  dataElementDocuments,
+  IDataElementConfig,
+} from './types';
 import { unlockDataElement } from './unlock';
 import { updateDataElement } from './update';
 import { validateDataElementName } from './validation';
+import { getDataElementVersions } from './versions';
 
 /** What each slot of the result set answers. */
 export type DataElementValues = {
-  readonly [K in keyof IDataElementResults]: unknown;
+  readonly [K in keyof AdtDataElementResults]: unknown;
 };
 
 export class AdtDataElement<
   T extends DataElementValues = ResultValuesOf<typeof dataElementDocuments>,
+  V extends AdtVariant = AdtModernVariant,
 > implements
     IAdtCreatable<IDataElementConfig, T['created']>,
     IAdtMetadataReadable<IDataElementConfig, T['metadata'], 'dataElementName'>,
@@ -90,8 +98,14 @@ export class AdtDataElement<
     IAdtCheckable<IDataElementConfig, T['check'], 'dataElementName'>,
     IAdtActivatable<IDataElementConfig, T['activation'], 'dataElementName'>,
     IAdtLockable<IDataElementConfig, 'dataElementName'>,
-    IAdtTransportAware<IDataElementConfig, T['transport'], 'dataElementName'>
+    IAdtTransportAware<IDataElementConfig, T['transport'], 'dataElementName'>,
+    IAdtVersionListable<IDataElementConfig, T['versions'], 'dataElementName'>
 {
+  /**
+   * The release variant this serves, as a type only — never set. The
+   * factories' and members' gates read it (see `clients/variant.ts`).
+   */
+  declare readonly variant?: V;
   protected readonly connection: IAbapConnection;
   protected readonly logger?: ILogger;
   protected readonly systemContext: IAdtSystemContext;
@@ -550,6 +564,36 @@ export class AdtDataElement<
         }
       },
       nothing,
+      options?.analyse,
+    );
+  }
+
+  /**
+   * Version history of the data element, from `…/{name}/versions`.
+   *
+   * On premise only: ADT_TYPES_ONPREM lists `versionList` for this type, the
+   * cloud table does not (not measured there). The list alone — SAP refuses
+   * an entry's content (`403 ExceptionActionNotSupported`), so there is no
+   * `getVersionSource`.
+   */
+  getVersions<E extends IAdtError>(
+    this: this & AdtPerformedBy<'dataElement', 'versionList'>,
+    config: AdtObjectIdentity<IDataElementConfig, 'dataElementName'>,
+    options: IAdtAnalyseOptions<E> & { analyse: IAnalyse<E> },
+  ): Promise<IAdtResponse<T['versions'], E | IAdtError>>;
+  getVersions(
+    this: this & AdtPerformedBy<'dataElement', 'versionList'>,
+    config: AdtObjectIdentity<IDataElementConfig, 'dataElementName'>,
+    options?: IAdtAnalyseOptions<IAdtError>,
+  ): Promise<IAdtResponse<T['versions'], IAdtError>>;
+  async getVersions<E extends IAdtError = IAdtError>(
+    this: this & AdtPerformedBy<'dataElement', 'versionList'>,
+    config: AdtObjectIdentity<IDataElementConfig, 'dataElementName'>,
+    options?: IAdtAnalyseOptions<E>,
+  ): Promise<IAdtResponse<T['versions'], E | IAdtError>> {
+    return answering(
+      () => getDataElementVersions(this.connection, config),
+      this.results.versions,
       options?.analyse,
     );
   }

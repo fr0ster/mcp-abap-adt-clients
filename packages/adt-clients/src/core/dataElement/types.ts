@@ -77,6 +77,17 @@ export type DataElementUpdated = string;
 export type DataElementTransport = string;
 
 /**
+ * The result set `AdtDataElement` takes: interfaces-adt's `IDataElementResults` with
+ * the `versions` slot required — `getVersions` reads its answer through it, so
+ * a set without it would leave the member with no reading. interfaces-adt
+ * keeps it optional so a set written before it still is an `IDataElementResults`;
+ * here a set names it, spreading `dataElementDocuments` or giving its own. There is
+ * no `versionSource` slot: SAP refuses a data element's version content.
+ */
+export type AdtDataElementResults = IDataElementResults &
+  Required<Pick<IDataElementResults, 'versions'>>;
+
+/**
  * The shipped default: every member answers its document as it arrived.
  *
  * `satisfies`, never an annotation — see `classDocuments` for why.
@@ -92,7 +103,8 @@ export const dataElementDocuments = {
   metadataUpdated: rawDocument,
   transport: rawDocument,
   deletionCheck: rawDocument,
-} satisfies IDataElementResults;
+  versions: rawDocument,
+} satisfies AdtDataElementResults;
 
 /**
  * The shapes below describe the argument of the request builders in this
