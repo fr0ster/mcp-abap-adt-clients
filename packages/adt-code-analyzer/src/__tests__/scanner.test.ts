@@ -72,6 +72,60 @@ describe('the closed table of blocks', () => {
     assert.equal(roleText('FUNCTION-POOL z.'), 'other');
   });
 
+  it('an assignment to a data object named like a keyword opens, closes and starts nothing', () => {
+    for (const name of [
+      'function',
+      'form',
+      'module',
+      'method',
+      'class',
+      'interface',
+      'endfunction',
+      'endform',
+      'endmodule',
+      'endmethod',
+      'endclass',
+      'endinterface',
+      'define',
+      'end-of-definition',
+      'include',
+      'get',
+      'initialization',
+      'start-of-selection',
+      'load-of-program',
+      'at',
+    ])
+      for (const operator of ['=', '?=', '+=', '-=', '*=', '/=', '&&='])
+        assert.equal(
+          roleText(`${name} ${operator} x.`),
+          'other',
+          `${name} ${operator} x.`,
+        );
+  });
+
+  it("SVIM's LSVIMFXP line 533: `function = pr_funcsafe.` after a period inside a FORM", () => {
+    const result = walked(
+      [
+        'FORM vim_bcset_force_into_entry.',
+        '  DATA pr_funcsafe LIKE function.',
+        '        CLEAR status-delete. function = pr_funcsafe.',
+        '        CHECK pr_rc NE 4.',
+        'ENDFORM.',
+        'FORM next.',
+        '  function = space. endfunction = 1. form = 2. method ?= x.',
+        'ENDFORM.',
+      ].join('\n'),
+    );
+    assert.equal(result.error, undefined);
+    assert.deepEqual(
+      [...result.ends.entries()],
+      [
+        [0, 5],
+        [6, 11],
+      ],
+    );
+  });
+
   it('each block ends at the first terminator of its own', () => {
     assert.deepEqual(endsOf('FORM a.\nWRITE x.\nENDFORM.\nFORM b.\nENDFORM.'), [
       [0, 2],

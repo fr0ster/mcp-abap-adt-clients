@@ -2,6 +2,42 @@
 
 This package's own changelog. Tags are `adt-code-analyzer-v<version>`.
 
+## [0.2.1] - 2026-12-15
+
+### Fixed
+
+- **An include program another object owns is no longer `ref_invalid`.**
+  `INCLUDE` may name any include program, and ADT's outline names the
+  elements found there under that include's own link. A function group
+  refused every program include (SAPLSYSF's RSLSTF00) and every other
+  group's function include (a view-maintenance group's SVIM `LSVIM…`), and
+  a program include refused every include but itself (MV45ATOP, whose
+  outline is SAPMV45A's, names MV45ALCL, MV45AFLI …): those elements were `ref_invalid` `foreign_include`, their
+  code missing. A program, a program include and a function group now hold
+  any program include and any function include; a function group still
+  holds only its own modules, and a class, an interface and a function
+  module only their own sources. A program already held any program
+  include and now also holds a function include. Measured on premise
+  2026-12-15: SYSF 64 parts of 64 (15 `ref_invalid` before), FAGL_SETTINGS
+  289 of 289 (282 `ref_invalid` before; with the next fix), MV45ATOP 2163
+  parts of 2164 (2136 `ref_invalid` before). The one left is an element in the include's main
+  program's own source (an include's outline is its main program's), which
+  is in no include program and stays `foreign_include`.
+- **An assignment is no block statement.** The scanner took a statement
+  for an opener, terminator, event or `INCLUDE` by its first word alone, so
+  an assignment to a data object named like a keyword was one: SVIM's
+  `CLEAR status-delete. function = pr_funcsafe.` (LSVIMFXP, line 533)
+  opened a `FUNCTION` inside a `FORM`, and every element of that include
+  was refused `bad_nesting` (57 of FAGL_SETTINGS once its SVIM includes
+  were read). A statement whose second word is an assignment operator
+  (`=`, `?=`, `+=`, `-=`, `*=`, `/=`, `&&=`) is now an ordinary statement,
+  whatever its first word spells (`form`, `method`, `endfunction`,
+  `include`, `initialization`, …). Measured on premise 2026-12-15:
+  FAGL_SETTINGS 289 parts, no `bad_nesting`.
+- **README**: a function group's `INCLUDE` of an include outside the group
+  is not always a `sap` gap; ADT served the group's link for the two
+  measured on premise (RSLSTF00 under SYSF, LSVIMFXX under FAGL_SETTINGS).
+
 ## [0.2.0] - 2026-12-11
 
 On `@mcp-abap-adt/adt-clients` ^49.0.0, `@mcp-abap-adt/adt-strategies`

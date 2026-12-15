@@ -67,6 +67,41 @@ const GROUP: SourceObject = { type: 'FUGR/F', name: 'SEWORKINGAREA' };
 const CLASS: SourceObject = { type: 'CLAS/OC', name: 'CL_ABAP_TYPEDESCR' };
 /** A delivered program with an event handled twice. */
 const REPEATED: SourceObject = { type: 'PROG/P', name: 'RSA1H000' };
+/**
+ * Holders of other objects' include programs, each with includes it does not
+ * own: SAPLSYSF includes the program include RSLSTF00, a view-maintenance
+ * group SVIM's `LSVIMFXL` and `LSVIMFXP` (whose line 533,
+ * `function = pr_funcsafe.`, is an assignment), and the outline of MV45ATOP
+ * (a program include; its outline is its main program SAPMV45A's) names the
+ * program include MV45ALCL (a local class). `refused` is how many of its
+ * elements stay `ref_invalid`: MV45ATOP's one in SAPMV45A's own source.
+ */
+const INCLUDERS: readonly {
+  object: SourceObject;
+  foreign: readonly string[];
+  refused: number;
+}[] = [
+  {
+    object: { type: 'FUGR/F', name: 'SYSF' },
+    foreign: ['/sap/bc/adt/programs/includes/rslstf00/source/main'],
+    refused: 0,
+  },
+  {
+    object: { type: 'FUGR/F', name: 'FAGL_SETTINGS' },
+    foreign: [
+      '/sap/bc/adt/functions/groups/svim/includes/lsvimfxl/source/main',
+      '/sap/bc/adt/functions/groups/svim/includes/lsvimfxp/source/main',
+    ],
+    refused: 0,
+  },
+  {
+    object: { type: 'PROG/I', name: 'MV45ATOP' },
+    foreign: ['/sap/bc/adt/programs/includes/mv45alcl/source/main'],
+    refused: 1,
+  },
+];
+/** MV45ATOP's outline is SAPMV45A's: one element in the main program's own source. */
+const MAIN_SOURCE = '/sap/bc/adt/programs/programs/sapmv45a/source/main';
 
 describe('the analyzer on premise, read only', { skip }, () => {
   let watched: Watched;
@@ -497,6 +532,50 @@ describe('the analyzer on premise, read only', { skip }, () => {
         process.env.ANALYZER_LIVE_RECORD,
         `${JSON.stringify(record, null, 1)}\n`,
       );
+  });
+
+  it('an include program another object owns: every element its outline names there is one this object can hold', async () => {
+    for (const { object, foreign, refused } of INCLUDERS) {
+      const outline = await outlineOf(object);
+      const readable = outline.elements.filter((element) => element.readable);
+      const result = await analyzer.part(object, targetsOf(outline), {
+        version: 'active',
+        outline,
+      });
+      assert.equal(result.kind, 'ok', `${object.name}: the call`);
+      if (result.kind !== 'ok') continue;
+      const counts = JSON.stringify(tally(result.value));
+      assert.equal(result.value.length, readable.length, object.name);
+      // Every element a part: no include refused as foreign, no assignment
+      // taken for a block statement, no source unread — but the main
+      // program's own source of an include's outline (in no include
+      // program, so `foreign_include`).
+      const failed = [...result.value.entries()].filter(
+        ([, part]) => part.kind !== 'ok',
+      );
+      assert.equal(failed.length, refused, `${object.name}: ${counts}`);
+      for (const [index, part] of failed) {
+        assert.equal(
+          readable[index]?.include,
+          MAIN_SOURCE,
+          `${object.name}: ${JSON.stringify(readable[index])} ${JSON.stringify(part)}`,
+        );
+        assert.ok(
+          part.kind === 'refusal' &&
+            part.refusal.code === 'ref_invalid' &&
+            part.refusal.reason === 'foreign_include',
+          JSON.stringify(part),
+        );
+      }
+      // The includes it does not own: named by the outline, read, and parts.
+      for (const include of foreign)
+        assert.ok(
+          result.value.some(
+            (part) => part.kind === 'ok' && part.value.include === include,
+          ),
+          `${object.name}: a part read from ${include} (${counts})`,
+        );
+    }
   });
 
   it('no request was refused 401', () => {

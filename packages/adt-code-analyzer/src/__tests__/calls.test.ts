@@ -938,8 +938,10 @@ describe('review: standalone resolve refusals', () => {
     const foreign = Buffer.from(
       JSON.stringify({
         v: 1,
+        // Another group's module: no INCLUDE pulls it in (another group's
+        // include is an include program the group may hold, since 0.2.1).
         address: at(
-          '/sap/bc/adt/functions/groups/zother/includes/lzotherf01/source/main',
+          '/sap/bc/adt/functions/groups/zother/fmodules/z_other/source/main',
           'FUGR/PU',
           'X',
           'implementation',

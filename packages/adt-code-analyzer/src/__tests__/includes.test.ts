@@ -135,7 +135,7 @@ describe('canHold', () => {
       false,
     );
   });
-  it('an interface and a program include: their own source only', () => {
+  it('an interface: its own source only', () => {
     assert.equal(
       canHold(
         { type: 'INTF/OI', name: 'ZIF_A' },
@@ -150,22 +150,37 @@ describe('canHold', () => {
       ),
       false,
     );
+  });
+  it('a program include: its own source and any include program it includes (MV45ATOP holds MV45ALCL)', () => {
+    const include = { type: 'PROG/I' as const, name: 'MV45ATOP' };
     assert.equal(
-      canHold(
-        { type: 'PROG/I', name: 'ZINC' },
-        '/sap/bc/adt/programs/includes/zinc/source/main',
-      ),
+      canHold(include, '/sap/bc/adt/programs/includes/mv45atop/source/main'),
+      true,
+    );
+    assert.equal(
+      canHold(include, '/sap/bc/adt/programs/includes/mv45alcl/source/main'),
       true,
     );
     assert.equal(
       canHold(
-        { type: 'PROG/I', name: 'ZINC' },
-        '/sap/bc/adt/programs/includes/zother/source/main',
+        include,
+        '/sap/bc/adt/functions/groups/svim/includes/lsvimfxx/source/main',
+      ),
+      true,
+    );
+    assert.equal(
+      canHold(include, '/sap/bc/adt/programs/programs/sapmv45a/source/main'),
+      false,
+    );
+    assert.equal(
+      canHold(
+        include,
+        '/sap/bc/adt/functions/groups/svim/fmodules/view_maintenance/source/main',
       ),
       false,
     );
   });
-  it('a program: its own source and any program include', () => {
+  it('a program: its own source and any include program', () => {
     const program = { type: 'PROG/P' as const, name: 'ZP' };
     assert.equal(
       canHold(program, '/sap/bc/adt/programs/programs/zp/source/main'),
@@ -176,6 +191,13 @@ describe('canHold', () => {
       true,
     );
     assert.equal(
+      canHold(
+        program,
+        '/sap/bc/adt/functions/groups/svim/includes/lsvimfxx/source/main',
+      ),
+      true,
+    );
+    assert.equal(
       canHold(program, '/sap/bc/adt/programs/programs/zq/source/main'),
       false,
     );
@@ -183,8 +205,15 @@ describe('canHold', () => {
       canHold(program, '/sap/bc/adt/oo/classes/zp/source/main'),
       false,
     );
+    assert.equal(
+      canHold(
+        program,
+        '/sap/bc/adt/functions/groups/zfg/fmodules/z_f/source/main',
+      ),
+      false,
+    );
   });
-  it('a function group: its includes and modules, not another group’s nor its main source', () => {
+  it('a function group: its includes and modules, not another group’s modules nor its main source', () => {
     const group = { type: 'FUGR/F' as const, name: 'ZFG' };
     assert.equal(
       canHold(
@@ -203,13 +232,52 @@ describe('canHold', () => {
     assert.equal(
       canHold(
         group,
-        '/sap/bc/adt/functions/groups/zother/includes/lzotherf01/source/main',
+        '/sap/bc/adt/functions/groups/zother/fmodules/z_g/source/main',
       ),
       false,
     );
     assert.equal(
       canHold(group, '/sap/bc/adt/functions/groups/zfg/source/main'),
       false,
+    );
+    assert.equal(
+      canHold(group, '/sap/bc/adt/programs/programs/zp/source/main'),
+      false,
+    );
+    assert.equal(
+      canHold(group, '/sap/bc/adt/oo/classes/zcl_a/source/main'),
+      false,
+    );
+  });
+  it('a function group: a program include it includes (SAPLSYSF holds RSLSTF00 and <%_LIST>)', () => {
+    const group = { type: 'FUGR/F' as const, name: 'SYSF' };
+    assert.equal(
+      canHold(group, '/sap/bc/adt/programs/includes/rslstf00/source/main'),
+      true,
+    );
+    assert.equal(
+      canHold(
+        group,
+        '/sap/bc/adt/programs/includes/%3c%25_list%3e/source/main',
+      ),
+      true,
+    );
+  });
+  it('a view-maintenance group: the SVIM includes it pulls in (FAGL_SETTINGS holds LSVIMFXX)', () => {
+    const group = { type: 'FUGR/F' as const, name: 'FAGL_SETTINGS' };
+    assert.equal(
+      canHold(
+        group,
+        '/sap/bc/adt/functions/groups/svim/includes/lsvimfxx/source/main',
+      ),
+      true,
+    );
+    assert.equal(
+      canHold(
+        group,
+        '/sap/bc/adt/functions/groups/fagl_settings/includes/lfagl_settingsuxx/source/main',
+      ),
+      true,
     );
   });
   it('a function module: its own source', () => {
