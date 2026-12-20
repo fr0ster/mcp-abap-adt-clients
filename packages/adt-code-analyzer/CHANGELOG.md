@@ -2,6 +2,45 @@
 
 This package's own changelog. Tags are `adt-code-analyzer-v<version>`.
 
+## [0.3.0] - 2026-12-21
+
+### Changed
+
+- **A form, a dialog module and a local interface are located by their
+  statement, not navigated.** `part` and `interfaces` sent a
+  `navigation/target` per form (`PU`), dialog module (`PM`) and local
+  interface (`PN`) to learn where it starts; they now read the include the
+  element's address names and take the one statement at its top (outside
+  every block and macro body) that opens a `FORM`, `MODULE` or `INTERFACE`
+  of that name, as a handler is found. Only where the include holds no such
+  statement or more than one (a module named for both `INPUT` and
+  `OUTPUT`) is the element navigated, as before; the identity check and
+  every refusal after it are unchanged. A local class and a local method are
+  still navigated. The includes are read before the envelope, and a call
+  that navigates nothing sends none. Measured offline on a played program of
+  1,900 includes and 5,719 forms and modules: `interfaces` and `part` sent
+  5,719 navigations in one envelope, now none; the same 1,900 source reads;
+  every answer byte-identical.
+  Measured on premise 2026-12-21, read only, the same answers before and
+  after: SAPMV45A `interfaces` over its 8,296 elements 2,153 navigations
+  before, 35 after (its local classes and methods), `part` by ref 2,131
+  before, 13 after, the same 1,403 source reads; RFBILA00 49 navigations
+  before, none after.
+- **`BlockEndScanner.openings(text)`** (and the `Opening` type) is new: the
+  openings of an include, scanned once per call. A scanner spread from
+  `blockEndScanner` changes nothing; one written from scratch adds it.
+
+### Fixed
+
+- **A call's targets are matched in proportion to the outline, not to its
+  square.** Each target's full address was found by a walk over every
+  element of the outline (and a short form's, a local method's siblings and
+  an interface's definition likewise); the outline is now indexed once per
+  call, each lookup a map's, the first element a walk found still the one
+  answered. The navigations queued in a call are kept in a set, not
+  searched. Offline, 5,719 targets by full address: 16,356,340 element reads
+  and 11.5 s before, 5,719 reads and 0.22 s after; the answers unchanged.
+
 ## [0.2.1] - 2026-12-15
 
 ### Fixed

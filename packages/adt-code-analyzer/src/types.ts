@@ -450,7 +450,27 @@ export type HandlerWalkStep =
   | (Extract<WalkStep, { kind: 'ok' }> & { header: string })
   | AnalyzerRefusal;
 
+/**
+ * A statement that opens a form, a dialog module or a local interface at
+ * the top of an include: outside every block and every macro body. A form
+ * or a module is located by it, as an event handler is, without a
+ * navigation; so is a local interface's definition.
+ */
+export interface Opening {
+  block: 'FORM' | 'MODULE' | 'INTERFACE';
+  /** The name it opens, upper case. */
+  name: string;
+  /** Its first token. */
+  start: SourcePoint;
+}
+
 export interface BlockEndScanner {
+  /**
+   * Every {@link Opening} of `text`, in order: the statements a form, a
+   * dialog module or a local interface opens by. None when the text does
+   * not lex; none after the statement where the nesting walk stops.
+   */
+  openings(text: string): readonly Opening[];
   /**
    * The block that opens at `start` in `text`: the identity check against
    * `address`, the end derived from `text` (never taken from SAP), the

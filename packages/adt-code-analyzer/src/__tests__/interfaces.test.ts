@@ -149,20 +149,16 @@ describe('interfaces: a program', () => {
     ]);
     const nav = (link: string) =>
       `[1] POST /sap/bc/adt/navigation/target?uri=${link}`;
+    // LIF, CALC, INC_FORM and USER_COMMAND by their statement: only the
+    // local class and its method are navigated.
     assert.deepEqual(connection.lines(), [
       `GET ${PROGRAM}?version=active`,
-      nav(`${PROGRAM}#type=PROG%2FPN;name=LIF`),
-      nav(`${PROGRAM}#type=PROG%2FPL;name=LCL`),
-      nav(`${PROGRAM}#type=PROG%2FPU;name=CALC`),
-      nav(
-        `${INCLUDE}?context=%2fsap%2fbc%2fadt%2fprograms%2fprograms%2fzprog#type=PROG%2FPU;name=INC_FORM`,
-      ),
-      nav(`${PROGRAM}#type=PROG%2FPM;name=USER_COMMAND`),
-      nav(`${PROGRAM}#type=PROG%2FPLM;name=LCL${'%20'.repeat(27)}GO`),
       `GET ${INCLUDE}?version=active`,
+      nav(`${PROGRAM}#type=PROG%2FPL;name=LCL`),
+      nav(`${PROGRAM}#type=PROG%2FPLM;name=LCL${'%20'.repeat(27)}GO`),
     ]);
     assert.equal(connection.trace[2]?.body, fixture('zprog.abap.txt'));
-    assert.equal(connection.trace[1]?.body, undefined);
+    assert.equal(connection.trace[3]?.body, undefined);
   });
 
   it('a filter keeping one local method: its class’s definition, the method navigated for its canonical address', async () => {
@@ -179,7 +175,7 @@ describe('interfaces: a program', () => {
     );
   });
 
-  it('a local interface method alone: its interface navigated without a body, the method not, no address', async () => {
+  it('a local interface method alone: its interface by its statement, the method not navigated, no address', async () => {
     const { answer, connection, elements } = await ask(PROG, (outline) =>
       kept(outline, 'DO'),
     );
@@ -187,6 +183,39 @@ describe('interfaces: a program', () => {
       [0, 'definition', PROGRAM, 2, 4, 'none'],
     ]);
     assert.deepEqual(named(answer, elements), [['DO', 0, 'no address']]);
+    assert.deepEqual(connection.lines(), [`GET ${PROGRAM}?version=active`]);
+  });
+
+  it('a local interface its include holds no statement of: navigated without a body', async () => {
+    const text = fixture('zprog.abap.txt').replace(
+      'INTERFACE lif.',
+      'INTERFACE lif_2.',
+    );
+    const { answer, connection } = await ask(
+      PROG,
+      (outline) => kept(outline, 'DO'),
+      {
+        texts: { [PROGRAM]: text },
+        moved: { 'PROG/PN;name=LIF': [PROGRAM, 2, 0] },
+      },
+    );
+    assert.deepEqual(entries(answer), [
+      [
+        0,
+        {
+          code: 'start_mismatch',
+          address: {
+            include: PROGRAM,
+            type: 'PROG/PN',
+            name: 'LIF',
+            scope: [],
+            side: 'definition',
+          },
+          field: 'name',
+          line: 2,
+        },
+      ],
+    ]);
     assert.deepEqual(
       connection.lines().filter((each) => each.includes('POST')),
       [
@@ -208,11 +237,20 @@ describe('interfaces: a program', () => {
     assert.deepEqual(connection.lines(), []);
   });
 
-  it('a navigated PERFORM: start_mismatch, beside the elements that answer', async () => {
+  it('a form no statement locates, navigated to a PERFORM: start_mismatch, beside the elements that answer', async () => {
     const { answer } = await ask(
       PROG,
       (outline) => kept(outline, 'CALC', 'USER_COMMAND'),
       {
+        // CALC inside a macro body: no statement at the top locates it.
+        texts: {
+          [PROGRAM]: fixture('zprog.abap.txt')
+            .replace('\nFORM calc USING', '\nDEFINE m.\nFORM calc USING')
+            .replace(
+              "  cv = 'x.y'.\nENDFORM.",
+              "  cv = 'x.y'.\nENDFORM.\nEND-OF-DEFINITION.",
+            ),
+        },
         moved: { 'PROG/PU;name=CALC': [PROGRAM, 20, 10] },
       },
     );
@@ -232,7 +270,7 @@ describe('interfaces: a program', () => {
           line: 20,
         },
       ],
-      [1, 'statement', PROGRAM, 32, 32, 'MODULE user_command INPUT.'],
+      [1, 'statement', PROGRAM, 34, 34, 'MODULE user_command INPUT.'],
     ]);
   });
 
@@ -240,7 +278,15 @@ describe('interfaces: a program', () => {
     const refused = await ask(
       PROG,
       (outline) => kept(outline, 'CALC', 'USER_COMMAND'),
-      { navigation: ['name=CALC'] },
+      {
+        texts: {
+          [PROGRAM]: fixture('zprog.abap.txt').replace(
+            '\nFORM calc USING',
+            '\nFORM calc_2 USING',
+          ),
+        },
+        navigation: ['name=CALC'],
+      },
     );
     assert.deepEqual(entries(refused.answer).slice(0, 1), [[0, 'sap']]);
     const unread = await ask(
@@ -261,10 +307,20 @@ describe('interfaces: a program', () => {
   });
 
   it('the envelope refused: the call’s answer', async () => {
-    const { answer } = await ask(PROG, (outline) => kept(outline, 'CALC'), {
+    const { answer } = await ask(PROG, (outline) => kept(outline, 'LCL'), {
       envelope: true,
     });
     assert.equal(answer.kind, 'sap');
+  });
+
+  it('a form located by its statement: no envelope to refuse', async () => {
+    const { answer, connection } = await ask(
+      PROG,
+      (outline) => kept(outline, 'CALC'),
+      { envelope: true },
+    );
+    assert.equal(entries(answer)[0]?.[1], 'statement');
+    assert.deepEqual(connection.lines(), [`GET ${PROGRAM}?version=active`]);
   });
 });
 
@@ -301,12 +357,18 @@ describe('interfaces: duplicates and moves', () => {
       2,
     );
   });
-  it('a form navigated into another include: start_mismatch include, no GET of that include', async () => {
+  it('a form its include holds no statement of, navigated into another include: start_mismatch include, no GET of that include', async () => {
     const other = '/sap/bc/adt/programs/includes/zother/source/main';
     const { answer, connection } = await ask(
       PROG,
       (outline) => kept(outline, 'CALC'),
       {
+        texts: {
+          [PROGRAM]: fixture('zprog.abap.txt').replace(
+            '\nFORM calc USING',
+            '\nFORM calc_2 USING',
+          ),
+        },
         moved: { 'PROG/PU;name=CALC': [other, 4, 5] },
       },
     );

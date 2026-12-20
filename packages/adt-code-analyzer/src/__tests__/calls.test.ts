@@ -108,7 +108,7 @@ describe('outline', () => {
 });
 
 describe('part: a program', () => {
-  it('every program row in one call, one envelope, each include read once', async () => {
+  it('every program row in one call, one envelope, each include read once; forms, modules and local interfaces by their statement', async () => {
     const { connection, analyzer } = world();
     const result = await analyzer.part(
       PROG,
@@ -141,20 +141,15 @@ describe('part: a program', () => {
     assert.deepEqual(connection.lines(), [
       OUTLINE,
       SOURCE(PROGRAM),
-      NAV(1, link(PROGRAM, 'PROG/PU', 'CALC')),
+      // CALC, LIF and USER_COMMAND by their statement in ZPROG, INC_FORM by
+      // its statement in its include: no navigation.
+      SOURCE(INCLUDE),
       // A local class's link with its include's source as the body answers
       // the definition, for both sides; the implementation then comes from
       // the bare link, in round 2.
       NAV(1, link(PROGRAM, 'PROG/PL', 'LCL')),
       NAV(1, link(PROGRAM, 'PROG/PLM', padded('LCL', 'GO'))),
-      NAV(1, link(PROGRAM, 'PROG/PN', 'LIF')),
-      NAV(1, link(PROGRAM, 'PROG/PM', 'USER_COMMAND')),
-      NAV(
-        1,
-        `${INCLUDE}?context=%2fsap%2fbc%2fadt%2fprograms%2fprograms%2fzprog#type=PROG%2FPU;name=INC_FORM`,
-      ),
       NAV(2, link(PROGRAM, 'PROG/PL', 'LCL')),
-      SOURCE(INCLUDE),
     ]);
   });
 
@@ -343,10 +338,16 @@ describe('part: refusals beside a target that answers', () => {
       reason: 'foreign_include',
     });
   });
-  it('a navigation answered in another include: start_mismatch include, and no request follows', async () => {
+  it('a module its include holds no statement of, navigated into another include: start_mismatch include, and no request follows', async () => {
     const { refused, connection } = await refusedWith(
       { address: { type: 'PROG/PM', name: 'USER_COMMAND' } },
       {
+        texts: {
+          [PROGRAM]: fixture('zprog.abap.txt').replace(
+            'MODULE user_command INPUT.',
+            'MODULE user_command_2 INPUT.',
+          ),
+        },
         moved: {
           'PROG/PM;name=USER_COMMAND': [
             '/sap/bc/adt/programs/includes/zother/source/main',
@@ -383,7 +384,16 @@ describe('part: refusals beside a target that answers', () => {
   it('SAP refusing one navigation: that target alone gets SAP’s answer', async () => {
     const { refused } = await refusedWith(
       { address: { type: 'PROG/PN', name: 'LIF' } },
-      { navigation: ['name=LIF'] },
+      {
+        // No INTERFACE lif statement: the local interface is navigated.
+        texts: {
+          [PROGRAM]: fixture('zprog.abap.txt').replace(
+            'INTERFACE lif.',
+            'INTERFACE lif_2.',
+          ),
+        },
+        navigation: ['name=LIF'],
+      },
     );
     assert.equal(refused, 'sap');
   });
@@ -431,11 +441,22 @@ describe('part: refusals beside a target that answers', () => {
     );
     assert.equal(
       shape(
+        await world({ envelope: true }).analyzer.part(
+          PROG,
+          [{ address: { type: 'PROG/PL', name: 'LCL', side: 'definition' } }],
+          { version: 'active' },
+        ),
+      ),
+      'sap',
+    );
+    // A form located by its statement sends no envelope to refuse.
+    assert.deepEqual(
+      shape(
         await world({ envelope: true }).analyzer.part(PROG, [calc], {
           version: 'active',
         }),
       ),
-      'sap',
+      [answered],
     );
   });
   it('no call navigates an event, over every handler target', async () => {
@@ -812,11 +833,11 @@ describe('resolve', () => {
 });
 
 describe('part: no cap', () => {
-  it('500 forms in one envelope', async () => {
+  it('500 forms no statement locates (each inside a macro body): in one envelope', async () => {
     const forms = Array.from({ length: 500 }, (_, index) => `F${index}`);
-    const text = forms
+    const text = `DEFINE m.\n${forms
       .map((name) => `FORM ${name.toLowerCase()}.\nENDFORM.`)
-      .join('\n');
+      .join('\n')}\nEND-OF-DEFINITION.`;
     const outline = `<abapsource:objectStructureElement xml:base="${PROGRAM}" adtcore:name="ZPROG" adtcore:type="PROG/P" xmlns:adtcore="http://www.sap.com/adt/core" xmlns:abapsource="http://www.sap.com/adt/abapsource" xmlns:atom="http://www.w3.org/2005/Atom">${forms
       .map(
         (name) =>

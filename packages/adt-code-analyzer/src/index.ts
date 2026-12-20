@@ -27,6 +27,7 @@ export type {
   LocatedBlock,
   LocatedPart,
   NavigationStart,
+  Opening,
   OutlineElement,
   Resolved,
   SapAnswer,
