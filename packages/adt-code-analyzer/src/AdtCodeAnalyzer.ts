@@ -13,8 +13,13 @@ import { interfacesOf } from './interfaces';
 import { splitLines } from './lexer/lexer';
 import { buildOutline, isPartKind } from './outline';
 import { refuse } from './refusals';
-import { type Match, matchTarget } from './resolution';
-import { CallSession } from './session';
+import {
+  indexOutline,
+  type Match,
+  matchTarget,
+  type OutlineIndex,
+} from './resolution';
+import { type ByStatement, CallSession } from './session';
 import { OK, type ResolvedTarget, settle } from './settle';
 import type {
   AdtCodeAnalyzerOptions,
@@ -105,9 +110,8 @@ export class AdtCodeAnalyzer {
     options: { version: ReadVersion; outline: SourceOutline },
   ): Promise<Located<readonly Located<Resolved>[]>> {
     const session = new CallSession(this.options, options.version);
-    const matches = targets.map((target) =>
-      matchTarget(object, target, options.outline),
-    );
+    const index = indexOutline(options.outline);
+    const matches = targets.map((target) => matchTarget(object, target, index));
     for (const match of matches)
       AdtCodeAnalyzer.queueResolution(match, session);
     const envelope = await session.envelope();
@@ -213,26 +217,39 @@ export class AdtCodeAnalyzer {
     matcher: (
       object: SourceObject,
       target: Target,
-      outline: SourceOutline | undefined,
+      outline: OutlineIndex | undefined,
     ) => Match,
   ): Promise<
     Located<{ plans: readonly Located<Plan>[]; session: CallSession }>
   > {
     const used = await this.outlineFor(object, targets, version, given);
     if (used.kind !== 'ok') return used;
-    const outline = used.value;
+    const index =
+      used.value === undefined ? undefined : indexOutline(used.value);
     const session = new CallSession(this.options, version);
-    const matches = targets.map((target) => matcher(object, target, outline));
+    const matches = targets.map((target) => matcher(object, target, index));
     // (3) the link-include sources: a local class's definition is navigated
     // with its include's text as the body.
     for (const match of matches) {
       const definition = AdtCodeAnalyzer.definitionInclude(match);
       if (definition !== undefined) await session.read(definition);
     }
+    // (3b) a form, a dialog module, a local interface's definition: by its
+    // statement in the include its address names, read now; navigated only
+    // where that include holds no such statement or more than one.
+    const byStatement: (ByStatement | undefined)[] = [];
+    for (const match of matches)
+      byStatement.push(
+        match.kind === 'element'
+          ? await session.byStatement(match.address)
+          : undefined,
+      );
     // (4) one envelope: every navigation the targets need.
-    for (const match of matches) {
+    for (const [at, match] of matches.entries()) {
       AdtCodeAnalyzer.queueResolution(match, session);
-      AdtCodeAnalyzer.queueLocating(match, session);
+      const found = byStatement[at];
+      if (found === undefined || found.kind === 'navigate')
+        AdtCodeAnalyzer.queueLocating(match, session);
     }
     const envelope = await session.envelope();
     if (envelope.kind !== 'ok') return envelope;
@@ -247,8 +264,18 @@ export class AdtCodeAnalyzer {
     );
     const starts = await definitionStarts(session, definitions);
     if (starts.kind !== 'ok') return starts;
-    const plans = resolutions.map((resolution): Located<Plan> => {
+    const plans = resolutions.map((resolution, at): Located<Plan> => {
       if (resolution.kind !== 'ok') return resolution;
+      const found = byStatement[at];
+      if (found !== undefined && found.kind !== 'navigate') {
+        if (found.kind !== 'statement') return found;
+        return OK({
+          kind: 'located',
+          target: resolution.value,
+          include: resolution.value.address.include,
+          start: found.start,
+        });
+      }
       const start = starts.value.get(resolution.value.address);
       if (start === undefined)
         return AdtCodeAnalyzer.startOf(resolution, session);

@@ -100,9 +100,9 @@ call's answer.
 |---|---|---|
 | `outline(object, { version })` | SAP's document, its tree (`readObjectOutline`) and every element with its status: a part with its canonical `address` and `ref`; a local method `provisional`; an informational element with its `informational.reason` | `GET <object>/objectstructure`; a function group: its own, then its first listed include's; a function module: none |
 | `resolve(object, targets, { version, outline })` | each target made canonical, a local method's navigation answer kept as its `start` | one envelope with the short forms' provisional local methods and their siblings |
-| `part(object, targets, { version, outline? })` | each target located in its one include: the include's text and `etag`, the element's first and last line, whether it `shares` a line or a statement | the outline when a target needs it; the link include of a local class's definition (its navigation's body); **one** envelope with every navigation; one source `GET` per include not yet read; with `outline` given, no outline read |
+| `part(object, targets, { version, outline? })` | each target located in its one include: the include's text and `etag`, the element's first and last line, whether it `shares` a line or a statement | the outline when a target needs it; the link include of a local class's definition (its navigation's body); the include of each form, dialog module and local interface (located by its statement); **one** envelope with every navigation left; one source `GET` per include not yet read; with `outline` given, no outline read |
 | `expand(object, targets, { outline? })` | each handler target as an `ExpandedPart` `{ address, header, segments, complete }`: the handler as ABAP assembles it across `INCLUDE`, every segment with its origin. Active version only | the outline when a target needs it; no navigation: a handler is found by its statement; then one source `GET` per include not yet read, the handler's and every `INCLUDE`'s |
-| `interfaces(object, elements, { version, outline })` | how each kept element is called: a form's or a module's opening statement, a local class's or interface's definition, a method's declaration; each text once | the link includes of the local classes needed; one envelope; one source `GET` per include not yet read |
+| `interfaces(object, elements, { version, outline })` | how each kept element is called: a form's or a module's opening statement, a local class's or interface's definition, a method's declaration; each text once | the link includes of the local classes needed; the include of each form, dialog module and local interface (located by its statement); one envelope with the navigations left; one source `GET` per include not yet read |
 
 **One include holds a part.** What is read, navigated and located for an
 element is its address's include; a navigation answered in another include
@@ -113,6 +113,24 @@ the outline's link may not name (a function group's `…D01` link answered in
 `interfaces` make it canonical. Pass an outline back as `outline()`
 answered it: a provisional element's navigation link is kept for that very
 object.
+
+**A form, a dialog module and a local interface are located by their
+statement** (0.3.0), as a handler is: in the include their address names,
+the one statement at its top — outside every block and every macro body —
+that opens a `FORM`, a `MODULE` or an `INTERFACE` (not `DEFERRED` / `LOAD`)
+of that name. Each include is scanned once per call (`openings`). Only where
+the include holds no such statement, or more than one (a module named for
+both `INPUT` and `OUTPUT`), is the element navigated, as before 0.3.0; the
+identity check at the start found, and every refusal after it, are those of
+a navigated start. A local class (either side) and a local method are still
+navigated: SAP's outline does not name the include of a local class's
+definition or of a method's implementation.
+
+**The outline is indexed once per call.** `resolve`, `part`, `expand` and
+`interfaces` look each target up in maps built from the outline in one
+pass, so a call's work grows with the targets plus the outline, not with
+their product (measured offline, 0.3.0: 5,719 targets on a played program
+of 1,900 includes, 16,356,340 element reads before, 5,719 after).
 
 **An event is never navigated.** A handler is found by the scanner, by its
 statement, in the include the outline names, as the `occurrence`-th handler
@@ -192,7 +210,10 @@ interface's positions) is only compared: another line is `end_mismatch`.
   consumer who spreads `...blockEndScanner`, as below, changes nothing; one
   who implements the scanner from scratch adds the three walks. `expand`
   uses the three walks, not `handler`, so a consumer who overrides `handler`
-  alone changes `part` only.
+  alone changes `part` only. 0.3.0 adds `openings(text)` (the `Opening`
+  type): a consumer who spreads `...blockEndScanner` changes nothing; one who
+  implements the scanner from scratch adds it (answering `[]` navigates
+  every form, module and local interface, as 0.2.x did).
 
 ```ts
 import { type BlockEndScanner, blockEndScanner } from '@mcp-abap-adt/adt-code-analyzer';

@@ -91,22 +91,98 @@ function provisionalLink(element: OutlineElement): string | undefined {
     : provisionalLinkOf(element);
 }
 
-/** The provisional elements of one type, name, scope and side. */
-export function siblings(outline: SourceOutline, of: FullAddress) {
-  const found: Sibling[] = [];
+/** The key of a type, name, scope and side: what siblings share. */
+function siblingKey(of: FullAddress): string {
+  return JSON.stringify([
+    upper(of.type),
+    upper(of.name),
+    of.scope.map(upper),
+    of.side,
+  ]);
+}
+
+/** The key of a type and name, case ignored: what a short form names. */
+function typeNameKey(type: string, name: string): string {
+  return `${upper(type)}\n${upper(name)}`;
+}
+
+/** The key of a definition-side part: its type, name and scope, case ignored. */
+export function definitionKey(
+  type: string,
+  name: string,
+  scope: readonly string[],
+): string {
+  return JSON.stringify([upper(type), upper(name), scope.map(upper)]);
+}
+
+/**
+ * The outline in use, indexed once per call: each lookup a target or an
+ * element makes is a map's, not a walk over every element, so a call of
+ * many targets on a large outline does work in proportion to the targets
+ * and the outline, not to their product. Each map keeps the outline's
+ * order, and a key names the first element a walk would have found.
+ */
+export interface OutlineIndex {
+  readonly outline: SourceOutline;
+  /** A part by its full address's key: the first that has it. */
+  readonly parts: ReadonlyMap<string, OutlineElement>;
+  /** An informational element by the key of the address it would have: the first. */
+  readonly intended: ReadonlyMap<string, OutlineElement>;
+  /** The provisional elements by type, name, scope and side, in order. */
+  readonly provisionals: ReadonlyMap<string, readonly Sibling[]>;
+  /** Every element by type and name, in order. */
+  readonly named: ReadonlyMap<string, readonly OutlineElement[]>;
+  /** A definition-side part by type, name and scope: the first. */
+  readonly definitions: ReadonlyMap<string, OutlineElement>;
+}
+
+function pushed<K, V>(map: Map<K, V[]>, key: K, value: V): void {
+  const held = map.get(key);
+  if (held === undefined) map.set(key, [value]);
+  else held.push(value);
+}
+
+/** The outline's index: one walk over its elements. */
+export function indexOutline(outline: SourceOutline): OutlineIndex {
+  const parts = new Map<string, OutlineElement>();
+  const intended = new Map<string, OutlineElement>();
+  const provisionals = new Map<string, Sibling[]>();
+  const named = new Map<string, OutlineElement[]>();
+  const definitions = new Map<string, OutlineElement>();
   for (const element of outline.elements) {
-    const provisional = element.provisional;
+    pushed(named, typeNameKey(element.type, element.name), element);
+    const { address, provisional } = element;
+    if (address !== undefined) {
+      const key = addressKey(address);
+      if (!parts.has(key)) parts.set(key, element);
+      if (address.side === 'definition') {
+        const definition = definitionKey(
+          element.type,
+          element.name,
+          element.scope,
+        );
+        if (!definitions.has(definition)) definitions.set(definition, element);
+      }
+    }
+    const wouldBe = element.readable ? undefined : intendedAddressOf(element);
+    if (wouldBe !== undefined) {
+      const key = addressKey(wouldBe);
+      if (!intended.has(key)) intended.set(key, element);
+    }
     const link = provisionalLink(element);
-    if (provisional === undefined || link === undefined) continue;
-    if (
-      upper(provisional.type) === upper(of.type) &&
-      upper(provisional.name) === upper(of.name) &&
-      sameScope(provisional.scope, of.scope) &&
-      provisional.side === of.side
-    )
-      found.push({ element, address: provisional, link });
+    if (provisional !== undefined && link !== undefined)
+      pushed(provisionals, siblingKey(provisional), {
+        element,
+        address: provisional,
+        link,
+      });
   }
-  return found;
+  return { outline, parts, intended, provisionals, named, definitions };
+}
+
+/** The provisional elements of one type, name, scope and side. */
+export function siblings(index: OutlineIndex, of: FullAddress): Sibling[] {
+  return [...(index.provisionals.get(siblingKey(of)) ?? [])];
 }
 
 function elementMatch(target: Target, element: OutlineElement): Match {
@@ -133,10 +209,10 @@ function informationalRefusal(
 function matchFull(
   target: Target,
   address: FullAddress,
-  outline: SourceOutline,
+  index: OutlineIndex,
 ): Match {
   if (isProvisionalKind(address.type)) {
-    const candidates = siblings(outline, address);
+    const candidates = siblings(index, address);
     if (candidates.length === 0) return refuse.notFound(target);
     return {
       kind: 'provisional',
@@ -147,15 +223,9 @@ function matchFull(
     };
   }
   const key = addressKey(address);
-  const part = outline.elements.find(
-    (element) =>
-      element.address !== undefined && addressKey(element.address) === key,
-  );
+  const part = index.parts.get(key);
   if (part !== undefined) return elementMatch(target, part);
-  const informational = outline.elements.find((element) => {
-    const intended = element.readable ? undefined : intendedAddressOf(element);
-    return intended !== undefined && addressKey(intended) === key;
-  });
+  const informational = index.intended.get(key);
   if (informational !== undefined)
     return informationalRefusal(informational, address);
   return refuse.notFound(target);
@@ -188,11 +258,11 @@ function shortMatches(element: OutlineElement, short: ShortAddress): boolean {
 function matchShort(
   target: Target,
   short: ShortAddress,
-  outline: SourceOutline,
+  index: OutlineIndex,
 ): Match {
-  const matches = outline.elements.filter((element) =>
-    shortMatches(element, short),
-  );
+  const matches = (
+    index.named.get(typeNameKey(short.type, short.name)) ?? []
+  ).filter((element) => shortMatches(element, short));
   if (matches.length === 0) return refuse.notFound(target);
   const readable = matches.filter((element) => element.readable);
   if (readable.length === 0) {
@@ -233,7 +303,7 @@ function matchShort(
   const candidates: Sibling[] = [];
   for (const element of provisionals) {
     if (element.provisional === undefined) continue;
-    for (const sibling of siblings(outline, element.provisional)) {
+    for (const sibling of siblings(index, element.provisional)) {
       if (sibling.element === undefined || seen.has(sibling.element)) continue;
       seen.add(sibling.element);
       candidates.push(sibling);
@@ -249,13 +319,13 @@ function matchShort(
 }
 
 /**
- * What a target names, against the outline in use (`undefined`: a read by
- * `ref` alone). No request.
+ * What a target names, against the outline in use, indexed (`undefined`: a
+ * read by `ref` alone). No request.
  */
 export function matchTarget(
   object: SourceObject,
   target: Target,
-  outline: SourceOutline | undefined,
+  index: OutlineIndex | undefined,
 ): Match {
   if ('ref' in target) {
     const content = decodeRef(target.ref);
@@ -267,7 +337,7 @@ export function matchTarget(
       return refuse.refInvalid('foreign_include');
     if (!isPartKind(address.type))
       return refuse.notReadableAddress(address, 'informational');
-    if (outline !== undefined) return matchFull(target, address, outline);
+    if (index !== undefined) return matchFull(target, address, index);
     if (isProvisionalKind(address.type))
       return {
         kind: 'provisional',
@@ -284,8 +354,8 @@ export function matchTarget(
     return full === undefined
       ? refuse.notReadableType(address.type, 'informational')
       : refuse.notReadableAddress(full, 'informational');
-  if (outline === undefined) return refuse.notFound(target);
+  if (index === undefined) return refuse.notFound(target);
   return full === undefined
-    ? matchShort(target, address, outline)
-    : matchFull(target, full, outline);
+    ? matchShort(target, address, index)
+    : matchFull(target, full, index);
 }

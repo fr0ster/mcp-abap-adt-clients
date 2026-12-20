@@ -13,11 +13,15 @@ import type {
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import { parseInclude, readInclude, textOf } from './includes';
 import { refuse } from './refusals';
+import { programKind } from './scanner/identity';
 import type {
   AdtCodeAnalyzerOptions,
   AnalyzerMembers,
+  FullAddress,
   Located,
   NavigationStart,
+  Opening,
+  SourcePoint,
 } from './types';
 
 export interface IncludeText {
@@ -31,6 +35,32 @@ export interface NavigationRequest {
   bodyOf?: string | undefined;
 }
 
+/**
+ * Where an element located by its statement starts: found once in its
+ * include; `navigate` when the include holds no such statement or more than
+ * one (its navigation decides, as before); or the include's read refused.
+ */
+export type ByStatement =
+  | { kind: 'statement'; start: SourcePoint }
+  | { kind: 'navigate' }
+  | Exclude<Located<never>, { kind: 'ok' }>;
+
+/** The block an element's statement opens: a form, a dialog module, a local interface's definition. */
+export function statementBlock(
+  address: FullAddress,
+): Opening['block'] | undefined {
+  const kind = programKind(address.type);
+  if (address.side === 'implementation') {
+    if (kind === 'PU') return 'FORM';
+    if (kind === 'PM') return 'MODULE';
+    return undefined;
+  }
+  return kind === 'PN' ? 'INTERFACE' : undefined;
+}
+
+const openingKey = (block: Opening['block'], name: string) =>
+  `${block}\n${name.toUpperCase()}`;
+
 /** SAP answered without a start: no reference, or none that reads. */
 function noStart(): IAdtError {
   return { origin: 'refusal', message: 'The navigation answer names no start' };
@@ -40,6 +70,12 @@ export class CallSession {
   private readonly texts = new Map<string, Located<IncludeText>>();
   private readonly navigations = new Map<string, Located<NavigationStart>>();
   private readonly queued: { key: string; request: NavigationRequest }[] = [];
+  private readonly queuedKeys = new Set<string>();
+  /** Each include's openings, by block and name: scanned once per call. */
+  private readonly openings = new Map<
+    string,
+    ReadonlyMap<string, readonly SourcePoint[]>
+  >();
   private readonly members: AnalyzerMembers;
 
   constructor(
@@ -78,6 +114,35 @@ export class CallSession {
     return located;
   }
 
+  /**
+   * Where the element starts by its statement in the include its address
+   * names (read now, once per call); `undefined` for an element no
+   * statement locates (see {@link statementBlock}).
+   */
+  async byStatement(address: FullAddress): Promise<ByStatement | undefined> {
+    const block = statementBlock(address);
+    if (block === undefined) return undefined;
+    const read = await this.read(address.include);
+    if (read.kind !== 'ok') return read;
+    let found = this.openings.get(address.include);
+    if (found === undefined) {
+      const byName = new Map<string, SourcePoint[]>();
+      for (const opening of this.options.scanner.openings(read.value.text)) {
+        const key = openingKey(opening.block, opening.name);
+        const held = byName.get(key);
+        if (held === undefined) byName.set(key, [opening.start]);
+        else held.push(opening.start);
+      }
+      found = byName;
+      this.openings.set(address.include, found);
+    }
+    const starts = found.get(openingKey(block, address.name)) ?? [];
+    const [start] = starts;
+    return start !== undefined && starts.length === 1
+      ? { kind: 'statement', start }
+      : { kind: 'navigate' };
+  }
+
   /** The text held for an include; `undefined` when not read. */
   held(include: string): Located<IncludeText> | undefined {
     return this.texts.get(include);
@@ -90,11 +155,10 @@ export class CallSession {
   /** A navigation for the call's one envelope. */
   queue(request: NavigationRequest): string {
     const key = CallSession.keyOf(request);
-    if (
-      !this.navigations.has(key) &&
-      !this.queued.some((each) => each.key === key)
-    )
+    if (!this.navigations.has(key) && !this.queuedKeys.has(key)) {
       this.queued.push({ key, request });
+      this.queuedKeys.add(key);
+    }
     return key;
   }
 
@@ -111,6 +175,7 @@ export class CallSession {
     // A navigation whose body is an include SAP refused to read is not sent:
     // its answer is that refusal.
     const queued: { key: string; request: NavigationRequest }[] = [];
+    this.queuedKeys.clear();
     for (const entry of this.queued.splice(0)) {
       const body =
         entry.request.bodyOf === undefined

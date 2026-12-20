@@ -18,8 +18,14 @@ import { includeOf } from './includes';
 import { addressKey, provisionalLinkOf } from './outline';
 import { decodeRef, encodeRef } from './ref';
 import { refuse } from './refusals';
-import { type Sibling, siblings } from './resolution';
-import { CallSession } from './session';
+import {
+  definitionKey,
+  indexOutline,
+  type OutlineIndex,
+  type Sibling,
+  siblings,
+} from './resolution';
+import { type ByStatement, CallSession } from './session';
 import type {
   AdtCodeAnalyzerOptions,
   ElementInterface,
@@ -35,7 +41,6 @@ import type {
 } from './types';
 
 const OK = <T>(value: T): Located<T> => ({ kind: 'ok', value });
-const upper = (text: string) => text.toUpperCase();
 
 /** The class and interface method codes whose declaration is their interface (design §6.1). */
 const METHODS: ReadonlySet<string> = new Set(['CLAS/OM', 'INTF/IO']);
@@ -63,32 +68,19 @@ function programKind(type: string): string | undefined {
     : undefined;
 }
 
-function sameScope(a: readonly string[], b: readonly string[]): boolean {
-  return (
-    a.length === b.length &&
-    a.every((name, i) => upper(name) === upper(b[i] ?? ''))
-  );
-}
-
 /** The definition-side part of the outline named so. */
 function definitionOf(
-  outline: SourceOutline,
+  outline: OutlineIndex,
   type: string,
   name: string,
   scope: readonly string[],
 ): OutlineElement | undefined {
-  return outline.elements.find(
-    (element) =>
-      element.address?.side === 'definition' &&
-      upper(element.type) === upper(type) &&
-      upper(element.name) === upper(name) &&
-      sameScope(element.scope, scope),
-  );
+  return outline.definitions.get(definitionKey(type, name, scope));
 }
 
 /** The element's container: the element itself, or the class or interface declaring it. */
 function containerOf(
-  outline: SourceOutline,
+  outline: OutlineIndex,
   element: OutlineElement,
 ): OutlineElement | undefined {
   const kind = programKind(element.type);
@@ -159,7 +151,7 @@ export async function interfacesOf(
   elements: readonly OutlineElement[],
   call: { version: ReadVersion; outline: SourceOutline },
 ): Promise<Located<InterfaceAnswer>> {
-  const { outline } = call;
+  const outline = indexOutline(call.outline);
   const session = new CallSession(options, call.version);
   const entries = new Map<string, { id: number; entry: Entry }>();
   const asked: { index: number; entryKey: string; element: OutlineElement }[] =
@@ -178,10 +170,20 @@ export async function interfacesOf(
   for (const { entry } of entries.values())
     if (entry.kind === 'navigated' && entry.body)
       await session.read(entry.address.include);
-  // (4) one envelope: forms and modules, local interfaces, local classes
-  // with their bodies, each local method and its provisional siblings.
-  const navigationKey = (entry: Entry) =>
-    entry.kind === 'positioned'
+  // (3b) forms, modules and local interfaces: by their statement in the
+  // include their address names, read now; navigated only where that
+  // include holds no such statement or more than one.
+  const byStatement = new Map<string, ByStatement>();
+  for (const [key, { entry }] of entries) {
+    if (entry.kind === 'positioned') continue;
+    const found = await session.byStatement(entry.address);
+    if (found !== undefined) byStatement.set(key, found);
+  }
+  // (4) one envelope: the forms, modules and local interfaces left, local
+  // classes with their bodies, each local method and its provisional siblings.
+  const navigationKey = (key: string, entry: Entry) =>
+    entry.kind === 'positioned' ||
+    (byStatement.get(key)?.kind ?? 'navigate') !== 'navigate'
       ? undefined
       : session.queue(
           entry.kind === 'navigated' && entry.body
@@ -189,7 +191,8 @@ export async function interfacesOf(
             : { link: entry.link },
         );
   const keys = new Map<string, string | undefined>();
-  for (const [key, { entry }] of entries) keys.set(key, navigationKey(entry));
+  for (const [key, { entry }] of entries)
+    keys.set(key, navigationKey(key, entry));
   const methodSiblings = new Map<OutlineElement, Sibling[]>();
   for (const { element } of asked) {
     if (element.provisional === undefined) continue;
@@ -216,6 +219,16 @@ export async function interfacesOf(
   const definitionAnswers = await definitionStarts(session, definitions);
   if (definitionAnswers.kind !== 'ok') return definitionAnswers;
   for (const [key, { entry }] of entries) {
+    const found = byStatement.get(key);
+    if (found !== undefined && found.kind !== 'navigate') {
+      starts.set(
+        key,
+        found.kind === 'statement'
+          ? OK({ include: entry.address.include, start: found.start })
+          : found,
+      );
+      continue;
+    }
     const definition = definitionAnswers.value.get(entry.address);
     if (definition !== undefined) {
       starts.set(key, definition);

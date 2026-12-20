@@ -6,11 +6,13 @@
 import type { BlockEndScanner } from '../types';
 import { handler } from './handlers';
 import { locate } from './locate';
+import { openings } from './openings';
 import { continueWalk, handlerWalk, resumeWalk } from './segments';
 import { statement } from './statement';
 
 export const blockEndScanner: Readonly<BlockEndScanner> = {
   locate,
+  openings,
   statement,
   handler,
   handlerWalk,
