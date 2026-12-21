@@ -1124,4 +1124,26 @@ describe('execute() settles every part and is usable again', () => {
     assert.equal(unsent.reason, thrown);
     assert.equal(Object.hasOwn(target, 'request'), false);
   });
+
+  it('a makeAdtRequest that cannot be looked up sends nothing: every part is "not sent", the failure names no POST', async () => {
+    const { connection, send } = fixture([200]);
+    const failure = new Error('no makeAdtRequest');
+    const wrapped = { ...connection } as IAbapConnection;
+    Object.defineProperty(wrapped, 'makeAdtRequest', {
+      get: () => {
+        throw failure;
+      },
+    });
+    const batch = new AdtBatchConnection(wrapped, {
+      endpoint: 'communication',
+    });
+    const [first, lock] = record(batch);
+
+    assert.equal(await rejectionOf(batch.execute()), failure);
+    await turns();
+    notSentBy(first, failure);
+    notSentBy(lock, failure);
+    assert.equal(Object.hasOwn(failure, 'request'), false);
+    assertCalledTimes(send, 0);
+  });
 });

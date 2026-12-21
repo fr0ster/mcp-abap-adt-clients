@@ -77,14 +77,14 @@ function ownData(holder: unknown, key: string): unknown {
 }
 
 /**
- * SAP's answer a thrown value carries: its own `response`, or — for a refused
- * SAP credential SAP answered — its `cause`'s. Read field by field, so the
- * answer handed to the reducer holds the status and the body alone.
+ * SAP's answer a thrown value carries: its own `response`, never its
+ * `cause`'s — a refused credential's cause may be an identity provider's
+ * answer, and a value whose shape cannot be read may be such a refusal. Read
+ * field by field, so the answer handed to the reducer holds the status and the
+ * body alone.
  */
 function answerOf(thrown: unknown): IAdtWireResponse | undefined {
-  const response =
-    ownData(thrown, 'response') ??
-    ownData(ownData(thrown, 'cause'), 'response');
+  const response = ownData(thrown, 'response');
   const status = ownData(response, 'status');
   if (typeof status !== 'number' || !Number.isInteger(status)) return undefined;
   return {

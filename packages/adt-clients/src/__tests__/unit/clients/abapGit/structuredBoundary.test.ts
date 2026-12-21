@@ -532,4 +532,45 @@ describe('the facts exchange, per new form', () => {
       assertNotContains(JSON.stringify(error), CANARIES.password);
     },
   );
+
+  each(
+    it,
+    NEW_FORMS.map(([slot, , call]) => [slot, call] as const),
+  )(
+    '%s: a refused SAP credential that cannot be inspected reads no answer of its cause',
+    async (_slot, call) => {
+      // A provider's 401 as the cause, behind a value whose own descriptors
+      // cannot all be read: what it is cannot be told, so nothing it carries
+      // below itself is taken as SAP's answer.
+      const cause = Object.assign(new Error('invalid_grant'), {
+        response: { status: 401, statusText: '', headers: {}, data: '' },
+      });
+      const thrown = new Proxy(
+        new AuthRefusedError({} as never, 'request', cause),
+        {
+          getOwnPropertyDescriptor: (target, key) => {
+            if (key === 'at') throw new Error('at trap');
+            return Reflect.getOwnPropertyDescriptor(target, key);
+          },
+        },
+      );
+      const git = gitClient(
+        new ScriptedConnection(() => {
+          throw thrown;
+        }),
+      );
+
+      const answer = (await call(git)) as {
+        ok: boolean;
+        getError(): IAbapGitStructuredError;
+      };
+
+      assert.equal(answer.ok, false);
+      assert.equal(
+        answer.getError().message,
+        ABAPGIT_ERROR_MESSAGES.noResponse,
+      );
+      assertEqual(answer.getError().facts, { status: 0 });
+    },
+  );
 });

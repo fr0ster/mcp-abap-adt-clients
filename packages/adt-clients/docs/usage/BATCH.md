@@ -114,9 +114,12 @@ follow-ups reject with a library error saying the request was not sent because
 an earlier envelope failed;
 that error carries the cause, without a SAP response and without a `request` of
 its own. A failure before an envelope is handed to the connection (its mode
-switch, the logger) leaves that envelope's parts unsent too. The one exception
-is a credential refusal SAP was never asked about: every part — sent, unsent or
-queued — rejects with that refusal itself, never with the "not sent" error. Missing parts reject with a part-count error. A count
+switch, the logger, looking up the connection's `makeAdtRequest`) leaves that
+envelope's parts unsent too. The one exception is a credential refusal SAP was
+never asked about: every part not yet settled — the failed envelope's, the
+unsent runs' and queued follow-ups — rejects with that refusal itself, never
+with the "not sent" error. Parts of envelopes answered before keep their
+answers. Missing parts reject with a part-count error. A count
 mismatch also rejects `execute()`. Attach rejection handlers before execution when
 using raw connection promises. Each execute sends follow-up envelopes for requests recorded during settlement
 by member continuations. It yields one event-loop turn

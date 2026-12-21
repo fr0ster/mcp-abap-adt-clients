@@ -165,8 +165,12 @@ export class AdtBatchConnection implements IAbapConnection {
         });
         // Sent once. What SAP answers to the envelope — a 406/415 included —
         // is the caller's, as is every part's answer.
+        // Looked up before the envelope counts as handed over: a lookup
+        // that throws has sent nothing.
+        const connection = this.connection;
+        const send = connection.makeAdtRequest;
         dispatched = true;
-        response = await this.connection.makeAdtRequest({
+        response = await send.call(connection, {
           url: BATCH[this.options.endpoint],
           method: 'POST',
           timeout: 0,

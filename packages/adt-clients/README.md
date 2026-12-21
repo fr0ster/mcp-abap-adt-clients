@@ -2471,8 +2471,9 @@ LOCK/UNLOCK run in stateful envelopes; other ordinary members run stateless.
 Consecutive LOCKs, consecutive UNLOCKs, and consecutive stateless requests each
 form separate envelopes sent in queue order.
 Execution returns the last outer response. An envelope failure stops sending and
-rejects unsent requests with a clear library error; inner HTTP failures remain
-per-part failures. The wrapped session mode is restored after execution.
+rejects unsent requests with a clear library error — except a credential refusal
+SAP was never asked about, which every unsettled request receives as it came;
+inner HTTP failures remain per-part failures. The wrapped session mode is restored after execution.
 
 ```typescript
 import { AdtBatchConnection, AdtClient } from '@mcp-abap-adt/adt-clients';

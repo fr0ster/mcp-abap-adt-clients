@@ -64,11 +64,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) 
   too long for one call (measured at 150,000) overflowed the stack, and none of
   them ever settled. They are now added one by one.
 - **A failure before an envelope was sent was labelled as its POST.** When the
-  envelope's mode switch (`setSessionType`) or the logger's `debug` threw, the
-  parts of that envelope rejected with that error, and the envelope's
+  envelope's mode switch (`setSessionType`), the logger's `debug` or the lookup
+  of the wrapped connection's `makeAdtRequest` threw, the parts of that
+  envelope rejected with that error, and the envelope's
   `request` (`POST …/batch`) was written onto it, though nothing was sent.
   Those parts are now "not sent", like every later part, with the error as
   `cause`, and nothing is written onto it.
+- **abapGit's new forms could report an identity provider's answer as SAP's.**
+  A thrown value's answer was read from its own `response` or, failing that,
+  from its `cause`'s. Every credential refusal leaves as `noResponse` (since
+  46.2.0), so the `cause` was read only from values not recognised as one —
+  among them a refusal whose shape cannot be read, whose cause may hold a
+  provider's `401`. Only the value's own `response` is read now.
 - **A credential refusal was inspected twice.** A value that answered the
   second inspection differently could get the envelope's `request` written
   onto it. It is now inspected once, and that answer decides both what the
