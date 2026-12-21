@@ -198,7 +198,14 @@ export function isCredentialRefusal(error: unknown): boolean {
  * swallowed — so a caller walking many objects sees it and stops.
  */
 export function isUnansweredCredentialRefusal(error: unknown): boolean {
-  const refused = credentialRefusal(error);
+  // An inspection that throws (a Proxy's `getOwnPropertyDescriptor` trap) is
+  // no refusal: the question never throws on what was thrown at it.
+  let refused: ICredentialRefusal | undefined;
+  try {
+    refused = credentialRefusal(error);
+  } catch {
+    return false;
+  }
   return refused !== undefined && refused.answered === undefined;
 }
 
