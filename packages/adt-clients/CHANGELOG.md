@@ -24,6 +24,64 @@ same consequence of independent versions.
   
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) and the package follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [49.4.1] - 2026-12-21
+
+**Fixed:**
+
+- **`AdtBatchConnection.execute()` could leave parts unsettled and the batch
+  unusable.** Four cases, each fixed so that every recorded part settles,
+  `execute()` rejects with what failed first, nothing is sent again, and the
+  same instance runs the next batch:
+  - The wrapped connection's `getSessionType()` or `getSessionMode()` threw
+    when `execute()` read the mode to restore. The queue was already taken, so
+    no part ever settled, and every later `execute()` was refused as "already
+    in progress". Now every part rejects with the "not sent" error whose
+    `cause` is what the getter threw (a credential refusal SAP was never asked
+    about reaches every part as it came), nothing is sent, and no mode is
+    restored, since none was read.
+  - Restoring the wrapped connection's mode (`setSessionType`) threw after the
+    batch: the batch's state was not reset, and every later `execute()` was
+    refused as "already in progress". The state is now reset whatever the
+    restore does.
+  - The envelope failed and the restore failed too: `execute()` rejected with
+    the restore's error instead of the envelope's. The envelope's error — the
+    same object, `undefined` included — is now `execute()`'s, and the restore's
+    failure is logged at `warn` in fixed words (a logger that throws changes
+    nothing). After a batch that succeeded, a restore that throws is still
+    `execute()`'s rejection; the parts keep the answers they settled with.
+    The restore is not retried, and what it left in the wrapped connection's
+    session is the caller's.
+  - The envelope's failure was a value whose inspection throws (a Proxy whose
+    `getOwnPropertyDescriptor` or `defineProperty` trap throws): `execute()`
+    rejected with the trap's error and the parts never settled. Such a failure
+    now settles every part like any other, without the envelope's `request`
+    when it cannot take one. The library's reading of a credential refusal
+    answers "not one" for a value it cannot inspect, wherever it is asked, so
+    a client member over the batch answers such a failure as `ok: false`
+    instead of rejecting with the trap's error.
+- **A long follow-up queue was lost.** Requests recorded by member
+  continuations were added to the next envelope with one spread call; a queue
+  too long for one call (measured at 150,000) overflowed the stack, and none of
+  them ever settled. They are now added one by one.
+- **A failure before an envelope was sent was labelled as its POST.** When the
+  envelope's mode switch (`setSessionType`), the logger's `debug` or the lookup
+  of the wrapped connection's `makeAdtRequest` threw, the parts of that
+  envelope rejected with that error, and the envelope's
+  `request` (`POST …/batch`) was written onto it, though nothing was sent.
+  Those parts are now "not sent", like every later part, with the error as
+  `cause`, and nothing is written onto it.
+- **abapGit's new forms could report an identity provider's answer as SAP's.**
+  A thrown value's answer was read from its own `response` or, failing that,
+  from its `cause`'s. Every credential refusal leaves as `noResponse` (since
+  46.2.0), so the `cause` was read only from values not recognised as one —
+  among them a refusal whose shape cannot be read, whose cause may hold a
+  provider's `401`. Only the value's own `response` is read now.
+- **A credential refusal was inspected twice.** A value that answered the
+  second inspection differently could get the envelope's `request` written
+  onto it. It is now inspected once, and that answer decides both what the
+  unsent parts receive and whether the request is written.
+  `docs/usage/BATCH.md`.
+
 ## [49.4.0] - 2026-12-14
 
 On `@mcp-abap-adt/interfaces-adt` ^34.7.0 (was ^34.6.0), and on

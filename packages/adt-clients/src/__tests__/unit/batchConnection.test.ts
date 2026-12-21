@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, it, test } from 'node:test';
+import { AuthRefusedError } from '@mcp-abap-adt/connection';
 import type {
   IAbapConnection,
   IAdtWireResponse,
@@ -820,5 +821,349 @@ describe("the envelope answer's session mark", () => {
       assert.equal(error, failure);
       assert.equal((error as { sessionLost?: unknown }).sessionLost, REPLACED);
     }
+  });
+});
+
+describe('execute() settles every part and is usable again', () => {
+  // Whatever fails — reading the wrapped mode, the envelope, restoring the
+  // mode — every recorded part settles, execute() rejects with what failed
+  // first, nothing is sent again, and the same instance runs the next batch.
+  type Box = { settled: boolean; value?: unknown; reason?: unknown };
+  function track(promise: Promise<IAdtWireResponse>): Box {
+    const box: Box = { settled: false };
+    promise.then(
+      (value) => {
+        box.settled = true;
+        box.value = value;
+      },
+      (reason: unknown) => {
+        box.settled = true;
+        box.reason = reason;
+      },
+    );
+    return box;
+  }
+  async function turns(): Promise<void> {
+    for (let turn = 0; turn < 3; turn++)
+      await new Promise<void>((resolve) => setImmediate(resolve));
+  }
+  function notSentBy(box: Box, cause: unknown): void {
+    assert.equal(box.settled, true);
+    assertInstanceOf(box.reason, Error);
+    assertMatch(
+      (box.reason as Error).message,
+      /not sent because an earlier batch envelope failed/,
+    );
+    assert.equal((box.reason as Error).cause, cause);
+  }
+  /** A stateless part and a LOCK: two envelopes. */
+  function record(batch: AdtBatchConnection): [Box, Box] {
+    const first = track(batch.makeAdtRequest(req));
+    batch.setSessionType('stateful');
+    const lock = track(
+      batch.makeAdtRequest({ ...req, url: '/test?_action=LOCK' }),
+    );
+    return [first, lock];
+  }
+  async function runsAgain(batch: AdtBatchConnection, send: unknown) {
+    const before = callsOf(send as Parameters<typeof callsOf>[0]).length;
+    const part = batch.makeAdtRequest(req);
+    assert.equal((await batch.execute()).status, 202);
+    assert.equal((await part).status, 200);
+    assertCalledTimes(
+      send as Parameters<typeof assertCalledTimes>[0],
+      before + 1,
+    );
+  }
+  const refusal = () =>
+    new AuthRefusedError({} as never, 'request', new Error('gave up'));
+
+  each(it, [
+    ['getSessionType()', 'an error'],
+    ['getSessionType()', 'a credential refusal'],
+    ['getSessionMode()', 'an error'],
+    ['getSessionMode()', 'a credential refusal'],
+  ] as const)(
+    'reading the wrapped mode with %s throwing %s settles every part, sends nothing, restores nothing',
+    async (getter, what) => {
+      const { connection, send, session } = fixture([200]);
+      const thrown = what === 'an error' ? new Error('no mode') : refusal();
+      let broken = true;
+      const read = () => {
+        if (broken) throw thrown;
+        return 'stateless' as const;
+      };
+      const batch = new AdtBatchConnection(
+        { ...connection, [getter.slice(0, -2)]: read } as IAbapConnection,
+        { endpoint: 'communication' },
+      );
+      const parts = record(batch);
+
+      assert.equal(await rejectionOf(batch.execute()), thrown);
+      await turns();
+      for (const part of parts)
+        if (what === 'an error') notSentBy(part, thrown);
+        else assert.equal(part.reason, thrown);
+      assertCalledTimes(send, 0);
+      assertEqual(callsOf(session), []);
+      broken = false;
+      await runsAgain(batch, send);
+    },
+  );
+
+  it('a restore failing after a successful batch rejects execute(); the parts keep their answers', async () => {
+    const { connection, send } = fixture([200]);
+    const restoreFailure = new Error('restore failed');
+    let calls = 0;
+    const batch = new AdtBatchConnection(
+      {
+        ...connection,
+        getSessionType: () => 'stateful',
+        setSessionType: () => {
+          calls += 1;
+          // The envelope's switch is call 1; the restore is call 2.
+          if (calls === 2) throw restoreFailure;
+        },
+      } as IAbapConnection,
+      { endpoint: 'communication' },
+    );
+    const part = track(batch.makeAdtRequest(req));
+
+    assert.equal(await rejectionOf(batch.execute()), restoreFailure);
+    await turns();
+    assert.equal(part.settled, true);
+    assert.equal((part.value as IAdtWireResponse).status, 200);
+    assertCalledTimes(send, 1);
+    await runsAgain(batch, send);
+  });
+
+  each(it, [
+    ['an error', (): unknown => new Error('offline')],
+    ['undefined', (): unknown => undefined],
+  ] as const)(
+    'an envelope failing with %s and a failing restore and logger: execute() rejects with the envelope failure',
+    async (_name, make) => {
+      const { connection, send } = fixture([200]);
+      const failure = make();
+      rejectsOnce(send, failure);
+      const restoreFailure = new Error('restore failed');
+      let calls = 0;
+      const throwing = (): never => {
+        throw new Error('logger failed');
+      };
+      const warn = mockFn(throwing);
+      const batch = new AdtBatchConnection(
+        {
+          ...connection,
+          getSessionType: () => 'stateless',
+          setSessionType: () => {
+            calls += 1;
+            if (calls === 2) throw restoreFailure;
+          },
+        } as IAbapConnection,
+        {
+          endpoint: 'communication',
+          logger: {
+            debug: () => {},
+            info: throwing,
+            warn,
+            error: throwing,
+          },
+        },
+      );
+      const [sent, unsent] = record(batch);
+
+      assert.equal(await rejectionOf(batch.execute()), failure);
+      await turns();
+      assert.equal(sent.settled, true);
+      assert.equal(sent.reason, failure);
+      notSentBy(unsent, failure);
+      assertCalledTimes(send, 1);
+      assert.equal(calls, 2);
+      // The restore's failure is not lost: logged once, in fixed words.
+      assertEqual(callsOf(warn), [
+        [
+          'ADT batch failed, and restoring the session mode failed too',
+          { endpoint: 'communication' },
+        ],
+      ]);
+      await runsAgain(batch, send);
+    },
+  );
+
+  each(it, [
+    ['getOwnPropertyDescriptor', 'getOwnPropertyDescriptor'],
+    ['defineProperty', 'defineProperty'],
+  ] as const)(
+    'an envelope failure whose %s trap throws settles every part with it',
+    async (_name, trap) => {
+      const { batch, send } = fixture([200]);
+      const failure = new Proxy(new Error('offline'), {
+        [trap]: () => {
+          throw new Error(`${trap} trap`);
+        },
+      });
+      rejectsOnce(send, failure);
+      const [sent, unsent] = record(batch);
+
+      assert.equal(await rejectionOf(batch.execute()), failure);
+      await turns();
+      assert.equal(sent.settled, true);
+      assert.equal(sent.reason, failure);
+      notSentBy(unsent, failure);
+      assertCalledTimes(send, 1);
+      await runsAgain(batch, send);
+    },
+  );
+
+  it('a follow-up queue too long to spread is sent, and every follow-up settles', async () => {
+    const { batch, send } = fixture([200]);
+    const followUps: Box[] = [];
+    const first = batch.makeAdtRequest(req).then((answer) => {
+      for (let index = 0; index < 200_000; index++)
+        followUps.push(track(batch.makeAdtRequest(req)));
+      return answer;
+    });
+
+    // The second envelope carries every follow-up; the fixture answers one
+    // part, so the rest reject with the part-count error.
+    await assertRejects(batch.execute(), 'part count mismatch');
+    await first;
+    await turns();
+    assertLength(followUps, 200_000);
+    assert.equal(
+      followUps.every((box) => box.settled),
+      true,
+    );
+    assertCalledTimes(send, 2);
+    await runsAgain(batch, send);
+  });
+
+  it('a client member over the batch answers a Proxy failure whose descriptor trap throws, not the trap', async () => {
+    const { batch, send } = fixture([200]);
+    const failure = new Proxy(new Error('offline'), {
+      getOwnPropertyDescriptor: () => {
+        throw new Error('getOwnPropertyDescriptor trap');
+      },
+    });
+    rejectsOnce(send, failure);
+    const pending = new AdtClient(batch)
+      .getDomain()
+      .readMetadata({ domainName: 'Z_TEST' });
+    const outcome = pending.then(
+      (response) => ({ response }),
+      (reason: unknown) => ({ reason }),
+    );
+
+    assert.equal(await rejectionOf(batch.execute()), failure);
+    const settled = await outcome;
+    assert.equal('reason' in settled, false);
+    if ('response' in settled) assert.equal(settled.response.ok, false);
+  });
+
+  each(it, [
+    ['logger.debug()', 'logger'],
+    ["the envelope's mode switch", 'switch'],
+  ] as const)(
+    'a failure of %s before anything is sent: every part is "not sent", the failure names no POST',
+    async (_name, where) => {
+      const { connection, send } = fixture([200]);
+      const failure = new Error(`${where} failed`);
+      let switches = 0;
+      const batch = new AdtBatchConnection(
+        {
+          ...connection,
+          getSessionType: () => 'stateless',
+          setSessionType: () => {
+            switches += 1;
+            if (where === 'switch' && switches === 1) throw failure;
+          },
+        } as IAbapConnection,
+        {
+          endpoint: 'communication',
+          logger: {
+            debug: () => {
+              if (where === 'logger') throw failure;
+            },
+            info: () => {},
+            warn: () => {},
+            error: () => {},
+          },
+        },
+      );
+      const [first, lock] = record(batch);
+
+      assert.equal(await rejectionOf(batch.execute()), failure);
+      await turns();
+      notSentBy(first, failure);
+      notSentBy(lock, failure);
+      assert.equal(first.reason, lock.reason);
+      assert.equal(Object.hasOwn(failure, 'request'), false);
+      assertCalledTimes(send, 0);
+    },
+  );
+
+  it('an unanswered credential refusal is inspected once: nothing is written onto it', async () => {
+    const { batch, send } = fixture([200]);
+    const target = refusal();
+    // Answers the first full inspection, then throws on every later one.
+    let inspected = false;
+    const thrown = new Proxy(target, {
+      getOwnPropertyDescriptor: (holder, key) => {
+        if (inspected) throw new Error('second inspection');
+        if (key === 'cause') inspected = true;
+        return Reflect.getOwnPropertyDescriptor(holder, key);
+      },
+    });
+    rejectsOnce(send, thrown);
+    const [sent, unsent] = record(batch);
+
+    assert.equal(await rejectionOf(batch.execute()), thrown);
+    await turns();
+    assert.equal(sent.reason, thrown);
+    assert.equal(unsent.reason, thrown);
+    assert.equal(Object.hasOwn(target, 'request'), false);
+  });
+
+  it('a makeAdtRequest that cannot be looked up sends nothing: every part is "not sent", the failure names no POST', async () => {
+    const { connection, send } = fixture([200]);
+    const failure = new Error('no makeAdtRequest');
+    const wrapped = { ...connection } as IAbapConnection;
+    Object.defineProperty(wrapped, 'makeAdtRequest', {
+      get: () => {
+        throw failure;
+      },
+    });
+    const batch = new AdtBatchConnection(wrapped, {
+      endpoint: 'communication',
+    });
+    const [first, lock] = record(batch);
+
+    assert.equal(await rejectionOf(batch.execute()), failure);
+    await turns();
+    notSentBy(first, failure);
+    notSentBy(lock, failure);
+    assert.equal(Object.hasOwn(failure, 'request'), false);
+    assertCalledTimes(send, 0);
+  });
+
+  it('a makeAdtRequest whose call property throws is still called: the envelope is sent and answered', async () => {
+    const { connection, send } = fixture([200]);
+    Object.defineProperty(send, 'call', {
+      get: () => {
+        throw new Error('no call property');
+      },
+    });
+    const batch = new AdtBatchConnection(connection, {
+      endpoint: 'communication',
+    });
+    const first = track(batch.makeAdtRequest(req));
+
+    await batch.execute();
+    await turns();
+    assert.equal(first.settled, true);
+    assert.equal(first.reason, undefined);
+    assert.equal((first.value as IAdtWireResponse).status, 200);
+    assertCalledTimes(send, 1);
   });
 });

@@ -108,8 +108,18 @@ connection's own handling — credential renewal, CSRF recovery and session — 
 every request does: that is about the connection to the endpoint, not about
 what the parts answered.
 
+Envelope/parse failures stop execution immediately and reject `execute()` and
+the parts in the failed envelope with that same object. Unsent runs and queued
+follow-ups reject with a library error saying the request was not sent because
+an earlier envelope failed;
 that error carries the cause, without a SAP response and without a `request` of
-its own. Missing parts reject with a part-count error. A count
+its own. A failure before an envelope is handed to the connection (its mode
+switch, the logger, looking up the connection's `makeAdtRequest`) leaves that
+envelope's parts unsent too. The one exception is a credential refusal SAP was
+never asked about: every part not yet settled — the failed envelope's, the
+unsent runs' and queued follow-ups — rejects with that refusal itself, never
+with the "not sent" error. Parts of envelopes answered before keep their
+answers. Missing parts reject with a part-count error. A count
 mismatch also rejects `execute()`. Attach rejection handlers before execution when
 using raw connection promises. Each execute sends follow-up envelopes for requests recorded during settlement
 by member continuations. It yields one event-loop turn
@@ -134,7 +144,14 @@ per-part failures and do not stop later runs.
 Stateful parts carry `X-sap-adt-sessiontype: stateful`. The wrapped session mode
 is restored afterward. Connections exposing `getSessionMode()` or
 `getSessionType()` supply the previous mode; minimum-contract connections without
-a getter are assumed stateless. An explicit local `setSessionType` applies only
+a getter are assumed stateless. A getter that throws fails the batch before
+anything is sent: every part rejects with the "not sent" error carrying what it
+threw (with the refusal itself, when it threw an unanswered credential
+refusal), and no mode is restored. A restore that throws after a batch that
+succeeded rejects `execute()`; after a batch that failed, `execute()` keeps the
+batch's own error and the restore's failure is logged at `warn`. The restore is
+not retried. Whatever fails, every recorded part settles and the same instance
+runs the next `execute()`. An explicit local `setSessionType` applies only
 to the next recorded request. Recording then returns to the endpoint default:
 communication is always stateless, independent of the wrapped connection's mode;
 debugger is always stateful because it uses an attached debugging session.

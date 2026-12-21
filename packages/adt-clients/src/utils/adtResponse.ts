@@ -149,6 +149,16 @@ interface ICredentialRefusal {
 }
 
 function credentialRefusal(error: unknown): ICredentialRefusal | undefined {
+  // An inspection that throws (a Proxy's `getOwnPropertyDescriptor` trap) is
+  // no refusal: no question asked of a thrown value throws on it.
+  try {
+    return readCredentialRefusal(error);
+  } catch {
+    return undefined;
+  }
+}
+
+function readCredentialRefusal(error: unknown): ICredentialRefusal | undefined {
   if (ownValue(error, 'response') !== undefined) return undefined;
   const refusal = ownValue(error, 'refusal');
   if (

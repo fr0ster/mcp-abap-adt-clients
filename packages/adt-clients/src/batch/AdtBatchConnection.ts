@@ -132,13 +132,22 @@ export class AdtBatchConnection implements IAbapConnection {
     if (!pending.length)
       return { status: 204, statusText: 'Empty batch', headers: {}, data: '' };
     this.executing = true;
-    const previous = this.wrappedSession();
+    // Read inside the `try`: a getter that throws fails the batch like any
+    // other failure — every part settles — and leaves no mode to restore.
+    let previous: Session | undefined;
+    // A flag, not the caught value: `undefined` can be thrown.
+    let failed = false;
     let active: Pending[] = [];
+    // Whether the current envelope was handed to the connection: until then
+    // its parts were not sent, and a failure is not the envelope POST's.
+    let dispatched = false;
     try {
+      previous = this.wrappedSession();
       let response: IAdtWireResponse;
       for (let envelope = 0; ; envelope++) {
         if (envelope === 100)
           throw new Error('ADT batch exceeded 100 settlement envelopes');
+        dispatched = false;
         const key = this.envelopeKey(pending[0]);
         const nextMode = pending.findIndex(
           (part) => this.envelopeKey(part) !== key,
@@ -156,16 +165,23 @@ export class AdtBatchConnection implements IAbapConnection {
         });
         // Sent once. What SAP answers to the envelope — a 406/415 included —
         // is the caller's, as is every part's answer.
-        response = await this.connection.makeAdtRequest({
-          url: BATCH[this.options.endpoint],
-          method: 'POST',
-          timeout: 0,
-          data: payload.body,
-          headers: {
-            'Content-Type': `multipart/mixed; boundary=${payload.boundary}`,
-            Accept: 'multipart/mixed',
+        // Looked up before the envelope counts as handed over: a lookup
+        // that throws has sent nothing.
+        const connection = this.connection;
+        const send = connection.makeAdtRequest;
+        dispatched = true;
+        response = await Reflect.apply(send, connection, [
+          {
+            url: BATCH[this.options.endpoint],
+            method: 'POST',
+            timeout: 0,
+            data: payload.body,
+            headers: {
+              'Content-Type': `multipart/mixed; boundary=${payload.boundary}`,
+              Accept: 'multipart/mixed',
+            },
           },
-        });
+        ]);
         const parts = parseBatchResponse(response);
         // Each part's request travelled in the envelope, so the envelope's
         // answer is its answer: the connection's mark on it marks every part,
@@ -207,15 +223,22 @@ export class AdtBatchConnection implements IAbapConnection {
         active = [];
         // Let member continuations record their follow-up calls.
         await new Promise<void>((resolve) => setImmediate(resolve));
-        pending.push(...this.queue.splice(0));
+        // One push per part: a spread of a long queue overflows the stack.
+        for (const part of this.queue.splice(0)) pending.push(part);
         if (!pending.length) return response;
       }
     } catch (error) {
+      failed = true;
+      // Parts of an envelope that never left were not sent.
+      const unsentRun = dispatched ? [] : active;
+      if (!dispatched) active = [];
+      // Inspected once: a value read twice may answer differently.
+      const unanswered = isUnansweredCredentialRefusal(error);
       // A credential refusal SAP was never asked about is the caller's signal
       // to stop, so every part — sent, queued, or recorded while settling —
       // rejects with that same object, never with the "not sent" wrapper: a
       // member reached through `answering` rethrows it as it came.
-      const unsentError = isUnansweredCredentialRefusal(error)
+      const unsentError = unanswered
         ? error
         : new Error(
             'ADT batch request not sent because an earlier batch envelope failed',
@@ -227,29 +250,55 @@ export class AdtBatchConnection implements IAbapConnection {
       // Marked first: the mark cannot fail. The request is written only where
       // the failure takes it — a frozen one does not, and the parts settle
       // with it as it came either way.
-      if (active.length && !isUnansweredCredentialRefusal(error)) {
+      if (active.length && !unanswered) {
         markEnvelopeFailure(error);
+        // A trap that throws (a Proxy) writes nothing; the parts still settle.
         if (error !== null && typeof error === 'object')
-          Reflect.defineProperty(error, 'request', {
-            value: { method: 'POST', url: BATCH[this.options.endpoint] },
-            writable: true,
-            enumerable: true,
-            configurable: true,
-          });
+          try {
+            Reflect.defineProperty(error, 'request', {
+              value: { method: 'POST', url: BATCH[this.options.endpoint] },
+              writable: true,
+              enumerable: true,
+              configurable: true,
+            });
+          } catch {}
       }
       // The "not sent" failure is one object shared by every unsent part, too.
       if (unsentError !== error) markEnvelopeFailure(unsentError);
       this.settlementFailure = { error: unsentError };
       for (const part of active) part.reject(error);
+      for (const part of unsentRun) part.reject(unsentError);
       for (const part of pending) part.reject(unsentError);
       await new Promise<void>((resolve) => setImmediate(resolve));
       for (const part of this.queue.splice(0)) part.reject(unsentError);
       await new Promise<void>((resolve) => setImmediate(resolve));
       throw error;
     } finally {
+      try {
+        if (previous !== undefined) this.restore(previous, failed);
+      } finally {
+        this.executing = false;
+        this.settlementFailure = undefined;
+      }
+    }
+  }
+  /**
+   * Put the wrapped connection back in the mode it had. After a batch that
+   * succeeded, a restore that throws is execute()'s failure; after one that
+   * failed, the batch's own error stays execute()'s, and the restore's is only
+   * logged, in fixed words. Neither is retried.
+   */
+  private restore(previous: Session, failed: boolean): void {
+    try {
       this.connection.setSessionType(previous);
-      this.executing = false;
-      this.settlementFailure = undefined;
+    } catch (restoreError) {
+      if (!failed) throw restoreError;
+      try {
+        this.options.logger?.warn(
+          'ADT batch failed, and restoring the session mode failed too',
+          { endpoint: this.options.endpoint },
+        );
+      } catch {}
     }
   }
 }
