@@ -55,8 +55,24 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) 
     `getOwnPropertyDescriptor` or `defineProperty` trap throws): `execute()`
     rejected with the trap's error and the parts never settled. Such a failure
     now settles every part like any other, without the envelope's `request`
-    when it cannot take one. `isUnansweredCredentialRefusal` answers `false`
-    for a value it cannot inspect, wherever it is asked.
+    when it cannot take one. The library's reading of a credential refusal
+    answers "not one" for a value it cannot inspect, wherever it is asked, so
+    a client member over the batch answers such a failure as `ok: false`
+    instead of rejecting with the trap's error.
+- **A long follow-up queue was lost.** Requests recorded by member
+  continuations were added to the next envelope with one spread call; a queue
+  too long for one call (measured at 150,000) overflowed the stack, and none of
+  them ever settled. They are now added one by one.
+- **A failure before an envelope was sent was labelled as its POST.** When the
+  envelope's mode switch (`setSessionType`) or the logger's `debug` threw, the
+  parts of that envelope rejected with that error, and the envelope's
+  `request` (`POST …/batch`) was written onto it, though nothing was sent.
+  Those parts are now "not sent", like every later part, with the error as
+  `cause`, and nothing is written onto it.
+- **A credential refusal was inspected twice.** A value that answered the
+  second inspection differently could get the envelope's `request` written
+  onto it. It is now inspected once, and that answer decides both what the
+  unsent parts receive and whether the request is written.
   `docs/usage/BATCH.md`.
 
 ## [49.4.0] - 2026-12-14

@@ -149,6 +149,16 @@ interface ICredentialRefusal {
 }
 
 function credentialRefusal(error: unknown): ICredentialRefusal | undefined {
+  // An inspection that throws (a Proxy's `getOwnPropertyDescriptor` trap) is
+  // no refusal: no question asked of a thrown value throws on it.
+  try {
+    return readCredentialRefusal(error);
+  } catch {
+    return undefined;
+  }
+}
+
+function readCredentialRefusal(error: unknown): ICredentialRefusal | undefined {
   if (ownValue(error, 'response') !== undefined) return undefined;
   const refusal = ownValue(error, 'refusal');
   if (
@@ -198,14 +208,7 @@ export function isCredentialRefusal(error: unknown): boolean {
  * swallowed — so a caller walking many objects sees it and stops.
  */
 export function isUnansweredCredentialRefusal(error: unknown): boolean {
-  // An inspection that throws (a Proxy's `getOwnPropertyDescriptor` trap) is
-  // no refusal: the question never throws on what was thrown at it.
-  let refused: ICredentialRefusal | undefined;
-  try {
-    refused = credentialRefusal(error);
-  } catch {
-    return false;
-  }
+  const refused = credentialRefusal(error);
   return refused !== undefined && refused.answered === undefined;
 }
 

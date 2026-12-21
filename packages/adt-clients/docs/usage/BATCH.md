@@ -113,7 +113,10 @@ the parts in the failed envelope with that same object. Unsent runs and queued
 follow-ups reject with a library error saying the request was not sent because
 an earlier envelope failed;
 that error carries the cause, without a SAP response and without a `request` of
-its own. Missing parts reject with a part-count error. A count
+its own. A failure before an envelope is handed to the connection (its mode
+switch, the logger) leaves that envelope's parts unsent too. The one exception
+is a credential refusal SAP was never asked about: every part — sent, unsent or
+queued — rejects with that refusal itself, never with the "not sent" error. Missing parts reject with a part-count error. A count
 mismatch also rejects `execute()`. Attach rejection handlers before execution when
 using raw connection promises. Each execute sends follow-up envelopes for requests recorded during settlement
 by member continuations. It yields one event-loop turn
@@ -140,7 +143,8 @@ is restored afterward. Connections exposing `getSessionMode()` or
 `getSessionType()` supply the previous mode; minimum-contract connections without
 a getter are assumed stateless. A getter that throws fails the batch before
 anything is sent: every part rejects with the "not sent" error carrying what it
-threw, and no mode is restored. A restore that throws after a batch that
+threw (with the refusal itself, when it threw an unanswered credential
+refusal), and no mode is restored. A restore that throws after a batch that
 succeeded rejects `execute()`; after a batch that failed, `execute()` keeps the
 batch's own error and the restore's failure is logged at `warn`. The restore is
 not retried. Whatever fails, every recorded part settles and the same instance
