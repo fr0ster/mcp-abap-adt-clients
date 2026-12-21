@@ -1146,4 +1146,24 @@ describe('execute() settles every part and is usable again', () => {
     assert.equal(Object.hasOwn(failure, 'request'), false);
     assertCalledTimes(send, 0);
   });
+
+  it('a makeAdtRequest whose call property throws is still called: the envelope is sent and answered', async () => {
+    const { connection, send } = fixture([200]);
+    Object.defineProperty(send, 'call', {
+      get: () => {
+        throw new Error('no call property');
+      },
+    });
+    const batch = new AdtBatchConnection(connection, {
+      endpoint: 'communication',
+    });
+    const first = track(batch.makeAdtRequest(req));
+
+    await batch.execute();
+    await turns();
+    assert.equal(first.settled, true);
+    assert.equal(first.reason, undefined);
+    assert.equal((first.value as IAdtWireResponse).status, 200);
+    assertCalledTimes(send, 1);
+  });
 });

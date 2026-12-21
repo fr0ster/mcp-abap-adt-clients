@@ -170,16 +170,18 @@ export class AdtBatchConnection implements IAbapConnection {
         const connection = this.connection;
         const send = connection.makeAdtRequest;
         dispatched = true;
-        response = await send.call(connection, {
-          url: BATCH[this.options.endpoint],
-          method: 'POST',
-          timeout: 0,
-          data: payload.body,
-          headers: {
-            'Content-Type': `multipart/mixed; boundary=${payload.boundary}`,
-            Accept: 'multipart/mixed',
+        response = await Reflect.apply(send, connection, [
+          {
+            url: BATCH[this.options.endpoint],
+            method: 'POST',
+            timeout: 0,
+            data: payload.body,
+            headers: {
+              'Content-Type': `multipart/mixed; boundary=${payload.boundary}`,
+              Accept: 'multipart/mixed',
+            },
           },
-        });
+        ]);
         const parts = parseBatchResponse(response);
         // Each part's request travelled in the envelope, so the envelope's
         // answer is its answer: the connection's mark on it marks every part,
