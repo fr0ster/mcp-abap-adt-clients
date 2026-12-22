@@ -7,11 +7,6 @@
 
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe } from 'node:test';
-import {
-  analyseException,
-  type IRepositoryNodeContents,
-  utilNodeContents,
-} from '@mcp-abap-adt/adt-strategies';
 import type { IAdtResponse } from '@mcp-abap-adt/interfaces-adt';
 import { AdtObjectErrorCodes } from '@mcp-abap-adt/interfaces-adt';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
@@ -20,13 +15,16 @@ import type { AdtClient } from '../../../clients/AdtClient';
 import { utilDocuments } from '../../../core/shared/utilResultSet';
 import { failed } from '../../../utils/adtResponse';
 import { isCloudEnvironment } from '../../../utils/systemInfo';
-// The source path, not the package: these readings are new in adt-strategies
-// and the package's built entry point does not carry them until it is released.
 import { integrationHeadersOf } from '../../helpers/adtHeaders';
 import type { TestableObject } from '../../helpers/BaseTester';
 import { BaseTester } from '../../helpers/BaseTester';
 import { gate } from '../../helpers/caseGate';
 import { after, before } from '../../helpers/liveHooks';
+import {
+  analyseException,
+  type IRepositoryNodeContents,
+  utilNodeContents,
+} from '../../helpers/readings';
 import {
   createTestAdtClient,
   createTestConnection,

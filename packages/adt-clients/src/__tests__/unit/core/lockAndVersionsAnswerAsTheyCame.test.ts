@@ -141,7 +141,7 @@ each(describe, VERSIONS)('%s versions', (_name, versions, url) => {
     );
     assert.equal(seen.url, url);
     assertContains(seen.headers.Accept, 'application/atom+xml;type=feed');
-    // `objectVersions` in adt-strategies reads it.
+    // `objectVersions` (the tests' readings) reads it.
     assert.equal(answer.data, FEED);
   });
 

@@ -136,10 +136,11 @@ Build both from the corpus above, against the types and the system you actually
 use. Reading this package's source will tell you what it does; it will not tell
 you what your server says.
 
-**If you have no opinion yet**, `@mcp-abap-adt/adt-strategies` has one. It lives
-in this repository under `packages/adt-strategies`: one failure strategy per
-document form above, each tested against the refusal it came from *and* the
-success it has to be told apart from. It also holds the result readings this
+**If you have no opinion yet**, this repository's tests have one, in
+`src/__tests__/helpers/readings/` (test code, not published): one failure strategy per
+document form above, each derived from the refusal it came from *and* the
+success it has to be told apart from (their own tests left with the strategies
+package; the suites that use them still read `corpus/adt/`). It also holds the result readings this
 package used to apply on its own — the transport tree, the version feed, search
 hits, a unit-test run id, the ATC, profiler, feed and abapGit readings — for a
 caller who asks for those shapes rather than the document.

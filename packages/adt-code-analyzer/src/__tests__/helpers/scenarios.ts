@@ -8,11 +8,9 @@
  * event are a failing test, never an answer.
  */
 
-import {
-  readNavigationTarget,
-  readObjectOutline,
-} from '@mcp-abap-adt/adt-strategies';
 import { AdtCodeAnalyzer } from '../../AdtCodeAnalyzer';
+import { readNavigationTarget } from '../../readings/navigation';
+import { readObjectOutline } from '../../readings/outline';
 import { blockEndScanner } from '../../scanner';
 import type { BlockEndScanner } from '../../types';
 import { fixture, recorded } from './fixtures';

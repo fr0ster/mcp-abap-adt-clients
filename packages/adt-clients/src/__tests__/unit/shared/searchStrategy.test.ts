@@ -21,10 +21,9 @@
  */
 
 import assert from 'node:assert/strict';
-// The source path, not the package: the reading is new in adt-strategies and
+// The source path, not the package: the reading is new (the tests' readings) and
 // the package's built entry point does not carry it until it is released.
 import { describe, it } from 'node:test';
-import { utilSearchHits } from '@mcp-abap-adt/adt-strategies';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import type { ILogger } from '@mcp-abap-adt/interfaces-utils';
 import { AdtUtils } from '../../../core/shared/AdtUtils';
@@ -36,6 +35,7 @@ import {
 } from '../../helpers/assertions';
 import { expectResult } from '../../helpers/contract';
 import { mockFn } from '../../helpers/mockFn';
+import { utilSearchHits } from '../../helpers/readings';
 
 const SEARCH_XML =
   '<?xml version="1.0" encoding="utf-8"?>' +
@@ -131,7 +131,7 @@ describe('AdtUtils.search — one endpoint, the reading injected once', () => {
       'search',
     );
 
-    // The hits used to be the default. They are a strategy in adt-strategies
+    // The hits used to be the default. They are a strategy (the tests' readings)
     // now, asked for by name — the case below.
     assert.equal(value, SEARCH_XML);
   });

@@ -41,11 +41,6 @@ import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { describe, type TestContext } from 'node:test';
-import {
-  analyseActivation,
-  analyseDeletion,
-  analyseException,
-} from '@mcp-abap-adt/adt-strategies';
 import type { IAdtResponse } from '@mcp-abap-adt/interfaces-adt';
 import type {
   IAbapConnection,
@@ -81,6 +76,11 @@ import { judged } from '../../helpers/judged';
 import { after, before } from '../../helpers/liveHooks';
 import { expectLockReleased } from '../../helpers/lockReleased';
 import { sourceDirOf } from '../../helpers/packagePaths';
+import {
+  analyseActivation,
+  analyseDeletion,
+  analyseException,
+} from '../../helpers/readings';
 import {
   createTestAdtClient,
   createTestConnection,

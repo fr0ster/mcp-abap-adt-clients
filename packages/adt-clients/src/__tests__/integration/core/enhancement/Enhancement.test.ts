@@ -8,11 +8,6 @@
 
 import assert from 'node:assert/strict';
 import { describe } from 'node:test';
-import {
-  analyseActivation,
-  analyseDeletion,
-  analyseException,
-} from '@mcp-abap-adt/adt-strategies';
 import type { IEnhancementConfig } from '@mcp-abap-adt/interfaces-adt';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import { XMLParser } from 'fast-xml-parser';
@@ -45,6 +40,11 @@ import {
 import { judged } from '../../../helpers/judged';
 import { after, before } from '../../../helpers/liveHooks';
 import { expectLockReleased } from '../../../helpers/lockReleased';
+import {
+  analyseActivation,
+  analyseDeletion,
+  analyseException,
+} from '../../../helpers/readings';
 import {
   createTestAdtClient,
   createTestConnection,

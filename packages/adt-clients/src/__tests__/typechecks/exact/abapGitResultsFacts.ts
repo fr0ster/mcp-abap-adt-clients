@@ -14,10 +14,12 @@ import {
   AdtAbapGitClient,
   abapGitDocuments,
   abapGitFactsDefaults,
+  type IAbapGitFactsOf,
 } from '@mcp-abap-adt/adt-clients/abapgit';
-import type { IAbapGitReposFacts } from '@mcp-abap-adt/adt-strategies';
 import type { IAbapGitFactsResponse } from '@mcp-abap-adt/interfaces-adt';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
+
+type IAbapGitReposFacts = IAbapGitFactsOf['reposFacts'];
 
 /** `true` only when `A` and `B` are the same type. */
 type Equal<A, B> =

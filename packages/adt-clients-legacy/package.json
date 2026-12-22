@@ -1,6 +1,6 @@
 {
   "name": "@mcp-abap-adt/adt-clients-legacy",
-  "version": "0.14.0",
+  "version": "0.14.1",
   "description": "Clients for legacy SAP ABAP systems (7.40), built on @mcp-abap-adt/adt-clients",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
@@ -69,7 +69,6 @@
   },
   "devDependencies": {
     "@mcp-abap-adt/adt-clients": "^49.4.0",
-    "@mcp-abap-adt/adt-strategies": "^0.30.0",
     "@mcp-abap-adt/interfaces-auth": "^7.5.0",
     "@types/node": "^25.3.3",
     "fast-xml-parser": "^5.12.0",

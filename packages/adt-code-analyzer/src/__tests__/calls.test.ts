@@ -844,7 +844,7 @@ describe('part: no cap', () => {
           `<abapsource:objectStructureElement adtcore:name="${name}" adtcore:type="PROG/PU"><atom:link rel="http://www.sap.com/adt/relations/source/definitionIdentifier" href="${PROGRAM}#type=PROG%2FPU;name=${name}"/></abapsource:objectStructureElement>`,
       )
       .join('')}</abapsource:objectStructureElement>`;
-    const { readObjectOutline } = await import('@mcp-abap-adt/adt-strategies');
+    const { readObjectOutline } = await import('../readings/outline');
     const { buildOutline } = await import('../outline');
     const given = buildOutline(PROG, outline, readObjectOutline(outline));
     const { connection, analyzer } = world({ texts: { [PROGRAM]: text } });

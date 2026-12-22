@@ -1,6 +1,0 @@
-{
-  "unit": {
-    "default": ["src"],
-    "accept": ["src"]
-  }
-}

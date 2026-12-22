@@ -12,7 +12,7 @@
 
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { transportObjectEntries } from '@mcp-abap-adt/adt-strategies';
+import { transportObjectEntries } from '../src/__tests__/helpers/readings';
 import * as dotenv from 'dotenv';
 import { headersOf } from '../src/__tests__/helpers/adtHeaders';
 import {

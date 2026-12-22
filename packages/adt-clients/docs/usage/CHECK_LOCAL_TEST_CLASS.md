@@ -18,7 +18,7 @@ import {
   OnPremHttpTransport,
 } from '@mcp-abap-adt/connection';
 import { AdtClient } from '@mcp-abap-adt/adt-clients';
-import { analyseCheck } from '@mcp-abap-adt/adt-strategies';
+import { analyseCheck } from './readings'; // your own strategies
 
 const config = {
   url: process.env.SAP_URL!,

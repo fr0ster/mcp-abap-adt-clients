@@ -26,9 +26,9 @@ recorded name, which its `.json` names as `bodyFile`.
 | Folder | What it holds | Read by |
 |---|---|---|
 | `abapunit/` | per release (`abapunit/<release>/`), `GET /sap/bc/adt/abapunit/metadata` — the `osl:object` types ABAP Unit lists (`supportedTypeFeatures`, each `globalWorkbenchType` with `ownTests`, `assignedTests` and `coverage`) and the client's and user's execution setup — `abapunit-metadata--01-metadata`; `s4-2025` and `abap-cloud` (7.40 has no such endpoint) | the conformance check's ABAP Unit rules (`ABAP_UNIT_RUN_TYPES`) |
-| `answers/` | the answer shapes: reads, refusals, writes, with the collector's run manifests (`_run-*.json`) | `adt-strategies`' tests, this package's unit tests, `docs/usage/ANSWER_SHAPES.md`; written by `scripts/capture-adt-corpus.ts` |
+| `answers/` | the answer shapes: reads, refusals, writes, with the collector's run manifests (`_run-*.json`) | this package's unit tests and their readings (`src/__tests__/helpers/readings/`), `docs/usage/ANSWER_SHAPES.md`; written by `scripts/capture-adt-corpus.ts` |
 | `documents/` | per release (`documents/<release>/`), metadata documents as SAP answered them, byte for byte (`.body.txt`), of the six types the shipped patches change: a domain (shared, one with a value table, one with fixed values), a data element (shared and a standard one), the build package, a table type, a function group and a message class — `read-<type>-<what>--01-read-metadata`; and a freshly created, not yet activated domain, data element and table type, recorded from their live suites, whose root carries no description (`read-<type>-fresh--01-read-metadata`); `s4-2025` and `abap-cloud` | the patches' unit tests (`src/__tests__/unit/core/<type>/patch.test.ts`, `unit/core/freshDocuments.test.ts`) |
-| `debugger/` | the debugger conversations and the memory snapshot list, kept for information | `adt-strategies`' tests, `docs/research/debugger-endpoints.md`, `docs/usage/ERRATA.md` |
+| `debugger/` | the debugger conversations and the memory snapshot list, kept for information | this package's unit tests, `docs/research/debugger-endpoints.md`, `docs/usage/ERRATA.md` |
 | `discovery/` | each release's `GET /sap/bc/adt/discovery`: its collections, their `app:accept` and templates — `system-description-<release>--03-discovery` | the type tables' evidence |
 | `typestructure/` | each release's `POST /repository/typestructure`: every type with its parent, name length, capabilities and the user's authorizations — what each field means, from the handler's code: [`docs/research/typestructure.md`](../docs/research/typestructure.md) | the type tables' evidence |
 | `informationsystem/` | per release (`informationsystem/<release>/`), the quick search's type names: on `s4-2025` and `abap-cloud` `GET /sap/bc/adt/repository/informationsystem/objecttypes?maxItemCount=999&name=*&data=usedByProvider`, the object types list (`nameditem:namedItemList`, each item a name and `type:<code>;usedBy:…`) — `search-types-<release>--objecttypes`; on `basis-740` the same request's `404` and one `GET …/informationsystem/search?operation=quickSearch&query=*&maxResults=200&objectType=<name>` per name measured — `search-types-basis-740--quick-search-<name>`. A sidecar's `case` and `stepTag` are the evidence name `<case>--<stepTag>` the search type tables carry (`search-types-s4-2025--objecttypes`, `search-types-basis-740--quick-search`) | the conformance check's search-name rules (`ADT_SEARCH_TYPES_*`, spec 3.6) |
@@ -57,10 +57,10 @@ the same repairs.
 
 ## What is built from it
 
-`packages/adt-strategies` — the default failure strategies, one per recorded
-refusal form, each tested against the file it came from and against the recorded
-success it must be distinguished from. Those tests need no SAP system: the
-corpus is the fixture.
+`src/__tests__/helpers/readings/` — the tests' failure strategies, one per recorded
+refusal form, each derived from the file it came from and from the recorded
+success it must be distinguished from. The unit tests that apply them need no
+SAP system: the corpus is the fixture.
 
 ## Collecting
 

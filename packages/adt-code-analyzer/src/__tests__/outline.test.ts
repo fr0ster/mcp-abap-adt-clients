@@ -5,8 +5,8 @@
  */
 import * as assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { readObjectOutline } from '@mcp-abap-adt/adt-strategies';
 import { buildOutline, getHandlersOf } from '../outline';
+import { readObjectOutline } from '../readings/outline';
 import { decodeRef } from '../ref';
 import { blockEndScanner } from '../scanner';
 import type { OutlineElement, SourceObject } from '../types';

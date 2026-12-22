@@ -8,7 +8,6 @@
 
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { analyseUnitTest } from '@mcp-abap-adt/adt-strategies';
 import type {
   IAbapConnection,
   IAdtWireResponse,
@@ -29,6 +28,7 @@ import {
 } from '../../helpers/assertions';
 import { expectFailure, expectResult } from '../../helpers/contract';
 import { each } from '../../helpers/eachTitle';
+import { analyseUnitTest } from '../../helpers/readings';
 import { createLibraryLogger } from '../../helpers/testLogger';
 
 type Call = {

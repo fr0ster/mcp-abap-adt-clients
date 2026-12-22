@@ -20,11 +20,6 @@ import { randomBytes } from 'node:crypto';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { describe } from 'node:test';
-import {
-  analyseActivation,
-  analyseDeletion,
-  analyseException,
-} from '@mcp-abap-adt/adt-strategies';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import type { ILogger } from '@mcp-abap-adt/interfaces-utils';
 import * as dotenv from 'dotenv';
@@ -47,6 +42,11 @@ import { before } from '../../../helpers/liveHooks';
 import { expectLockReleased } from '../../../helpers/lockReleased';
 import { removeLeftover } from '../../../helpers/objectPresence';
 import { sourceDirOf } from '../../../helpers/packagePaths';
+import {
+  analyseActivation,
+  analyseDeletion,
+  analyseException,
+} from '../../../helpers/readings';
 import {
   readRootDescription,
   replaceRootDescription,

@@ -6,7 +6,7 @@
  *
  * ```ts
  * const read = await settings.readMetadata({ tableName }, { version: 'inactive' });
- * // read through adt-strategies' `tableSettings` (`cloudTableSettings` on the cloud)
+ * // read through a caller's `tableSettings` (`cloudTableSettings` on the cloud)
  * const current = read.getResult().value;
  * if (!current.etag) return; // no ETag, no write: the PUT is guarded
  * const patched = patchTableSettings(current, { sizeCategory: '1' }, 'onprem');

@@ -6,7 +6,7 @@
  *
  * 1. The member's `activate`, whose `analyse` keeps the original starting
  *    verdict (the library's own, before any strategy) and the answer.
- * 2. When `readUnstatedActivation` (adt-strategies) answers `silent` or
+ * 2. When `readUnstatedActivation` (the tests' readings) answers `silent` or
  *    `unstated`, `getUtils().getInactiveObjects()`, its answer kept whole.
  *    A credential refusal SAP never saw is thrown by either call, and is not
  *    caught here.
@@ -21,11 +21,7 @@
  * `buildObjectUri` of its code, name and parent, and for a function group also
  * the group's `source/main` (`activationNamesItsUris.test.ts`).
  */
-import {
-  analyseActivation,
-  type IAdtActivationFailure,
-  readUnstatedActivation,
-} from '@mcp-abap-adt/adt-strategies';
+
 import {
   ADT_NO_FAILURE,
   type AdtNoFailure,
@@ -35,6 +31,11 @@ import {
   type IAnalyse,
 } from '@mcp-abap-adt/interfaces-adt';
 import type { IAdtWireResponse } from '@mcp-abap-adt/interfaces-adt-connection';
+import {
+  analyseActivation,
+  type IAdtActivationFailure,
+  readUnstatedActivation,
+} from './readings';
 
 /**
  * What the recipe answers: the verdict, and whether it read the list. The

@@ -6,7 +6,7 @@
  *
  * **What a reading read, written back, is the same bytes.** Every value goes
  * out as given — nothing trimmed, padded or upper-cased — so a part read by
- * `@mcp-abap-adt/adt-strategies` and written back unchanged sends exactly the
+ * a caller's reading and written back unchanged sends exactly the
  * answer it was read from (`textElementsBody.test.ts` holds this over the
  * recorded answers).
  *

@@ -690,7 +690,7 @@ export class AbapDebugger<
   /**
    * Free the debugger; the program runs on. SAP answers it with a plain ICF
    * `500` (no ADT exception document) when it worked: pass
-   * `analyseDebuggerFreed` from `@mcp-abap-adt/adt-strategies` (0.9.0) to take
+   * `analyseDebuggerFreed` (a caller's strategy) to take
    * that `500` as no failure, or `analyseException` to let it stop you. See
    * the errata entry "The debugger freeing its session is answered as an ICF
    * 500" and `terminateDebugger` in `abap.ts`.

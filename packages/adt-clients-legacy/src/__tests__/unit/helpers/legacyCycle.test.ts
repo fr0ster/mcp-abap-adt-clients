@@ -14,7 +14,6 @@
 
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import type { IProgramConfig } from '@mcp-abap-adt/interfaces-adt';
 import type {
   IAbapConnection,
@@ -27,6 +26,7 @@ import {
   assertNotContains,
 } from '../../../../../adt-clients/src/__tests__/helpers/assertions';
 import { expectResult } from '../../../../../adt-clients/src/__tests__/helpers/contract';
+import { analyseException } from '../../../../../adt-clients/src/__tests__/helpers/readings';
 import { recordRequests } from '../../../../../adt-clients/src/__tests__/helpers/requestRecorder';
 import { AdtClientLegacy } from '../../../clients/AdtClientLegacy';
 import { cycleObject, runCycle, stepLine } from '../../helpers/legacyCycle';

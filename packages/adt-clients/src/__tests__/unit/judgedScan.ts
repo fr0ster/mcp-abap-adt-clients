@@ -47,11 +47,9 @@ function isContractDeclaration(declaration: ts.Declaration): boolean {
   );
 }
 
+/** The tests' readings and verdicts (`helpers/readings/`). */
 function isStrategyFile(file: string): boolean {
-  return (
-    file.includes('/adt-strategies/') ||
-    file.includes('node_modules/@mcp-abap-adt/adt-strategies')
-  );
+  return file.includes('/src/__tests__/helpers/readings/');
 }
 
 /**

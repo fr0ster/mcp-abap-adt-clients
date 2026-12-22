@@ -4,6 +4,13 @@ All notable changes to this package are documented here. The package follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html); the repository keeps
 one changelog per package.
 
+## [Unreleased] - 2026-12-22
+
+0.14.1, a patch: the API is unchanged. The tests read with the repository's
+own test readings (adt-clients' `src/__tests__/helpers/readings/`); the
+devDependency on `@mcp-abap-adt/adt-strategies`, which left the repository, is
+gone. Nothing in the published package changed.
+
 ## [0.14.0] - 2026-12-14
 
 For adt-clients 49.4.0: a peer `@mcp-abap-adt/adt-clients` ^49.4.0 (was

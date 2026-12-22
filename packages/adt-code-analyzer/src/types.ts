@@ -7,12 +7,6 @@
  */
 
 import type {
-  INavigationTarget,
-  IOutlinePoint,
-  readNavigationTarget,
-  readObjectOutline,
-} from '@mcp-abap-adt/adt-strategies';
-import type {
   AdtReadVersion,
   IAdtError,
   IAdtNavigationTargetReadable,
@@ -35,14 +29,19 @@ import type {
   IAdtWireResponse,
 } from '@mcp-abap-adt/interfaces-adt-connection';
 import type { ILogger } from '@mcp-abap-adt/interfaces-utils';
+import type {
+  INavigationTarget,
+  readNavigationTarget,
+} from './readings/navigation';
+import type { IOutlinePoint, readObjectOutline } from './readings/outline';
 
-/** A position in a source: line from 1, column from 0 (adt-strategies' `IOutlinePoint`). */
+/** A position in a source: line from 1, column from 0 (`IOutlinePoint`). */
 export type SourcePoint = IOutlinePoint;
 
 /** What a navigation answer says: the include and the start in it (`readNavigationTarget`). */
 export type NavigationStart = INavigationTarget;
 
-/** The outline as adt-strategies' `readObjectOutline` reads it. */
+/** The outline as `readObjectOutline` reads it. */
 export type ObjectOutlineTree = ReturnType<typeof readObjectOutline>;
 
 /** The object a call is about. */
@@ -581,7 +580,7 @@ export interface Resolved {
   start?: NavigationStart | undefined;
 }
 
-/** The readings the analyzer applies, from adt-strategies. */
+/** The readings the analyzer applies, given by the consumer. */
 export interface AnalyzerReadings {
   outline: typeof readObjectOutline;
   navigation: typeof readNavigationTarget;

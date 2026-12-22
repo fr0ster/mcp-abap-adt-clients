@@ -3,7 +3,6 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import type { Mock } from 'node:test';
 import { describe, it } from 'node:test';
-import { analyseDebuggeeEnd } from '@mcp-abap-adt/adt-strategies';
 import type {
   IAdtError,
   IDebuggerBreakpoint,
@@ -33,6 +32,7 @@ import {
 import { each } from '../../helpers/eachTitle';
 import { callsOf, mockFn, rejects, resolves } from '../../helpers/mockFn';
 import { sourceDirOf } from '../../helpers/packagePaths';
+import { analyseDebuggeeEnd } from '../../helpers/readings';
 
 /**
  * Each member sends the request the measured sequence sends

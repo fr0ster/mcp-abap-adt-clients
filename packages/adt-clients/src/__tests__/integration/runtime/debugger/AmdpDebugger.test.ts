@@ -26,7 +26,6 @@ import { randomUUID } from 'node:crypto';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { describe } from 'node:test';
-import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import type {
   IAdtResponse,
   IAmdpBreakpoint,
@@ -64,6 +63,7 @@ import {
 } from '../../../helpers/debuggerTargets';
 import { after, before } from '../../../helpers/liveHooks';
 import { sourceDirOf } from '../../../helpers/packagePaths';
+import { analyseException } from '../../../helpers/readings';
 import { settleRun } from '../../../helpers/runSettlement';
 import {
   createTestConnection,

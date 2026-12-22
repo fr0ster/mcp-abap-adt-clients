@@ -2,11 +2,6 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import {
-  analyseActivation,
-  analyseException,
-  utilActivationRunId,
-} from '@mcp-abap-adt/adt-strategies';
 import type { IAdtResponse } from '@mcp-abap-adt/interfaces-adt';
 import { AdtBatchConnection } from '../../../batch';
 import { AdtClient } from '../../../clients/AdtClient';
@@ -22,6 +17,11 @@ import {
 import { finaliseBatch } from '../../helpers/batchFinalisation';
 import { configuredCase, gate } from '../../helpers/caseGate';
 import { judged } from '../../helpers/judged';
+import {
+  analyseActivation,
+  analyseException,
+  utilActivationRunId,
+} from '../../helpers/readings';
 import { createTestConnection } from '../../helpers/sessionConfig';
 import { analyseActivationExecuted } from '../../helpers/sharedActivation';
 import { TestConfigResolver } from '../../helpers/TestConfigResolver';

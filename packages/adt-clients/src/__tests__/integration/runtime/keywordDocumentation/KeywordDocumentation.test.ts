@@ -21,14 +21,6 @@ import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { describe } from 'node:test';
-import {
-  analyseException,
-  docuPage,
-  type IDocuPage,
-  type IDocuTopicLink,
-  type ISearchResult,
-  utilSearchHits,
-} from '@mcp-abap-adt/adt-strategies';
 import type { IAdtResponse } from '@mcp-abap-adt/interfaces-adt';
 import type {
   IAbapConnection,
@@ -44,6 +36,14 @@ import { configuredCase, gate } from '../../../helpers/caseGate';
 import { expectResult } from '../../../helpers/contract';
 import { after, before } from '../../../helpers/liveHooks';
 import { sourceDirOf } from '../../../helpers/packagePaths';
+import {
+  analyseException,
+  docuPage,
+  type IDocuPage,
+  type IDocuTopicLink,
+  type ISearchResult,
+  utilSearchHits,
+} from '../../../helpers/readings';
 import {
   createTestAdtClient,
   createTestConnection,

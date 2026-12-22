@@ -11,7 +11,7 @@
  * branches.
  *
  * **What it runs.** With `ABAPGIT_CLIENT_UNDER_TEST` naming an isolated
- * install of the packed tarballs, adt-clients, adt-strategies and connection
+ * install of the packed tarballs, adt-clients and connection
  * are loaded from there alone (`helpers/abapGitUnderTest.ts` proves every
  * resolved file is inside it); without it, the workspace build — the title
  * says which.
@@ -43,10 +43,6 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { describe, it } from 'node:test';
-import type {
-  IAbapGitReposFacts,
-  IAbapGitStagingFacts,
-} from '@mcp-abap-adt/adt-strategies';
 import {
   ABAPGIT_ERROR_MESSAGES,
   type IAbapGitCredentials,
@@ -102,6 +98,10 @@ import {
 import { judged } from '../../../helpers/judged';
 import { after, before } from '../../../helpers/liveHooks';
 import { removeLeftover } from '../../../helpers/objectPresence';
+import type {
+  IAbapGitReposFacts,
+  IAbapGitStagingFacts,
+} from '../../../helpers/readings';
 import {
   getConfig,
   getTargetSystem,

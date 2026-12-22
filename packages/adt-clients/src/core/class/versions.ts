@@ -17,7 +17,7 @@ export type ClassIncludeType =
 /**
  * The version history of one class include — the Atom feed, as it arrived.
  *
- * `objectVersions` in @mcp-abap-adt/adt-strategies reads it into entries. A
+ * `objectVersions` (a caller's strategy) reads it into entries. A
  * system without the resource answers 404 or 406, which comes back as the
  * transport's failure; until 23.0.0 it was thrown as a library error.
  */

@@ -7,10 +7,6 @@ import { tmpdir } from 'node:os';
 import * as path from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { afterEach, describe } from 'node:test';
-import {
-  analyseDebuggeeEnd,
-  analyseException,
-} from '@mcp-abap-adt/adt-strategies';
 import type {
   IAdtResponse,
   IAdtRunnable,
@@ -55,6 +51,10 @@ import {
 } from '../../../helpers/debuggerTargets';
 import { after, before } from '../../../helpers/liveHooks';
 import { sourceDirOf } from '../../../helpers/packagePaths';
+import {
+  analyseDebuggeeEnd,
+  analyseException,
+} from '../../../helpers/readings';
 import { settleRun } from '../../../helpers/runSettlement';
 import {
   closeOwnTestConnection,
@@ -570,7 +570,7 @@ describe('Debugger batch wire measurements', () => {
 
   // The captured debugger-conversation--19-variables-in-double.body.xml has
   // DATA/STPDA_ADT_VARIABLE rows with ID, NAME and VALUE (not attributes).
-  // adt-strategies currently supplies no debugger variable result reading.
+  // The tests' readings supply no debugger variable result reading.
   function variableValues(xml: string): Record<string, string> {
     const parsed = new XMLParser({
       removeNSPrefix: true,

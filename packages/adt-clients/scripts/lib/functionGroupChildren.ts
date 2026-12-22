@@ -12,7 +12,7 @@
  * request and keeps its reading.
  */
 
-import { readNodeStructure } from '@mcp-abap-adt/adt-strategies';
+import { readNodeStructure } from '../../src/__tests__/helpers/readings';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import type { ILogger } from '@mcp-abap-adt/interfaces-utils';
 import { headersFor } from '../../src/__tests__/helpers/adtHeaders';

@@ -14,7 +14,7 @@ const ACCEPT_VERSION_FEED = 'application/atom+xml;type=feed';
  * The version history of the domain — the Atom feed, as it arrived. A domain
  * has no source, so the feed hangs off the object itself:
  * `…/domains/{name}/versions` (measured on premise, SAP_BASIS 816,
- * 2026-12-14). `objectVersions` in @mcp-abap-adt/adt-strategies reads it into
+ * 2026-12-14). `objectVersions` (a caller's strategy) reads it into
  * entries. The list is all there is: SAP refuses an entry's content with
  * `403 ExceptionActionNotSupported`, so there is no member that reads it. A
  * system without the resource answers 404 or 406, which comes back as the

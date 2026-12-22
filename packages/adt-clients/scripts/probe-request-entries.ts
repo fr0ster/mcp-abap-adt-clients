@@ -19,7 +19,7 @@ import {
   transportObjectEntries,
   transportSearchConfigurations,
   transportTree,
-} from '@mcp-abap-adt/adt-strategies';
+} from '../src/__tests__/helpers/readings';
 import * as dotenv from 'dotenv';
 import {
   createTestConnection,

@@ -663,7 +663,7 @@ export class AdtServiceBinding<
       this.results.updated,
       // A publication change IS this member's write, and the job reports its
       // outcome as `SEVERITY` inside a 200. Reading it is the caller's:
-      // `analysePublication` in @mcp-abap-adt/adt-strategies does.
+      // `analysePublication` (a caller's strategy) does.
       options?.analyse,
     );
   }
@@ -1141,7 +1141,7 @@ export class AdtServiceBinding<
    * `servicename` or `serviceversion`, so there is nothing left to derive.
    * The fourth — "can it go from here to there?" — is the server's to answer,
    * and it does: an invalid transition comes back as `SEVERITY` in the job's
-   * own document, which `analysePublication` in @mcp-abap-adt/adt-strategies
+   * own document, which `analysePublication` (a caller's strategy)
    * reads for a caller who passes it. A caller who wants to know
    * beforehand calls `read` and looks at `srvb:allowedAction`, which is one
    * request they can see.

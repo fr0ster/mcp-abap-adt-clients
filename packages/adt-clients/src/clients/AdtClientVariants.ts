@@ -46,7 +46,7 @@ export class AdtClientOnPrem extends AdtClient<'onprem'> {
  * ABAP cloud — `ADT_TYPES_CLOUD`. Choosing it is the declaration that the
  * system is a cloud one. Its table settings handler is typed for the cloud
  * kind: the type of its write requires `isWritableByAMDP`, which a cloud
- * read answers (`cloudTableSettings` in adt-strategies throws on a read
+ * read answers (`cloudTableSettings` (a caller's strategy) throws on a read
  * without it). Its getter overrides the base's, as `AdtClientLegacy`
  * overrides the getters it serves differently.
  */

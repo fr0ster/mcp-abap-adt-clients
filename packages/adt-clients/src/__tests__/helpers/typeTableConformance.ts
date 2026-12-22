@@ -14,7 +14,6 @@
  * The tables are typed and read as typed.
  */
 
-import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import {
   ADT_TYPES_BASIS_740,
   ADT_TYPES_CLOUD,
@@ -39,6 +38,7 @@ import {
 } from '../../endpoints/codes';
 import { buildObjectUri } from '../../utils/activationUtils';
 import { integrationHeadersOf } from './adtHeaders';
+import { analyseException } from './readings';
 import { isAdtTypeCode } from './typeCode';
 import { attributeOf, elementsNamed, textOf } from './xmlTree';
 

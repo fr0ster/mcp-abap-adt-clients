@@ -16,11 +16,6 @@
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
-import {
-  analyseActivation,
-  type IAdtActivationFailure,
-  readUnstatedActivation,
-} from '@mcp-abap-adt/adt-strategies';
 import { AuthRefusedError } from '@mcp-abap-adt/connection';
 import {
   ADT_NO_FAILURE,
@@ -49,6 +44,11 @@ import {
 } from '../../helpers/assertions';
 import { each } from '../../helpers/eachTitle';
 import { sourceDirOf } from '../../helpers/packagePaths';
+import {
+  analyseActivation,
+  type IAdtActivationFailure,
+  readUnstatedActivation,
+} from '../../helpers/readings';
 import { readExchange } from '../../helpers/recordedConformance';
 import { CriticalSectionConnection } from '../../helpers/recordingConnection';
 import { createLibraryLogger } from '../../helpers/testLogger';

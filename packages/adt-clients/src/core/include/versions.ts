@@ -20,8 +20,8 @@ const ACCEPT_VERSION_FEED = 'application/atom+xml;type=feed';
  * Measured on premise (SAP_BASIS 816, 2026-12-14): `…/source/main/versions`
  * answers the feed, and each entry's content reads as `text/plain`. A class
  * enhancement's includes (`<ENHO>======E`, `…EIMP`) answer here too, while
- * their `/source/main` is refused. `objectVersions` in
- * @mcp-abap-adt/adt-strategies reads the feed into entries. A system without
+ * their `/source/main` is refused. `objectVersions` (a caller's
+ * strategy) reads the feed into entries. A system without
  * the resource answers 404 or 406, which comes back as the transport's failure.
  */
 export async function getIncludeVersions(

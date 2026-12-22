@@ -4,8 +4,8 @@
  *
  * Both endpoints answer **200** with the same document shape, and the difference
  * is what was asked. `deleteObjectsGroup` used to read `del:isDeleted` itself and
- * throw; it answers the document as it came now, and `analyseDeletion` from
- * `@mcp-abap-adt/adt-strategies` — which reads every object and every message —
+ * throw; it answers the document as it came now, and `analyseDeletion` (the tests'
+ * strategy) — which reads every object and every message —
  * is what turns it into a failure. `checkDeletionGroup` asked a question and got
  * its answer — `isDeletable="false"` with a reason is what a caller runs the
  * check *for*.
@@ -16,7 +16,6 @@
 
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { analyseDeletion } from '@mcp-abap-adt/adt-strategies';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import type { ILogger } from '@mcp-abap-adt/interfaces-utils';
 import { AdtUtils } from '../../../core/shared/AdtUtils';
@@ -25,6 +24,7 @@ import { utilDocuments } from '../../../core/shared/utilResultSet';
 import { headersOf } from '../../helpers/adtHeaders';
 import { assertContains, assertNotContains } from '../../helpers/assertions';
 import { mockFn } from '../../helpers/mockFn';
+import { analyseDeletion } from '../../helpers/readings';
 
 /** What ADT answers when the objects were not deleted. */
 const NOT_DELETED =

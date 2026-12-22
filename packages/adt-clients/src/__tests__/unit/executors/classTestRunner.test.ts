@@ -5,7 +5,6 @@
 
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { analyseUnitTest, unitTestRunId } from '@mcp-abap-adt/adt-strategies';
 import type {
   IAbapConnection,
   IAdtWireResponse,
@@ -23,6 +22,7 @@ import {
   assertNotContains,
 } from '../../helpers/assertions';
 import { expectFailure, expectResult } from '../../helpers/contract';
+import { analyseUnitTest, unitTestRunId } from '../../helpers/readings';
 import { createLibraryLogger } from '../../helpers/testLogger';
 
 type Call = {

@@ -68,8 +68,8 @@ export async function deleteFunctionInclude(
   // when it refuses to delete (`del:isDeleted="false"` with a `del:message`),
   // and until 23.0.0 this parsed that and threw — a verdict about SAP's answer
   // raised as a library failure, with the answer dropped. Whether the document
-  // says "not deleted" is the caller's `analyse` to read (`analyseDeletion` in
-  // @mcp-abap-adt/adt-strategies).
+  // says "not deleted" is the caller's `analyse` to read (`analyseDeletion` (a caller's
+  // strategy)).
   // Before that it replaced the server's document with prose of its own.
   return connection.makeAdtRequest({
     url: '/sap/bc/adt/deletion/delete',

@@ -7,7 +7,6 @@ import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { describe } from 'node:test';
-import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import type {
   IAbapConnection,
   ISessionLifecycleAware,
@@ -34,6 +33,7 @@ import {
 import { expectResult } from '../../../helpers/contract';
 import { after, before } from '../../../helpers/liveHooks';
 import { sourceDirOf } from '../../../helpers/packagePaths';
+import { analyseException } from '../../../helpers/readings';
 import { resolveRunnableProgramName } from '../../../helpers/runnableProgramHelper';
 import {
   createTestConnection,

@@ -8,7 +8,7 @@
  * 2026-11-18: `user`, `requestStatus`, `requestType`, `targets`,
  * `releasedFromDate`, `releasedToDate` — or a saved search's `configUri`. One
  * request, always, carrying exactly what it was given. The configurations
- * reader moved to adt-strategies.
+ * reader is the tests' (`helpers/readings`).
  */
 
 import assert from 'node:assert/strict';

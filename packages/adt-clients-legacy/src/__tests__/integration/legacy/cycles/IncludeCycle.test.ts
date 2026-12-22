@@ -23,11 +23,6 @@
 
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
-import {
-  analyseActivation,
-  analyseDeletion,
-  analyseException,
-} from '@mcp-abap-adt/adt-strategies';
 import type { IIncludeConfig } from '@mcp-abap-adt/interfaces-adt';
 import { integrationHeadersOf } from '../../../../../../adt-clients/src/__tests__/helpers/adtHeaders';
 import { assertContains } from '../../../../../../adt-clients/src/__tests__/helpers/assertions';
@@ -40,6 +35,11 @@ import {
   after,
   before,
 } from '../../../../../../adt-clients/src/__tests__/helpers/liveHooks';
+import {
+  analyseActivation,
+  analyseDeletion,
+  analyseException,
+} from '../../../../../../adt-clients/src/__tests__/helpers/readings';
 import {
   cycleObject,
   expectRefusedUnsent,

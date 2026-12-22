@@ -1,10 +1,5 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import {
-  compareRecordedAt,
-  profilerHitList,
-  profilerTraceEntries,
-} from '@mcp-abap-adt/adt-strategies';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import {
   Profiler,
@@ -22,6 +17,11 @@ import {
 } from '../../helpers/assertions';
 import { expectResult } from '../../helpers/contract';
 import { mockFn, resolves } from '../../helpers/mockFn';
+import {
+  compareRecordedAt,
+  profilerHitList,
+  profilerTraceEntries,
+} from '../../helpers/readings';
 
 /** A profiler that reads its feed into entries — the reading a caller passes. */
 const parsing = { ...profilerDocuments, list: profilerTraceEntries };
@@ -69,7 +69,7 @@ describe('Profiler', () => {
     // `IProfiler` could reach it. A consumer picks the newest from `list()`
     // with `compareRecordedAt` — the offsets are the point, since 09:00Z is
     // later than 10:00+02:00 and sorts lower as text.
-    // Complete entries: since adt-strategies 0.29.0 the reading throws on one
+    // Complete entries: since the readings' 0.29.0 the reading throws on one
     // that lacks a field its type requires.
     const extended =
       '<trc:extendedData><trc:host>h</trc:host><trc:size>1</trc:size>' +

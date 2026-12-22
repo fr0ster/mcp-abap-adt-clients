@@ -5,15 +5,16 @@
  * `transportDocuments` shipped, and the tests below asserted the parsed shape
  * through the default. The library now interprets nothing on its own, so a
  * test of the parsed shape constructs the implementation with the parser it
- * means to test, from @mcp-abap-adt/adt-strategies where the readings live.
+ * means to test, (the tests' readings) where the readings live.
  */
+
+import { transportDocuments } from '../../core/transport/types';
 import {
   transportCreated,
   transportObjectEntries,
   transportSearchConfigurations,
   transportTree,
-} from '@mcp-abap-adt/adt-strategies';
-import { transportDocuments } from '../../core/transport/types';
+} from './readings';
 
 export const transportParsing: Omit<
   typeof transportDocuments,

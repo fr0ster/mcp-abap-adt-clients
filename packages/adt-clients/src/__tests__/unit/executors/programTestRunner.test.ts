@@ -5,7 +5,6 @@
 
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { unitTestRunId } from '@mcp-abap-adt/adt-strategies';
 import type {
   IAbapConnection,
   IAdtWireResponse,
@@ -22,6 +21,7 @@ import {
   assertLength,
 } from '../../helpers/assertions';
 import { expectResult } from '../../helpers/contract';
+import { unitTestRunId } from '../../helpers/readings';
 import { createLibraryLogger } from '../../helpers/testLogger';
 
 type Call = { url: string; method: string; data?: unknown };

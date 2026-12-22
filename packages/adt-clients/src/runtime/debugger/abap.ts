@@ -737,7 +737,7 @@ export async function detachDebugger(
  * A `500` here is therefore the expected end, not proof of failure; open a new
  * session for the next attach.
  *
- * Pass `analyseDebuggerFreed` from `@mcp-abap-adt/adt-strategies` (0.9.0) to
+ * Pass `analyseDebuggerFreed` (a caller's strategy) to
  * take that `500` as no failure; `analyseException` lets it stop you. See
  * `docs/usage/ERRATA.md`, "The debugger freeing its session is answered as an
  * ICF 500".

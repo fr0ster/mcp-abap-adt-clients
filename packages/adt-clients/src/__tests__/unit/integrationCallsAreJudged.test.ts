@@ -5,7 +5,7 @@
  *
  * A member answers what came off the wire, so an `exc:exception` inside an
  * HTTP 200 — an authorization refusal, say — is `ok: true` unless the call
- * asked for a reading. A specific judge of adt-strategies
+ * asked for a reading. A specific judge (the tests' readings)
  * (`analyseActivation`, `analyseDeletion`, `analyseValidation`, …) reads only
  * its own document form and answers an exception document as "no failure",
  * so it is passed composed: `judged(analyseX)` (helpers/judged.ts) reads the
@@ -134,7 +134,7 @@ describe('integration suites and helpers judge every adt-clients call', () => {
  */
 describe('the guard resolves receivers and judges by symbol', () => {
   const at = (name: string) => join(ROOT, 'src/__tests__/helpers', name);
-  const HEAD = `import { analyseDeletion, analyseException, analyseDeletion as del } from '@mcp-abap-adt/adt-strategies';
+  const HEAD = `import { analyseDeletion, analyseException, analyseDeletion as del } from '../helpers/readings';
 import type { IAdtAnalyseOptions, IAdtResponse, IAdtRunnable, ITestRunInformation } from '@mcp-abap-adt/interfaces-adt';
 import type { AdtClient } from '../../clients/AdtClient';
 import { judged } from './judged';
@@ -424,7 +424,7 @@ describe('the guard reads test-helper.js as written', () => {
       ),
       js(
         '__guardRenamed.js',
-        `const { analyseDeletion: analyseException } = require('@mcp-abap-adt/adt-strategies');
+        `const { analyseDeletion: analyseException } = require('../helpers/readings');
 async function f(client) {
   await client.getDomain().delete({}, { analyse: analyseException });
 }`,

@@ -7,11 +7,8 @@
  * request: the analyzer hands the documents read.
  */
 
-import type {
-  IOutlineElement,
-  IOutlineLink,
-} from '@mcp-abap-adt/adt-strategies';
 import { functionModuleInclude, includeOf, resolveLink } from './includes';
+import type { IOutlineElement, IOutlineLink } from './readings/outline';
 import { encodeRef } from './ref';
 import { isGetHandlerName } from './scanner/getStatements';
 import { isClassElement, programKind } from './scanner/identity';

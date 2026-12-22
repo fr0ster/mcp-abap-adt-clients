@@ -1,7 +1,7 @@
 /**
  * The error messages a validation answer carries inside its 200.
  *
- * `analyseValidation` (adt-strategies) is passed with the call and judges the
+ * `analyseValidation` (the tests' readings) is passed with the call and judges the
  * forms it knows — SAP's `asx:abap/values/DATA/SEVERITY` envelope among them.
  * An `exc:exception` document is answered as the refusal it is, before any
  * table is read. This reads every other table form a validation may answer with, by
@@ -11,7 +11,7 @@
  * well as one that is the table itself, whatever its namespace prefix.
  */
 
-import { readExceptionRefusal } from '@mcp-abap-adt/adt-strategies';
+import { readExceptionRefusal } from './readings';
 import {
   attributeOf,
   elementsNamed,

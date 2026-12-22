@@ -103,8 +103,8 @@ ${objectReferences}
  * One POST — `/sap/bc/adt/activation/runs?method=activate` — answered as it
  * came: `202` with the run id in `Location`. Waiting on the run
  * (`getActivationRun`) and fetching what it produced (`getActivationResults`)
- * are the caller's next requests; `utilActivationRunId` and `extractRunId` in
- * `@mcp-abap-adt/adt-strategies` read the id.
+ * are the caller's next requests; `utilActivationRunId` and `extractRunId` (a caller's
+ * strategy) read the id.
  *
  * This function allows activating multiple objects of different types in a single request.
  * Useful for activating related objects together (e.g., BDEF + CDS view).

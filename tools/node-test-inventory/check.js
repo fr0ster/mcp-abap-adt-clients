@@ -33,7 +33,6 @@ const SERVED = {
     'legacy-teardown': 'legacy-teardown',
     'legacy-uninstall': 'legacy-uninstall',
   },
-  'adt-strategies': { unit: 'unit' },
 };
 
 async function main() {

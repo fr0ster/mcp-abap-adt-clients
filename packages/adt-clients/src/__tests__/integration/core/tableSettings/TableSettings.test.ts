@@ -4,7 +4,7 @@
  *
  * Creates a table under a fresh name in the test package, writes its DDL and
  * activates it. Then, under the settings' own lock: reads the settings with
- * the library's reading (`tableSettings` of adt-strategies, which throws
+ * the library's reading (`tableSettings` (the tests' readings), which throws
  * naming any setting the read lacks), changes data class (APPL1), size
  * category (1), buffering (allowed X, single records) and logging (on), keeps
  * every other setting — the translation's four attributes included — as read,
@@ -24,12 +24,6 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { describe } from 'node:test';
-import {
-  analyseActivation,
-  analyseDeletion,
-  analyseException,
-  tableSettings,
-} from '@mcp-abap-adt/adt-strategies';
 import type { ITableSettingsRead } from '@mcp-abap-adt/interfaces-adt';
 import type {
   IAbapConnection,
@@ -58,6 +52,12 @@ import { removeAndReadBack } from '../../../helpers/ifMatchProbes';
 import { judged } from '../../../helpers/judged';
 import { after, before } from '../../../helpers/liveHooks';
 import { sourceDirOf } from '../../../helpers/packagePaths';
+import {
+  analyseActivation,
+  analyseDeletion,
+  analyseException,
+  tableSettings,
+} from '../../../helpers/readings';
 import {
   createTestAdtClient,
   createTestConnection,

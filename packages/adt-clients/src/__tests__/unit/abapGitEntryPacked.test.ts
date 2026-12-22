@@ -28,7 +28,6 @@ const ROOT = path.resolve(PACKAGE, '../..');
 
 /** Where a dependency of the packed package is installed in the workspace. */
 function installed(name: string): string {
-  if (name === 'adt-strategies') return path.join(ROOT, 'packages', name);
   const own = path.join(PACKAGE, 'node_modules', '@mcp-abap-adt', name);
   return fs.existsSync(own)
     ? own
@@ -38,11 +37,14 @@ function installed(name: string): string {
 const OLD_CONSUMER = `
 import { type ResultValuesOf } from '@mcp-abap-adt/adt-clients';
 import { AdtAbapGitClient, abapGitDocuments, abapGitFactsDefaults } from '@mcp-abap-adt/adt-clients/abapgit';
-import { abapGitRepos, type IAbapGitRepo } from '@mcp-abap-adt/adt-strategies';
+import type { IResultStrategy } from '@mcp-abap-adt/interfaces-adt';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import type { ILogger } from '@mcp-abap-adt/interfaces-utils';
 declare const connection: IAbapConnection;
 declare const logger: ILogger;
+// The consumer's own reading of the repositories document.
+interface IAbapGitRepo { key: string }
+declare const abapGitRepos: IResultStrategy<IAbapGitRepo[]>;
 const results = { ...abapGitDocuments, repos: abapGitRepos };
 let git: AdtAbapGitClient<ResultValuesOf<typeof results>>;
 // A direct new passes every facts reader and its values type (#304, D4).
@@ -64,8 +66,8 @@ export async function calls(): Promise<void> {
 `;
 
 const NEW_CONSUMER = `
-import { AdtAbapGitClient, abapGitDocuments, type AbapGitDefaultFacts } from '@mcp-abap-adt/adt-clients/abapgit';
-import type { IAbapGitReposFacts } from '@mcp-abap-adt/adt-strategies';
+import { AdtAbapGitClient, abapGitDocuments, type AbapGitDefaultFacts, type IAbapGitFactsOf } from '@mcp-abap-adt/adt-clients/abapgit';
+type IAbapGitReposFacts = IAbapGitFactsOf['reposFacts'];
 import type { IAbapGitFactsResponse, IAbapGitStructuredError } from '@mcp-abap-adt/interfaces-adt';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 declare const connection: IAbapConnection;
@@ -115,7 +117,6 @@ describe('the packed ./abapgit entry', () => {
     ]);
     fs.renameSync(path.join(scope, 'package'), path.join(scope, 'adt-clients'));
     for (const name of [
-      'adt-strategies',
       'interfaces-adt',
       'interfaces-adt-connection',
       'interfaces-network',

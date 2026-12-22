@@ -118,7 +118,7 @@ await client.getPackage().delete({ packageName }, { headers, analyse: analyseDel
 This library's part is to hand the refusal back whole rather than swallow it —
 and yours is to read it. A `200` from a deletion endpoint means the request was
 understood, not that the object went away: SAP says which in `del:isDeleted` and
-its `del:message`s. Pass `analyseDeletion` from `@mcp-abap-adt/adt-strategies`
+its `del:message`s. Pass `analyseDeletion` (a strategy of your own)
 and a declined delete is a failure carrying every message SAP sent, each with its
 T100 key; pass nothing and it is the document, for you to read. Until 23.0.0
 `AdtPackage.delete()` applied that reading on its own.

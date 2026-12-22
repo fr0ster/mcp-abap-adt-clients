@@ -10,10 +10,6 @@
  */
 
 import { it } from 'node:test';
-import {
-  analyseDeletion,
-  analyseException,
-} from '@mcp-abap-adt/adt-strategies';
 import type {
   IAdtDeletable,
   IAdtError,
@@ -33,6 +29,10 @@ import {
 import { expectResult } from '../../../../adt-clients/src/__tests__/helpers/contract';
 import { judged } from '../../../../adt-clients/src/__tests__/helpers/judged';
 import { presenceOf } from '../../../../adt-clients/src/__tests__/helpers/objectPresence';
+import {
+  analyseDeletion,
+  analyseException,
+} from '../../../../adt-clients/src/__tests__/helpers/readings';
 import {
   type RecordedRequest,
   type RecordOptions,

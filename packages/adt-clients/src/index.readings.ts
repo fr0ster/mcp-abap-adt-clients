@@ -56,7 +56,7 @@ export { serviceDefinitionDocuments } from './core/serviceDefinition/types';
  * `deletionCheck` strategy. It is a different document from `check`'s.
  */
 export type { DeletionCheckResult } from './core/shared/results';
-/** The util result set: documents as they arrived; the readings are in @mcp-abap-adt/adt-strategies. */
+/** The util result set: documents as they arrived; the readings are (a caller's strategy). */
 export { utilDocuments } from './core/shared/utilResultSet';
 export type { INamedItem } from './core/shared/utilResults';
 export { structureDocuments } from './core/structure/types';

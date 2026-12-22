@@ -2,8 +2,7 @@
  * ADT Clients — abapGit barrel
  * Covers: AdtAbapGitClient and the result set it is constructed with. Contract
  * types (IAdtAbapGitClient and friends) come from @mcp-abap-adt/interfaces-adt;
- * the facts readings and reducer (`abapGitFacts`) from
- * @mcp-abap-adt/adt-strategies.
+ * the facts reducer the client applies is its own (internal, not exported).
  */
 
 export { AdtAbapGitClient } from './clients/AdtAbapGitClient';

@@ -7,7 +7,6 @@
 
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { abapGitFacts } from '@mcp-abap-adt/adt-strategies';
 import { ADT_NO_FAILURE } from '@mcp-abap-adt/interfaces-adt';
 import { AdtAbapGitClient } from '../../../../clients/AdtAbapGitClient';
 import { abapGitDocuments } from '../../../../clients/abapGit/types';
@@ -19,6 +18,7 @@ import {
   assertNotContains,
 } from '../../../helpers/assertions';
 import { each } from '../../../helpers/eachTitle';
+import { abapGitFacts } from '../../../helpers/readings';
 import {
   externalRepo,
   gitClient,

@@ -90,7 +90,7 @@ describe('AdtUtils readings', () => {
     }
     // Every default is the document. The parses that were defaults — search
     // hits, the type catalogue, the tree level, the inactive list, the run id —
-    // are strategies in adt-strategies a caller passes.
+    // are strategies (the tests' readings) a caller passes.
     for (const reading of shipped) {
       assert.equal(reading, rawDocument);
     }

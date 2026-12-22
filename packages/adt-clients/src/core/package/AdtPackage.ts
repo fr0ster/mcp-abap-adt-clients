@@ -402,8 +402,8 @@ export class AdtPackage<
    * is refused; from a new session it succeeds.
    *
    * The answer is a 200 either way, and `isDeleted="false"` is in its body: a
-   * caller who wants that read as a failure passes `analyseDeletion` (from
-   * `@mcp-abap-adt/adt-strategies`) — this member reads nothing into it, and it
+   * caller who wants that read as a failure passes `analyseDeletion` (a caller's
+   * strategy) — this member reads nothing into it, and it
    * does not wait for something that cannot happen while the caller still holds
    * the session. `IAbapConnection` has no `disconnect` and no `recycle`, and
    * should not: the connection belongs to the caller and is usually shared, so

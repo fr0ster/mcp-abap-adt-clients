@@ -30,11 +30,6 @@
 
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
-import {
-  analyseDeletion,
-  analyseException,
-  analyseMessageClassMessage,
-} from '@mcp-abap-adt/adt-strategies';
 import type {
   IMessageClassConfig,
   IMessageClassMessageConfig,
@@ -52,6 +47,11 @@ import {
   before,
 } from '../../../../../../adt-clients/src/__tests__/helpers/liveHooks';
 import { writeMessage } from '../../../../../../adt-clients/src/__tests__/helpers/messageWrite';
+import {
+  analyseDeletion,
+  analyseException,
+  analyseMessageClassMessage,
+} from '../../../../../../adt-clients/src/__tests__/helpers/readings';
 import {
   cycleObject,
   expectRefusedUnsent,

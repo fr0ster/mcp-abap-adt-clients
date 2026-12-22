@@ -19,7 +19,7 @@
 
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { profilerTraceEntries } from '@mcp-abap-adt/adt-strategies';
+import { profilerTraceEntries } from '../src/__tests__/helpers/readings';
 import * as dotenv from 'dotenv';
 import {
   createTestConnection,

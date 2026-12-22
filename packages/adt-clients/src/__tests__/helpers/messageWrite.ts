@@ -7,7 +7,7 @@
  * credential refusal — in the old chain's order, an unlock that failed tried
  * once more, as the chain's scope ends did.
  */
-import { analyseException } from '@mcp-abap-adt/adt-strategies';
+
 import type {
   IAdtError,
   IAdtHeaders,
@@ -15,6 +15,7 @@ import type {
 } from '@mcp-abap-adt/interfaces-adt';
 import type { AdtMessageClass } from '../../core/messageClass/AdtMessageClass';
 import type { AdtMessageClassMessage } from '../../core/messageClass/AdtMessageClassMessage';
+import { analyseException } from './readings';
 
 export interface IMessageWrite {
   readonly className: string;

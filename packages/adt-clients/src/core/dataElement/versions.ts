@@ -14,7 +14,7 @@ const ACCEPT_VERSION_FEED = 'application/atom+xml;type=feed';
  * The version history of the data element — the Atom feed, as it arrived.
  * A data element has no source, so the feed hangs off the object itself:
  * `…/dataelements/{name}/versions` (measured on premise, SAP_BASIS 816,
- * 2026-12-14). `objectVersions` in @mcp-abap-adt/adt-strategies reads it into
+ * 2026-12-14). `objectVersions` (a caller's strategy) reads it into
  * entries. The list is all there is: SAP refuses an entry's content with
  * `403 ExceptionActionNotSupported` ("Request version for DTEL is not
  * supported"), so there is no member that reads it. A system without the

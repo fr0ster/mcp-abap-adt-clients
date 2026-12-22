@@ -6,8 +6,7 @@
  * shipped default reads nothing: each legacy member answers the document ADT
  * sent, and `unlink` — a DELETE with nothing to read — answers nothing. The
  * readings that used to be applied here (`IAbapGitRepoStatus` and the rest)
- * are `abapGitRepos`, `abapGitErrorLog` and `abapGitExternalRepo` in
- * `@mcp-abap-adt/adt-strategies`, for a caller who wants those shapes.
+ * are the caller's own strategies, for a caller who wants those shapes.
  *
  * **The new forms (46.2.0) have slots of their own**, each optional: a facts
  * reader (`IAbapGitFactsResultStrategy`), handed the facts `abapGitFacts`
@@ -15,6 +14,13 @@
  * facts as they are (`IAbapGitFactsResponse<F>`). The legacy slots keep their
  * names and their `abapGitDocuments` defaults.
  */
+
+import type {
+  IAbapGitFactsResponse,
+  IAbapGitFactsResultStrategy,
+  IResultStrategy,
+} from '@mcp-abap-adt/interfaces-adt';
+import { nothing, rawDocument } from '../../utils/resultStrategy';
 import type {
   IAbapGitBranchInfoFacts,
   IAbapGitExternalRepoFacts,
@@ -25,13 +31,7 @@ import type {
   IAbapGitReposFacts,
   IAbapGitStagingFacts,
   IAbapGitStatusFacts,
-} from '@mcp-abap-adt/adt-strategies';
-import type {
-  IAbapGitFactsResponse,
-  IAbapGitFactsResultStrategy,
-  IResultStrategy,
-} from '@mcp-abap-adt/interfaces-adt';
-import { nothing, rawDocument } from '../../utils/resultStrategy';
+} from './readings/abapGitFacts';
 
 /** What each new-form slot's facts are: the route's kept fields (spec §5.3). */
 export interface IAbapGitFactsOf {

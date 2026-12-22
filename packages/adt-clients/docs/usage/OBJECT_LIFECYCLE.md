@@ -277,7 +277,7 @@ The check asks about a **URI**, and its answer names the type and package it
 resolved that address to, so a type with an address has something to ask with.
 
 ```typescript
-import { analyseDeletion } from '@mcp-abap-adt/adt-strategies';
+import { analyseDeletion } from './readings'; // your own strategies
 
 const approved = await client.getClass().checkDeletion(config, { headers,
   analyse: analyseDeletion,
@@ -288,7 +288,7 @@ await client.getClass().delete(config, { headers, analyse: analyseDeletion });
 
 Both answer `200` whether the server agreed or not — the verdict is in the
 body — so without an `analyse` a refusal comes back as a success carrying the
-document. `analyseDeletion` from `@mcp-abap-adt/adt-strategies` reads it: every
+document. `analyseDeletion` (a strategy of your own) reads it: every
 `del:message` in order, each with its own severity, and the T100 key from the
 long-text link, which is the one part of a deletion message that does not
 change with the logon language.
@@ -453,7 +453,7 @@ system gives.
 Two things worth knowing while you write it: `activationExecuted="false"` with
 no message means "nothing to do", and a locked object refuses with HTTP 403,
 which never reaches a body-reading strategy at all.
-`analyseActivation` in `@mcp-abap-adt/adt-strategies` reads both.
+`analyseActivation` (a strategy of your own) reads both.
 
 ## How to check a created object, and when
 
@@ -573,7 +573,7 @@ it. There is nothing to ask about a row, so nothing refuses.
 
 This is why `getMessageClassMessage().read()` answers the class document, and
 whether the number is there is a reading of its content: `analyseMessageClassMessage(msgno)`
-(`@mcp-abap-adt/adt-strategies`) turns a number the class does not carry into a
+(a strategy of your own) turns a number the class does not carry into a
 failure; without it, the class answering is a success. That verdict is a
 strategy reading content, not SAP reporting absence.
 
@@ -616,7 +616,7 @@ two ways, and one of them was being dropped. Measured across seven types:
 So a `validate()` that returns a `200` has not told you the name is free. The
 body is the answer, and reading `<SEVERITY>` out of it is your `analyse` — this
 package ships none, because which severities matter depends on what you are
-about to do with the name. `analyseValidation` in `@mcp-abap-adt/adt-strategies`
+about to do with the name. `analyseValidation` (a strategy of your own)
 is one reading of both forms, for a caller who has no opinion yet.
 
 What `validate()` does **not** answer is whether the object exists: a name that

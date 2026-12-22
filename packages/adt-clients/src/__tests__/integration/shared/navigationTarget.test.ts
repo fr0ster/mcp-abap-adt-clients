@@ -22,11 +22,6 @@ import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { describe } from 'node:test';
-import {
-  analyseException,
-  type IOutlineElement,
-  readObjectOutline,
-} from '@mcp-abap-adt/adt-strategies';
 import type { AdtReadVersion } from '@mcp-abap-adt/interfaces-adt';
 import type {
   IAbapConnection,
@@ -42,6 +37,11 @@ import { assertContains, assertEqual } from '../../helpers/assertions';
 import { configuredCase, gate } from '../../helpers/caseGate';
 import { after, before } from '../../helpers/liveHooks';
 import { sourceDirOf } from '../../helpers/packagePaths';
+import {
+  analyseException,
+  type IOutlineElement,
+  readObjectOutline,
+} from '../../helpers/readings';
 import {
   createTestConnection,
   releaseTestConnection,

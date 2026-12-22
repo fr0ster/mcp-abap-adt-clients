@@ -21,7 +21,6 @@
  * session is always closed before this returns, and never two are open at once.
  */
 
-import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import type {
   IAdtAnalyseOptions,
   IAdtError,
@@ -30,6 +29,7 @@ import type {
 import type { ILogger } from '@mcp-abap-adt/interfaces-utils';
 import type { AdtClient } from '../../clients/AdtClient';
 import { lastApplicationServer, routedTo } from './appServerRouting';
+import { analyseException } from './readings';
 import {
   closeOwnTestConnection,
   createTestAdtClient,

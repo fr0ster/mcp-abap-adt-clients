@@ -77,7 +77,7 @@ import {
   transportSearchConfigurations,
   transportTree,
   unitTestRunId,
-} from '@mcp-abap-adt/adt-strategies';
+} from '../src/__tests__/helpers/readings';
 import * as dotenv from 'dotenv';
 import { headersOf } from '../src/__tests__/helpers/adtHeaders';
 import {

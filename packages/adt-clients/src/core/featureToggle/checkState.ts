@@ -11,7 +11,7 @@ import { requestHeaders } from '../../utils/requestHeaders';
  * need, the JSON as it arrived.
  *
  * Until 23.0.0 this parsed the `RESULT` object and normalised it into
- * `IFeatureToggleCheckStateResult` here (now `featureToggleCheckState` in @mcp-abap-adt/adt-strategies). The reading is the `checkState`
+ * `IFeatureToggleCheckStateResult` here (now `featureToggleCheckState` (a caller's strategy)). The reading is the `checkState`
  * strategy's now.
  */
 export async function checkFeatureToggleState(

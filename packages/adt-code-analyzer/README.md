@@ -36,7 +36,7 @@ import {
   programDocuments,
   wireItself,
 } from '@mcp-abap-adt/adt-clients';
-import { readNavigationTarget, readObjectOutline } from '@mcp-abap-adt/adt-strategies';
+import { readNavigationTarget, readObjectOutline } from './readings'; // your own strategies
 import {
   AdtCodeAnalyzer,
   type AnalyzerMembersFactory,

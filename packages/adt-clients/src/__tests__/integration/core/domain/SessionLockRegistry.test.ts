@@ -19,7 +19,6 @@ import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { describe } from 'node:test';
-import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import type { ILogger } from '@mcp-abap-adt/interfaces-utils';
 import * as dotenv from 'dotenv';
@@ -39,6 +38,7 @@ import {
   removeLeftoverDataElement,
 } from '../../../helpers/lockTargets';
 import { sourceDirOf } from '../../../helpers/packagePaths';
+import { analyseException } from '../../../helpers/readings';
 import {
   createTestAdtClient,
   createTestConnection,

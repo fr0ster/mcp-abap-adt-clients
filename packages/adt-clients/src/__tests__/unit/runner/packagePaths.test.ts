@@ -51,7 +51,7 @@ describe('packagePaths', () => {
     const compiled = path.join(
       PACKAGE_ROOT,
       '.test-build',
-      'adt-strategies',
+      'adt-code-analyzer',
       'src',
       '__tests__',
       'unit',
@@ -61,7 +61,7 @@ describe('packagePaths', () => {
       path.join(
         REPO_ROOT,
         'packages',
-        'adt-strategies',
+        'adt-code-analyzer',
         'src',
         '__tests__',
         'unit',

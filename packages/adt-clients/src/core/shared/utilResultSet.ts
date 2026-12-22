@@ -19,8 +19,8 @@
  * **Every default is the document.** Before this release five slots
  * defaulted to a parse — search hits, the type catalogue, the tree level, the
  * inactive list and the activation run id — and two of those parses judged the
- * answer on the way (`throwIfSapError` inside a reading). They moved to
- * `@mcp-abap-adt/adt-strategies` as `utilSearchHits`, `utilNamedItems`,
+ * answer on the way (`throwIfSapError` inside a reading). They are now a
+ * caller's strategies: `utilSearchHits`, `utilNamedItems`,
  * `utilNodeContents`, `utilInactiveObjects` and `utilActivationRunId`, with
  * `utilWhereUsedReferences` beside them; a caller who wants a shape passes one
  * of those in the set, and nothing is read into an answer they did not ask

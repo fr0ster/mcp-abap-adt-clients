@@ -17,16 +17,16 @@
  * taken by an object of someone else's — leaves that object alone.
  */
 
-import {
-  analyseActivation,
-  analyseDeletion,
-  analyseException,
-} from '@mcp-abap-adt/adt-strategies';
 import type { AdtClient } from '../../clients/AdtClient';
 import { integrationHeadersOf } from './adtHeaders';
 import { cleanupRefusal, expectResult, releasing } from './contract';
 import { judged } from './judged';
 import { presenceOf } from './objectPresence';
+import {
+  analyseActivation,
+  analyseDeletion,
+  analyseException,
+} from './readings';
 
 /** Where a probe goes: the local package and its request (`""` for none). */
 export interface IProbePlace {

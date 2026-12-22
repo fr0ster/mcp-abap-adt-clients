@@ -21,8 +21,8 @@ import type { ISearchObjectsParams } from './types';
  *
  * @param connection - ABAP connection
  * @param params - Search parameters
- * @returns The quickSearch document, as it came. `utilSearchHits` in
- *   `@mcp-abap-adt/adt-strategies` reads it into hits.
+ * @returns The quickSearch document, as it came. `utilSearchHits` (a caller's
+ *   strategy) reads it into hits.
  */
 export async function searchObjects(
   connection: IAbapConnection,

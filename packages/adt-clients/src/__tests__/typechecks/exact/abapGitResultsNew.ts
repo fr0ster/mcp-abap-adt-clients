@@ -10,17 +10,17 @@ import {
   AdtAbapGitClient,
   abapGitDocuments,
   abapGitFactsDefaults,
+  type IAbapGitFactsOf,
 } from '@mcp-abap-adt/adt-clients/abapgit';
-import type {
-  IAbapGitFileFacts,
-  IAbapGitStagingFacts,
-} from '@mcp-abap-adt/adt-strategies';
 import {
   ADT_NO_FAILURE,
   type IAbapGitFactsResponse,
   type IAbapGitStructuredError,
 } from '@mcp-abap-adt/interfaces-adt';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
+
+type IAbapGitFileFacts = IAbapGitFactsOf['file'];
+type IAbapGitStagingFacts = IAbapGitFactsOf['staging'];
 
 declare const connection: IAbapConnection;
 

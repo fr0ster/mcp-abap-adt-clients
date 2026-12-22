@@ -25,10 +25,7 @@ const { XMLParser } = require('fast-xml-parser');
 // Every member that takes `options.headers` gets the recorded pair; a member
 // with none fails loudly instead of sending a fake one to SAP.
 const { integrationHeadersOf } = require('./adtHeaders');
-const {
-  analyseActivation,
-  analyseException,
-} = require('@mcp-abap-adt/adt-strategies');
+const { analyseActivation, analyseException } = require('./readings');
 // Every expected-success call is judged, the exception document first.
 const { judged } = require('./judged');
 const { ADT_NO_FAILURE } = require('@mcp-abap-adt/interfaces-adt');
@@ -1023,7 +1020,7 @@ function extractValidationErrorMessage(response) {
  * still reported PASS, while the tests around it created objects in the very
  * package this claimed was absent.
  *
- * Parsing goes through `readSearchHits` (adt-strategies) rather than a local
+ * Parsing goes through `readSearchHits` (the tests' readings) rather than a local
  * XML reader.
  * ADT is not consistent across releases about namespacing quickSearch hits —
  * `<adtcore:objectReference adtcore:name>` on some, `<objectReference name>` on
@@ -1042,7 +1039,7 @@ async function checkPackageExists(connection, packageName) {
   try {
     // Dynamically required to avoid circular dependencies
     const { searchObjects } = require('../../core/shared/search');
-    const { readSearchHits } = require('@mcp-abap-adt/adt-strategies');
+    const { readSearchHits } = require('./readings');
 
     const answer = await searchObjects(connection, {
       query: `${packageName}*`,
@@ -1996,7 +1993,7 @@ async function activateSharedFunctionGroup(
   // The list read into references by `utilInactiveObjects`; the shipped
   // default answers the document as it came.
   const { utilDocuments } = require('../../core/shared/utilResultSet');
-  const { utilInactiveObjects } = require('@mcp-abap-adt/adt-strategies');
+  const { utilInactiveObjects } = require('./readings');
   const listed = await client
     .getUtils({ ...utilDocuments, inactive: utilInactiveObjects })
     .getInactiveObjects({ analyse: analyseException });

@@ -4,7 +4,7 @@
  * `updateMetadata` (one PUT with the read's ETag as `If-Match`).
  *
  * The reads are the recorded ones of both releases
- * (`corpus/adt/answers/read-table-settings-*`), read by adt-strategies'
+ * (`corpus/adt/answers/read-table-settings-*`), read by the tests'
  * strict readings — `tableSettings` on premise, `cloudTableSettings` on the
  * cloud — as a caller reads them. Each rule of the overlay has a case of its
  * own, with an assertion only that rule makes true.
@@ -14,10 +14,6 @@ import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { describe, it } from 'node:test';
-import {
-  cloudTableSettings,
-  tableSettings,
-} from '@mcp-abap-adt/adt-strategies';
 import type {
   IAbapConnection,
   IAbapRequestOptions,
@@ -34,6 +30,7 @@ import {
   assertLength,
 } from '../../../helpers/assertions';
 import { sourceDirOf } from '../../../helpers/packagePaths';
+import { cloudTableSettings, tableSettings } from '../../../helpers/readings';
 
 const ANSWERS = path.resolve(
   sourceDirOf(__dirname),

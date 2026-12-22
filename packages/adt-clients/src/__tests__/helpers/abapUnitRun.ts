@@ -5,15 +5,12 @@
  * same thing — that the tests it wrote were found and passed.
  */
 
-import {
-  analyseException,
-  analyseUnitTestStart,
-} from '@mcp-abap-adt/adt-strategies';
 import type {
   IAdtRunnable,
   ITestRunInformation,
 } from '@mcp-abap-adt/interfaces-adt';
 import { expectResult } from './contract';
+import { analyseException, analyseUnitTestStart } from './readings';
 import {
   attributeOf,
   elementsNamed,

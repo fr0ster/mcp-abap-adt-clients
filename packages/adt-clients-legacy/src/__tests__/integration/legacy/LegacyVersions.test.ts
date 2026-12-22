@@ -26,7 +26,6 @@ import {
   PROGRAM_INCLUDE,
   versionsUri,
 } from '@mcp-abap-adt/adt-clients';
-import { analyseException, objectVersions } from '@mcp-abap-adt/adt-strategies';
 import type { IResultStrategy } from '@mcp-abap-adt/interfaces-adt';
 import type { IAdtWireResponse } from '@mcp-abap-adt/interfaces-adt-connection';
 import {
@@ -38,6 +37,10 @@ import {
   after,
   before,
 } from '../../../../../adt-clients/src/__tests__/helpers/liveHooks';
+import {
+  analyseException,
+  objectVersions,
+} from '../../../../../adt-clients/src/__tests__/helpers/readings';
 import { expectSent, headerOf } from '../../helpers/legacyCycle';
 import {
   closeLegacySession,

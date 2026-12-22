@@ -16,7 +16,7 @@ identity to the wrapped connection. Session switches while recording are local.
 
 ```typescript
 import { AdtBatchConnection, AdtClient, utilDocuments } from '@mcp-abap-adt/adt-clients';
-import { analyseActivation, utilActivationRunId } from '@mcp-abap-adt/adt-strategies';
+import { analyseActivation, utilActivationRunId } from './readings'; // your own strategies
 
 const batch = new AdtBatchConnection(connection, { endpoint: 'communication' });
 const domains = new AdtClient(batch).getDomain();

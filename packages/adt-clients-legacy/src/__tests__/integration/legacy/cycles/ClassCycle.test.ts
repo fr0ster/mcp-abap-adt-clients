@@ -29,13 +29,6 @@
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
 import { classDocuments } from '@mcp-abap-adt/adt-clients';
-import {
-  analyseActivation,
-  analyseCheck,
-  analyseDeletion,
-  analyseException,
-  objectVersions,
-} from '@mcp-abap-adt/adt-strategies';
 import type { IClassConfig } from '@mcp-abap-adt/interfaces-adt';
 import { integrationHeadersOf } from '../../../../../../adt-clients/src/__tests__/helpers/adtHeaders';
 import {
@@ -51,6 +44,13 @@ import {
   after,
   before,
 } from '../../../../../../adt-clients/src/__tests__/helpers/liveHooks';
+import {
+  analyseActivation,
+  analyseCheck,
+  analyseDeletion,
+  analyseException,
+  objectVersions,
+} from '../../../../../../adt-clients/src/__tests__/helpers/readings';
 import {
   cycleObject,
   expectRefusedUnsent,

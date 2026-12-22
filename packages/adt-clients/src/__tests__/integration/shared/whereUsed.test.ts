@@ -9,13 +9,6 @@ import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { describe } from 'node:test';
-// The source path, not the package: this reading is new in adt-strategies and
-// the package's built entry point does not carry it until it is released.
-import {
-  analyseException,
-  type IWhereUsedListResult,
-  utilWhereUsedReferences,
-} from '@mcp-abap-adt/adt-strategies';
 import type { IAdtAnsweredObject } from '@mcp-abap-adt/interfaces-adt';
 import type {
   IAbapConnection,
@@ -38,6 +31,13 @@ import { gate, gateAll, gateOn, type Registrar } from '../../helpers/caseGate';
 import { expectResult } from '../../helpers/contract';
 import { after, before } from '../../helpers/liveHooks';
 import { sourceDirOf } from '../../helpers/packagePaths';
+// The source path, not the package: this reading is new (the tests' readings) and
+// the package's built entry point does not carry it until it is released.
+import {
+  analyseException,
+  type IWhereUsedListResult,
+  utilWhereUsedReferences,
+} from '../../helpers/readings';
 import {
   createTestAdtClient,
   createTestConnection,
@@ -562,7 +562,7 @@ describe('Shared - getWhereUsed', () => {
     }
 
     // SAP lists the packages above each place of use as `DEVC/K` nodes
-    // (recorded: `read-where-used-list-structure--01`). Since adt-strategies
+    // (recorded: `read-where-used-list-structure--01`). Since the readings'
     // 0.28.0 the reading keeps them, each marked `kind: 'package'`; which to
     // show is the caller's decision.
     for (const ref of result.references) {
@@ -713,7 +713,7 @@ describe('Shared - getWhereUsed', () => {
 
       // The places of use, without the `DEVC/K` nodes SAP lists above them
       // (recorded: `read-where-used-list-structure--01`; kept by the reading
-      // since adt-strategies 0.28.0 as `kind: 'package'`). The type filter
+      // since the readings' 0.28.0 as `kind: 'package'`). The type filter
       // selects places of use; the packages come with whatever is found.
       const placesOf = (result: IWhereUsedListResult) =>
         result.references.filter((ref) => ref.kind === 'object');

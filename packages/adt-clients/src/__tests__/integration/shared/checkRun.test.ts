@@ -39,7 +39,6 @@
 
 import assert from 'node:assert/strict';
 import { describe } from 'node:test';
-import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import type { IAdtError, IAnalyse } from '@mcp-abap-adt/interfaces-adt';
 import type {
   IAbapConnection,
@@ -52,6 +51,7 @@ import { assertCompare, assertContains } from '../../helpers/assertions';
 import { gate, gateAll, gateOn } from '../../helpers/caseGate';
 import { expectCheckReport } from '../../helpers/checkReport';
 import { after, before } from '../../helpers/liveHooks';
+import { analyseException } from '../../helpers/readings';
 import {
   createTestAdtClient,
   createTestConnection,

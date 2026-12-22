@@ -26,13 +26,6 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { describe } from 'node:test';
 import {
-  ACTIVATION_RUNS_COLLECTION,
-  analyseActivation,
-  analyseDeletion,
-  analyseException,
-  utilDiscoveryCollections,
-} from '@mcp-abap-adt/adt-strategies';
-import {
   ADT_NO_FAILURE,
   type IAdtResponse,
 } from '@mcp-abap-adt/interfaces-adt';
@@ -62,6 +55,13 @@ import { judged } from '../../helpers/judged';
 import { after, before } from '../../helpers/liveHooks';
 import { removeLeftover } from '../../helpers/objectPresence';
 import { sourceDirOf } from '../../helpers/packagePaths';
+import {
+  ACTIVATION_RUNS_COLLECTION,
+  analyseActivation,
+  analyseDeletion,
+  analyseException,
+  utilDiscoveryCollections,
+} from '../../helpers/readings';
 import {
   type RequestRecorder,
   recordRequests,

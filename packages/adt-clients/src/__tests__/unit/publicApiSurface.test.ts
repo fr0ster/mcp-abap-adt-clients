@@ -2,7 +2,7 @@
  * What the package actually hands out from its root.
  *
  * This exists because a claim in the CHANGELOG once outran the code:
- * `parseSearchResults` (a reading, since moved to @mcp-abap-adt/adt-strategies
+ * `parseSearchResults` (a reading, since moved out of this library
  * as `readSearchHits`) was described as exported while the symbol never reached
  * the public barrel. It had `export` in
  * its own module, the module was not re-exported, and nothing noticed — a

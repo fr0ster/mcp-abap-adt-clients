@@ -6,17 +6,17 @@
  * every caller.
  *
  * The server puts the run id in `Location` and the body carries nothing, so the
- * shipped reading — the document — is empty here. `utilActivationRunId` from
- * `@mcp-abap-adt/adt-strategies` reads the id, given once when the utils are
- * built. Which status ends your wait is a question about your system's answers,
+ * shipped reading — the document — is empty here. `utilActivationRunId` (a caller's
+ * strategy) reads the id, given once when the utils are built. Which status ends your wait is a question about your system's answers,
  * so it is read here rather than decided for you.
  */
 
-import { utilActivationRunId } from '@mcp-abap-adt/adt-strategies';
 import type {
   IAdtGroupActivationReference,
   IAdtHeaders,
 } from '@mcp-abap-adt/interfaces-adt';
+// The caller's own reading of the run id; this repository's tests hold one.
+import { utilActivationRunId } from '../src/__tests__/helpers/readings';
 import type { AdtClient } from '../src/clients/AdtClient';
 import type { AdtModernVariant } from '../src/clients/variant';
 import { utilDocuments } from '../src/core/shared/utilResultSet';
