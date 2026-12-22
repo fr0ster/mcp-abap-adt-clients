@@ -340,7 +340,7 @@ trace program references) looks it up once against the tables and answers an
 table holds, `{ unknownType: string }` for any other, exactly as ADT sent it.
 Switch on `type` for the codes you act on and handle `unknownType`; where a
 node or child had `objectType`, it has `type` / `unknownType`. See the
-[adt-strategies CHANGELOG](../../../adt-strategies/CHANGELOG.md).
+[adt-strategies CHANGELOG](https://github.com/fr0ster/mcp-abap-adt-clients/tree/adt-strategies-v0.30.7/packages/adt-strategies/CHANGELOG.md).
 
 ## New members
 

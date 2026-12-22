@@ -9,7 +9,7 @@ a unit-test run that remembered its id, an abapGit client that listed every
 repository to find one. Each of those was a decision about SAP's answer taken
 before the caller saw it. They are all gone, and every one of them is still
 available — as a strategy you pass, in
-[`@mcp-abap-adt/adt-strategies`](../../../adt-strategies).
+[`@mcp-abap-adt/adt-strategies`](https://github.com/fr0ster/mcp-abap-adt-clients/tree/adt-strategies-v0.30.7/packages/adt-strategies).
 
 Three rules produced every change below:
 
