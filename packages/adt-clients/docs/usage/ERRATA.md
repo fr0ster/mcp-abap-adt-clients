@@ -626,3 +626,21 @@ mixed- and lowercase addresses of the object document and the source answered
 to the urimapper's spelling. The type tables' conformance check matches a name
 kept as given against the urimapper's lowercase address, as it does for type
 groups.
+
+## A message's where-used: a number not in three digits finds nothing, or fails
+
+**Symptom.** Where-used of one message of a message class
+(`POST /sap/bc/adt/repository/informationsystem/usageReferences?uri=/sap/bc/adt/messageclass/<class>/messages/<number>`)
+depends on how the number is spelled. Measured on premise, 2026-12-22, for
+message class `FE`: `messages/752` and `messages/001` answered `200` with three
+references each (`read-where-used-list-message-s4-2025`, scope
+`globalType="MSAG/NN"`); `messages/1` answered `200` with
+`numberOfResults="0"` — "Where-Used List: FE - 1 (Message)", a message that
+does not exist; `messages/0752` answered `500`, `RIS_MESSAGES` `014` "Error
+while converting object references". The class's case does not matter: `FE`
+and `fe` answered alike.
+
+**What the library does.** It sends the number as ADT spells it in the class's
+own document: three digits, a shorter one padded with zeros (`ZMC|1` is asked
+about as `…/zmc/messages/001`), the class lower-cased. A number that is not one
+to three decimal digits (`0752`, `1000`, `A`) is thrown before any request.

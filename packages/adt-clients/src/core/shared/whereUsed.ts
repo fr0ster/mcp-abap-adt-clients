@@ -11,7 +11,7 @@ import type {
   IAdtWireResponse,
 } from '@mcp-abap-adt/interfaces-adt-connection';
 import type { AdtAddressableCode } from '../../endpoints/codes';
-import { TEXT_ELEMENTS } from '../../endpoints/objects';
+import { MESSAGE_CLASS, TEXT_ELEMENTS } from '../../endpoints/objects';
 import { buildObjectUri } from '../../utils/activationUtils';
 import { requestHeaders } from '../../utils/requestHeaders';
 import {
@@ -106,12 +106,13 @@ function setIsSelected(typeTag: string, selected: boolean): string {
 /**
  * What where-used addresses: every addressable code but a function include,
  * whose group the parameters have no field for (`FUGR/FF` names its group as
- * `GROUP|FM`). `VIEW/DV` included, as before 38.0.0.
+ * `GROUP|FM`). `VIEW/DV` included, as before 38.0.0. And a message of a
+ * message class (`MSAG/NN`), which no other operation addresses: named
+ * `CLASS|NNN`, addressed under its class (`MESSAGE_CLASS.message`).
  */
-export type WhereUsedAddressCode = Exclude<
-  AdtAddressableCode,
-  AdtCodes<'FUGR/I'>
->;
+export type WhereUsedAddressCode =
+  | Exclude<AdtAddressableCode, AdtCodes<'FUGR/I'>>
+  | AdtCodes<'MSAG/NN'>;
 
 /**
  * What the where-used requests take: the object's name, an addressable code
@@ -136,10 +137,13 @@ export interface IWhereUsedRequest extends IWhereUsedScopeRequest {
  * `structure`, …) went with interfaces-adt 21.0.0, whose `object_type` is an
  * `AdtTypeCode`: one of them, `structure`, mapped to `STRU/DS`, a code no
  * release lists. A function module is named `GROUP|FM`, because the
- * parameters carry no separate group.
+ * parameters carry no separate group; a message of a message class is named
+ * `CLASS|NNN` the same way (`FE|752`), and addressed as ADT spells it in the
+ * class's document: `/sap/bc/adt/messageclass/fe/messages/752`, a shorter
+ * number padded to three digits.
  *
- * Throws for a function module without its group — the caller's argument,
- * found before any request is made.
+ * Throws for a function module without its group, or a message without its
+ * class or number — the caller's argument, found before any request is made.
  */
 export function whereUsedObjectUri(
   objectName: string,
@@ -161,7 +165,35 @@ export function whereUsedObjectUri(
     }
     return buildObjectUri(fm, objectType, group);
   }
+  if (objectType === 'MSAG/NN') {
+    const parts = objectName.split('|');
+    const [messageClass, number] = parts;
+    if (parts.length !== 2 || !messageClass || !number) {
+      throw new Error(
+        `A message is named CLASS|NUMBER for where-used (e.g. FE|752); got ${objectName}`,
+      );
+    }
+    if (!isMessageNumber(number)) {
+      throw new Error(
+        `A message number is one to three decimal digits (e.g. 752, 001, 1); got ${number}`,
+      );
+    }
+    return MESSAGE_CLASS.message(messageClass, number);
+  }
   return buildObjectUri(objectName, objectType);
+}
+
+/**
+ * Whether `text` is a message number as SAP keeps it — a three-character
+ * NUMC — before padding: one to three decimal digits. Anything else
+ * (`1000`, `A`, `0752`, which SAP answers `500`) is the caller's argument.
+ */
+function isMessageNumber(text: string): boolean {
+  if (text.length < 1 || text.length > 3) return false;
+  for (const ch of text) {
+    if (ch < '0' || ch > '9') return false;
+  }
+  return true;
 }
 
 /**

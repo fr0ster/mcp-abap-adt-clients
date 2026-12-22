@@ -2964,6 +2964,14 @@ where_used:
         object_name: "ZAC_SHR_VTABL"  # → shared_dependencies.tables
         object_type: "TABL/DT"
 
+    - name: "where_used_message"
+      enabled: true
+      available_in: ["onprem"]
+      description: "Where-used of one message of a message class (MSAG/NN), named CLASS|NNN. A standard message used in standard programs; read-only."
+      params:
+        object_name: "FE|752"  # message class FE, message 752: three references on the S/4HANA 2025 system measured
+        object_type: "MSAG/NN"
+
     - name: "where_used_error_no_name"
       enabled: true
       available_in: ["onprem", "cloud"]

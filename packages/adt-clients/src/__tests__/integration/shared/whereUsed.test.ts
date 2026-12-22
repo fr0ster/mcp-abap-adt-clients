@@ -399,6 +399,66 @@ describe('Shared - getWhereUsed', () => {
     }
   }); // Increased timeout to 60s for table where-used queries which can be slow
 
+  gate('where_used', 'where_used_message')(
+    'finds where a message of a message class is used, named CLASS|NNN',
+    async () => {
+      const resolver = new TestConfigResolver({
+        isCloud: isCloudSystem,
+        logger: testsLogger,
+        handlerName: 'where_used',
+        testCaseName: 'where_used_message',
+      });
+      const params = resolver.getParams();
+      const objectName: string | undefined = params.object_name;
+      if (!objectName) {
+        throw new Error('No message configured (object_name: CLASS|NNN)');
+      }
+
+      logTestStep('where-used of a message', testsLogger);
+      const utils = new AdtUtils(connection, {
+        logger: testsLogger,
+        results: utilDocuments,
+      });
+
+      // The scope names the message's own type: SAP took the address as a
+      // message, not as a message class of that name.
+      const scope = String(
+        (await orThrow(
+          utils.getWhereUsedScope(
+            { object_name: objectName, object_type: 'MSAG/NN' },
+            {
+              analyse: analyseException,
+              headers: integrationHeadersOf(utils, 'getWhereUsedScope'),
+            },
+          ),
+        )) ?? '',
+      );
+      assertContains(scope, 'usageScopeResult');
+
+      const document = String(
+        await orThrow(
+          utils.getWhereUsed(
+            { object_name: objectName, object_type: 'MSAG/NN' },
+            {
+              analyse: analyseException,
+              headers: integrationHeadersOf(utils, 'getWhereUsed'),
+            },
+          ),
+        ),
+      );
+      assertContains(document, 'globalType="MSAG/NN"');
+      const result: IWhereUsedListResult = utilWhereUsedReferences({
+        data: document,
+      } as never);
+      // The configured message is used somewhere: an address SAP misread
+      // (`messages/1` for `001`) answers 200 with no references at all.
+      assertCompare(result.totalReferences, '>', 0);
+      testsLogger.info?.(
+        `🎯 ${objectName}: ${result.totalReferences} references`,
+      );
+    },
+  );
+
   gate('where_used', 'where_used_error_no_name')(
     'answers a missing object name rather than throwing',
     async () => {

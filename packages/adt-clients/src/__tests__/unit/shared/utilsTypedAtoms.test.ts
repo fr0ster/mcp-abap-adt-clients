@@ -11,7 +11,8 @@
  * held here.
  *
  * Three things are checked, at compile time (`npm run test:check`):
- * - the library's code sets equal the contract's, per variant, both ways;
+ * - the library's code sets equal the contract's, per variant, both ways
+ *   (where-used's `MSAG/NN` included since interfaces-adt 34.8.0);
  * - `AdtUtils<ResultValuesOf<R>, V>` is assignable to both atoms of `V`, for `'onprem'`,
  *   `'cloud'`, `'basis740'` and the modern default;
  * - what the references refuse: a function module without its group, a code
@@ -169,6 +170,20 @@ async function referenceChecks(
     // @ts-expect-error -- a message class message has no address of its own
     [{ type: 'MSAG/NN', name: 'ZMC' }],
     false,
+    { headers },
+  );
+  // A message of a message class: where-used alone addresses it, as CLASS|NNN.
+  await utils.getWhereUsed(
+    { object_name: 'FE|752', object_type: 'MSAG/NN' },
+    { headers },
+  );
+  await utils.getWhereUsedScope(
+    { object_name: 'FE|752', object_type: 'MSAG/NN' },
+    { headers },
+  );
+  await utils.getWhereUsed(
+    // @ts-expect-error -- the systems measured serve no where-used for a class's text elements
+    { object_name: 'ZCL_X', object_type: 'CLAS/OCX' },
     { headers },
   );
   await utils.getWhereUsed(
