@@ -22,7 +22,7 @@ to this workspace.
 
 ### Added
 
-- **Each Gateway error of the list carries `httpStatus`.** `feedGatewayErrors`
+- **A Gateway error of the list may carry `httpStatus` (optional).** `feedGatewayErrors`
   reads every entry's summary `Error Context` with the same reading
   `feedGatewayErrorDetail` uses, and sets `IGatewayErrorEntry.httpStatus` to
   the `HTTP_STATUS_CODE` attribute of the first exception that carries one, in

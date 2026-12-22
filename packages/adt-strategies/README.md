@@ -200,7 +200,7 @@ after this one):
 | `atcSystemCheckVariant`, `atcWorklistId`, `atcStartedRun`, `atcWaitingRun`, `atcRunStatus` | `getAtc`: `checkVariant`, `worklist`, `startedRun`, `waitingRun`, `runStatus` | the variant, the worklist id, the run |
 | `profilerTraceEntries`, `profilerHitList`, `profilerStatements`, `profilerDbAccesses`, `compareRecordedAt` | `getProfiler`: `list`, `hitlist`, `statements`, `dbAccesses` | trace entries and the three views; an ordering by recorded time |
 | `traceSchedulingTypes`, `traceSchedulingRequests`, `traceSchedulingProfilerId` | executors: `types`, `requests`, `scheduled` | the catalogue, the requests, the profiler id |
-| `feedDescriptors`, `feedVariants`, `feedEntries`, `feedSystemMessages`, `feedGatewayErrors`, `feedGatewayErrorDetail` | `getFeeds` | the Atom feeds, read; since 0.30.7 each `feedGatewayErrors` entry carries `httpStatus`: the first `HTTP_STATUS_CODE` of its summary's `Error Context` exceptions, as SAP writes it (a string, `'000'` kept), absent when none carries one |
+| `feedDescriptors`, `feedVariants`, `feedEntries`, `feedSystemMessages`, `feedGatewayErrors`, `feedGatewayErrorDetail` | `getFeeds` | the Atom feeds, read; since 0.30.7 a `feedGatewayErrors` entry may carry `httpStatus` (optional): the first `HTTP_STATUS_CODE` of its summary's `Error Context` exceptions, as SAP writes it (a string, `'000'` kept), absent when none carries one |
 
 **abapGit: structure and facts only.** `abapGitFacts[slot](answer)` reduces a
 success to the HTTP status and the fields the slot's route keeps, built field by

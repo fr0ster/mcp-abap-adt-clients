@@ -121,7 +121,8 @@ export interface ISystemMessageEntry {
  * summary's `Header Information` table (`build_for_header`, l. 368: `Type`,
  * `Short Text`, `Transaction ID`, `Package`, `Application Component`,
  * `Date/Time`, `Username`, `Client`, `Request Kind`, in that order), read by
- * its label (`gatewayHtml.ts`). The labels are text symbols, so a logon in
+ * its label (`gatewayHtml.ts`), but `httpStatus`, which the summary's
+ * `Error Context` gives. The labels are text symbols, so a logon in
  * another language may write them translated (inference). Every field is absent when the entry does
  * not carry it, never `''` (until 0.28.0 each was a string, and all but
  * `shortText`, `dateTime` and `username` read `''`).
