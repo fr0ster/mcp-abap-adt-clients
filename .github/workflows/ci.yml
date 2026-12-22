@@ -106,5 +106,5 @@ jobs:
           echo "- Build, every package: OK"
           echo "- TypeScript, test configs: OK"
           echo "- Biome lint and documentation imports: OK"
-          echo "- Unit tests and strategies tests: OK"
+          echo "- Unit tests: OK"
           echo "- Packed contents and publish path: OK"
