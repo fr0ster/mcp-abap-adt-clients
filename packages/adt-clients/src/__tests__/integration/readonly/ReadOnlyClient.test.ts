@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { describe } from 'node:test';
-import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import type {
   IAdtMetadataReadable,
   IAdtReadable,
 } from '@mcp-abap-adt/interfaces-adt';
 import { after, before } from '../../helpers/liveHooks';
+import { analyseException } from '../../helpers/readings';
 /**
  * Integration test for AdtClient read operations
  * Tests read/readMetadata for all object types

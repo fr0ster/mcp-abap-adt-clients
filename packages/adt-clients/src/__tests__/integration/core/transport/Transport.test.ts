@@ -14,11 +14,6 @@ import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { describe } from 'node:test';
-import type { ITransportObjectEntry } from '@mcp-abap-adt/adt-strategies';
-import {
-  analyseDeletion,
-  analyseException,
-} from '@mcp-abap-adt/adt-strategies';
 import { ADT_TASK_TYPE } from '@mcp-abap-adt/interfaces-adt';
 import type {
   IAbapConnection,
@@ -57,6 +52,8 @@ import { expectLockReleased } from '../../../helpers/lockReleased';
 import { presenceOf } from '../../../helpers/objectPresence';
 import { sourceDirOf } from '../../../helpers/packagePaths';
 import { patchedDocument } from '../../../helpers/patchedDocument';
+import type { ITransportObjectEntry } from '../../../helpers/readings';
+import { analyseDeletion, analyseException } from '../../../helpers/readings';
 import {
   createTestAdtClient,
   createTestConnection,

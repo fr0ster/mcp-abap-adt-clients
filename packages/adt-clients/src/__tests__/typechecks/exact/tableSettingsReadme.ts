@@ -12,13 +12,30 @@ import {
   AdtClientOnPrem,
   tableSettingsDocuments,
 } from '@mcp-abap-adt/adt-clients';
-import {
-  cloudTableSettings,
-  tableSettings,
-} from '@mcp-abap-adt/adt-strategies';
+import type {
+  IResultStrategy,
+  ITableSettingsRead,
+  ITableSettingsReadOf,
+} from '@mcp-abap-adt/interfaces-adt';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 
 declare const connection: IAbapConnection;
+
+// The consumer's own readings of the settings document, as the README's
+// example names them: the document's fields and the ETag the read answered.
+interface ISettingsAnswer<S> {
+  name: string;
+  description: string;
+  version: string;
+  settings: S;
+  etag: string | undefined;
+}
+declare const tableSettings: IResultStrategy<
+  ISettingsAnswer<ITableSettingsRead>
+>;
+declare const cloudTableSettings: IResultStrategy<
+  ISettingsAnswer<ITableSettingsReadOf<'cloud'>>
+>;
 
 const SETTINGS_HEADERS = {
   accept: 'application/vnd.sap.adt.table.settings.v2+xml',

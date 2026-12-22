@@ -50,7 +50,7 @@ export async function listGatewayErrors(
  *
  * @param connection - ABAP connection
  * @param errorType - The kind, as this system's viewer takes it: an entry's
- *   `detailUri` (adt-strategies `feedGatewayErrors`) carries the right one
+ *   `detailUri` (a caller's `feedGatewayErrors`) carries the right one
  * @param errorId - The error's OPID (an entry's `opid`), not its transaction id
  * @returns The error's HTML document
  */

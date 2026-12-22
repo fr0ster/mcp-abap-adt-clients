@@ -27,7 +27,6 @@
 
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
-import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import { integrationHeadersOf } from '../../../../../adt-clients/src/__tests__/helpers/adtHeaders';
 import {
   assertContains,
@@ -41,6 +40,7 @@ import {
   after,
   before,
 } from '../../../../../adt-clients/src/__tests__/helpers/liveHooks';
+import { analyseException } from '../../../../../adt-clients/src/__tests__/helpers/readings';
 import {
   configuredRunner,
   ENV_PACKAGE,

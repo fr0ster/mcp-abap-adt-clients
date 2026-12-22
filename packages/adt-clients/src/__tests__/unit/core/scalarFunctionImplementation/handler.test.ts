@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { analyseUnsupportedStatus } from '@mcp-abap-adt/adt-strategies';
 import { AdtObjectErrorCodes } from '@mcp-abap-adt/interfaces-adt';
 import type {
   IAbapConnection,
@@ -17,6 +16,7 @@ import {
   assertNotContains,
 } from '../../../helpers/assertions';
 import { expectFailure } from '../../../helpers/contract';
+import { analyseUnsupportedStatus } from '../../../helpers/readings';
 
 function makeConn(handler: (r: any) => Partial<IAdtWireResponse> | Error) {
   const sessionTypes: string[] = [];

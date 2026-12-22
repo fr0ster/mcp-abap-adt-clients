@@ -154,7 +154,7 @@ describe('analyseActivationExecuted, composed through judged()', () => {
   });
 
   it('refuses activationExecuted="false" with no messages, as analyseActivation does without the inactive list', () => {
-    const { analyseActivation } = require('@mcp-abap-adt/adt-strategies');
+    const { analyseActivation } = require('../../helpers/readings');
     const data = results('activationExecuted="false"');
     assert.notEqual(
       analyseActivation(ADT_NO_FAILURE, { status: 200, data }),
@@ -167,7 +167,7 @@ describe('analyseActivationExecuted, composed through judged()', () => {
   });
 
   it('hands the activation facts to the judges it composes', () => {
-    const { analyseActivation } = require('@mcp-abap-adt/adt-strategies');
+    const { analyseActivation } = require('../../helpers/readings');
     const composed = judged(analyseActivation);
     const silent = results('activationExecuted="false"');
     const emptyList = {

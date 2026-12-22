@@ -21,10 +21,6 @@
 
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
-import {
-  analyseActivation,
-  analyseException,
-} from '@mcp-abap-adt/adt-strategies';
 import { integrationHeadersOf } from '../../../../../adt-clients/src/__tests__/helpers/adtHeaders';
 import {
   assertEqual,
@@ -36,6 +32,10 @@ import {
   after,
   before,
 } from '../../../../../adt-clients/src/__tests__/helpers/liveHooks';
+import {
+  analyseActivation,
+  analyseException,
+} from '../../../../../adt-clients/src/__tests__/helpers/readings';
 import { requireOwnNames } from '../../helpers/legacyEnv';
 import {
   closeLegacySession,

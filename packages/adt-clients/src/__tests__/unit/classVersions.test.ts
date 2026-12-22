@@ -34,7 +34,7 @@ describe('getClassIncludeVersions', () => {
     );
     assert.equal(seen.url, '/sap/bc/adt/oo/classes/zcl/includes/main/versions');
     assertContains(seen.headers.Accept, 'application/atom+xml;type=feed');
-    // The feed as it arrived — `objectVersions` in adt-strategies reads it.
+    // The feed as it arrived — `objectVersions` (the tests' readings) reads it.
     assert.equal(feed, FEED);
   });
 

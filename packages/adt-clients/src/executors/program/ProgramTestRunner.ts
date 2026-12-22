@@ -100,8 +100,8 @@ export class ProgramTestRunner<
    *
    * The answer is the `aunit:runResult` document, read by this runner's
    * `result` strategy — the one `getResult` uses; whether a failing test is a
-   * failure is `options.analyse`'s (`analyseUnitTest` from
-   * @mcp-abap-adt/adt-strategies reads it so).
+   * failure is `options.analyse`'s (`analyseUnitTest` (a caller's
+   * strategy) reads it so).
    */
   runSync<E extends IAdtError>(
     this: this & AdtPerformedBy<'program', 'unitTestRunSync'>,

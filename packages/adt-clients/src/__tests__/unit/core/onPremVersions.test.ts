@@ -8,15 +8,11 @@
  * `contentUri` as given — `text/plain` for the two sources,
  * `application/json` for the binding. The answers go through the result set's
  * `versions` and `versionSource` slots: the shipped sets answer them as they
- * arrived, and `objectVersions` of adt-strategies reads the feed into entries.
+ * arrived, and `objectVersions` (the tests' readings) reads the feed into entries.
  */
 
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import {
-  type IObjectVersion,
-  objectVersions,
-} from '@mcp-abap-adt/adt-strategies';
 import type { IAdtResponse } from '@mcp-abap-adt/interfaces-adt';
 import type { IAbapRequestOptions } from '@mcp-abap-adt/interfaces-adt-connection';
 import { AdtClientOnPrem } from '../../../clients/AdtClientVariants';
@@ -26,6 +22,7 @@ import { functionGroupDocuments } from '../../../core/functionGroup/types';
 import { includeDocuments } from '../../../core/include/types';
 import { serviceDocuments } from '../../../core/service/types';
 import { assertEqual, assertLength } from '../../helpers/assertions';
+import { type IObjectVersion, objectVersions } from '../../helpers/readings';
 import { CriticalSectionConnection } from '../../helpers/recordingConnection';
 
 /** A feed of one entry, in the shape the on-premise system answered. */

@@ -39,7 +39,6 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { isModernAdtSystem } from '@mcp-abap-adt/adt-clients';
-import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import type {
   IAdtError,
   IAdtHeaders,
@@ -52,6 +51,7 @@ import { integrationHeadersOf } from '../../../../adt-clients/src/__tests__/help
 import { expectResult } from '../../../../adt-clients/src/__tests__/helpers/contract';
 import { presenceOf } from '../../../../adt-clients/src/__tests__/helpers/objectPresence';
 import { sourceDirOf } from '../../../../adt-clients/src/__tests__/helpers/packagePaths';
+import { analyseException } from '../../../../adt-clients/src/__tests__/helpers/readings';
 import { isUnansweredCredentialRefusal } from '../../../../adt-clients/src/utils/adtResponse';
 import type { AdtClientLegacy } from '../../clients/AdtClientLegacy';
 import type { AdtExecutorLegacy } from '../../clients/AdtExecutorLegacy';

@@ -23,12 +23,6 @@ import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { describe } from 'node:test';
-import {
-  analyseActivation,
-  analyseDeletion,
-  analyseException,
-  utilActivationRunId,
-} from '@mcp-abap-adt/adt-strategies';
 import type { IAdtResponse } from '@mcp-abap-adt/interfaces-adt';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import type { ILogger } from '@mcp-abap-adt/interfaces-utils';
@@ -51,6 +45,12 @@ import { before } from '../../../helpers/liveHooks';
 import { expectLockReleased } from '../../../helpers/lockReleased';
 import { removeLeftover } from '../../../helpers/objectPresence';
 import { sourceDirOf } from '../../../helpers/packagePaths';
+import {
+  analyseActivation,
+  analyseDeletion,
+  analyseException,
+  utilActivationRunId,
+} from '../../../helpers/readings';
 import {
   createTestAdtClient,
   createTestConnection,

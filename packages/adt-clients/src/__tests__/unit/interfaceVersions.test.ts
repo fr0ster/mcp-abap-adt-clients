@@ -26,7 +26,7 @@ describe('getInterfaceVersions', () => {
       '/sap/bc/adt/oo/interfaces/zif/source/main/versions',
     );
     assertContains(seen.headers.Accept, 'application/atom+xml;type=feed');
-    // The feed as it arrived — `objectVersions` in adt-strategies reads it.
+    // The feed as it arrived — `objectVersions` (the tests' readings) reads it.
     assert.equal(answer.data, FEED);
   });
 

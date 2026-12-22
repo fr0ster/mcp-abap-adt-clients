@@ -36,7 +36,7 @@ import { type ResultStrategiesOf, rawDocument } from '../utils/resultStrategy';
 
 /** One strategy per distinct answer: starting a run, polling it, its result. */
 export interface IAbapUnitRunnerResults {
-  /** What starting a run answers. `unitTestRunId` in adt-strategies reads the id. */
+  /** What starting a run answers. `unitTestRunId` (a caller's strategy) reads the id. */
   readonly run: IResultStrategy<unknown>;
   /** What polling a run answers. */
   readonly status: IResultStrategy<unknown>;
@@ -47,7 +47,7 @@ export interface IAbapUnitRunnerResults {
 /**
  * The shipped default: documents as they arrived. A run's id is in a header of
  * the start's answer, not its body, so a caller who wants it passes
- * `unitTestRunId` from @mcp-abap-adt/adt-strategies for `run`.
+ * `unitTestRunId` (a caller's strategy) for `run`.
  *
  * `satisfies`, never an annotation — see `classDocuments` for why.
  */

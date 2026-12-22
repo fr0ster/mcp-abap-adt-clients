@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { utilNamedItems } from '@mcp-abap-adt/adt-strategies';
 import type { IAdtWireResponse } from '@mcp-abap-adt/interfaces-adt-connection';
 import type { INamedItem } from '../../../core/shared/utilResults';
 import { assertEqual } from '../../helpers/assertions';
+import { utilNamedItems } from '../../helpers/readings';
 
 /**
- * adt-clients' `INamedItem` pairs with adt-strategies' `utilNamedItems`
+ * adt-clients' `INamedItem` pairs with the tests' `utilNamedItems`
  * (47.0.0): the documented `types: utilNamedItems` slot answers items this
  * type takes, a description absent where the list carries none. Until then
  * `description` was required here and optional there, and the assignment

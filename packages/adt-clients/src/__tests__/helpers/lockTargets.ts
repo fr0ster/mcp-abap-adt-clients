@@ -14,15 +14,12 @@
  * Every answer here is read, and a failed cleanup throws.
  */
 
-import {
-  analyseDeletion,
-  analyseException,
-} from '@mcp-abap-adt/adt-strategies';
 import type { AdtClient } from '../../clients/AdtClient';
 import type { IDataElementConfig } from '../../core/dataElement';
 import type { IDomainConfig } from '../../core/domain';
 import { integrationHeadersOf } from './adtHeaders';
 import { judged } from './judged';
+import { analyseDeletion, analyseException } from './readings';
 
 const {
   dataElementDocumentFor,

@@ -49,7 +49,7 @@ export type GatewayErrorLogValues = {
  * The gateway error log.
  *
  * Both members answer their document by default. The shapes a consumer may
- * read it into are strategies in `@mcp-abap-adt/adt-strategies`
+ * read it into are strategies (a caller's strategy)
  * (`feedGatewayErrors`, `feedGatewayErrorDetail`) — measured, but not imposed,
  * because a caller reading one error out of a list wants the list, not every
  * field of every entry.

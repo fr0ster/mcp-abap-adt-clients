@@ -455,7 +455,7 @@ describe('readObjects', () => {
 
     if (!answer.ok) throw new Error('expected the list');
     const entries = answer.getResult().value;
-    // Each entry names the task it is on (adt-strategies 0.28.0).
+    // Each entry names the task it is on (the readings' 0.28.0).
     assertEqual(entries, [
       {
         task: 'DEVK905943',

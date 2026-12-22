@@ -14,7 +14,6 @@
 
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
-import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import type { IAdtResponse } from '@mcp-abap-adt/interfaces-adt';
 import { assertEqual } from '../../../../../adt-clients/src/__tests__/helpers/assertions';
 import { expectResult } from '../../../../../adt-clients/src/__tests__/helpers/contract';
@@ -22,6 +21,7 @@ import {
   after,
   before,
 } from '../../../../../adt-clients/src/__tests__/helpers/liveHooks';
+import { analyseException } from '../../../../../adt-clients/src/__tests__/helpers/readings';
 import {
   closeLegacySession,
   type LegacySession,

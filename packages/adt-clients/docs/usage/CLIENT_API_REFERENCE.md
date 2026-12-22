@@ -48,7 +48,8 @@ type where it does not hold.
 implementation answers the document as it arrived, unless you build it with a
 reading of your own; whether an answer is a failure is the `analyse` you pass
 with the call. The readings and verdicts this package used to apply on its own
-live in [`@mcp-abap-adt/adt-strategies`](../../../adt-strategies), and
+are yours to pass (the examples import them from `./readings`, your own
+module, under the names this repository's tests give them), and
 [MIGRATION-23.md](MIGRATION-23.md) maps each removed behaviour to the code that
 replaces it.
 
@@ -73,7 +74,7 @@ the spot, definition and implementing class (`enho:active="false"` is valid).
 Apply this same sequence to each document:
 
 ```typescript
-import { analyseActivation, analyseException } from '@mcp-abap-adt/adt-strategies';
+import { analyseActivation, analyseException } from './readings'; // your own strategies
 
 // config identifies the created spot or container and includes transportRequest.
 // document is the whole XML document built above, with XML-escaped names.
@@ -353,13 +354,13 @@ const source = await fincl.read({
 // Besides the CRUD atoms a toggle has five members of its own (switchOn,
 // switchOff, getRuntimeState, checkState, readSource), each answering its own
 // slot of the result set. The default answers every document as it arrived;
-// the two JSON readings are in @mcp-abap-adt/adt-strategies:
+// the two JSON readings are your own (named here as this repository's tests name them):
 //
 //   import { featureToggleDocuments } from '@mcp-abap-adt/adt-clients';
 //   import {
 //     featureToggleCheckState,
 //     featureToggleRuntimeState,
-//   } from '@mcp-abap-adt/adt-strategies';
+//   } from './readings'; // your own strategies
 const toggle = client.getFeatureToggle({
   ...featureToggleDocuments,
   runtimeState: featureToggleRuntimeState,
@@ -607,7 +608,7 @@ import {
 import {
   abapGitErrorLog,
   abapGitRepos,
-} from '@mcp-abap-adt/adt-strategies';
+} from './readings'; // your own strategies
 
 // abapGit needs cloud or ABAP Platform 2022+, so the cloud connector and the
 // cloud wire — the one that asks for a session at
@@ -759,14 +760,15 @@ The new forms are addressed by the repository's key, which `listRepos` / `listRe
 
 `link` and `checkExternalRepo` take `options.credentials`, required: a credential, or `null` for an anonymous call. Their legacy forms were removed in 48.0.0 (interfaces-adt 32; [MIGRATION-48](MIGRATION-48.md#abapgit-the-old-form-is-gone-the-facts-readers-are-complete)): the legacy `checkExternalRepo` wrote `remoteUser` / `remotePassword`, which SAP does not read on R13, so a private repository was checked anonymously; the form left writes `user` / `password`.
 
-**Facts, not documents.** Every new form goes through the facts exchange: SAP's answer is reduced by `abapGitFacts` (`@mcp-abap-adt/adt-strategies`) to the route's kept fields before the result strategy, the analyser or the client's logger sees it. A result slot is optional: left out, the member answers `IAbapGitFactsResponse<F>` (`{ status, facts }`); given, it is a facts reader `(answer: IAbapGitFactsResponse<F>) => T` — a wire reader (`IResultStrategy`) does not fit it. A failure is an `IAbapGitStructuredError`: `message` one of `ABAPGIT_ERROR_MESSAGES`, `facts` the status, `messageClass` / `messageNumber` (the T100 key) and R11's `gitHttpStatus`, `request` the method and the path without the query — no response, no SAP text, no thrown message. Strict by default: every non-2xx is the error; an analyser `(verdict, answer?)` may judge, and clears a failure only where there are facts to read. With no answer at all the message is `noResponse`, status `0`.
+**Facts, not documents.** Every new form goes through the facts exchange: SAP's answer is reduced by the client's own facts reducer (internal) to the route's kept fields before the result strategy, the analyser or the client's logger sees it. A result slot is optional: left out, the member answers `IAbapGitFactsResponse<F>` (`{ status, facts }`); given, it is a facts reader `(answer: IAbapGitFactsResponse<F>) => T` — a wire reader (`IResultStrategy`) does not fit it. A failure is an `IAbapGitStructuredError`: `message` one of `ABAPGIT_ERROR_MESSAGES`, `facts` the status, `messageClass` / `messageNumber` (the T100 key) and R11's `gitHttpStatus`, `request` the method and the path without the query — no response, no SAP text, no thrown message. Strict by default: every non-2xx is the error; an analyser `(verdict, answer?)` may judge, and clears a failure only where there are facts to read. With no answer at all the message is `noResponse`, status `0`.
 
 **On the wire.** Each new form sends `timeout: 0`, `noLog`, `noResend` and `stateless` (interfaces-adt-connection 5.2.0, implemented by connection 25.1.0 and later): nothing of the request is logged by the connection, nothing is replayed (SAP may already have run a write), and the request goes stateless whatever the session mode, so no git credential stays in an ABAP session. The legacy forms (`pull`, `listRepos`, `getErrorLog`) and `unlink` send none of them. `getFile` also sends `rawText` (interfaces-adt-connection 5.3.0): its file is the exact text SAP sent only over a connection that honours it — `@mcp-abap-adt/connection` 25.2.0 or later; an older HTTP wire parses a JSON-looking file and strips a BOM. An `AdtBatchConnection` refuses any request carrying `noLog`, `noResend` or (since 49.0.1) `admitNotModified` with a synchronous throw ("this request cannot be recorded into a batch"), before anything is queued.
 
 ```typescript
-import { AdtAbapGitClient, abapGitDocuments } from '@mcp-abap-adt/adt-clients';
-import type { IAbapGitReposFacts } from '@mcp-abap-adt/adt-strategies';
+import { AdtAbapGitClient, abapGitDocuments, type IAbapGitFactsOf } from '@mcp-abap-adt/adt-clients';
 import type { IAbapGitFactsResponse } from '@mcp-abap-adt/interfaces-adt';
+
+type IAbapGitReposFacts = IAbapGitFactsOf['reposFacts'];
 
 const git = AdtAbapGitClient.create(connection, {
   results: {
@@ -864,7 +866,7 @@ import { AdtClient, transportDocuments } from '@mcp-abap-adt/adt-clients';
 import {
   transportSearchConfigurations,
   transportTree,
-} from '@mcp-abap-adt/adt-strategies';
+} from './readings'; // your own strategies
 
 const client = new AdtClient(connection);
 
@@ -905,7 +907,7 @@ the caller's system made without the caller. Now the two requests are yours:
 | `list({ configUri })` with a `configUri` you kept | one |
 
 `searchConfigurations(options?)` answers the configurations document as it
-arrived. `transportSearchConfigurations` from `@mcp-abap-adt/adt-strategies`
+arrived. `transportSearchConfigurations` (a strategy of your own)
 reads it into `ITransportSearchConfiguration[]` — `uri`, `etag`, and the
 configuration's own attributes unrenamed — which is as much of the document as
 it takes to address one. A configuration's `uri` does not change between runs,
@@ -923,7 +925,7 @@ SE09 by hand.
 
 ```typescript
 import { transportDocuments } from '@mcp-abap-adt/adt-clients';
-import { transportObjectEntries } from '@mcp-abap-adt/adt-strategies';
+import { transportObjectEntries } from './readings'; // your own strategies
 
 const request = client.getRequest({
   ...transportDocuments,
@@ -983,12 +985,12 @@ had:
   `transportObjectEntries` it answers the entries as values, each with the
   `position` `removeObject()` needs and the number of the task it is on
   (`task`), each entry once — a request's `tm:all_objects`, which repeats its
-  tasks' entries, is not read beside them (adt-strategies 0.28.0; before, a
+  tasks' entries, is not read beside them (the strategies' 0.28.0; before, a
   request's entries came twice and none named its task) —, rather than a
   document to dig through (its
   default, like every member's, is the document). `transportObjectEntries`
   leaves out an entry SAP lists without a name or a type; the complete
-  reading is `transportObjectEntryList` (adt-strategies 0.28.2), which
+  reading is `transportObjectEntryList` (the strategies' 0.28.2), which
   answers `{ entries, incompleteEntries? }`, such an entry in
   `incompleteEntries`, present only when there is one. The header it
   sends changes nothing: measured against an on-premise system, 2026-09-21,
@@ -1095,15 +1097,14 @@ package.
 Every slot of `ITransportResults` is required, and every default hands the
 document back untouched — `createdTask` and `created` included. The new number
 is read by `transportCreated`, and the object list's entries (with the
-`position` `removeObject()` needs) by `transportObjectEntries`, both from
-`@mcp-abap-adt/adt-strategies`:
+`position` `removeObject()` needs) by `transportObjectEntries`, both your own (named as this repository's tests name them):
 
 ```typescript
 import { transportDocuments } from '@mcp-abap-adt/adt-clients';
 import {
   transportCreated,
   transportObjectEntries,
-} from '@mcp-abap-adt/adt-strategies';
+} from './readings'; // your own strategies
 
 const request = client.getRequest({
   ...transportDocuments,
@@ -1118,8 +1119,8 @@ The `readObjects()` and `createTask()` examples above assume that set.
 **A request or a task, read as what it is.** SAP answers
 `GET /cts/transportrequests/{n}` for a task's number with the task's own
 document (`tm:object_type="T"`: the task and its entries in `tm:task`, the
-parent's header alone in `tm:request`). `transportItem(number)` from
-adt-strategies (0.28.0) reads either kind — the request's header and its tasks
+parent's header alone in `tm:request`). `transportItem(number)` (a strategy of your own)
+reads either kind — the request's header and its tasks
 with their object counts, or the task's header, its parent's header and its
 entries. Since 0.28.1 the number asked selects the item: the root's `task` or
 `request` element (by the tm namespace, whatever the prefix) whose own
@@ -1131,7 +1132,7 @@ its parent's number, is refused. A task's entry without a name or a type is in
 one; a request's `objectCount` counts every entry, those included:
 
 ```typescript
-import { transportItem } from '@mcp-abap-adt/adt-strategies';
+import { transportItem } from './readings'; // your own strategies
 
 const read = await client
   .getRequest({ ...transportDocuments, objects: transportItem('DEVK907073') })
@@ -1145,7 +1146,7 @@ if (read.ok) {
 
 **`createTask()`'s answer names the task on its root** (`tm:number`), and a
 `tm:request` beside it names the parent: `transportCreated` answers the root's
-number as `transportNumber` and the parent as `parent` (since adt-strategies
+number as `transportNumber` and the parent as `parent` (since the strategies'
 0.28.0; before, a nested `tm:request` was preferred and the parent was reported
 as the task).
 
@@ -1166,13 +1167,13 @@ entries) for the low-level signatures.
 #### `list()` — the transport tree
 
 `list()` answers whatever the reading it was built with makes of the body. The
-default is the document; `transportTree` from `@mcp-abap-adt/adt-strategies`
+default is the document; `transportTree` (a strategy of your own)
 reads it into requests, their tasks, and the containers each request was nested
 under.
 
 ```typescript
 import { AdtClient, transportDocuments } from '@mcp-abap-adt/adt-clients';
-import { type ITransportTree, transportTree } from '@mcp-abap-adt/adt-strategies';
+import { type ITransportTree, transportTree } from './readings'; // your own strategies
 
 const client = new AdtClient(connection);
 const requests = client.getRequest({ ...transportDocuments, list: transportTree });
@@ -1193,8 +1194,7 @@ same body — one endpoint under two names, differing only in how far the answer
 was read. That is what the injected reading replaces, so the pair is one member
 now. `ITransportTree` is not a contract type: a contract carries what is needed
 to use or replace it, and a shape a replacement reading would not produce is
-neither. It lives beside the reading that builds it, in
-`@mcp-abap-adt/adt-strategies` since 23.0.0.
+neither. It lives beside the reading that builds it, the caller's since 23.0.0.
 
 **Containers are a list because the nesting is not fixed.** `?configUri=`
 alone answers `tm:workbench > tm:modifiable > tm:request`; `targets=true`
@@ -1228,7 +1228,7 @@ that.
 
 **A body `transportTree` does not recognise throws**, in fixed words with
 nothing of the body (`parseTransportTree: the answer is no transport list`,
-since adt-strategies 0.28.0). That is what stops `list()`'s original defect (an
+since the strategies' 0.28.0). That is what stops `list()`'s original defect (an
 empty root read as success) from recurring: a reading that cannot read is the
 reading failing, not the server refusing, and it surfaces as itself rather than
 as a verdict about SAP. A list with no request is different — that is **not** an
@@ -1261,7 +1261,7 @@ already held) is read by the same strategy — it is a function of the wire
 response, and needs no connection:
 
 ```typescript
-import { transportTree } from '@mcp-abap-adt/adt-strategies';
+import { transportTree } from './readings'; // your own strategies
 
 const tree = transportTree({ status: 200, statusText: 'OK', headers: {}, data: xmlAlreadyInHand });
 ```
@@ -1567,11 +1567,11 @@ with one `adtcore:objectReference` (a function group sends two: the group and
 its `FUGR/I` main program). `/sap/bc/adt/activation` answers **HTTP 200 whether
 or not it activated**, so the verdict is in the body, and this package does not
 read it: the answer comes back as it came, and turning it into a failure is the
-`analyse` you pass. `analyseActivation` from `@mcp-abap-adt/adt-strategies` is
+`analyse` you pass. `analyseActivation` (a strategy of your own) is
 the shipped reading:
 
 ```typescript
-import { analyseActivation } from '@mcp-abap-adt/adt-strategies';
+import { analyseActivation } from './readings'; // your own strategies
 
 const answer = await client
   .getClass()
@@ -1616,7 +1616,7 @@ with `activationExecuted="false"` and no message answers both a re-activation
 that had nothing to do and an activation that left a function group inactive
 (S/4HANA 2025): the document alone cannot tell them apart. The member sends
 the activation alone, one request, and calls `analyse` with the verdict and
-the answer. When `readUnstatedActivation` (adt-strategies) answers `silent`,
+the answer. When `readUnstatedActivation` (a strategy of your own) answers `silent`,
 the caller reads `getUtils().getInactiveObjects()` (over `wireItself`, the
 answer as it came) and hands it to `analyseActivation` as its third
 parameter, `context.activation` (`IAdtAnalyseContext` of
@@ -1636,7 +1636,7 @@ activated: SAP sets the attribute only once its activation run starts.
 inactive list after it too, the same way. A read that fails here leaves the
 starting verdict as it was and the refusal's response, if any, is
 `inactiveObjects`. `analyseActivation`
-(adt-strategies 0.23.1) judges it like the silent checklist, SAP's warnings
+(the strategies' 0.23.1) judges it like the silent checklist, SAP's warnings
 kept beside its sentence; with no readable list the outcome is not decided.
 
 A lock held by another session is an HTTP 403 (`User … is currently editing …`)
@@ -1780,7 +1780,7 @@ server, because that is the only thing this contract is a verdict about:
 
 **A reading that cannot read is neither.** Every default is the document as it
 arrived, so nothing this package ships parses an answer on its way to you. A
-reading you inject — your own, or one from `@mcp-abap-adt/adt-strategies` — that
+reading you inject — your own, or one (a strategy of your own) — that
 throws is a failure of the reading, not the server refusing, so it surfaces as
 itself, outside the classification. Calling that `origin: 'parse'` (as 17.0.0
 did) told a caller to go and look at a system that had answered them correctly.
@@ -1878,12 +1878,12 @@ exchange: status, headers, body).
 
 The readings — the transport tree, the version feed, search hits, a unit-test
 run id, the ATC and profiler views, the abapGit list — are strategies in
-[`@mcp-abap-adt/adt-strategies`](../../../adt-strategies), and you put the
+your own strategies, and you put the
 ones you want into the set:
 
 ```typescript
 import { classDocuments } from '@mcp-abap-adt/adt-clients';
-import { objectVersions } from '@mcp-abap-adt/adt-strategies';
+import { objectVersions } from './readings'; // your own strategies
 
 const classes = client.getClass({ ...classDocuments, versions: objectVersions });
 ```
@@ -1908,7 +1908,7 @@ how far it read.
 
 **What a reading produces is not a contract type.** `ISearchResult`,
 `ITransportTree`, `IObjectVersion`, `IRepositoryNodeContents` and their
-neighbours live in `@mcp-abap-adt/adt-strategies`, beside the readings that
+neighbours live (a strategy of your own), beside the readings that
 build them — inject your own reading and it is your shape that comes back, so a
 contract naming one would be describing an implementation.
 
@@ -1933,9 +1933,9 @@ an activation checklist carrying `<msg type="E">`, a validation carrying
 `<SEVERITY>ERROR</SEVERITY>`, a deletion check saying no — and nothing below
 the contract can tell those from a success. Which of them your application
 should treat as a failure depends on your system and what you are about to do,
-so the `analyse` is yours: write it, or take one from
-`@mcp-abap-adt/adt-strategies` (`analyseActivation`, `analyseDeletion`,
-`analysePublication`, `analyseUnitTestStart`, …). Until 23.0.0 ten members
+so the `analyse` is yours to write (this repository's tests hold
+`analyseActivation`, `analyseDeletion`, `analysePublication`,
+`analyseUnitTestStart`, …). Until 23.0.0 ten members
 applied a verdict of their own when you passed none; each now hands on what you
 gave it, or nothing.
 
@@ -1981,7 +1981,7 @@ it for you:
 import {
   analysePublication,
   analysePublicationLock,
-} from '@mcp-abap-adt/adt-strategies';
+} from './readings'; // your own strategies
 
 const bindings = client.getServiceBinding();
 
@@ -2004,7 +2004,7 @@ try {
     // ~133 seconds on the systems measured, both directions. The 120s default
     // is under that, so a caller that does not raise it will be told the
     // request timed out while the job goes on to finish.
-    // analysePublication (@mcp-abap-adt/adt-strategies) reads the job's
+    // analysePublication (a strategy of your own) reads the job's
     // <SEVERITY> into a failure; without it the document is the answer.
     { headers, timeout: 300_000, analyse: analysePublication },
   );
@@ -2059,8 +2059,8 @@ The value stays legitimate on a binding's *config*, where it says a create
 should not publish.
 
 **Nothing here waits.** The job answers its own verdict — `<SEVERITY>OK` with a
-`<SHORT_TEXT>` — inside a `200`. Pass `analysePublication` from
-`@mcp-abap-adt/adt-strategies` in the `update` options and a refused publish
+`<SHORT_TEXT>` — inside a `200`. Pass an `analysePublication` of your own
+in the `update` options and a refused publish
 comes back as the failure half; pass nothing and it comes back as the document,
 yours to read. Until 23.0.0 the member applied that reading itself. It takes about two minutes of server time on the
 systems measured; that is the operation, not a timeout to tune. If you want to
@@ -2121,7 +2121,7 @@ class itself and patched `config.description` into it; now you read it
 (`readMetadata`), change what you mean to change, and pass the whole document.
 
 ```typescript
-import { analyseMessageClassMessage } from '@mcp-abap-adt/adt-strategies';
+import { analyseMessageClassMessage } from './readings'; // your own strategies
 
 // Create the class, then add/edit/remove messages on it.
 await client.getMessageClass().create({
@@ -2154,7 +2154,7 @@ if (read.ok && messageLock.ok && classLock.ok) {
 await message.unlockMessages(address);
 
 // Read one message. The answer is the class's document — there is no resource
-// for a single message. analyseMessageClassMessage (@mcp-abap-adt/adt-strategies)
+// for a single message. analyseMessageClassMessage (your own verdict)
 // turns a message number the class does not carry — and an answer that is no
 // message class document at all — into a failure; without it, the class
 // answering is a success whether or not the message is there.
@@ -2246,12 +2246,12 @@ four asked elsewhere and got `404 No suitable resource found`.
 
 `getVersions` answers the Atom feed and `getVersionSource` the source, each as
 it arrived, through the `versions` and `versionSource` slots of the result set.
-`objectVersions` from `@mcp-abap-adt/adt-strategies` reads the feed into
+`objectVersions` (a strategy of your own) reads the feed into
 `IObjectVersion[]`:
 
 ```typescript
 import { classDocuments } from '@mcp-abap-adt/adt-clients';
-import { objectVersions } from '@mcp-abap-adt/adt-strategies';
+import { objectVersions } from './readings'; // your own strategies
 
 const classes = client.getClass({ ...classDocuments, versions: objectVersions });
 
@@ -2278,7 +2278,7 @@ want it named, say so per call:
 
 ```typescript
 import { AdtObjectErrorCodes } from '@mcp-abap-adt/interfaces-adt';
-import { analyseUnsupportedStatus } from '@mcp-abap-adt/adt-strategies';
+import { analyseUnsupportedStatus } from './readings'; // your own strategies
 
 const listed = await classes.getVersions(
   { className: 'ZCL_MY_CLASS' },
@@ -2300,7 +2300,7 @@ own bound then applies — 200 hits, measured on the BTP ABAP environment
 2026-11-27, where `maxResults=0` answered 200 too), `Accept: application/xml`, with
 `&objectType=<name>` when `criteria.objectType` is given. The default `search`
 slot answers the `adtcore:objectReferences` document as it came;
-`utilSearchHits` from `@mcp-abap-adt/adt-strategies` reads it into hits.
+`utilSearchHits` (a strategy of your own) reads it into hits.
 
 **The filter is a search name of the variant** (39.0.0,
 `IAdtSearchObjectsParamsOf<V>` of interfaces-adt). The quick search reads
@@ -2384,7 +2384,7 @@ import {
   ACTIVATION_RUNS_COLLECTION,
   analyseActivation,
   utilDiscoveryCollections,
-} from '@mcp-abap-adt/adt-strategies';
+} from './readings'; // your own strategies
 import { utilDocuments } from '@mcp-abap-adt/adt-clients';
 
 const utils = client.getUtils({
@@ -2412,7 +2412,7 @@ silent checklist is too: when `getActivationResults` answers `chkl:messages`
 with `activationExecuted="false"` and no message, or with no
 `activationExecuted` and only `W`/`I`/`S` messages, read `getInactiveObjects()`
 once and judge with `stillInactiveAmong(<the uris of the run's references>,
-<that answer>)` from `@mcp-abap-adt/adt-strategies` — the judgement
+<that answer>)` (a strategy of your own) — the judgement
 `analyseActivation` makes on the synchronous paths. The run's uris are
 `buildObjectUri(name, type, parentName)` of each reference you started it
 with; a non-empty answer is not activated, an empty one nothing to activate,
@@ -2471,12 +2471,12 @@ interface each link names a position, `<include>#start=l,c;end=l,c` (lines from
 function group's a source URI. No element carries a signature.
 
 Its answer goes through the result set's `objectOutline` slot (`rawDocument` in
-`utilDocuments`, so the document as it came by default); `objectOutline` of
-`@mcp-abap-adt/adt-strategies` is a reading for the slot, and `readObjectOutline`
-the same over a document.
+`utilDocuments`, so the document as it came by default); a reading of your own for
+the slot (`objectOutline` in this repository's tests, `readObjectOutline` the
+same over a document) gives the tree.
 
 ```typescript
-import { readObjectOutline } from '@mcp-abap-adt/adt-strategies';
+import { readObjectOutline } from './readings'; // your own strategies
 
 const answer = await client.getUtils().getObjectOutline('CLAS/OC', 'ZCL_X');
 if (answer.ok) {
@@ -2519,11 +2519,12 @@ share one
 alone.
 
 Its answer goes through the result set's `navigationTarget` slot (`rawDocument`
-in `utilDocuments`); `navigationTarget` of `@mcp-abap-adt/adt-strategies` is a
-reading for the slot, and `readNavigationTarget` the same over a document.
+in `utilDocuments`); a reading of your own for the
+slot (`navigationTarget` in this repository's tests, `readNavigationTarget` the
+same over a document) gives the target.
 
 ```typescript
-import { readNavigationTarget } from '@mcp-abap-adt/adt-strategies';
+import { readNavigationTarget } from './readings'; // your own strategies
 
 const answer = await client
   .getUtils()
@@ -2559,11 +2560,11 @@ ABAP cloud, 2026-11-05). `options.accept` replaces it.
 A name that does not exist answers `200` with an element info that names
 nothing. Both answer the document as it came (`IUtilResults` has no slot for
 them); `readStructureElementInfo` / `structureElementInfo` and
-`readServiceDefinitionElementInfo` / `serviceDefinitionElementInfo` of
-`@mcp-abap-adt/adt-strategies` read it.
+`readServiceDefinitionElementInfo` / `serviceDefinitionElementInfo` in this
+repository's tests read it.
 
 ```typescript
-import { readStructureElementInfo } from '@mcp-abap-adt/adt-strategies';
+import { readStructureElementInfo } from './readings'; // your own strategies
 
 const answer = await client.getUtils().getStructureElementInfo('/DMO/S_TRAVELX');
 if (answer.ok) {
@@ -2593,7 +2594,7 @@ See `docs/architecture/ARCHITECTURE.md` for the architectural overview.
 
 ```typescript
 import { utilDocuments } from '@mcp-abap-adt/adt-clients';
-import { utilWhereUsedReferences } from '@mcp-abap-adt/adt-strategies';
+import { utilWhereUsedReferences } from './readings'; // your own strategies
 
 const utils = client.getUtils({
   ...utilDocuments,
@@ -2621,7 +2622,7 @@ if (result.ok) {
   const found = result.getResult().value;
   console.log(`Found ${found.totalReferences} references`);
   // Every reference the document holds, package nodes included (`kind`,
-  // since adt-strategies 0.28.0): keep `object` for the places of use alone.
+  // since the strategies' 0.28.0): keep `object` for the places of use alone.
   for (const ref of found.references.filter((r) => r.kind === 'object')) {
     console.log(`${ref.name} (${ref.type ?? ref.unknownType}) in ${ref.packageName}`);
   }
@@ -2651,7 +2652,7 @@ what is wrong, not anything the server said.
 
 ## AdtRuntimeClient
 
-`AdtRuntimeClient` exposes all runtime operations through domain object factories. Each factory takes a result set, builds a fresh implementation on every call, and returns it — nothing is cached, so one caller's readings never become another's. Every default answers the document as it arrived; the readings are in `@mcp-abap-adt/adt-strategies`. Every member takes `analyse` in its options.
+`AdtRuntimeClient` exposes all runtime operations through domain object factories. Each factory takes a result set, builds a fresh implementation on every call, and returns it — nothing is cached, so one caller's readings never become another's. Every default answers the document as it arrived; the readings are (a strategy of your own). Every member takes `analyse` in its options.
 
 ```typescript
 import { AdtRuntimeClient } from '@mcp-abap-adt/adt-clients';
@@ -2673,7 +2674,7 @@ import {
   profilerHitList,
   profilerStatements,
   profilerTraceEntries,
-} from '@mcp-abap-adt/adt-strategies';
+} from './readings'; // your own strategies
 
 const profiler = runtime.getProfiler({
   ...profilerDocuments,
@@ -2714,7 +2715,7 @@ if (hitList.ok && dbAccesses.ok) {
 await profiler.delete(newest.id);
 ```
 
-**A reading throws on a missing required field** (adt-strategies 0.29.0): a
+**A reading throws on a missing required field** (the strategies' 0.29.0): a
 trace entry or a view row that lacks a field its result type requires — an
 entry's `id`, a row's `index`, a timing's `time` — throws
 `traces: <field> is missing`, and the throw surfaces from `list` or `read` as
@@ -2729,7 +2730,7 @@ import {
   traceSchedulingProfilerId,
   traceSchedulingRequests,
   traceSchedulingTypes,
-} from '@mcp-abap-adt/adt-strategies';
+} from './readings'; // your own strategies
 
 const classExecutor = new AdtExecutor(connection, logger).getClassExecutor({
   ...classExecutorDocuments,
@@ -2784,8 +2785,8 @@ Contract notes:
   `runtime` and its three parts, `isAggregated`, `amdpFileSize`. `client` is a
   **string**, because `010` is not `10`.
 - Comparing `recordedAt` as a **string** is wrong: `09:00:00Z` is later than
-  `10:00:00+02:00` and sorts lower as text. Use `compareRecordedAt` from
-  `@mcp-abap-adt/adt-strategies`, beside the reading that produces the field.
+  `10:00:00+02:00` and sorts lower as text. Compare the instants, as
+  `compareRecordedAt` in this repository's tests does, beside the reading that produces the field.
   There is no `latestTraceId()` since 15.0.0 — it lived on the concrete class
   where `getProfiler()` never exposed it, so no consumer could call it:
 
@@ -2903,7 +2904,7 @@ const cloud = await atc.listCheckVariants('abap_cloud*');      // any case
 
 Every member answers the document as it arrived — `createWorklist` and
 `resolveCheckVariant` included, which answer `IAdtResponse` like the rest since
-23.0.0. The readings are in `@mcp-abap-adt/adt-strategies`:
+23.0.0. The readings are (a strategy of your own):
 
 ```typescript
 import { atcDocuments } from '@mcp-abap-adt/adt-clients';
@@ -2913,7 +2914,7 @@ import {
   atcSystemCheckVariant,
   atcWaitingRun,
   atcWorklistId,
-} from '@mcp-abap-adt/adt-strategies';
+} from './readings'; // your own strategies
 
 const atc = runtime.getAtc({
   ...atcDocuments,
@@ -3106,7 +3107,7 @@ Contract notes:
 
 ```typescript
 import { feedDocuments } from '@mcp-abap-adt/adt-clients';
-import { feedDescriptors, feedEntries } from '@mcp-abap-adt/adt-strategies';
+import { feedDescriptors, feedEntries } from './readings'; // your own strategies
 
 // Documents as they arrived by default; feedDescriptors, feedVariants,
 // feedEntries, feedSystemMessages, feedGatewayErrors and feedGatewayErrorDetail
@@ -3176,7 +3177,7 @@ which this package sends as the `saplb` header.
 
 ```typescript
 import { AbapDebugger, AdtExecutor } from '@mcp-abap-adt/adt-clients';
-import { analyseDebuggeeEnd } from '@mcp-abap-adt/adt-strategies';
+import { analyseDebuggeeEnd } from './readings'; // your own strategies
 
 // terminalId and ideId: 32 upper-case hex characters, kept for the session.
 // The mode is stated, never defaulted; see "Identity by mode" below.
@@ -3256,7 +3257,7 @@ await run;
 - **`terminateDebugger`** ends the debugger's own session, and the answer is a
   plain `500` with no ADT document. The program runs on and returns its
   output, and the session cannot be used afterwards. Pass
-  `analyseDebuggerFreed` from `@mcp-abap-adt/adt-strategies` (0.9.0) to take
+  `analyseDebuggerFreed` (a strategy of your own) to take
   that `500` as no failure (`analyseException` lets it stop you); see the
   [errata](ERRATA.md). Measured on premise
   (2026-10-11), SAP_BASIS 816; the session is freed in the server source

@@ -91,16 +91,18 @@ The package provides the main client classes:
 Every one of them answers what SAP sent. What the answer *becomes* is the result
 set you build an implementation with; whether it *failed* is the `analyse` you
 pass with the call. The readings and verdicts are in
-[`@mcp-abap-adt/adt-strategies`](../../adt-strategies).
+your own strategies.
 
 See [CLIENT_API_REFERENCE.md](usage/CLIENT_API_REFERENCE.md) for complete method documentation.
 
 ### Usage Examples
 
 **Using AdtClient (recommended):**
+> The examples import their readings from `./readings`: the reading of an answer is yours, and this library ships none. The reference readings they name are in the source of the last `@mcp-abap-adt/adt-strategies` (0.30.7), at [tag `adt-strategies-v0.30.7`](https://github.com/fr0ster/mcp-abap-adt-clients/tree/adt-strategies-v0.30.7/packages/adt-strategies/src): copy what you use.
+
 ```typescript
 import { AdtClientOnPrem, utilDocuments } from '@mcp-abap-adt/adt-clients';
-import { utilSearchHits } from '@mcp-abap-adt/adt-strategies';
+import { utilSearchHits } from './readings'; // your own strategies
 
 const client = new AdtClientOnPrem(connection, logger); // AdtClientCloud for ABAP cloud
 

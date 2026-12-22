@@ -38,16 +38,16 @@ mockAdtHeaders({
 
 let mockConfig: unknown;
 
+import { ADT_NO_FAILURE } from '@mcp-abap-adt/interfaces-adt';
+import { FeedRepository } from '../../../runtime/feeds/FeedRepository';
+import { BaseTester } from '../../helpers/BaseTester';
 import {
   feedDescriptors,
   feedEntries,
   feedVariants,
-} from '@mcp-abap-adt/adt-strategies';
-import { ADT_NO_FAILURE } from '@mcp-abap-adt/interfaces-adt';
-import { FeedRepository } from '../../../runtime/feeds/FeedRepository';
-import { BaseTester } from '../../helpers/BaseTester';
+} from '../../helpers/readings';
 
-const { analyseException } = require('@mcp-abap-adt/adt-strategies');
+const { analyseException } = require('../../helpers/readings');
 
 const EXCEPTION =
   '<?xml version="1.0" encoding="utf-8"?><exc:exception xmlns:exc="http://www.sap.com/abapxml/types/communicationframework"><namespace id="com.sap.adt"/><type id="ExceptionResourceNoAccess"/><message lang="EN">No authorization for this object</message></exc:exception>';

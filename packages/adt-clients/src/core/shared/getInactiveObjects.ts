@@ -29,8 +29,8 @@ import type {
  *
  * Split from the reading below so the reading can be injected: this is one GET
  * with one answer, which is exactly the shape an `IResultStrategy` types. The
- * default reading keeps the document; `utilInactiveObjects` in
- * `@mcp-abap-adt/adt-strategies` reads it into references.
+ * default reading keeps the document; `utilInactiveObjects` (a caller's
+ * strategy) reads it into references.
  */
 export async function fetchInactiveObjects(
   connection: IAbapConnection,

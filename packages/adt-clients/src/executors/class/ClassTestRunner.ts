@@ -94,7 +94,7 @@ export class ClassTestRunner<
    * A class name runs every test class in it, by object — `osl:object
    * type="CLAS"`, what Eclipse sends; an array runs the named test classes in
    * their containers. The run's id is in a header of the answer — construct
-   * this with `unitTestRunId` from @mcp-abap-adt/adt-strategies for `run` to be
+   * this with `unitTestRunId` (a caller's strategy) for `run` to be
    * answered the id, and pass `analyseUnitTestStart` to have an id-less answer
    * read as a failure.
    */
@@ -137,7 +137,7 @@ export class ClassTestRunner<
    * The answer is the `aunit:runResult` document, so it is read by this
    * runner's `result` strategy — the one `getResult` uses — and a failing test
    * is in it as an `alert`; whether that is a failure is `options.analyse`'s
-   * (`analyseUnitTest` from @mcp-abap-adt/adt-strategies reads it so).
+   * (`analyseUnitTest` (a caller's strategy) reads it so).
    *
    * Differences from `run`: the endpoint addresses whole classes, so a target
    * of test definitions runs each distinct container whole, and `title` and

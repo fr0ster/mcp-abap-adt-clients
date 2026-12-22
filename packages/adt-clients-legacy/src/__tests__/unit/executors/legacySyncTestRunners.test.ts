@@ -15,7 +15,6 @@ import {
   ProgramTestRunner,
   programTestRunnerDocuments,
 } from '@mcp-abap-adt/adt-clients';
-import { analyseUnitTest } from '@mcp-abap-adt/adt-strategies';
 import { AdtObjectErrorCodes } from '@mcp-abap-adt/interfaces-adt';
 import type {
   IAbapConnection,
@@ -31,6 +30,7 @@ import {
   expectResult,
 } from '../../../../../adt-clients/src/__tests__/helpers/contract';
 import { each } from '../../../../../adt-clients/src/__tests__/helpers/eachTitle';
+import { analyseUnitTest } from '../../../../../adt-clients/src/__tests__/helpers/readings';
 import { createLibraryLogger } from '../../../../../adt-clients/src/__tests__/helpers/testLogger';
 import { abapUnitRunnerDocuments } from '../../../../../adt-clients/src/executors/abapUnitRunner';
 import { FunctionGroupTestRunnerLegacy } from '../../../executors/functionGroup/FunctionGroupTestRunnerLegacy';

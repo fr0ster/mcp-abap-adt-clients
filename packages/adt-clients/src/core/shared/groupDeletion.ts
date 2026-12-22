@@ -127,8 +127,8 @@ ${objectElements}
 
   // The answer as it came. ADT answers **200** and reports per object —
   // `del:isDeleted="false"` with a `del:message` for one it kept — so the status
-  // is not the verdict, and neither is this function: `analyseDeletion` in
-  // `@mcp-abap-adt/adt-strategies` reads every object and every message.
+  // is not the verdict, and neither is this function: `analyseDeletion` (a caller's
+  // strategy) reads every object and every message.
   return connection.makeAdtRequest({
     url: deletionUrl,
     method: 'POST',

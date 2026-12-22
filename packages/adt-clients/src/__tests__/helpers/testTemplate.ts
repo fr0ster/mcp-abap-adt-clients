@@ -23,7 +23,6 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { afterEach, beforeEach, describe, it } from 'node:test';
-import { analyseDeletion } from '@mcp-abap-adt/adt-strategies';
 import type { IIncludeConfig } from '@mcp-abap-adt/interfaces-adt';
 import type {
   IAbapConnection,
@@ -52,6 +51,7 @@ import { failureOf } from './contract';
 import { judged } from './judged';
 import { after, before } from './liveHooks';
 import { sourceDirOf } from './packagePaths';
+import { analyseDeletion } from './readings';
 
 const {
   getEnabledTestCase,

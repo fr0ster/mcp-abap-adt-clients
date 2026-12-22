@@ -18,12 +18,12 @@
  * never "absent".
  */
 
-import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import type { ILogger } from '@mcp-abap-adt/interfaces-utils';
 import type { AdtClient } from '../../clients/AdtClient';
 import { integrationHeadersOf } from './adtHeaders';
 import { expectResult } from './contract';
 import { presenceOf } from './objectPresence';
+import { analyseException } from './readings';
 
 const ROUTES = ['shared', 'default_package'] as const;
 export type FunctionGroupRoute = (typeof ROUTES)[number];

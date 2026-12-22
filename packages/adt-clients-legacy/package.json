@@ -69,7 +69,6 @@
   },
   "devDependencies": {
     "@mcp-abap-adt/adt-clients": "^49.4.0",
-    "@mcp-abap-adt/adt-strategies": "^0.30.0",
     "@mcp-abap-adt/interfaces-auth": "^7.5.0",
     "@types/node": "^25.3.3",
     "fast-xml-parser": "^5.12.0",

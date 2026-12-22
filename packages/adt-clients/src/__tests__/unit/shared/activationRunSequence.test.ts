@@ -1,9 +1,8 @@
-// The source path, not the package: the reading is new in adt-strategies and
+// The source path, not the package: the reading is new (the tests' readings) and
 // the package's built entry point does not carry it until it is released.
 
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
-import { utilActivationRunId } from '@mcp-abap-adt/adt-strategies';
 import type {
   IAbapConnection,
   IAdtWireResponse,
@@ -12,6 +11,7 @@ import { AdtClient } from '../../../clients/AdtClient';
 import { utilDocuments } from '../../../core/shared/utilResultSet';
 import { headersOf } from '../../helpers/adtHeaders';
 import { assertEqual } from '../../helpers/assertions';
+import { utilActivationRunId } from '../../helpers/readings';
 
 /**
  * Start, then status, then results — through the client a consumer holds.
@@ -22,7 +22,7 @@ import { assertEqual } from '../../helpers/assertions';
  * members that take one must be there. This asserts that end to end, because
  * each piece passing on its own would not have caught the id being discarded.
  *
- * The id is read by `utilActivationRunId` from adt-strategies, passed for the
+ * The id is read by `utilActivationRunId` (the tests' readings), passed for the
  * `activation` slot — the default answers the POST as it came. The reading's
  * own cases moved there with it (`utilReadings.test.ts`).
  */

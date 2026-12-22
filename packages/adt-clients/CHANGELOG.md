@@ -4,9 +4,11 @@ All notable changes to this package are documented here.
 
 **This repository holds more than one package, and each keeps its own
 changelog.** This file is `adt-clients`', in `packages/adt-clients`;
-`packages/adt-strategies` and `packages/adt-clients-legacy` have their own
-([adt-strategies](../adt-strategies/CHANGELOG.md),
-[adt-clients-legacy](../adt-clients-legacy/CHANGELOG.md)).
+`packages/adt-clients-legacy` and `packages/adt-code-analyzer` have their own
+([adt-clients-legacy](../adt-clients-legacy/CHANGELOG.md),
+[adt-code-analyzer](../adt-code-analyzer/CHANGELOG.md)).
+`@mcp-abap-adt/adt-strategies` was a package of this repository until
+49.4.2 (its last release 0.30.7, tag `adt-strategies-v0.30.7`).
 
 There is no repository-wide changelog and there will not be one. The versions
 here move independently — `adt-clients` is at 19.0.0 while `adt-strategies`
@@ -23,6 +25,27 @@ publishes only the packages whose version is missing from the registry — the
 same consequence of independent versions.
   
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) and the package follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased] - 2026-12-22
+
+49.4.2, a patch: the API is unchanged.
+
+**Changed:**
+
+- **The package reads with its own internal code; it no longer depends on
+  `@mcp-abap-adt/adt-strategies`.** The one reading it applied itself — the
+  abapGit facts reducer (`abapGitFacts`, `abapGitErrorFacts`) and the facts
+  types its result sets name (`IAbapGitReposFacts` and the rest) — is now an
+  internal module (`dist/clients/abapGit/readings/`), copied unchanged from
+  adt-strategies 0.30.7 and exported from no entry point. The emitted
+  declarations differ only in where those types are imported from; every
+  export, signature and type is the same.
+- **`@mcp-abap-adt/adt-strategies` left the repository** (its last release,
+  0.30.7, stays on the registry). The readings and verdicts the tests apply
+  are test code (`src/__tests__/helpers/readings/`), never published; the
+  tests that only tested that package left with it. A consumer that took its
+  strategies from it passes its own (`IResultStrategy`, `IAnalyse`), as
+  before: this package never shipped one.
 
 ## [49.4.1] - 2026-12-21
 

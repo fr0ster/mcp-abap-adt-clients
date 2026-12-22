@@ -1,5 +1,5 @@
 /**
- * The abapGit live suite loads adt-clients, adt-strategies and connection
+ * The abapGit live suite loads adt-clients and connection
  * only from `ABAPGIT_CLIENT_UNDER_TEST`: a workspace path is refused, for the
  * client and the connection alike, and so is any file outside the install.
  */
@@ -89,7 +89,6 @@ describe('the abapGit live suite loads only the isolated install', () => {
     for (const name of [
       '@mcp-abap-adt/adt-clients',
       '@mcp-abap-adt/adt-clients/abapgit',
-      '@mcp-abap-adt/adt-strategies',
       '@mcp-abap-adt/connection',
       '@mcp-abap-adt/interfaces-adt',
       '@mcp-abap-adt/interfaces-adt-connection',
@@ -98,7 +97,6 @@ describe('the abapGit live suite loads only the isolated install', () => {
     const inside = (specifier: string) => files.get(specifier) as string;
     assertEqual(Object.keys(resolveInsideInstall(install, inside)), [
       '@mcp-abap-adt/adt-clients',
-      '@mcp-abap-adt/adt-strategies',
       '@mcp-abap-adt/connection',
       '@mcp-abap-adt/adt-clients/abapgit',
     ]);
@@ -113,14 +111,14 @@ describe('the abapGit live suite loads only the isolated install', () => {
       /@mcp-abap-adt\/connection resolved to .* inside the workspace/,
     );
 
-    // adt-clients' own adt-strategies from elsewhere: refused too.
-    const strayStrategies = (specifier: string, from: string) =>
-      specifier === '@mcp-abap-adt/adt-strategies' && from !== install
+    // adt-clients' own interfaces from elsewhere: refused too.
+    const strayInterfaces = (specifier: string, from: string) =>
+      specifier === '@mcp-abap-adt/interfaces-adt' && from !== install
         ? fakePackage(outside, specifier)
         : inside(specifier);
     assertThrows(
-      () => resolveInsideInstall(install, strayStrategies),
-      /adt-strategies \(as .* resolves it\) resolved to .* outside/,
+      () => resolveInsideInstall(install, strayInterfaces),
+      /interfaces-adt \(as .* resolves it\) resolved to .* outside/,
     );
   });
 

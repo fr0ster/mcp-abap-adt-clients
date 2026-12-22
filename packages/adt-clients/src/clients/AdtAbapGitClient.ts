@@ -21,7 +21,6 @@
  * an `IAbapGitStructuredError` of fixed words, a status and a T100 key.
  */
 
-import { abapGitFacts } from '@mcp-abap-adt/adt-strategies';
 import type {
   IAbapGitBranchInfoArgs,
   IAbapGitExternalRepoArgs,
@@ -90,6 +89,7 @@ import { listReposQuietRequest } from './abapGit/listReposQuiet';
 import { logLinkPath, pullLinkPath } from './abapGit/paths';
 import { postPullByKey, postPullLink } from './abapGit/pull';
 import { pushRequest } from './abapGit/push';
+import { abapGitFacts } from './abapGit/readings/abapGitFacts';
 import {
   answeringFactsExchange,
   sentRequest,

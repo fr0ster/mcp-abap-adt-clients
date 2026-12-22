@@ -14,10 +14,6 @@
  */
 
 import assert from 'node:assert/strict';
-import {
-  analyseException,
-  analyseValidation,
-} from '@mcp-abap-adt/adt-strategies';
 import type {
   IAdtResponse,
   IAdtValidatable,
@@ -34,6 +30,10 @@ import {
 } from '../../../../adt-clients/src/__tests__/helpers/contract';
 import { judged } from '../../../../adt-clients/src/__tests__/helpers/judged';
 import { presenceOf } from '../../../../adt-clients/src/__tests__/helpers/objectPresence';
+import {
+  analyseException,
+  analyseValidation,
+} from '../../../../adt-clients/src/__tests__/helpers/readings';
 import type {
   RecordedRequest,
   RequestRecorder,

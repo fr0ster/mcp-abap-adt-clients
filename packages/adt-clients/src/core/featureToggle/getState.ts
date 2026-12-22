@@ -9,7 +9,7 @@ import { FEATURE_TOGGLE } from '../../endpoints/objects';
  * `GET …/states` — the toggle's runtime state, the JSON as it arrived.
  *
  * Until 23.0.0 this parsed the `STATES` object and normalised it into
- * `IFeatureToggleRuntimeState` here (now `featureToggleRuntimeState` in @mcp-abap-adt/adt-strategies), so every caller got that reading whether
+ * `IFeatureToggleRuntimeState` here (now `featureToggleRuntimeState` (a caller's strategy)), so every caller got that reading whether
  * they wanted it or not. The reading is the `runtimeState` strategy's now.
  */
 export async function getFeatureToggleState(

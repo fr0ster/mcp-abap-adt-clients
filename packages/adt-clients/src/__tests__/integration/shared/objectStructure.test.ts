@@ -7,7 +7,6 @@
 
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe } from 'node:test';
-import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import type { IAdtResponse } from '@mcp-abap-adt/interfaces-adt';
 import { AdtObjectErrorCodes } from '@mcp-abap-adt/interfaces-adt';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
@@ -20,6 +19,7 @@ import type { TestableObject } from '../../helpers/BaseTester';
 import { BaseTester } from '../../helpers/BaseTester';
 import { gate } from '../../helpers/caseGate';
 import { after, before } from '../../helpers/liveHooks';
+import { analyseException } from '../../helpers/readings';
 import {
   createTestAdtClient,
   createTestConnection,

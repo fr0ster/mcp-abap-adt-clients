@@ -15,14 +15,6 @@ import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { describe } from 'node:test';
-import {
-  analyseActivation,
-  analyseDeletion,
-  analyseException,
-  analyseUnitTestStart,
-  analyseValidation,
-  unitTestRunId,
-} from '@mcp-abap-adt/adt-strategies';
 import type {
   IAbapConnection,
   ISessionLifecycleAware,
@@ -43,6 +35,14 @@ import { after, before } from '../../../helpers/liveHooks';
 import { expectLockReleased } from '../../../helpers/lockReleased';
 import { presenceOf } from '../../../helpers/objectPresence';
 import { sourceDirOf } from '../../../helpers/packagePaths';
+import {
+  analyseActivation,
+  analyseDeletion,
+  analyseException,
+  analyseUnitTestStart,
+  analyseValidation,
+  unitTestRunId,
+} from '../../../helpers/readings';
 import {
   createTestAdtClient,
   createTestConnection,

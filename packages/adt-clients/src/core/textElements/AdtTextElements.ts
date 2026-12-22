@@ -15,7 +15,7 @@
  * ```typescript
  * const texts = client.getTextElements({
  *   ...textElementsDocuments,
- *   source: textSymbols, // adt-strategies: the part, read
+ *   source: textSymbols, // a caller's reading: the part, read
  * });
  * const object = { objectKind: 'program', objectName: 'ZPROG' } as const;
  * const locked = await texts.lock(object);

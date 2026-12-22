@@ -191,7 +191,7 @@ export class AdtMessageClassMessage<
       this.results.read,
       // The class answering is not the message existing; a caller who wants
       // an absent message read as a failure passes
-      // `analyseMessageClassMessage(msgno)` from @mcp-abap-adt/adt-strategies.
+      // `analyseMessageClassMessage(msgno)` (a caller's strategy).
       options?.analyse,
     );
   }

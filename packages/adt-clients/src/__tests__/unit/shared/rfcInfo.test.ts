@@ -16,10 +16,6 @@
 
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import {
-  analyseDebuggerFreed,
-  analyseException,
-} from '@mcp-abap-adt/adt-strategies';
 import { ADT_NO_FAILURE, type IAnalyse } from '@mcp-abap-adt/interfaces-adt';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import { RFC_RCS } from '@mcp-abap-adt/interfaces-adt-connection';
@@ -33,6 +29,7 @@ import { noopLogger } from '../../../utils/noopLogger';
 import { rawDocument } from '../../../utils/resultStrategy';
 import { assertEqual } from '../../helpers/assertions';
 import { each } from '../../helpers/eachTitle';
+import { analyseDebuggerFreed, analyseException } from '../../helpers/readings';
 
 /** The failure `answering` makes of what the request threw. */
 async function failureOf(thrown: unknown) {

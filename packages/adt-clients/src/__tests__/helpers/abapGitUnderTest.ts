@@ -1,6 +1,5 @@
 /**
- * Which copy of adt-clients, adt-strategies and connection the abapGit live
- * suite runs.
+ * Which copy of adt-clients and connection the abapGit live suite runs.
  *
  * `ABAPGIT_CLIENT_UNDER_TEST` names a directory outside the workspace that
  * holds an isolated install of the packed tarballs (plan T5.7: both tarballs,
@@ -13,7 +12,9 @@
  * the registry) and says so in its title.
  *
  * Types come from the workspace sources; the code that runs comes from the
- * copy named here.
+ * copy named here. The readings the suite applies are the tests' own
+ * (`./readings`), never part of a published package, so they always come
+ * from the workspace.
  */
 
 import { existsSync, realpathSync, statSync } from 'node:fs';
@@ -21,6 +22,7 @@ import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import type { ILogger } from '@mcp-abap-adt/interfaces-utils';
 import { sourceDirOf } from './packagePaths';
+import * as readings from './readings';
 import {
   connectionSpec,
   credentialFor,
@@ -33,7 +35,6 @@ export const UNDER_TEST_VARIABLE = 'ABAPGIT_CLIENT_UNDER_TEST';
 /** The packages the suite loads, each by the specifier a consumer uses. */
 export const LOADED_SPECIFIERS = [
   '@mcp-abap-adt/adt-clients',
-  '@mcp-abap-adt/adt-strategies',
   '@mcp-abap-adt/connection',
 ] as const;
 
@@ -44,7 +45,7 @@ export const WORKSPACE_ROOT = realpathSync(
 
 export interface IAbapGitModules {
   readonly clients: typeof import('../../index');
-  readonly strategies: typeof import('@mcp-abap-adt/adt-strategies');
+  readonly strategies: typeof import('./readings');
   readonly connection: typeof import('@mcp-abap-adt/connection');
   /** Where the modules came from, for the suite's title and summary. */
   readonly origin:
@@ -126,14 +127,13 @@ export function resolveInsideInstall(
   ]) {
     resolved[specifier] = check(specifier, resolveFrom(specifier, installRoot));
   }
-  // What each loaded package itself resolves: adt-clients' adt-strategies and
-  // interfaces, connection's interfaces — all from the install.
+  // What each loaded package itself resolves: adt-clients' interfaces,
+  // connection's interfaces — all from the install.
   const fromClients = dirname(resolved['@mcp-abap-adt/adt-clients'] as string);
   const fromConnection = dirname(
     resolved['@mcp-abap-adt/connection'] as string,
   );
   for (const [from, specifier] of [
-    [fromClients, '@mcp-abap-adt/adt-strategies'],
     [fromClients, '@mcp-abap-adt/interfaces-adt'],
     [fromClients, '@mcp-abap-adt/interfaces-adt-connection'],
     [fromConnection, '@mcp-abap-adt/interfaces-adt-connection'],
@@ -164,7 +164,7 @@ export function loadAbapGitModules(
     const resolved = resolveInsideInstall(root, nodeResolveFrom);
     return {
       clients: require(resolved['@mcp-abap-adt/adt-clients'] as string),
-      strategies: require(resolved['@mcp-abap-adt/adt-strategies'] as string),
+      strategies: readings,
       connection: require(resolved['@mcp-abap-adt/connection'] as string),
       origin: { kind: 'under-test', root },
       resolved,
@@ -178,7 +178,7 @@ export function loadAbapGitModules(
   }
   return {
     clients: require(resolved['@mcp-abap-adt/adt-clients'] as string),
-    strategies: require(resolved['@mcp-abap-adt/adt-strategies'] as string),
+    strategies: readings,
     connection: require(resolved['@mcp-abap-adt/connection'] as string),
     origin: { kind: 'workspace' },
     resolved,

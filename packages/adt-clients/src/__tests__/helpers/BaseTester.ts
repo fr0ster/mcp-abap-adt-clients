@@ -28,13 +28,6 @@
 
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
-import {
-  analyseActivation,
-  analyseDeletion,
-  analyseException,
-  analyseValidation,
-  type IAdtMessageFailure,
-} from '@mcp-abap-adt/adt-strategies';
 import type {
   IAdtActivatable,
   IAdtCreatable,
@@ -67,6 +60,13 @@ import {
   lockReleaseCheckEnabled,
   noteLockReleaseCheckOff,
 } from './lockReleased';
+import {
+  analyseActivation,
+  analyseDeletion,
+  analyseException,
+  analyseValidation,
+  type IAdtMessageFailure,
+} from './readings';
 import { readRootDescription, replaceRootDescription } from './rootDescription';
 import {
   createTestAdtClient,

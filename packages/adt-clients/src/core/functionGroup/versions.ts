@@ -20,8 +20,8 @@ const ACCEPT_VERSION_FEED = 'application/atom+xml;type=feed';
  *
  * Measured on premise (SAP_BASIS 816, 2026-12-14): `…/source/main/versions`
  * answers the feed; `…/{name}/versions` is 404. Each entry's content is the
- * function pool's main source, `text/plain`. `objectVersions` in
- * @mcp-abap-adt/adt-strategies reads the feed into entries. A system without
+ * function pool's main source, `text/plain`. `objectVersions` (a caller's
+ * strategy) reads the feed into entries. A system without
  * the resource answers 404 or 406, which comes back as the transport's failure.
  */
 export async function getFunctionGroupVersions(

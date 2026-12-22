@@ -12,7 +12,7 @@ const ACCEPT_VERSION_FEED = 'application/atom+xml;type=feed';
  * The version history of the binding's document — the Atom feed, as it
  * arrived. A binding has no source, so the feed hangs off the object itself:
  * `…/bindings/{name}/versions` (measured on premise, SAP_BASIS 816,
- * 2026-12-14). `objectVersions` in @mcp-abap-adt/adt-strategies reads it into
+ * 2026-12-14). `objectVersions` (a caller's strategy) reads it into
  * entries. A system without the resource answers 404 or 406, which comes back
  * as the transport's failure.
  */

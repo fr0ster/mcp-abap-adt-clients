@@ -2,6 +2,24 @@
 
 This package's own changelog. Tags are `adt-code-analyzer-v<version>`.
 
+## [Unreleased] - 2026-12-22
+
+0.3.1, a patch: the API is unchanged.
+
+### Changed
+
+- **Reads with its own internal code; no dependency on
+  `@mcp-abap-adt/adt-strategies`.** The outline and navigation shapes its
+  answers name (`IOutlineElement`, `IOutlineLink`, `IOutlinePoint`,
+  `INavigationTarget`, and `readObjectOutline` / `readNavigationTarget` as
+  the types of `AnalyzerReadings`) come from an internal module
+  (`dist/readings/`), copied from adt-strategies 0.30.7 and exported from no
+  entry point; each read builds its parser, so the analyzer holds no
+  module-level state. The emitted declarations differ only in where those
+  types are imported from. The readings themselves are still the consumer's,
+  passed as `readings`. `fast-xml-parser` (`^5.12.0`, the range
+  adt-strategies had) is a dependency now, for the moved code.
+
 ## [0.3.0] - 2026-12-21
 
 ### Changed

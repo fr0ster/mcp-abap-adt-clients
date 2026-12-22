@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import {
   ApplicationLog,
   applicationLogDocuments,
 } from '../../../runtime/applicationLog/ApplicationLog';
 import { assertEqual, assertLength } from '../../helpers/assertions';
 import { each } from '../../helpers/eachTitle';
+import { analyseException } from '../../helpers/readings';
 import {
   connectionAnswering,
   NAME_CASES,

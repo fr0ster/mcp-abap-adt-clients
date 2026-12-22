@@ -3,11 +3,6 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import {
-  readSelectionTexts,
-  readTextHeadings,
-  readTextSymbols,
-} from '@mcp-abap-adt/adt-strategies';
-import {
   selectionTextsBody,
   textElementsBody,
   textHeadingsBody,
@@ -16,6 +11,11 @@ import {
 import { assertEqual, assertThrows } from '../../../helpers/assertions';
 import { each } from '../../../helpers/eachTitle';
 import { sourceDirOf } from '../../../helpers/packagePaths';
+import {
+  readSelectionTexts,
+  readTextHeadings,
+  readTextSymbols,
+} from '../../../helpers/readings';
 
 /**
  * The text elements write body, over what SAP answered: a part read and

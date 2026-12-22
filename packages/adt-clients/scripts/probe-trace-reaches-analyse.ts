@@ -9,7 +9,7 @@
  * Usage: ../../node_modules/.bin/ts-node scripts/probe-trace-reaches-analyse.ts
  */
 
-import { analyseException } from '@mcp-abap-adt/adt-strategies';
+import { analyseException } from '../src/__tests__/helpers/readings';
 import { ADT_NO_FAILURE } from '@mcp-abap-adt/interfaces-adt';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import { withRequestTrace } from '../src/utils/requestTrace';

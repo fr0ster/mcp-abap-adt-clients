@@ -12,11 +12,7 @@
  * them on the connection the handler sends through, so a handler held without
  * its code or name is judged by what it actually sent.
  */
-import {
-  analyseActivation,
-  analyseException,
-  readUnstatedActivation,
-} from '@mcp-abap-adt/adt-strategies';
+
 import {
   ADT_NO_FAILURE,
   type IAdtResponse,
@@ -30,6 +26,11 @@ import { AdtUtils } from '../../core/shared/AdtUtils';
 import { utilDocuments } from '../../core/shared/utilResultSet';
 import { wireItself } from '../../utils/resultStrategy';
 import { failureOf } from './contract';
+import {
+  analyseActivation,
+  analyseException,
+  readUnstatedActivation,
+} from './readings';
 import { createLibraryLogger } from './testLogger';
 
 const ACTIVATION = '/sap/bc/adt/activation?';

@@ -22,7 +22,7 @@ import {
   feedGatewayErrors,
   feedSystemMessages,
   feedVariants,
-} from '@mcp-abap-adt/adt-strategies';
+} from '../src/__tests__/helpers/readings';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import * as dotenv from 'dotenv';
 import {

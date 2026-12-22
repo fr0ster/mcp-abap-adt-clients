@@ -14,9 +14,11 @@ The constructor requires `endpoint: 'communication' | 'debugger'` and accepts
 `logger?: ILogger`. It delegates connection initialization, base URL and session
 identity to the wrapped connection. Session switches while recording are local.
 
+> The examples import their readings from `./readings`: the reading of an answer is yours, and this library ships none. The reference readings they name are in the source of the last `@mcp-abap-adt/adt-strategies` (0.30.7), at [tag `adt-strategies-v0.30.7`](https://github.com/fr0ster/mcp-abap-adt-clients/tree/adt-strategies-v0.30.7/packages/adt-strategies/src): copy what you use.
+
 ```typescript
 import { AdtBatchConnection, AdtClient, utilDocuments } from '@mcp-abap-adt/adt-clients';
-import { analyseActivation, utilActivationRunId } from '@mcp-abap-adt/adt-strategies';
+import { analyseActivation, utilActivationRunId } from './readings'; // your own strategies
 
 const batch = new AdtBatchConnection(connection, { endpoint: 'communication' });
 const domains = new AdtClient(batch).getDomain();

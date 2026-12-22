@@ -21,7 +21,6 @@
 
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { analyseDebuggerFreed } from '@mcp-abap-adt/adt-strategies';
 import {
   ADT_NO_FAILURE,
   type IAdtError,
@@ -48,6 +47,7 @@ import {
 import { assertEqual, assertNotCalled } from '../../helpers/assertions';
 import { each } from '../../helpers/eachTitle';
 import { mockFn } from '../../helpers/mockFn';
+import { analyseDebuggerFreed } from '../../helpers/readings';
 
 const REPLACED = ADT_SESSION_ERROR.SESSION_REPLACED;
 

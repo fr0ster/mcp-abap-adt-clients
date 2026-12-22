@@ -31,12 +31,6 @@
 
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
-import {
-  analyseActivation,
-  analyseCheck,
-  analyseDeletion,
-  analyseException,
-} from '@mcp-abap-adt/adt-strategies';
 import type {
   AdtObjectIdentity,
   IFunctionGroupConfig,
@@ -53,6 +47,12 @@ import {
   after,
   before,
 } from '../../../../../../adt-clients/src/__tests__/helpers/liveHooks';
+import {
+  analyseActivation,
+  analyseCheck,
+  analyseDeletion,
+  analyseException,
+} from '../../../../../../adt-clients/src/__tests__/helpers/readings';
 import {
   cycleObject,
   expectSent,

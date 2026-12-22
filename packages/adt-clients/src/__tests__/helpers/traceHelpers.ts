@@ -14,17 +14,6 @@
  * long anybody is willing to wait.
  */
 
-import {
-  analyseException,
-  compareRecordedAt,
-  profilerDbAccesses,
-  profilerHitList,
-  profilerStatements,
-  profilerTraceEntries,
-  traceSchedulingProfilerId,
-  traceSchedulingRequests,
-  traceSchedulingTypes,
-} from '@mcp-abap-adt/adt-strategies';
 import type { IProfilerListOptions } from '@mcp-abap-adt/interfaces-adt';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import type { ILogger } from '@mcp-abap-adt/interfaces-utils';
@@ -42,6 +31,17 @@ import {
 } from '../../runtime/traces/ProfilerDomain';
 import type { ResultValuesOf } from '../../utils/resultStrategy';
 import { expectResult } from './contract';
+import {
+  analyseException,
+  compareRecordedAt,
+  profilerDbAccesses,
+  profilerHitList,
+  profilerStatements,
+  profilerTraceEntries,
+  traceSchedulingProfilerId,
+  traceSchedulingRequests,
+  traceSchedulingTypes,
+} from './readings';
 
 /**
  * The profiler readings a test that asserts entries and views constructs with.

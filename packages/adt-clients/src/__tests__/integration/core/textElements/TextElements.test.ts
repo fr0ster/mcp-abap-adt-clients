@@ -26,13 +26,6 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { describe } from 'node:test';
-import {
-  analyseActivation,
-  analyseDeletion,
-  analyseException,
-  selectionTexts,
-  textSymbols,
-} from '@mcp-abap-adt/adt-strategies';
 import type { ITextSymbol } from '@mcp-abap-adt/interfaces-adt';
 import type {
   IAbapConnection,
@@ -62,6 +55,13 @@ import { removeAndReadBack } from '../../../helpers/ifMatchProbes';
 import { judged } from '../../../helpers/judged';
 import { after, before } from '../../../helpers/liveHooks';
 import { sourceDirOf } from '../../../helpers/packagePaths';
+import {
+  analyseActivation,
+  analyseDeletion,
+  analyseException,
+  selectionTexts,
+  textSymbols,
+} from '../../../helpers/readings';
 import {
   createTestAdtClient,
   createTestConnection,

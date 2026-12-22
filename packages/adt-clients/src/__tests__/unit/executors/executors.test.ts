@@ -9,11 +9,6 @@
 import assert from 'node:assert/strict';
 import type { Mock } from 'node:test';
 import { describe, it } from 'node:test';
-import {
-  traceSchedulingProfilerId,
-  traceSchedulingRequests,
-  traceSchedulingTypes,
-} from '@mcp-abap-adt/adt-strategies';
 import type { IAdtAnalyseOptions } from '@mcp-abap-adt/interfaces-adt';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import {
@@ -29,6 +24,11 @@ import { assertCalledTimes, assertEqual } from '../../helpers/assertions';
 import { expectResult } from '../../helpers/contract';
 import { each } from '../../helpers/eachTitle';
 import { callsOf, mockFn, resolves } from '../../helpers/mockFn';
+import {
+  traceSchedulingProfilerId,
+  traceSchedulingRequests,
+  traceSchedulingTypes,
+} from '../../helpers/readings';
 
 const LOCATION = '/sap/bc/adt/runtime/traces/abaptraces/parameters/P1';
 const CATALOGUE = `<?xml version="1.0"?><nameditem:namedItemList xmlns:nameditem="x"><nameditem:namedItem><nameditem:name>/uri/a</nameditem:name><nameditem:description>A</nameditem:description></nameditem:namedItem></nameditem:namedItemList>`;

@@ -14,7 +14,6 @@ import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { describe } from 'node:test';
-import { analyseDeletion } from '@mcp-abap-adt/adt-strategies';
 import type {
   IAbapConnection,
   ISessionLifecycleAware,
@@ -50,6 +49,7 @@ import { judged } from '../../../helpers/judged';
 import { after, before } from '../../../helpers/liveHooks';
 import { sourceDirOf } from '../../../helpers/packagePaths';
 import { patchedDocument } from '../../../helpers/patchedDocument';
+import { analyseDeletion } from '../../../helpers/readings';
 import { readRootDescription } from '../../../helpers/rootDescription';
 import {
   createTestAdtClient,

@@ -14,7 +14,6 @@ import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { afterEach, beforeEach, describe } from 'node:test';
-import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import type { ILogger } from '@mcp-abap-adt/interfaces-utils';
 import * as dotenv from 'dotenv';
@@ -28,6 +27,7 @@ import { ensureFunctionGroupFor } from '../../../helpers/functionGroupRoute';
 import { after, before } from '../../../helpers/liveHooks';
 import { presenceOf } from '../../../helpers/objectPresence';
 import { sourceDirOf } from '../../../helpers/packagePaths';
+import { analyseException } from '../../../helpers/readings';
 import {
   createTestAdtClient,
   createTestConnection,

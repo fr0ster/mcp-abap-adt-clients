@@ -13,12 +13,19 @@ import {
   abapGitDocuments,
   abapGitFactsDefaults,
 } from '@mcp-abap-adt/adt-clients/abapgit';
-import { abapGitRepos, type IAbapGitRepo } from '@mcp-abap-adt/adt-strategies';
+import type { IResultStrategy } from '@mcp-abap-adt/interfaces-adt';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import type { ILogger } from '@mcp-abap-adt/interfaces-utils';
 
 declare const connection: IAbapConnection;
 declare const logger: ILogger;
+
+// The consumer's own reading of the repositories document.
+interface IAbapGitRepo {
+  package: string;
+  url: string;
+}
+declare const abapGitRepos: IResultStrategy<IAbapGitRepo[]>;
 
 const results = {
   ...abapGitDocuments,

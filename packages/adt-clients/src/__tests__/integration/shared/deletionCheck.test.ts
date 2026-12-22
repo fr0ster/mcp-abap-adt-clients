@@ -31,7 +31,6 @@
  */
 
 import { describe } from 'node:test';
-import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import type {
   IAbapConnection,
   ISessionLifecycleAware,
@@ -42,6 +41,7 @@ import { integrationHeadersOf } from '../../helpers/adtHeaders';
 import { assertContains, assertNotContains } from '../../helpers/assertions';
 import { gateOn } from '../../helpers/caseGate';
 import { after, before } from '../../helpers/liveHooks';
+import { analyseException } from '../../helpers/readings';
 import {
   createTestAdtClient,
   createTestConnection,

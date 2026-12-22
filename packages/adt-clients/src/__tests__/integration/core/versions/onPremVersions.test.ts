@@ -30,11 +30,6 @@ import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { describe } from 'node:test';
-import {
-  analyseException,
-  type IObjectVersion,
-  objectVersions,
-} from '@mcp-abap-adt/adt-strategies';
 import type { IAdtResponse } from '@mcp-abap-adt/interfaces-adt';
 import type {
   IAbapConnection,
@@ -62,6 +57,11 @@ import {
 import { expectResult } from '../../../helpers/contract';
 import { after, before } from '../../../helpers/liveHooks';
 import { sourceDirOf } from '../../../helpers/packagePaths';
+import {
+  analyseException,
+  type IObjectVersion,
+  objectVersions,
+} from '../../../helpers/readings';
 import {
   createTestConnection,
   releaseTestConnection,

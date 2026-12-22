@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
-import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import type {
   EnhancementType,
   IEnhancementConfig,
@@ -21,6 +20,7 @@ import {
 } from '../../../helpers/assertions';
 import { each } from '../../../helpers/eachTitle';
 import { callsOf, mockFn, rejects, resolves } from '../../../helpers/mockFn';
+import { analyseException } from '../../../helpers/readings';
 
 const parser = new XMLParser({ ignoreAttributes: false });
 const enhancedObject = {

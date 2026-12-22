@@ -39,8 +39,10 @@ const ROOT = path.resolve(__dirname, '..');
  * passed to them is no widening. Changes only with the owner's approval.
  */
 const BOUNDARY_MODULES = [
-  // parsed XML: the readers every strategy reads a parsed document with
-  'packages/adt-strategies/src/parsed.ts',
+  // parsed XML: the readers every reading reads a parsed document with (the
+  // abapGit client's and the analyzer's internal copies)
+  'packages/adt-clients/src/clients/abapGit/readings/parsed.ts',
+  'packages/adt-code-analyzer/src/readings/parsed.ts',
   // thrown values and `unknown` contract fields (spec section 3.5)
   'packages/adt-clients/src/utils/ownValue.ts',
 ];
@@ -50,9 +52,9 @@ const BOUNDARY_MODULES = [
  * explicit type predicate over an `unknown` parameter is allowed (C6).
  */
 const READER_MODULES = [
-  'packages/adt-strategies/src/parsed.ts',
-  'packages/adt-strategies/src/results/',
-  'packages/adt-strategies/src/refusals/',
+  // the internal readings of parsed XML (moved from the strategies package)
+  'packages/adt-clients/src/clients/abapGit/readings/',
+  'packages/adt-code-analyzer/src/readings/',
   'packages/adt-clients/src/utils/ownValue.ts',
   // adt-clients' readers of parsed XML from SAP's answers. They only read; a
   // module that also sends a request (`utils/activationUtils.ts`, the inactive
@@ -845,7 +847,7 @@ if (require.main === module) {
   );
   const targets = configs.length
     ? configs
-    : ['adt-strategies', 'adt-clients', 'adt-clients-legacy'].map((p) =>
+    : ['adt-clients', 'adt-clients-legacy'].map((p) =>
         path.join(ROOT, 'packages', p, 'tsconfig.json'),
       );
   for (const target of targets) {

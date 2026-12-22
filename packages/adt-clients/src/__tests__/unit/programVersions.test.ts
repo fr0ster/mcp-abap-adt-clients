@@ -29,7 +29,7 @@ describe('getProgramVersions', () => {
       '/sap/bc/adt/programs/programs/zprog/source/main/versions',
     );
     assertContains(seen.headers.Accept, 'application/atom+xml;type=feed');
-    // The feed as it arrived — `objectVersions` in adt-strategies reads it.
+    // The feed as it arrived — `objectVersions` (the tests' readings) reads it.
     assert.equal(answer.data, FEED);
   });
 

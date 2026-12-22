@@ -368,7 +368,7 @@ export class AdtUtils<
    *
    * The default answers the document as it came — a recorded hit list runs to
    * 473 rows and 1.3MB. A caller who wants the hits passes `utilSearchHits`
-   * from `@mcp-abap-adt/adt-strategies` for `search` when constructing this.
+   * (a caller's strategy) for `search` when constructing this.
    */
   search<E extends IAdtError>(
     criteria: IAdtSearchObjectsParamsOf<V>,
@@ -586,8 +586,8 @@ export class AdtUtils<
   /**
    * What is inactive right now — `/activation/inactiveobjects`.
    *
-   * One GET, answered as it came; `utilInactiveObjects` in
-   * `@mcp-abap-adt/adt-strategies` reads it into references.
+   * One GET, answered as it came; `utilInactiveObjects` (a caller's
+   * strategy) reads it into references.
    */
   getInactiveObjects<E extends IAdtError>(
     options: IAdtAnalyseOptions<E> & { analyse: IAnalyse<E> },
@@ -611,8 +611,8 @@ export class AdtUtils<
    * One POST, answered as it came: `202`, the run id in `Location`, a body that
    * carries nothing. Both members that continue the sequence —
    * {@link getActivationRun} and {@link getActivationResults} — take that id,
-   * so a caller who continues passes `utilActivationRunId` from
-   * `@mcp-abap-adt/adt-strategies` for the `activation` slot (or keeps the
+   * so a caller who continues passes `utilActivationRunId` (a caller's
+   * strategy) for the `activation` slot (or keeps the
    * exchange with `wireItself` and reads it with `extractRunId`).
    */
   activateObjectsGroup<E extends IAdtError>(
@@ -658,12 +658,12 @@ export class AdtUtils<
    * `ioc:inactiveObjects`, or nothing) and read through the
    * `objectActivation` slot. Which of the two endpoints a system offers is in
    * its discovery (`discovery()`; `utilDiscoveryCollections` and
-   * `ACTIVATION_RUNS_COLLECTION` in `@mcp-abap-adt/adt-strategies`), and
+   * `ACTIVATION_RUNS_COLLECTION` (a caller's strategy)), and
    * choosing the member is the caller's: this one reads no discovery.
    *
    * `preauditRequested` defaults to `false`, the group member's. One request,
    * whatever it answers (49.0.0): after a checklist that does not state its
-   * outcome (`readUnstatedActivation` in `@mcp-abap-adt/adt-strategies`), the
+   * outcome (`readUnstatedActivation` (a caller's strategy)), the
    * inactive list is the caller's to read with {@link getInactiveObjects} and
    * to hand to its `analyse` (`IAdtAnalyseContext`), with each object's
    * `buildObjectUri`.
@@ -796,7 +796,7 @@ export class AdtUtils<
    *
    * One POST, answered as it came. ADT answers **200** and reports per object,
    * `del:isDeleted="false"` with its reason for one it kept; which of that is a
-   * failure is `analyseDeletion`'s (in `@mcp-abap-adt/adt-strategies`) to say,
+   * failure is `analyseDeletion`'s (a caller's strategy) to say,
    * passed as `options.analyse`.
    *
    * @param objects - Array of object references to delete
@@ -1210,11 +1210,11 @@ export class AdtUtils<
    * The kinds are the ones SAP serves an outline for (`AdtOutlineCode`):
    * class, interface, program, include and function group — measured on
    * premise and on ABAP cloud, the program and the include on premise
-   * only. `@mcp-abap-adt/adt-strategies`' `readObjectOutline` reads the
+   * only. a caller's `readObjectOutline` reads the
    * answer into a tree.
    *
    * Its answer goes through the result set's `objectOutline` slot
-   * (`rawDocument` in `utilDocuments`); `objectOutline` of adt-strategies is a
+   * (`rawDocument` in `utilDocuments`); `objectOutline` (a caller's strategy) is a
    * reading for it.
    *
    * @param options.version - Sent as `version`; SAP changes only the
@@ -1255,10 +1255,10 @@ export class AdtUtils<
    * (`<include>/source/main#type=PROG%2FPU;name=…`) SAP answers an
    * `adtcore:objectReference` whose `uri` names the include and the start,
    * `#start=line,column` (measured on premise and on ABAP cloud). The end is
-   * not given. `@mcp-abap-adt/adt-strategies`' `readNavigationTarget` reads it.
+   * not given. a caller's `readNavigationTarget` reads it.
    *
    * Its answer goes through the result set's `navigationTarget` slot
-   * (`rawDocument` in `utilDocuments`); `navigationTarget` of adt-strategies
+   * (`rawDocument` in `utilDocuments`); `navigationTarget` (a caller's strategy)
    * is a reading for it.
    *
    * @param uri - The reference, as the outline's link names it; sent as the
@@ -1304,7 +1304,7 @@ export class AdtUtils<
    * (`ddicIncludeName`) and its URI, every field with its data element, type
    * and length and, inside an include, the include it is part of and its
    * level. Measured on premise and on ABAP cloud.
-   * `@mcp-abap-adt/adt-strategies`' `readStructureElementInfo` reads it.
+   * a caller's `readStructureElementInfo` reads it.
    *
    * **The document as it came, always**: `IUtilResults` of interfaces-adt
    * has no slot for this member. A name
@@ -1343,7 +1343,7 @@ export class AdtUtils<
    * entities, each with its name, its DDL source URI and its alias (absent
    * when the `expose` has no `as`), those of its extensions included, and a
    * link to each extension. Measured on premise and on ABAP cloud.
-   * `@mcp-abap-adt/adt-strategies`' `readServiceDefinitionElementInfo` reads
+   * a caller's `readServiceDefinitionElementInfo` reads
    * it.
    *
    * **The document as it came, always**, as for `getObjectOutline`. A name

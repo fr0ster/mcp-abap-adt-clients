@@ -57,8 +57,8 @@ describe('deleteFunctionInclude', () => {
 
   // Until 23.0.0 the two cases below threw: the wire function parsed
   // `del:isDeleted` and raised "was not deleted" itself. That is a verdict about
-  // SAP's answer, so it belongs to the caller's `analyse` (`analyseDeletion` in
-  // @mcp-abap-adt/adt-strategies); the wire hands the answer over whole.
+  // SAP's answer, so it belongs to the caller's `analyse` (`analyseDeletion` (the tests'
+  // strategy)); the wire hands the answer over whole.
   it('hands back the refusal document when isDeleted="false", unjudged', async () => {
     const conn = connReturning(REFUSED_XML);
     const res = await deleteFunctionInclude(

@@ -18,10 +18,10 @@
  *   characters.
  */
 import assert from 'node:assert/strict';
-import type { IAdtMessageFailure } from '@mcp-abap-adt/adt-strategies';
 import type { IAdtResponse } from '@mcp-abap-adt/interfaces-adt';
 import { assertContainsEqual } from './assertions';
 import { expectFailure } from './contract';
+import type { IAdtMessageFailure } from './readings';
 
 /** `text` cut or padded with dots to exactly `length` characters. */
 export function descriptionOfLength(text: string, length: number): string {

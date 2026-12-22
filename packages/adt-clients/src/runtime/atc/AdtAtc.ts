@@ -11,8 +11,8 @@
  * its absence is a failure is the caller's `analyse` to say, and what the
  * answer becomes is the result strategy this was constructed with. The
  * readings that pull those values out are `atcSystemCheckVariant`,
- * `atcWorklistId`, `atcStartedRun`, `atcWaitingRun` and `atcRunStatus` in
- * `@mcp-abap-adt/adt-strategies`; none of them defaults a missing value, so a
+ * `atcWorklistId`, `atcStartedRun`, `atcWaitingRun` and `atcRunStatus` (a caller's
+ * strategy); none of them defaults a missing value, so a
  * missing `FINDING_STATS` never becomes a confident `"0,0,0"`.
  */
 

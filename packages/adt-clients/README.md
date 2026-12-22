@@ -7,8 +7,8 @@ TypeScript clients for SAP ABAP Development Tools (ADT).
 > **Upgrading from 22.x?** 23.0.0 makes this package interpret nothing: every
 > member answers the document SAP sent unless you give it a reading when you
 > build it, and judges nothing unless you pass `analyse` with the call. Every
-> reading and verdict it used to apply is a strategy in
-> [`@mcp-abap-adt/adt-strategies`](../adt-strategies). The connection
+> reading and verdict it used to apply is a strategy of
+> your own. The connection
 > contract moved to `@mcp-abap-adt/interfaces-adt-connection`.
 > [`docs/usage/MIGRATION-23.md`](docs/usage/MIGRATION-23.md) has the replacing
 > code for every removed behaviour.
@@ -184,9 +184,8 @@ This package is responsible for:
 Nothing. Which part of a document you want, and whether an answer is a failure,
 are decisions about your system and your task; since 23.0.0 no member takes
 either on your behalf. The shipped result sets answer documents as they arrived;
-the readings and verdicts that used to be applied here are strategies in
-[`@mcp-abap-adt/adt-strategies`](../adt-strategies), which you pass by
-name. See [Strategies](#strategies-what-an-answer-becomes-and-whether-it-failed).
+the readings and verdicts that used to be applied here are strategies of
+your own, which you pass by name. See [Strategies](#strategies-what-an-answer-becomes-and-whether-it-failed).
 
 #### What This Package Does NOT Do
 
@@ -219,7 +218,7 @@ This package interacts with external packages **ONLY through interfaces**:
 
   Earlier moves, still in force: `HttpError` is `-network`'s and `XmlNode` is `-utils`'s (both since `interfaces-adt` 9.0.0).
 - **`@mcp-abap-adt/connection`**: Uses the `IAbapConnection` interface for HTTP requests — does not know about the concrete connection implementation. It is a **dev** dependency; consumers supply their own implementation.
-- **`@mcp-abap-adt/adt-strategies`** (optional, same repository): the readings and verdicts, derived from recorded ADT answers. Not a dependency of this package — it depends on the contracts, and you pass its strategies into this package's members.
+- **Readings and verdicts are yours**: a result strategy (`IResultStrategy`) per slot, an `analyse` (`IAnalyse`) per call, both contracts of `@mcp-abap-adt/interfaces-adt`. This package ships none and depends on no package of them; what its own abapGit client reduces its answers with is internal.
 - **No other direct package dependencies**: all remaining interactions happen through well-defined interfaces
 
 > **Coming from 17.x?** 18.0.0 is a breaking release — see
@@ -254,10 +253,10 @@ npm install @mcp-abap-adt/adt-clients
 2. **AdtRuntimeClient**
    - Stable runtime operations for traces, dumps, logs, feeds, ATC check runs, and more
    - Factory accessors: `getProfiler()`, `getCrossTrace()`, `getSt05Trace()`, `getApplicationLog()`, `getAtc()`, `getAtcLog()`, `getDdicActivation()`, `getDumps()`, `getFeeds()`, `getSystemMessages()`, `getGatewayErrorLog()`, `getKeywordDocumentation()`
-   - `getKeywordDocumentation()` reads the ABAP keyword documentation (`/sap/bc/adt/docu/abap/langu`), one member per form, one `GET` each, every parameter as given: `query` (`query=`, measured `200` on ABAP cloud and on premise; a term with no hit answers `200` with a "Not found" page), `topic` (`object=`, the form the documentation's own links use, which no discovery template announces; follow a link with its `version` — the page without it differs), and `position` (`uri=`: `200`, but for every position measured it answered the documentation's start page, so what a position resolves to is unverified). `docuPage` from `@mcp-abap-adt/adt-strategies` reads a page's title, text, links and version choices. See [ERRATA](docs/usage/ERRATA.md)
+   - `getKeywordDocumentation()` reads the ABAP keyword documentation (`/sap/bc/adt/docu/abap/langu`), one member per form, one `GET` each, every parameter as given: `query` (`query=`, measured `200` on ABAP cloud and on premise; a term with no hit answers `200` with a "Not found" page), `topic` (`object=`, the form the documentation's own links use, which no discovery template announces; follow a link with its `version` — the page without it differs), and `position` (`uri=`: `200`, but for every position measured it answered the documentation's start page, so what a position resolves to is unverified). `docuPage` (a strategy of your own) reads a page's title, text, links and version choices. See [ERRATA](docs/usage/ERRATA.md)
    - The definitions of application log objects, job catalogs and job templates (`APLO/TYP`, `SAJC`, `SAJT`) are `AdtClient`'s `getApplicationLog()`, `getApplicationJobCatalog()` and `getApplicationJobTemplate()`, gated by the type tables: `getObject` (the object document) and `getSource` (the JSON definition), one `GET` each, the name percent-encoded with its case as given. They read definitions, not log entries or job runs. `AdtRuntimeClient.getApplicationLog()` answers the same handler
    - Each takes an optional result set (`getProfiler({ ...profilerDocuments, list: profilerTraceEntries })`) and builds a fresh implementation per call — nothing is cached, so one caller's readings never become another's
-   - The trace readings of `@mcp-abap-adt/adt-strategies` (0.29.0) throw `traces: <field> is missing` for an answer that lacks a field their result type requires, and the throw surfaces as itself — see [Profiler Traces](docs/usage/CLIENT_API_REFERENCE.md#profiler-traces)
+   - A trace reading that throws (`traces: <field> is missing` for an answer that lacks a field its result type requires) surfaces as itself — see [Profiler Traces](docs/usage/CLIENT_API_REFERENCE.md#profiler-traces)
    - `getAtc()` runs ATC checks; `getAtcLog()` reads the execution and check-failure logs. Same subject, different resources — see [ATC check runs](docs/usage/CLIENT_API_REFERENCE.md#atc-check-runs)
 
 3. **AdtExecutor**
@@ -277,7 +276,7 @@ npm install @mcp-abap-adt/adt-clients
    - Standalone, not a factory on `AdtClient`: `AdtAbapGitClient.create(connection, { logger? })` answers the shipped documents (`abapGitDocuments`), `AdtAbapGitClient.create(connection, { logger?, results })` the caller's (since 38.0.0); `new AdtAbapGitClient(connection, { logger?, results })` takes its results always (the options argument, `contentTypeVersion`, was removed in 36.0.0)
    - `pull`, `unlink({ repositoryId })`, `listRepos`, `getErrorLog(logLink)` — one request each; `pull` does not wait. The legacy `link` and `checkExternalRepo` forms are gone since 48.0.0
    - `new AdtAbapGitClient(connection, { results })` takes a facts reader for every one of the 14 new-form slots (`FactsReaders<T>`; spread `abapGitFactsDefaults`) and names `T`; `create` fills them (48.0.0)
-   - Since 46.2.0, the new forms, addressed by the repository's key: `listReposQuiet`, `pullRepo`, `pullRepoInDialog`, `getModifiedObjects`, `getStatus`, `getRunLog`, `getStaging`, `push`, `checkRepo`, `getFile`, `getBranchInfo`, `switchBranch`, and `link` / `checkExternalRepo` given `options.credentials` (`IAbapGitCredentials`, or `null` for an anonymous call). Each answers the facts `abapGitFacts` of `@mcp-abap-adt/adt-strategies` reduces SAP's answer to, and fails with an `IAbapGitStructuredError` (fixed words, the status, the T100 key) — never SAP's text; each sends `timeout: 0`, `noLog`, `noResend` and `stateless`. `getFile` returns the file's exact text over HTTP only with `@mcp-abap-adt/connection` 25.2.0 or later, which honours its `rawText` flag. The legacy forms (`pull({ pullLink })`, `getErrorLog(logLink)`, `remoteUser`/`remotePassword`) keep 46.1.0's behaviour, deprecated; `pull` and `getErrorLog` send only the link a key would build. See [CLIENT_API_REFERENCE.md](docs/usage/CLIENT_API_REFERENCE.md#abapgit-new-forms-4620)
+   - Since 46.2.0, the new forms, addressed by the repository's key: `listReposQuiet`, `pullRepo`, `pullRepoInDialog`, `getModifiedObjects`, `getStatus`, `getRunLog`, `getStaging`, `push`, `checkRepo`, `getFile`, `getBranchInfo`, `switchBranch`, and `link` / `checkExternalRepo` given `options.credentials` (`IAbapGitCredentials`, or `null` for an anonymous call). Each answers the facts the client's own reducer reduces SAP's answer to, and fails with an `IAbapGitStructuredError` (fixed words, the status, the T100 key) — never SAP's text; each sends `timeout: 0`, `noLog`, `noResend` and `stateless`. `getFile` returns the file's exact text over HTTP only with `@mcp-abap-adt/connection` 25.2.0 or later, which honours its `rawText` flag. The legacy forms (`pull({ pullLink })`, `getErrorLog(logLink)`, `remoteUser`/`remotePassword`) keep 46.1.0's behaviour, deprecated; `pull` and `getErrorLog` send only the link a key would build. See [CLIENT_API_REFERENCE.md](docs/usage/CLIENT_API_REFERENCE.md#abapgit-new-forms-4620)
 
 5. **AdtClientsWS**
    - Realtime request/event facade over `IWebSocketTransport`
@@ -366,6 +365,8 @@ interfaces-adt 34.2.0 (its ABAP cloud `PROG/I` row).
 
 ### Using AdtClient (Recommended - High-Level CRUD API)
 
+> The examples import their readings from `./readings`: the reading of an answer is yours, and this library ships none. The reference readings they name are in the source of the last `@mcp-abap-adt/adt-strategies` (0.30.7), at [tag `adt-strategies-v0.30.7`](https://github.com/fr0ster/mcp-abap-adt-clients/tree/adt-strategies-v0.30.7/packages/adt-strategies/src): copy what you use.
+
 ```typescript
 import { BasicAuthProvider } from '@mcp-abap-adt/auth-providers';
 import {
@@ -376,7 +377,7 @@ import { AdtClientOnPrem, utilDocuments } from '@mcp-abap-adt/adt-clients';
 import {
   utilSearchHits,
   utilWhereUsedReferences,
-} from '@mcp-abap-adt/adt-strategies';
+} from './readings'; // your own strategies
 
 const config = {
   url: 'https://your-sap-system.example.com',
@@ -443,7 +444,7 @@ await client.getClass().activate(target, { headers: ACTIVATION });
 // Every member answers a contract: a result or a failure, and the compiler
 // makes you say which you are reading. What the result *is* was chosen when
 // the implementation was built: the shipped set answers documents as they
-// arrived, and a reading from @mcp-abap-adt/adt-strategies gives a shape.
+// arrived, and a reading of your own gives a shape.
 const utils = client.getUtils({
   ...utilDocuments,
   search: utilSearchHits,
@@ -520,7 +521,7 @@ const status = await wsClient.request('<operation>', undefined, { read: readStat
 
 ```typescript
 import { AdtExecutor, programExecutorDocuments } from '@mcp-abap-adt/adt-clients';
-import { traceSchedulingProfilerId } from '@mcp-abap-adt/adt-strategies';
+import { traceSchedulingProfilerId } from './readings'; // your own strategies
 
 const executor = new AdtExecutor(connection, console);
 
@@ -563,7 +564,7 @@ the object it touches:
 
 ```typescript
 import { classTestRunnerDocuments, createAdtExecutor } from '@mcp-abap-adt/adt-clients';
-import { analyseUnitTest, analyseUnitTestStart, unitTestRunId } from '@mcp-abap-adt/adt-strategies';
+import { analyseUnitTest, analyseUnitTestStart, unitTestRunId } from './readings'; // your own strategies
 
 // The tests: the class's testclasses include, under the class's lock.
 const locked = await client.getClass().lock({ className: 'ZCL_UNDER_TEST' });
@@ -904,7 +905,7 @@ both); the read answers it.
 
 ```typescript
 import { AdtClientCloud, tableSettingsDocuments } from '@mcp-abap-adt/adt-clients';
-import { cloudTableSettings } from '@mcp-abap-adt/adt-strategies';
+import { cloudTableSettings } from './readings'; // your own strategies
 
 // The request's own pair: the address is the library's, the headers yours.
 const SETTINGS_HEADERS = {
@@ -966,7 +967,7 @@ refuses):
 
 ```typescript
 import { AdtClientOnPrem, tableSettingsDocuments } from '@mcp-abap-adt/adt-clients';
-import { tableSettings } from '@mcp-abap-adt/adt-strategies';
+import { tableSettings } from './readings'; // your own strategies
 
 const onPremise = new AdtClientOnPrem(connection).getTableSettings({
   ...tableSettingsDocuments,
@@ -1011,7 +1012,7 @@ without a request.
 settings' lock (decision 53 of interfaces-adt, superseding 51; since 49.0.0):
 
 1. `readMetadata` of the working area (`version: 'inactive'`) right before
-   the PUT, read with adt-strategies' `tableSettings` — `cloudTableSettings`
+   the PUT, read with a caller's `tableSettings` — `cloudTableSettings`
    on the cloud, which throws on a read without `ts:isWritableByAMDP` —, so
    the read has every setting, the description and the ETag. A read made
    earlier may be stale; a read with no ETag means no write.
@@ -1044,7 +1045,7 @@ createAdtClient(connection, { variant: 'cloud' })` answers) types its handler
 import {
   analyseException,
   cloudTableSettings,
-} from '@mcp-abap-adt/adt-strategies';
+} from './readings'; // your own strategies
 import { patchTableSettings, tableSettingsDocuments } from '@mcp-abap-adt/adt-clients';
 
 const settings = cloudClient.getTableSettings({
@@ -1086,8 +1087,8 @@ object's lock does not cover. `getTextElements()` answers them: `read`,
 
 - **`read(config, version?)`** sends the part's media type as `Accept`;
   `version` is `active`, `inactive` or `workingArea`, absent the working area.
-  `textSymbols`, `selectionTexts` and `textHeadings` of
-  `@mcp-abap-adt/adt-strategies` read the parts as SAP wrote them (a selection
+  A reading of the parts (`textSymbols`, `selectionTexts` and `textHeadings`
+  in this repository's tests) reads them as SAP wrote them (a selection
   text's name padded to eight, `@DDICReference` as `ddicReference`) and throw
   naming any line they cannot read.
 - **`update(config, { headers, lockHandle })` writes one whole part**: SAP
@@ -1110,7 +1111,7 @@ import {
   textElementsActivationReferences,
   textElementsDocuments,
 } from '@mcp-abap-adt/adt-clients';
-import { textSymbols } from '@mcp-abap-adt/adt-strategies';
+import { textSymbols } from './readings'; // your own strategies
 
 const SYMBOLS_HEADERS = {
   accept: 'application/vnd.sap.adt.textelements.symbols.v1',
@@ -1165,10 +1166,10 @@ relying on being caught.
 
 **No error strategy ships in this package**, and that is the design: whether an
 answer is a failure depends on which object types you touch and what you were
-doing. If you have no opinion yet,
-[`@mcp-abap-adt/adt-strategies`](../adt-strategies) has one — defaults
-derived from recorded ADT answers, each tested against the refusal it came from
-and the success it must be told apart from.
+doing. The readings and verdicts this repository's tests apply
+(`src/__tests__/helpers/readings/`) are each derived from the refusal they
+came from in `corpus/adt/` and the success they must be told apart from: a
+model for your own, not a published package.
 
 Full detail: [`docs/usage/MIGRATION-19.md`](docs/usage/MIGRATION-19.md) for the
 write rule, [`docs/usage/MIGRATION-23.md`](docs/usage/MIGRATION-23.md) for the
@@ -1578,8 +1579,7 @@ const analyse: IAnalyse = (verdict, answer) =>
 The verdict and the answer may come from different requests — activation's
 read after a silent checklist fails with that read's facts beside the
 activation's answer — so carry the mark of the request whose facts the
-failure states. The shipped strategies of `@mcp-abap-adt/adt-strategies`
-(0.22.3) do: `enrich` keeps the verdict's, a refusal read from a document
+failure states. The tests' strategies do: `enrich` keeps the verdict's, a refusal read from a document
 takes the answer's.
 
 **What throws, and what does not.** The boundary is the cause. A failure caused
@@ -1588,7 +1588,7 @@ never as an exception, and never rewrapped into one that drops the response.
 A member throws only for a cause inside the library: an argument you left out,
 found before any request was built (a function include without its group, a
 where-used type no vocabulary knows), or a defect. A reading that throws — your
-own, or one from `adt-strategies` — surfaces as itself, not as a connection
+own — surfaces as itself, not as a connection
 failure, because a parser's bug is not advice to reauthenticate.
 
 **A refused credential.** The connection raises one refusal
@@ -1639,8 +1639,8 @@ The shipped result sets (`classDocuments`, `transportDocuments`,
 `utilDocuments`, `profilerDocuments`, … — one per implementation) answer the
 document as it arrived (`rawDocument`), or nothing (`nothing`) where there is
 nothing to read. No member supplies an `analyse` of its own. Every reading and
-verdict this package used to apply is a named strategy in
-[`@mcp-abap-adt/adt-strategies`](../adt-strategies):
+verdict this package used to apply is a named strategy of your own (the
+names below are those of this repository's tests):
 
 ```typescript
 import { transportDocuments } from '@mcp-abap-adt/adt-clients';
@@ -1648,7 +1648,7 @@ import {
   analyseDeletion,
   transportSearchConfigurations,
   transportTree,
-} from '@mcp-abap-adt/adt-strategies';
+} from './readings'; // your own strategies
 
 // Result strategies: once, at construction.
 const requests = client.getRequest({
@@ -1736,14 +1736,14 @@ await client.getClass().read(
 ### Activation: what activated, and which endpoint
 
 An activation answers `200` whether or not it activated; the verdict is the
-`analyse` you pass, and `analyseActivation` from `@mcp-abap-adt/adt-strategies`
+`analyse` you pass, and `analyseActivation` (a strategy of your own)
 reads `ioc:inactiveObjects` and an answer that does not state the activation
 as **not activated**, with the objects SAP still lists in `stillInactive`.
 Every single-object activation takes `options.preauditRequested` (absent,
 `true`) and sends the activation request alone (49.0.0). After a
 `chkl:messages` with `activationExecuted="false"` and no message, or with no
 `activationExecuted` and only `W`/`I`/`S` messages (fr0ster/mcp-abap-adt#360)
-— `readUnstatedActivation` of adt-strategies answers `silent` or `unstated` —
+— `readUnstatedActivation` (a strategy of your own) answers `silent` or `unstated` —
 the outcome is the inactive list's to decide, and reading it is the caller's:
 `getUtils().getInactiveObjects()`, handed with the uris the activation named
 (`buildObjectUri` of its code, name and parent; a function group names its
@@ -2064,8 +2064,8 @@ own `analyse`; one that read a `405` or `501` as absent (23.0.0–36.x) clears
 them with `analyse` and gets `{ present: false }`.
 
 The parsers that used to sit here — `parseSearchResults`, `parseTransportTree`,
-`parseCreatedTransport` — are readings, and are in `@mcp-abap-adt/adt-strategies`
-as `readSearchHits`, `transportTree` and `transportCreated`. A reading takes a
+`parseCreatedTransport` — are readings, and are the caller's (this repository's
+tests name them `readSearchHits`, `transportTree` and `transportCreated`). A reading takes a
 wire response, so a document you already hold (a batch result, a fixture, a
 capture) is read with `transportTree({ status: 200, statusText: 'OK', headers: {}, data: xml })`.
 
@@ -2087,14 +2087,14 @@ import type { IClassConfig, IProgramConfig } from '@mcp-abap-adt/interfaces-adt'
 The `IXxxState` half of every pair is gone: a member answers a value and a
 failure, and neither is a state bag. What a *reading* produces is not a contract
 type either — it belongs beside the reading that builds it, and since 23.0.0 the
-readings are in `@mcp-abap-adt/adt-strategies`:
+readings are the caller's (the names below are this repository's tests'):
 
 ```typescript
 import type {
   IObjectVersion,
   ISearchResult,
   ITransportTree,
-} from '@mcp-abap-adt/adt-strategies';
+} from './readings'; // your own strategies
 ```
 
 A contract carries what is needed to use it or to replace it. `ITransportTree`
@@ -2167,7 +2167,7 @@ contracts (`IAbapDebugger`, `IAmdpDebugger`, `IMemorySnapshots`, 13.1.0). This
 package no longer declares or exports any contract type — every contract name it uses is
 sourced from the contract packages.
 
-> **Version pairing.** `adt-clients` 49.4 pairs with `interfaces-adt` `^34.7.0` (since 49.4.0) and `interfaces-adt-connection` `^5.3.0`, and depends on `adt-strategies` `^0.30.6`, which declares the same `interfaces-adt` range (`^34.7.0`) and `interfaces-adt-connection` `^5.3.0`; its own tests run over `@mcp-abap-adt/connection` `^25.2.0` (a dev dependency: the consumer brings its connection). Because the types are sourced rather than copied, `@mcp-abap-adt/interfaces-adt` and `@mcp-abap-adt/interfaces-adt-connection` are hard peers of this package's public API. A major bump there implies a bump here; keep the two in step rather than letting a resolver pick a mismatched pair.
+> **Version pairing.** `adt-clients` 49.4 pairs with `interfaces-adt` `^34.7.0` (since 49.4.0) and `interfaces-adt-connection` `^5.3.0`; its own tests run over `@mcp-abap-adt/connection` `^25.2.0` (a dev dependency: the consumer brings its connection). Because the types are sourced rather than copied, `@mcp-abap-adt/interfaces-adt` and `@mcp-abap-adt/interfaces-adt-connection` are hard peers of this package's public API. A major bump there implies a bump here; keep the two in step rather than letting a resolver pick a mismatched pair.
 
 ### Release variants and type codes
 
@@ -2218,8 +2218,8 @@ them to what each release answers.
   `IAdtTypedWhereUsed<…, V>` and an `IAdtTypedGroupLifecycle<…, V>` of
   interfaces-adt — `VIEW/DV` in where-used and the group members, a parented
   code's `parentName` required.
-- **What an answer names is `type` or `unknownType`.** A reading of
-  `@mcp-abap-adt/adt-strategies` that takes a code from an answer answers an
+- **What an answer names is `type` or `unknownType`.** A reading
+  that takes a code from an answer answers an
   `IAdtAnsweredObject`: `type` for a code a table holds, `unknownType` — the
   text as ADT sent it — for any other.
 
@@ -2361,7 +2361,7 @@ member uses it on your behalf; `create()` and `update()` issue one request each.
 - **[Documentation index](docs/README.md)**
 - **[Migrating to 23.0.0](docs/usage/MIGRATION-23.md)** – the replacing code for every removed behaviour
 - **[Client API reference](docs/usage/CLIENT_API_REFERENCE.md)** – every client, member and result set
-- **[SAP ADT errata](docs/usage/ERRATA.md)** – what SAP ADT answers that a caller would misread: a `403` on a service binding's LOCK, which Eclipse ignores, and why `analysePublicationLock` exists. Ships in this package under `docs/usage/`, and in `@mcp-abap-adt/adt-strategies`
+- **[SAP ADT errata](docs/usage/ERRATA.md)** – what SAP ADT answers that a caller would misread: a `403` on a service binding's LOCK, which Eclipse ignores, and why `analysePublicationLock` exists. Ships in this package under `docs/usage/`, and (a strategy of your own)
 - **[Architecture](docs/architecture/ARCHITECTURE.md)** – package structure and design decisions
 - **[Decisions](docs/architecture/DECISIONS.md)** – the choices that could have gone the other way, and why
 - **[Operation Delays](docs/usage/OPERATION_DELAYS.md)** – configurable delays for SAP operations in tests

@@ -65,7 +65,7 @@ import {
   atcSystemCheckVariant,
   atcWaitingRun,
   atcWorklistId,
-} from '@mcp-abap-adt/adt-strategies';
+} from '../src/__tests__/helpers/readings';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import { type ILogger, LogLevel } from '@mcp-abap-adt/interfaces-utils';
 import { DefaultLogger } from '@mcp-abap-adt/logger';

@@ -28,9 +28,6 @@ import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { describe } from 'node:test';
-// The source path, not the package: these readings are new in adt-strategies
-// and the package's built entry point does not carry them until it is released.
-import { analyseException, utilSearchHits } from '@mcp-abap-adt/adt-strategies';
 import type { IAdtError, IAnalyse } from '@mcp-abap-adt/interfaces-adt';
 import type {
   IAbapConnection,
@@ -45,6 +42,7 @@ import { assertCompare, assertContains } from '../../helpers/assertions';
 import { gateOn } from '../../helpers/caseGate';
 import { after, before } from '../../helpers/liveHooks';
 import { sourceDirOf } from '../../helpers/packagePaths';
+import { analyseException, utilSearchHits } from '../../helpers/readings';
 import {
   createTestAdtClient,
   createTestConnection,

@@ -1,8 +1,8 @@
 /**
  * Transport module type definitions.
  *
- * The tree shapes and the readings that build them moved to
- * `@mcp-abap-adt/adt-strategies` in 23.0.0 (`transportTree` and its types):
+ * The tree shapes and the readings that build them left this library in
+ * 23.0.0 (`transportTree` and its types, a caller's strategy now):
  * this implementation answers documents as they arrived.
  */
 

@@ -3,7 +3,7 @@
  *
  * The parameter types come from `@mcp-abap-adt/interfaces-adt`, which is where a
  * consumer reads what a member takes. What a *reading* builds is the reading's,
- * and the readings live in `@mcp-abap-adt/adt-strategies`.
+ * and the readings live (a caller's strategy).
  */
 
 export type {

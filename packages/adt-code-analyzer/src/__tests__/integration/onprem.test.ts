@@ -18,10 +18,6 @@ import * as assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { after, before, describe, it } from 'node:test';
-import {
-  readNavigationTarget,
-  readObjectOutline,
-} from '@mcp-abap-adt/adt-strategies';
 import { BasicAuthProvider } from '@mcp-abap-adt/auth-providers';
 import { createConnection } from '@mcp-abap-adt/connection';
 import type {
@@ -31,6 +27,8 @@ import type {
 } from '@mcp-abap-adt/interfaces-adt-connection';
 import * as dotenv from 'dotenv';
 import { AdtCodeAnalyzer } from '../../AdtCodeAnalyzer';
+import { readNavigationTarget } from '../../readings/navigation';
+import { readObjectOutline } from '../../readings/outline';
 import { blockEndScanner } from '../../scanner';
 import type {
   Located,

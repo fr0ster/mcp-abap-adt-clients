@@ -14,13 +14,13 @@ Primary public entry points:
 
 Design constraint:
 - External integrations are interface-driven, and the contracts come from the packages that declare them: the capability atoms, configs, `IAdtResponse`, `IAnalyse` and `IResultStrategy` from `@mcp-abap-adt/interfaces-adt` (`^34.7.0`), and with them the ADT type tables (`ADT_TYPES_ONPREM`, `ADT_TYPES_CLOUD`, `ADT_TYPES_BASIS_740`) the clients are typed by; `IAbapConnection`, `IAdtWireResponse`, `IAbapRequestOptions` and the connection capability atoms from `@mcp-abap-adt/interfaces-adt-connection` (`^5.3.0`, whose `makeAdtRequest` takes no type parameter); `ILogger`/`LogLevel`/`XmlNode` from `-utils`; `IWebSocketTransport` and `HttpError` from `-network`. `IAuthProvider` (`-auth`) and `ISapConfig` (`-auth-sap`) are dev-only, for the test helpers.
-- **The library interprets nothing.** Every member makes one ADT request. What the answer becomes is the result strategy the implementation was built with; whether it is a failure is the `analyse` the caller passes with the call. The shipped result sets answer documents as they arrived; the readings and verdicts are in `@mcp-abap-adt/adt-strategies` (`packages/adt-strategies`). Decision 15 in [DECISIONS.md](DECISIONS.md).
+- **The library interprets nothing.** Every member makes one ADT request. What the answer becomes is the result strategy the implementation was built with; whether it is a failure is the `analyse` the caller passes with the call. The shipped result sets answer documents as they arrived; the readings and verdicts are the caller's (this repository's tests hold theirs in `src/__tests__/helpers/readings/`). Decision 15 in [DECISIONS.md](DECISIONS.md).
 
 ## Layered Structure
 
 ```text
 Consumer code  ── result sets (at construction), analyse (per call)
-  |               └─ @mcp-abap-adt/adt-strategies, or the consumer's own
+  |               └─ the consumer's own
   -> AdtClient / AdtRuntimeClient / AdtClientsWS / AdtExecutor / AdtAbapGitClient
     -> core/* object modules + core/shared (AdtUtils)
     -> runtime/* endpoint functions
@@ -242,7 +242,7 @@ and include handlers, not `AdtUtils`; see the host members above.
 Notably, where-used is three calls, in the caller's order:
 - scope fetch (`getWhereUsedScope`) — a sub-resource some S/4 releases answer `404`; what to do then is the caller's decision,
 - local scope mutation (`modifyWhereUsedScope`) — no request,
-- execution (`getWhereUsed`) — the document by default; `utilWhereUsedReferences` in adt-strategies reads it into references.
+- execution (`getWhereUsed`) — the document by default; `utilWhereUsedReferences` (a strategy of your own) reads it into references.
 
 Both requests address the object with `buildObjectUri`, the address group
 activation and deletion use, so the three cannot disagree (#173). Since 38.0.0
@@ -309,7 +309,7 @@ never rewrapped in an `Error` that drops the response. A member throws only for
 a cause inside the library: an argument the caller left out, found before any
 request is built (a function include without its group, an enhancement without
 its subtype, a where-used type nobody knows), or a defect. A reading that throws
-— the consumer's own, or one from `adt-strategies` — surfaces as itself, because
+— the consumer's own, or one (a strategy of your own) — surfaces as itself, because
 calling it a verdict about SAP points a caller at a system that answered
 correctly. The one exception from below: a credential refusal SAP was never
 asked about rejects with the connection's own object, because there is no
@@ -340,7 +340,7 @@ failure, and neither is a state bag. Each `types.ts` now also holds the
 `<type>Documents` default result set; the `IXxxResults` contract it satisfies is
 accepted by a factory, so since 38.0.0 it is declared in
 `@mcp-abap-adt/interfaces-adt` and imported here. The shapes readings build live
-beside those readings, in `@mcp-abap-adt/adt-strategies`. A contract carries
+beside those readings, (a strategy of your own). A contract carries
 what is needed to use or replace it; a shape a replacement reading would not
 produce is neither.
 
@@ -358,7 +358,7 @@ Package root (`src/index.ts`) exports:
 - `AdtSAPError`, `AdtParseError`, the content-type sets and the system probes.
 
 No contract type is re-exported, and no reading or verdict ships: those are in
-the contract packages and in `@mcp-abap-adt/adt-strategies`.
+the contract packages and (a strategy of your own).
 
 What stays declared locally, and why:
 - **Internal runtime values** — `ENHANCEMENT_TYPE_CODES` and the enhancement URL helpers (`src/core/enhancement/types.ts`), `resolveBindingVariant` / `SERVICE_BINDING_VARIANT_MAP` (`src/core/service/types.ts`) are implementation details, not package exports.
@@ -390,7 +390,7 @@ When adding a new ADT object type:
 2. Create `src/core/<object>/` low-level endpoint modules.
 3. Implement `Adt<Object>.ts` against the capability atoms the type supports, generic over an `I<Object>Results` set whose `<object>Documents` default is `rawDocument` (or `nothing`) in every slot. Every member takes `options.analyse` and hands it to `answering()` untouched.
 4. Add the API to the ADT type tables of `@mcp-abap-adt/interfaces-adt` for every variant that serves it (its codes, parent, name length, operations, evidence), and the factory method in `AdtClient`, generic over the result set and gated with `this: this & AdtServedBy<'<api>'>`; a member whose operation differs by variant takes `AdtPerformedBy`. Record a sample per code for the conformance check (`corpus/adt/conformance/`).
-5. Export the result set and its default from `src/index.readings.ts`. A reading of the document belongs in `packages/adt-strategies`, tested against the corpus — not here.
+5. Export the result set and its default from `src/index.readings.ts`. A reading of the document is the caller's; the tests' own goes in `src/__tests__/helpers/readings/`, tested against the corpus — not in `src`.
 6. Add integration tests under `src/__tests__/integration/core/<object>/`.
 7. Keep stateful/lock cleanup semantics consistent.
 

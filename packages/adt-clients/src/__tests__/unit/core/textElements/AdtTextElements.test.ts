@@ -10,7 +10,6 @@ import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { describe, it } from 'node:test';
-import { selectionTexts, textSymbols } from '@mcp-abap-adt/adt-strategies';
 import { ADT_NO_FAILURE } from '@mcp-abap-adt/interfaces-adt';
 import type {
   IAbapConnection,
@@ -28,6 +27,7 @@ import {
 } from '../../../helpers/assertions';
 import { each } from '../../../helpers/eachTitle';
 import { sourceDirOf } from '../../../helpers/packagePaths';
+import { selectionTexts, textSymbols } from '../../../helpers/readings';
 
 const ANSWERS = path.resolve(
   sourceDirOf(__dirname),

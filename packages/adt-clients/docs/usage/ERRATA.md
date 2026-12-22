@@ -22,8 +22,8 @@ after a termination), and the next request on the debug session answers
 (`corpus/adt/debugger/debugger-terminate--01-terminate-debuggee`), and on the cloud,
 2026-10-08/10.
 
-**Why the library has a strategy for it.** `analyseDebuggeeEnd` from
-`@mcp-abap-adt/adt-strategies` (0.8.0), passed to a debugger step or to the
+**Why the library has a strategy for it.** `analyseDebuggeeEnd` of this
+repository's tests (a caller's strategy), passed to a debugger step or to the
 termination, answers those two subtypes as no failure; the result is
 the document that names the subtype, so the caller still sees that the
 debuggee is gone. Every other refusal stays a refusal — including
@@ -49,8 +49,8 @@ and no response, and that connection instance is spent (on premise,
 2026-11-28, connection 25.2.0: the read came back with no status and the
 connection's "The SAP session no longer exists" words).
 
-**Why the library has a strategy for it.** `analyseDebuggerFreed` from
-`@mcp-abap-adt/adt-strategies` (0.9.0), passed to `terminateDebugger`, answers
+**Why the library has a strategy for it.** `analyseDebuggerFreed` of this
+repository's tests (a caller's strategy), passed to `terminateDebugger`, answers
 a `500` served as `text/plain` or with an empty body, with no ADT exception
 document, as no failure. A `500` with an exception document or served as
 another type, any other status, a connection failure and a body that is not a
@@ -74,8 +74,8 @@ anyway:
   the lock (a `LOCK` from another session → `403`); the unpublish that followed
   sent its own `LOCK` → `403` and then `POST …/unpublishjobs` → `200`.
 
-**Why the library has a strategy for it.** `analysePublicationLock` from
-`@mcp-abap-adt/adt-strategies`, passed to `getServiceBinding().lock()`, answers
+**Why the library has a strategy for it.** `analysePublicationLock` of this
+repository's tests (a caller's strategy), passed to `getServiceBinding().lock()`, answers
 that `403` as a lock without a handle (`''`): the publication goes ahead, and
 there is nothing to unlock. Every other refusal stays a refusal. It treats any
 `403` on that LOCK this way; what was observed is the one above, where an
@@ -119,8 +119,8 @@ next request is the caller's: the list may name objects the caller did not.
 SAP_BASIS 7.40 SP04 to `preauditRequested=true` and `false` (the inactive list
 and the active source both said so), SAP_BASIS 751 to `false`.
 
-**Why the library has a strategy for it.** `analyseActivation` from
-`@mcp-abap-adt/adt-strategies` (0.22.0) answers each of them:
+**Why the library has a strategy for it.** `analyseActivation` of this
+repository's tests (a caller's strategy) answers each of them:
 
 | Answer (`2xx`) | Verdict |
 |---|---|
@@ -172,8 +172,8 @@ and the aggregate `tm:all_objects`. SAP code:
 on premise and on the cloud (a task each), 2026-11-22,
 by the server team (fr0ster/mcp-abap-adt, GetTransport's fixtures).
 
-**Why the library has a strategy for it.** `transportItem(number)` from
-`@mcp-abap-adt/adt-strategies` (0.28.0) reads the document as the request or
+**Why the library has a strategy for it.** `transportItem(number)` of this
+repository's tests (a caller's strategy) reads the document as the request or
 the task it describes. Since 0.28.1 the number asked decides: the root's
 `tm:task` or `tm:request` whose own number it is, the marker confirming
 it; a document where none or both name it is refused, and so is an
@@ -298,8 +298,8 @@ as an object, it is a nameless-typed row whose name is a message.
 stored package tree (`DWTREE`), by the server team (fr0ster/mcp-abap-adt,
 the package walks).
 
-**Why the library has a strategy for it.** `utilNodeContents` from
-`@mcp-abap-adt/adt-strategies` (0.28.1) answers an entry with no
+**Why the library has a strategy for it.** `utilNodeContents` of this
+repository's tests (a caller's strategy) answers an entry with no
 `OBJECT_TYPE` as `notLoaded`, with none of SAP's text, and keeps every
 other node SAP lists — one without its name, technical name or URI in
 `incompleteObjects`, the field it lacks absent.
@@ -312,7 +312,7 @@ sixty entries; the hit list, the statements, the database accesses, the two
 catalogues, the stored requests and every cloud answer are not in the corpus,
 so that SAP always sends these fields is not measured either.
 
-**What the readings did.** Before `@mcp-abap-adt/adt-strategies` 0.29.0, a
+**What the readings did.** Before the strategies' 0.29.0, a
 field the answer did not carry read as `undefined` under a type that said
 `string` or `number` (a trace entry's `id`, a row's `index`, a timing's
 `time`, …), so a caller trusting the type met `undefined` where none was
@@ -556,7 +556,7 @@ and on premise (S/4HANA 2025), 2026-11-28
 so in its title and text.
 
 **What the library does.** `getKeywordDocumentation().query` answers the page
-as a success, as SAP sent it. `docuPage` from `@mcp-abap-adt/adt-strategies`
+as a success, as SAP sent it. `docuPage` (a strategy of your own)
 reads its title; no reading or strategy here turns it into a failure — a
 caller that wants "no hit" to be one decides it from the title.
 

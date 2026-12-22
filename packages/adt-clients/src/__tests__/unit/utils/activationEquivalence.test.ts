@@ -6,7 +6,7 @@
  *
  * Each recorded answer to `POST /sap/bc/adt/activation` — the corpus's, and
  * the bodies recorded on onprem (SAP_BASIS 816) and cloud for the issue — is
- * replayed through a member's `activate` with adt-strategies'
+ * replayed through a member's `activate` with the tests'
  * `analyseActivation`, beside three inactive lists: an empty one, one naming
  * the activated object, and a refused read. What it answers (success or
  * failure, the message, `stillInactive`, the message types) and whether the

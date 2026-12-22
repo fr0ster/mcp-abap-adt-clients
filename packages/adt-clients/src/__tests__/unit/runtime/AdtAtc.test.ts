@@ -9,20 +9,11 @@
  * which strategy reads which answer, and the URI table, because those seven
  * templates are the only part of the contract that rests on evidence rather
  * than on reasoning. What the answers *mean* is the readings' business: they
- * moved to `@mcp-abap-adt/adt-strategies` with their cases
- * (`atcReadings.test.ts`), and they are imported here from its source until
- * the package index exports them.
+ * moved out of this library and are the tests' own (`helpers/readings`).
  */
 
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import {
-  atcRunStatus,
-  atcStartedRun,
-  atcSystemCheckVariant,
-  atcWaitingRun,
-  atcWorklistId,
-} from '@mcp-abap-adt/adt-strategies';
 import type {
   IAtcRunOptions,
   IAtcRunTarget,
@@ -44,6 +35,13 @@ import {
 import { expectResult } from '../../helpers/contract';
 import { each } from '../../helpers/eachTitle';
 import { callsOf, mockFn, resolves } from '../../helpers/mockFn';
+import {
+  atcRunStatus,
+  atcStartedRun,
+  atcSystemCheckVariant,
+  atcWaitingRun,
+  atcWorklistId,
+} from '../../helpers/readings';
 
 /** An ATC client that reads its answers — the set a caller passes. */
 const reading = {

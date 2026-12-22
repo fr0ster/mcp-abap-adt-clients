@@ -8,7 +8,6 @@
  * case: neither activates alone.
  */
 
-import { analyseException } from '@mcp-abap-adt/adt-strategies';
 import {
   ADT_NO_FAILURE,
   type IAdtError,
@@ -24,6 +23,7 @@ import { wireItself } from '../../utils/resultStrategy';
 import { integrationHeadersOf } from './adtHeaders';
 import { expectResult, failureOf } from './contract';
 import { judged } from './judged';
+import { analyseException } from './readings';
 import {
   attributeOf,
   attributeValues,
@@ -102,7 +102,7 @@ export async function activateSharedGroup(
  * every `msg` of type E whatever its text — an empty or a namespaced text
  * element included; the text is only the diagnostic.
  *
- * **Stricter than adt-strategies' `analyseActivation`, on purpose.** The
+ * **Stricter than the tests' `analyseActivation`, on purpose.** The
  * library reads `activationExecuted="false"` with no messages as "nothing to
  * activate" and lets it pass — right for a consumer activating objects that
  * may already be active. The objects a test activates in a group were written

@@ -50,11 +50,6 @@
 
 import assert from 'node:assert/strict';
 import { describe } from 'node:test';
-import {
-  analyseException,
-  analysePublication,
-  analysePublicationLock,
-} from '@mcp-abap-adt/adt-strategies';
 import type {
   IAbapConnection,
   ISessionLifecycleAware,
@@ -75,6 +70,11 @@ import {
 import { expectResult } from '../../../helpers/contract';
 import { judged } from '../../../helpers/judged';
 import { after, before } from '../../../helpers/liveHooks';
+import {
+  analyseException,
+  analysePublication,
+  analysePublicationLock,
+} from '../../../helpers/readings';
 import {
   createTestAdtClient,
   createTestConnection,

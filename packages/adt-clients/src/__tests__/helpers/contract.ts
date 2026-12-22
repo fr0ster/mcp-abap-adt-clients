@@ -10,16 +10,13 @@
  * These two exist so the failure message is the server's own sentence.
  */
 
-import {
-  readAdtRefusal,
-  readDeletionRefusal,
-} from '@mcp-abap-adt/adt-strategies';
 import type {
   IAbapGitErrorFacts,
   IAbapGitStructuredError,
   IAdtError,
   IAdtResponse,
 } from '@mcp-abap-adt/interfaces-adt';
+import { readAdtRefusal, readDeletionRefusal } from './readings';
 
 /**
  * The value, failing the test with what SAP said when there is none.

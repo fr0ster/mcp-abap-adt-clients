@@ -24,7 +24,6 @@
  * document is no route's success, so a failure stays one.
  */
 
-import { abapGitErrorFacts } from '@mcp-abap-adt/adt-strategies';
 import {
   ABAPGIT_ERROR_MESSAGES,
   type AbapGitErrorMessage,
@@ -46,6 +45,7 @@ import {
   isCredentialRefusal,
   succeeded,
 } from '../../utils/adtResponse';
+import { abapGitErrorFacts } from './readings/abapGitFacts';
 import type { AbapGitFactsSlot } from './types';
 
 /** The request an error describes: the method, and the path without its query. */

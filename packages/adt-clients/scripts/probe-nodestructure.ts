@@ -13,7 +13,7 @@
 
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { readNodeStructure } from '@mcp-abap-adt/adt-strategies';
+import { readNodeStructure } from '../src/__tests__/helpers/readings';
 import * as dotenv from 'dotenv';
 import { headersFor } from '../src/__tests__/helpers/adtHeaders';
 import {

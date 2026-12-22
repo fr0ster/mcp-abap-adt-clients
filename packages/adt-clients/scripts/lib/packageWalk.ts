@@ -11,10 +11,10 @@
  * `dist`, `docs/usage`, the README and the licences — because it belongs to
  * whoever wants a tree. The dev scripts and the integration tests use it the
  * way any consumer would, over the two single-request members that stayed:
- * `fetchNodeStructure` and the `readNodeStructure` reading (adt-strategies).
+ * `fetchNodeStructure` and the `readNodeStructure` reading (the tests' readings).
  */
 
-import { readNodeStructure } from '@mcp-abap-adt/adt-strategies';
+import { readNodeStructure } from '../../src/__tests__/helpers/readings';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import type { ILogger } from '@mcp-abap-adt/interfaces-utils';
 import { headersFor } from '../../src/__tests__/helpers/adtHeaders';

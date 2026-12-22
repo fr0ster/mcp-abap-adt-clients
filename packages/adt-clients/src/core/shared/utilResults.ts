@@ -3,8 +3,7 @@
  *
  * The cross-cutting readings — search hits, the type catalogue, the repository
  * tree, the inactive list, where-used references and the activation run id —
- * moved to `@mcp-abap-adt/adt-strategies` (`results/utils`) with the shapes they
- * build. This library answers those documents as they arrived.
+ * are a caller's strategies now, with the shapes they build. This library answers those documents as they arrived.
  *
  * `INamedItem` stays because the trace catalogues in `runtime/` and
  * `executors/` still name it; the strategies package declares the same shape,
@@ -17,7 +16,7 @@ export interface INamedItem {
   name: string;
   /**
    * The entry's description as written; absent when it carries none
-   * (47.0.0, as adt-strategies' `INamedItem` since 0.28.0 — it was required).
+   * (47.0.0, as a caller's `INamedItem` since 0.28.0 — it was required).
    */
   description?: string;
 }

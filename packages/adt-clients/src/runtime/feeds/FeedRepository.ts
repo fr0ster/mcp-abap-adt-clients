@@ -3,7 +3,7 @@
  *
  * Provides access to the feed reader, runtime dumps, system messages and
  * gateway error feeds. Every member answers its feed as it arrived; the Atom
- * readings live in `@mcp-abap-adt/adt-strategies` (`feedEntries` & co.).
+ * readings live (a caller's strategy) (`feedEntries` & co.).
  */
 
 import type {
@@ -55,7 +55,7 @@ export interface IFeedResults {
  *
  * Until now these parsed the Atom — the readings are `feedDescriptors`,
  * `feedVariants`, `feedEntries`, `feedSystemMessages`, `feedGatewayErrors` and
- * `feedGatewayErrorDetail` in `@mcp-abap-adt/adt-strategies`.
+ * `feedGatewayErrorDetail` (a caller's strategy).
  *
  * `satisfies`, never an annotation — see `classDocuments` for why.
  */

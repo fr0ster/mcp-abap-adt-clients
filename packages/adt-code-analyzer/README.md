@@ -24,6 +24,8 @@ satisfies it structurally.
 
 ## Use
 
+> The examples import their readings from `./readings`: the reading of an answer is yours, and the analyzer takes them from you. The reference readings they name are in the source of the last `@mcp-abap-adt/adt-strategies` (0.30.7), at [tag `adt-strategies-v0.30.7`](https://github.com/fr0ster/mcp-abap-adt-clients/tree/adt-strategies-v0.30.7/packages/adt-strategies/src): copy what you use.
+
 ```ts
 import {
   AdtClientOnPrem,
@@ -36,7 +38,7 @@ import {
   programDocuments,
   wireItself,
 } from '@mcp-abap-adt/adt-clients';
-import { readNavigationTarget, readObjectOutline } from '@mcp-abap-adt/adt-strategies';
+import { readNavigationTarget, readObjectOutline } from './readings'; // your own strategies
 import {
   AdtCodeAnalyzer,
   type AnalyzerMembersFactory,

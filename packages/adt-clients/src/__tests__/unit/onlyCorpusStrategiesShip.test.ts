@@ -29,7 +29,7 @@ describe('the public surface', () => {
     'withRefusalDetection',
     'DeletionNotPermittedError',
     // The verdicts members applied on their own until 23.0.0; each is a
-    // strategy in @mcp-abap-adt/adt-strategies now.
+    // strategy (the tests' readings) now.
     'packageDeletionRefusal',
     'publicationRefusal',
     'validationUnsupported',
@@ -37,8 +37,8 @@ describe('the public surface', () => {
     'startedRun',
     'testDoublesVerdict',
     'runId',
-    // The transport readings, now transportTree and its siblings in
-    // @mcp-abap-adt/adt-strategies.
+    // The transport readings, now transportTree and its siblings (the tests'
+    // strategy).
     'parseTransportTree',
     'parseCreatedTransport',
     'parseObjectEntries',

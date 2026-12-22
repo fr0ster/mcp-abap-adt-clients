@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import type { Mock } from 'node:test';
 import { describe, it } from 'node:test';
-import { feedEntries } from '@mcp-abap-adt/adt-strategies';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import {
   FeedRepository,
@@ -19,11 +18,11 @@ import {
 } from '../../helpers/assertions';
 import { expectResult } from '../../helpers/contract';
 import { callsOf, mockFn, resolves } from '../../helpers/mockFn';
+import { feedEntries } from '../../helpers/readings';
 
 /**
  * A repository that reads its feeds into entries. The Atom readings moved to
- * `@mcp-abap-adt/adt-strategies` (`feedReadings.test.ts` holds their cases);
- * imported from its source until the package index exports them.
+ * the tests' readings (`helpers/readings`).
  */
 const reading = { ...feedDocuments, entries: feedEntries };
 

@@ -31,8 +31,8 @@ export type TextElementsUpdated = string;
 
 /**
  * The shipped default: every member answers its document as it arrived.
- * `textSymbols`, `selectionTexts` and `textHeadings` in
- * `@mcp-abap-adt/adt-strategies` read the parts.
+ * `textSymbols`, `selectionTexts` and `textHeadings` (a caller's
+ * strategy) read the parts.
  *
  * `satisfies`, never an annotation — see `classDocuments` for why.
  */

@@ -14,14 +14,6 @@ import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { describe } from 'node:test';
-// The source path, not the package: this reading is new in adt-strategies and
-// the package's built entry point does not carry it until it is released.
-import {
-  analyseDeletion,
-  analyseException,
-  analyseValidation,
-  utilActivationRunId,
-} from '@mcp-abap-adt/adt-strategies';
 import type {
   IAdtGroupActivationReference,
   IAdtResponse,
@@ -50,6 +42,14 @@ import { after, before } from '../../helpers/liveHooks';
 import { expectLockReleased } from '../../helpers/lockReleased';
 import { removeLeftover } from '../../helpers/objectPresence';
 import { sourceDirOf } from '../../helpers/packagePaths';
+// The source path, not the package: this reading is new (the tests' readings) and
+// the package's built entry point does not carry it until it is released.
+import {
+  analyseDeletion,
+  analyseException,
+  analyseValidation,
+  utilActivationRunId,
+} from '../../helpers/readings';
 import {
   createTestAdtClient,
   createTestConnection,

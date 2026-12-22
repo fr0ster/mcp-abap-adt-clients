@@ -11,12 +11,10 @@
  */
 import * as assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import {
-  readNavigationTarget,
-  readObjectOutline,
-} from '@mcp-abap-adt/adt-strategies';
 import { AdtCodeAnalyzer } from '../AdtCodeAnalyzer';
 import { addressKey, buildOutline, intendedAddressOf } from '../outline';
+import { readNavigationTarget } from '../readings/navigation';
+import { readObjectOutline } from '../readings/outline';
 import {
   definitionKey,
   indexOutline,

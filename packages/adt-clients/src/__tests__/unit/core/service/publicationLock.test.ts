@@ -9,11 +9,11 @@ import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { describe, it } from 'node:test';
-import { analysePublicationLock } from '@mcp-abap-adt/adt-strategies';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import type { ILogger } from '@mcp-abap-adt/interfaces-utils';
 import { AdtClient } from '../../../../clients/AdtClient';
 import { sourceDirOf } from '../../../helpers/packagePaths';
+import { analysePublicationLock } from '../../../helpers/readings';
 
 const HELD = fs.readFileSync(
   path.resolve(

@@ -1,6 +1,6 @@
 {
   "name": "@mcp-abap-adt/adt-code-analyzer",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "An ABAP object's source in parts: its outline, each element located in its one include, and each piece's interface, over @mcp-abap-adt/adt-clients' members",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
@@ -46,10 +46,10 @@
   },
   "dependencies": {
     "@mcp-abap-adt/adt-clients": "^49.0.0",
-    "@mcp-abap-adt/adt-strategies": "^0.30.0",
     "@mcp-abap-adt/interfaces-adt": "^34.2.0",
     "@mcp-abap-adt/interfaces-adt-connection": "^5.3.0",
-    "@mcp-abap-adt/interfaces-utils": "^1.1.1"
+    "@mcp-abap-adt/interfaces-utils": "^1.1.1",
+    "fast-xml-parser": "^5.12.0"
   },
   "devDependencies": {
     "@mcp-abap-adt/auth-providers": "^6.0.2",

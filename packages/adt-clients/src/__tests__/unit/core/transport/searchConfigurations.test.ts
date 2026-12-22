@@ -155,7 +155,7 @@ describe('AdtRequest.searchConfigurations', () => {
           ? CONFIGURATIONS
           : // A list naming the search it ran, as the recorded empty list
             // does; a bare `<tm:root/>` is refused by transportTree since
-            // adt-strategies 0.28.0.
+            // the readings' 0.28.0.
             '<tm:root xmlns:tm="http://www.sap.com/cts/adt/tm" xmlns:adtcore="http://www.sap.com/adt/core" adtcore:name="SAPUSER01"/>',
       ),
     );

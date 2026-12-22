@@ -43,7 +43,7 @@ const recordingConnection = () => {
       return {
         // The empty list 7.40 SP04 answered (the 2026-10-23 probe over RFC,
         // 319 bytes): a root naming whose list it is. A bare `<tm:root/>` is
-        // refused by transportTree since adt-strategies 0.28.0.
+        // refused by transportTree since the readings' 0.28.0.
         data: '<?xml version="1.0" encoding="utf-8"?><tm:root adtcore:name="SAPUSER01" adtcore:type="" adtcore:changedAt="2026-10-23T15:31:49Z" adtcore:createdAt="2026-10-23T15:31:49Z" adtcore:changedBy="SAPUSER01" adtcore:createdBy="SAPUSER01" xmlns:tm="http://www.sap.com/cts/adt/tm" xmlns:adtcore="http://www.sap.com/adt/core"/>',
         status: 200,
         statusText: 'OK',

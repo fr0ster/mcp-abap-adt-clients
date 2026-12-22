@@ -77,8 +77,8 @@ export type IAbapUnitTestRunnerResults = IAbapUnitRunnerResults;
 
 /**
  * The shipped default: documents as they arrived. A run's id is in a header
- * of the start's answer, so a caller who wants it passes `unitTestRunId` from
- * @mcp-abap-adt/adt-strategies for `run`.
+ * of the start's answer, so a caller who wants it passes `unitTestRunId` (a caller's
+ * strategy) for `run`.
  */
 export const abapUnitTestRunnerDocuments = abapUnitRunnerDocuments;
 
@@ -121,8 +121,8 @@ export class AbapUnitTestRunner<
    *
    * An object target names one object by `name` and `type`; a package target
    * names a package, with or without its subpackages. The run's id is in a
-   * header of the answer — construct this with `unitTestRunId` from
-   * @mcp-abap-adt/adt-strategies for `run` to be answered the id, and pass
+   * header of the answer — construct this with `unitTestRunId` (a caller's
+   * strategy) for `run` to be answered the id, and pass
    * `analyseUnitTestStart` to have an id-less answer read as a failure.
    */
   run<E extends IAdtError>(

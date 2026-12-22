@@ -22,7 +22,7 @@
  * // address, not the headers.
  * const settings = new AdtClientOnPrem(connection).getTableSettings({
  *   ...tableSettingsDocuments,
- *   metadata: tableSettings, // adt-strategies: every setting, the ETag
+ *   metadata: tableSettings, // a caller's reading: every setting, the ETag
  * });
  * const locked = await settings.lock({ tableName });
  * if (!locked.ok) return locked;
