@@ -14,6 +14,25 @@ Tags follow the same rule: these releases are tagged
 The tags made before the packages moved under `packages/` are
 `adt-strategies@<version>`.
 
+## [Unreleased] - 2026-12-22
+
+To be released as 0.30.7: a new optional field, nothing else changes. A patch,
+as 0.30.2 was for its addition, so the siblings' `^0.30` ranges keep resolving
+to this workspace.
+
+### Added
+
+- **A Gateway error of the list may carry `httpStatus` (optional).** `feedGatewayErrors`
+  reads every entry's summary `Error Context` with the same reading
+  `feedGatewayErrorDetail` uses, and sets `IGatewayErrorEntry.httpStatus` to
+  the `HTTP_STATUS_CODE` attribute of the first exception that carries one, in
+  document order. The value is SAP's text — a string such as `'403'`, and
+  `'000'` stays `'000'`, as the package keeps every status it reads; the field
+  is absent when no exception carries one. The recorded cloud entries read
+  `'403'`, none, `'000'`, `'404'`, none. The error's own document
+  (`feedGatewayErrorDetail`) does not set it: its exceptions' attributes are in
+  `errorContext.exceptions`.
+
 ## [0.30.6] - 2026-12-14
 
 Released with adt-clients 49.4.0. On `@mcp-abap-adt/interfaces-adt` ^34.7.0
