@@ -166,15 +166,34 @@ export function whereUsedObjectUri(
     return buildObjectUri(fm, objectType, group);
   }
   if (objectType === 'MSAG/NN') {
-    const [messageClass, number] = objectName.split('|');
-    if (!messageClass || !number) {
+    const parts = objectName.split('|');
+    const [messageClass, number] = parts;
+    if (parts.length !== 2 || !messageClass || !number) {
       throw new Error(
         `A message is named CLASS|NUMBER for where-used (e.g. FE|752); got ${objectName}`,
+      );
+    }
+    if (!isMessageNumber(number)) {
+      throw new Error(
+        `A message number is one to three decimal digits (e.g. 752, 001, 1); got ${number}`,
       );
     }
     return MESSAGE_CLASS.message(messageClass, number);
   }
   return buildObjectUri(objectName, objectType);
+}
+
+/**
+ * Whether `text` is a message number as SAP keeps it — a three-character
+ * NUMC — before padding: one to three decimal digits. Anything else
+ * (`1000`, `A`, `0752`, which SAP answers `500`) is the caller's argument.
+ */
+function isMessageNumber(text: string): boolean {
+  if (text.length < 1 || text.length > 3) return false;
+  for (const ch of text) {
+    if (ch < '0' || ch > '9') return false;
+  }
+  return true;
 }
 
 /**

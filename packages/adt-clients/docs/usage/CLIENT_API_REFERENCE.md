@@ -2653,12 +2653,16 @@ message class (`MSAG/NN`, 49.4.3) is named the same way, `CLASS|NUMBER`
 address ADT gives it in the class's document,
 `/sap/bc/adt/messageclass/fe/messages/752`: the class lower-cased, the number
 in three digits — a shorter one is padded (`ZMC|1` is `…/zmc/messages/001`),
-because SAP answers `messages/1` with no references at all. Where-used is the
-only member that addresses a message alone; activation and deletion still
-refuse it, as a row of its class. The address is
-built by the same `buildObjectUri` each family's activation is checked against;
-a code it cannot address is thrown before any request, because the argument is
-what is wrong, not anything the server said.
+because SAP answers `messages/1` with no references at all. The name is exactly
+`<class>|<number>`, one `|`, and the number one to three decimal digits (SAP's
+three-character NUMC): `FE|752|001`, `FE|1000`, `FE|A` or `FE|0752` (which SAP
+answers `500`) is thrown before any request. Where-used is the only member
+that addresses a message alone; activation and deletion still refuse it, as a
+row of its class. Every other code's address is built by the same
+`buildObjectUri` each family's activation is checked against — a message's by
+`MESSAGE_CLASS.message` (`src/endpoints/objects.ts`), which `buildObjectUri`
+refuses — and a code it cannot address is thrown before any request, because
+the argument is what is wrong, not anything the server said.
 
 ## AdtRuntimeClient
 

@@ -642,5 +642,5 @@ and `fe` answered alike.
 
 **What the library does.** It sends the number as ADT spells it in the class's
 own document: three digits, a shorter one padded with zeros (`ZMC|1` is asked
-about as `…/zmc/messages/001`), the class lower-cased. A longer number goes as
-given, and SAP's `500` comes back through `analyse`.
+about as `…/zmc/messages/001`), the class lower-cased. A number that is not one
+to three decimal digits (`0752`, `1000`, `A`) is thrown before any request.

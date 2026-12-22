@@ -84,6 +84,26 @@ describe('whereUsedObjectUri', () => {
     assertThrows(() => whereUsedObjectUri('FE', 'MSAG/NN'), /CLASS\|NUMBER/);
     assertThrows(() => whereUsedObjectUri('|752', 'MSAG/NN'), /CLASS\|NUMBER/);
     assertThrows(() => whereUsedObjectUri('FE|', 'MSAG/NN'), /CLASS\|NUMBER/);
+    // Exactly one `|`: a third part is not dropped.
+    assertThrows(
+      () => whereUsedObjectUri('FE|752|001', 'MSAG/NN'),
+      /CLASS\|NUMBER/,
+    );
+  });
+
+  it('takes a message number of one to three decimal digits only', () => {
+    assert.equal(
+      whereUsedObjectUri('FE|1', 'MSAG/NN'),
+      '/sap/bc/adt/messageclass/fe/messages/001',
+    );
+    for (const number of ['1000', 'A', '0752', '75A', ' 75', '-1']) {
+      assertThrows(
+        () => whereUsedObjectUri(`FE|${number}`, 'MSAG/NN'),
+        /one to three decimal digits/,
+      );
+    }
+    // An empty number is a name without its number.
+    assertThrows(() => whereUsedObjectUri('FE|', 'MSAG/NN'), /CLASS\|NUMBER/);
   });
 
   it('keeps a message out of every other address', () => {
@@ -183,16 +203,34 @@ describe('AdtUtils where-used members', () => {
     ]);
   });
 
-  it('throw a message without its number before any request is made', async () => {
+  it('throw a malformed message name before any request is made', async () => {
     const { connection, urls } = recording();
     const utils = new AdtUtils(connection, { logger, results: utilDocuments });
-    await assertRejects(
-      utils.getWhereUsed(
-        { object_name: 'FE', object_type: 'MSAG/NN' },
-        { headers: headersOf(utils, 'getWhereUsed') },
-      ),
-      /CLASS\|NUMBER/,
-    );
+    for (const name of ['FE', 'FE|', 'FE|752|001']) {
+      await assertRejects(
+        utils.getWhereUsed(
+          { object_name: name, object_type: 'MSAG/NN' },
+          { headers: headersOf(utils, 'getWhereUsed') },
+        ),
+        /CLASS\|NUMBER/,
+      );
+    }
+    for (const name of ['FE|1000', 'FE|A', 'FE|0752']) {
+      await assertRejects(
+        utils.getWhereUsed(
+          { object_name: name, object_type: 'MSAG/NN' },
+          { headers: headersOf(utils, 'getWhereUsed') },
+        ),
+        /one to three decimal digits/,
+      );
+      await assertRejects(
+        utils.getWhereUsedScope(
+          { object_name: name, object_type: 'MSAG/NN' },
+          { headers: headersOf(utils, 'getWhereUsedScope') },
+        ),
+        /one to three decimal digits/,
+      );
+    }
     assertEqual(urls, []);
   });
 

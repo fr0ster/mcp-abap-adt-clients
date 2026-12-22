@@ -44,8 +44,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) 
   at the address ADT gives it in the class's document
   (`MESSAGE_CLASS.message`: the class lower-cased, the number in three
   digits, a shorter one padded — SAP answers `messages/1` with no references
-  and `messages/0752` with `500`; `docs/usage/ERRATA.md`). A name without its
-  class or number is thrown before any request. `FUGR/I` and `CLAS/OCX` stay
+  and `messages/0752` with `500`; `docs/usage/ERRATA.md`). The name is exactly
+  `<class>|<number>`, the number one to three decimal digits (SAP's
+  three-character NUMC); anything else (`FE`, `FE|752|001`, `FE|1000`, `FE|A`,
+  `FE|0752`) is thrown before any request. `FUGR/I` and `CLAS/OCX` stay
   out, and activation and deletion still refuse a message, as a row of its
   class. The contract takes it too: `@mcp-abap-adt/interfaces-adt` is now
   `^34.8.0`, whose `AdtWhereUsedCode<V>` (and so `IAdtTypedWhereUsed<…, V>`)

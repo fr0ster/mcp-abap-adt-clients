@@ -283,7 +283,8 @@ export const MESSAGE_CLASS = {
    * request that addresses a message alone. A shorter number is padded with
    * zeros: measured on premise (2026-12-22), `messages/1` answers 200 with no
    * results for a message used in three places, `messages/001` finds them;
-   * a four-digit `messages/0752` is refused 500, so a longer one goes as given.
+   * a four-digit `messages/0752` is refused 500. `number` is one to three
+   * decimal digits: `whereUsedObjectUri` refuses anything else first.
    */
   message: (name: string, number: string) =>
     `${MESSAGE_CLASS.uri(name)}/messages/${encodeURIComponent(number.padStart(3, '0'))}`,
