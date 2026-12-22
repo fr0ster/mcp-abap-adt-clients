@@ -115,6 +115,8 @@ export const PARENTED_SEGMENT = {
  * a message class is a row inside its class's document — the table's
  * collection is the class's, and the library writes the class — so
  * `/messageclass/<number>` would address a message class of that name.
+ * Where-used is the one request that names a message alone, under its class
+ * (`MESSAGE_CLASS.message`, `whereUsedObjectUri`); no other operation does.
  */
 const NO_OWN_ADDRESS_REASON = {
   'MSAG/NN':

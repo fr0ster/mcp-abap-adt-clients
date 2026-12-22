@@ -66,6 +66,36 @@ describe('whereUsedObjectUri', () => {
     assertThrows(() => whereUsedObjectUri('Z_FM', 'FUGR/FF'), /GROUP\|FM_NAME/);
   });
 
+  it('reads a message of a message class as CLASS|NNN, addressed under its class', () => {
+    // ADT's own spelling in the class's document: the class lower-cased, the
+    // number in three digits (measured on premise, 2026-12-22).
+    assert.equal(
+      whereUsedObjectUri('FE|752', 'MSAG/NN'),
+      '/sap/bc/adt/messageclass/fe/messages/752',
+    );
+    assert.equal(
+      whereUsedObjectUri('ZMC|1', 'MSAG/NN'),
+      '/sap/bc/adt/messageclass/zmc/messages/001',
+    );
+    assert.equal(
+      whereUsedObjectUri('/NS/MC|010', 'MSAG/NN'),
+      `/sap/bc/adt/messageclass/${encodeURIComponent('/ns/mc')}/messages/010`,
+    );
+    assertThrows(() => whereUsedObjectUri('FE', 'MSAG/NN'), /CLASS\|NUMBER/);
+    assertThrows(() => whereUsedObjectUri('|752', 'MSAG/NN'), /CLASS\|NUMBER/);
+    assertThrows(() => whereUsedObjectUri('FE|', 'MSAG/NN'), /CLASS\|NUMBER/);
+  });
+
+  it('keeps a message out of every other address', () => {
+    // Where-used alone addresses a message; activation and deletion still
+    // refuse it, as a row of its class.
+    assertThrows(
+      // @ts-expect-error -- MSAG/NN has no address of its own
+      () => buildObjectUri('FE|752', 'MSAG/NN'),
+      /row in its class/,
+    );
+  });
+
   it('a code outside the tables does not compile, and is thrown at run time', () => {
     // `intf/if` and `stru/dt` were where-used's own spellings; ADT uses
     // neither. A caller outside the type system still gets no request.
@@ -108,6 +138,62 @@ describe('AdtUtils where-used members', () => {
       `/sap/bc/adt/repository/informationsystem/usageReferences?uri=${encodeURIComponent('/sap/bc/adt/bo/behaviordefinitions/zi_travel')}`,
       `/sap/bc/adt/repository/informationsystem/usageReferences/scope?uri=${encodeURIComponent('/sap/bc/adt/oo/classes/zcl_x')}`,
     ]);
+  });
+
+  it('send a message of a message class as Eclipse does', async () => {
+    const sent: { url: string; method: string; data: unknown }[] = [];
+    const connection = {
+      setSessionType: mockFn(),
+      makeAdtRequest: mockFn(
+        async (request: { url: string; method: string; data: unknown }) => {
+          sent.push({
+            url: request.url,
+            method: request.method,
+            data: request.data,
+          });
+          return { status: 200, statusText: 'OK', data: '<r/>', headers: {} };
+        },
+      ),
+    } as unknown as IAbapConnection;
+    const utils = new AdtUtils(connection, { logger, results: utilDocuments });
+
+    await utils.getWhereUsed(
+      { object_name: 'FE|752', object_type: 'MSAG/NN' },
+      { headers: headersOf(utils, 'getWhereUsed') },
+    );
+    await utils.getWhereUsedScope(
+      { object_name: 'FE|752', object_type: 'MSAG/NN' },
+      { headers: headersOf(utils, 'getWhereUsedScope') },
+    );
+
+    const address = encodeURIComponent(
+      '/sap/bc/adt/messageclass/fe/messages/752',
+    );
+    assertEqual(sent, [
+      {
+        url: `/sap/bc/adt/repository/informationsystem/usageReferences?uri=${address}`,
+        method: 'POST',
+        data: '<?xml version="1.0" encoding="UTF-8"?><usagereferences:usageReferenceRequest xmlns:usagereferences="http://www.sap.com/adt/ris/usageReferences"><usagereferences:affectedObjects/></usagereferences:usageReferenceRequest>',
+      },
+      {
+        url: `/sap/bc/adt/repository/informationsystem/usageReferences/scope?uri=${address}`,
+        method: 'POST',
+        data: '<?xml version="1.0" encoding="UTF-8"?><usagereferences:usageScopeRequest xmlns:usagereferences="http://www.sap.com/adt/ris/usageReferences"><usagereferences:affectedObjects/></usagereferences:usageScopeRequest>',
+      },
+    ]);
+  });
+
+  it('throw a message without its number before any request is made', async () => {
+    const { connection, urls } = recording();
+    const utils = new AdtUtils(connection, { logger, results: utilDocuments });
+    await assertRejects(
+      utils.getWhereUsed(
+        { object_name: 'FE', object_type: 'MSAG/NN' },
+        { headers: headersOf(utils, 'getWhereUsed') },
+      ),
+      /CLASS\|NUMBER/,
+    );
+    assertEqual(urls, []);
   });
 
   it('throw an unknown type before any request is made', async () => {

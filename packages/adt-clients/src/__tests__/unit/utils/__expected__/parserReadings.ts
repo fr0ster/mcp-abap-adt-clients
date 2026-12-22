@@ -221,6 +221,8 @@ export const EXPECTED: Readonly<Record<string, unknown>> = {
     'answers/read-text-symbols-umlauts-s4-2025--01-symbols.body.txt': undefined,
     'answers/read-transport-list-structure--01-cts-transportrequests.body.xml':
       undefined,
+    'answers/read-where-used-list-message-s4-2025--01-informationsystem-usagereferences.body.xml':
+      undefined,
     'answers/read-where-used-list-structure--01-informationsystem-usagereferences.body.xml':
       undefined,
     'answers/refusal-activation-fails--01-activation.body.xml': undefined,
@@ -981,6 +983,8 @@ export const EXPECTED: Readonly<Record<string, unknown>> = {
     'answers/read-text-symbols-umlauts-s4-2025--01-symbols.body.txt': undefined,
     'answers/read-transport-list-structure--01-cts-transportrequests.body.xml':
       undefined,
+    'answers/read-where-used-list-message-s4-2025--01-informationsystem-usagereferences.body.xml':
+      undefined,
     'answers/read-where-used-list-structure--01-informationsystem-usagereferences.body.xml':
       undefined,
     'answers/refusal-activation-fails--01-activation.body.xml': undefined,
@@ -1456,6 +1460,8 @@ export const EXPECTED: Readonly<Record<string, unknown>> = {
     'answers/read-text-symbols-s4-2025--01-symbols.body.txt': '',
     'answers/read-text-symbols-umlauts-s4-2025--01-symbols.body.txt': '',
     'answers/read-transport-list-structure--01-cts-transportrequests.body.xml':
+      '',
+    'answers/read-where-used-list-message-s4-2025--01-informationsystem-usagereferences.body.xml':
       '',
     'answers/read-where-used-list-structure--01-informationsystem-usagereferences.body.xml':
       '',
@@ -2023,6 +2029,8 @@ export const EXPECTED: Readonly<Record<string, unknown>> = {
     'answers/read-text-symbols-umlauts-s4-2025--01-symbols.body.txt':
       'systeminformation answered 200 with a body that is not a JSON object',
     'answers/read-transport-list-structure--01-cts-transportrequests.body.xml':
+      'systeminformation answered 200 with a body that is not a JSON object',
+    'answers/read-where-used-list-message-s4-2025--01-informationsystem-usagereferences.body.xml':
       'systeminformation answered 200 with a body that is not a JSON object',
     'answers/read-where-used-list-structure--01-informationsystem-usagereferences.body.xml':
       'systeminformation answered 200 with a body that is not a JSON object',

@@ -28,6 +28,33 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) 
 
 ## [Unreleased] - 2026-12-22
 
+49.4.3, a patch: one more code where-used takes; nothing else changes.
+
+**Fixed:**
+
+- **Where-used of a single message of a message class (`MSAG/NN`).**
+  `getWhereUsed` and `getWhereUsedScope` took no message: `AdtWhereUsedCode<V>`
+  left `MSAG/NN` out as having no address of its own, and
+  `whereUsedObjectUri` threw for it. SAP serves it — measured on premise:
+  `POST …/usageReferences?uri=/sap/bc/adt/messageclass/fe/messages/752`
+  answered `200`, three references, scope `globalType="MSAG/NN"`
+  (`corpus/adt/answers/read-where-used-list-message-s4-2025--01-informationsystem-usagereferences`).
+  A message is now named `CLASS|NUMBER`, as a function module is named
+  `GROUP|FM`: `{ object_name: 'FE|752', object_type: 'MSAG/NN' }`, asked about
+  at the address ADT gives it in the class's document
+  (`MESSAGE_CLASS.message`: the class lower-cased, the number in three
+  digits, a shorter one padded — SAP answers `messages/1` with no references
+  and `messages/0752` with `500`; `docs/usage/ERRATA.md`). A name without its
+  class or number is thrown before any request. `FUGR/I` and `CLAS/OCX` stay
+  out, and activation and deletion still refuse a message, as a row of its
+  class. The contract takes it too: `@mcp-abap-adt/interfaces-adt` is now
+  `^34.8.0`, whose `AdtWhereUsedCode<V>` (and so `IAdtTypedWhereUsed<…, V>`)
+  includes `MSAG/NN`; `utilsTypedAtoms.test.ts` holds the library's set equal
+  to the contract's. Live: `integration/shared/whereUsed.test.ts`,
+  `where_used_message` (on premise).
+
+## [49.4.2] - 2026-12-22
+
 49.4.2, a patch: the API is unchanged.
 
 **Changed:**

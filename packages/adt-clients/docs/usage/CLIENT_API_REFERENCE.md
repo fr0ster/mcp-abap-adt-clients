@@ -2587,8 +2587,10 @@ Where-used is two requests, and both are yours:
 
 Both take `IGetWhereUsedParams<AdtWhereUsedCode<V>>`: every code of the
 variant but a function include (`FUGR/I`, whose group where-used has no field
-for — a function module is named `GROUP|FM`) and a message class message, and
-`VIEW/DV` (39.0.0; `AdtUtils<T, V>` is an `IAdtTypedWhereUsed<…, V>`).
+for — a function module is named `GROUP|FM`) and a class's text elements
+(`CLAS/OCX`), and `VIEW/DV` (39.0.0; `AdtUtils<T, V>` is an
+`IAdtTypedWhereUsed<…, V>`). A message of a message class (`MSAG/NN`) is
+taken since 49.4.3 (interfaces-adt ^34.8.0), named `CLASS|NNN` (below).
 
 See `docs/architecture/ARCHITECTURE.md` for the architectural overview.
 
@@ -2645,7 +2647,15 @@ library does not implement.
 `VIEW/DV`, …; `AdtWhereUsedCode<V>`), exactly as the tables spell it — since
 38.0.0 no friendly name (`class`, `table`, …) and no other spelling is taken.
 A function module is named `GROUP|FM_NAME`; a function include (`FUGR/I`) is
-not taken, because the parameters have no field for its group. The address is
+not taken, because the parameters have no field for its group. A message of a
+message class (`MSAG/NN`, 49.4.3) is named the same way, `CLASS|NUMBER`
+(`{ object_name: 'FE|752', object_type: 'MSAG/NN' }`), and asked about at the
+address ADT gives it in the class's document,
+`/sap/bc/adt/messageclass/fe/messages/752`: the class lower-cased, the number
+in three digits — a shorter one is padded (`ZMC|1` is `…/zmc/messages/001`),
+because SAP answers `messages/1` with no references at all. Where-used is the
+only member that addresses a message alone; activation and deletion still
+refuse it, as a row of its class. The address is
 built by the same `buildObjectUri` each family's activation is checked against;
 a code it cannot address is thrown before any request, because the argument is
 what is wrong, not anything the server said.

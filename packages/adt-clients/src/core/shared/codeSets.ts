@@ -193,14 +193,20 @@ export type AdtUtilityCodeOf<
 /**
  * The codes where-used is asked of on variant `V` — interfaces-adt's
  * `AdtWhereUsedCode<V>` (`utilsTypedAtoms.test.ts` holds them equal per
- * variant): every code of `V` but a function include, whose group where-used
- * has no field for (a function module names it as `GROUP|FM`), and a message
- * class message, which has no address of its own, and a class's text
- * elements (`CLAS/OCX`), which the systems measured serve no where-used for
- * (interfaces-adt 30.0.0); and `VIEW/DV`.
+ * variant): every code of `V` but a function include,
+ * whose group where-used has no field for (a function module names it as
+ * `GROUP|FM`), and a class's text elements (`CLAS/OCX`), which the systems
+ * measured serve no where-used for (interfaces-adt 30.0.0); and `VIEW/DV`.
+ *
+ * A message of a message class (`MSAG/NN`) is one (interfaces-adt 34.8.0;
+ * before, it was left out as having no address of its own): where-used
+ * addresses it under its class (`/sap/bc/adt/messageclass/<class>/messages/<nnn>`) and
+ * SAP answers it — measured on premise (2026-12-22): `FE` `752`, three
+ * references, scope `globalType="MSAG/NN"`. It is named `CLASS|NNN`, as a
+ * function module is named `GROUP|FM`.
  */
 export type AdtWhereUsedCode<V extends AdtVariant> =
-  | Exclude<AdtCodeOf<V>, AdtCodes<'FUGR/I' | 'MSAG/NN' | 'CLAS/OCX'>>
+  | Exclude<AdtCodeOf<V>, AdtCodes<'FUGR/I' | 'CLAS/OCX'>>
   | AdtUtilityCodeOf<V, 'whereUsed'>;
 
 /**

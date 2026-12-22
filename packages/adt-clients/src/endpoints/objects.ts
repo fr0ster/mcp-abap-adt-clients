@@ -276,6 +276,17 @@ export const MESSAGE_CLASS = {
   collection: '/sap/bc/adt/messageclass',
   validation: '/sap/bc/adt/messageclass/validation',
   uri: (name: string) => `/sap/bc/adt/messageclass/${seg(name)}`,
+  /**
+   * One message of the class (`MSAG/NN`), as ADT spells it in the class's
+   * own document: the class lower-cased, the number in three digits
+   * (`/sap/bc/adt/messageclass/fe/messages/001`). Where-used is the one
+   * request that addresses a message alone. A shorter number is padded with
+   * zeros: measured on premise (2026-12-22), `messages/1` answers 200 with no
+   * results for a message used in three places, `messages/001` finds them;
+   * a four-digit `messages/0752` is refused 500, so a longer one goes as given.
+   */
+  message: (name: string, number: string) =>
+    `${MESSAGE_CLASS.uri(name)}/messages/${encodeURIComponent(number.padStart(3, '0'))}`,
 } as const;
 
 export const FEATURE_TOGGLE = {

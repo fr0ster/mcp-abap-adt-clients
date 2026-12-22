@@ -1,0 +1,33 @@
+{
+  "case": "read-where-used-list-message-s4-2025",
+  "step": 1,
+  "stepTag": "informationsystem-usagereferences",
+  "capturedAt": "2026-12-22T11:22:49.000Z",
+  "request": {
+    "method": "POST",
+    "url": "/sap/bc/adt/repository/informationsystem/usageReferences?uri=%2Fsap%2Fbc%2Fadt%2Fmessageclass%2Ffe%2Fmessages%2F752",
+    "params": null,
+    "effectiveUrl": "/sap/bc/adt/repository/informationsystem/usageReferences?uri=%2Fsap%2Fbc%2Fadt%2Fmessageclass%2Ffe%2Fmessages%2F752",
+    "headers": {
+      "Content-Type": "application/vnd.sap.adt.repository.usagereferences.request.v1+xml",
+      "Accept": "application/vnd.sap.adt.repository.usagereferences.result.v1+xml"
+    },
+    "headersNote": "Caller-supplied headers only. The connection adds Accept, sap-adt-connection-id, the stateful-session headers, CSRF and Authorization below this interception point.",
+    "body": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><usagereferences:usageReferenceRequest xmlns:usagereferences=\"http://www.sap.com/adt/ris/usageReferences\"><usagereferences:affectedObjects/></usagereferences:usageReferenceRequest>"
+  },
+  "response": {
+    "status": 200,
+    "statusText": "OK",
+    "headers": {
+      "content-type": "application/vnd.sap.adt.repository.usagereferences.result.v1+xml; charset=utf-8",
+      "content-length": "637",
+      "sap-authenticated": "true",
+      "sap-cache-control": "+0",
+      "sap-isc-uagent": "0",
+      "x-sap-adt-profiling": "server-time=81686",
+      "sap-server": "true",
+      "sap-perf-fesrec": "91018.000000"
+    },
+    "bodyFile": "read-where-used-list-message-s4-2025--01-informationsystem-usagereferences.body.xml"
+  }
+}
