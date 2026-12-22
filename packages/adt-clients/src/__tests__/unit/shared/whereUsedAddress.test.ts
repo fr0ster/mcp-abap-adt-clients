@@ -228,23 +228,42 @@ describe('AdtUtils where-used members', () => {
     assertEqual(urls, []);
   });
 
-  it('send any other message number to SAP as given', async () => {
+  it('send a message number as given through both members, padding only a short number of digits', async () => {
     const { connection, urls } = recording();
     const utils = new AdtUtils(connection, { logger, results: utilDocuments });
-    for (const name of ['FE|1000', 'FE|A', 'FE|0752', 'FE|752|001']) {
+    // The name, and the message's address each member must ask about,
+    // spelled out: a short number of digits padded, anything else encoded
+    // as given.
+    const cases: readonly (readonly [string, string])[] = [
+      ['FE|1', '/sap/bc/adt/messageclass/fe/messages/001'],
+      ['FE|752', '/sap/bc/adt/messageclass/fe/messages/752'],
+      ['FE|1000', '/sap/bc/adt/messageclass/fe/messages/1000'],
+      ['FE|A', '/sap/bc/adt/messageclass/fe/messages/A'],
+      ['FE|0752', '/sap/bc/adt/messageclass/fe/messages/0752'],
+      ['FE|752|001', '/sap/bc/adt/messageclass/fe/messages/752%7C001'],
+      ['FE|7%2', '/sap/bc/adt/messageclass/fe/messages/7%252'],
+      ['FE|7 5', '/sap/bc/adt/messageclass/fe/messages/7%205'],
+      ['FE|7#5', '/sap/bc/adt/messageclass/fe/messages/7%235'],
+      ['FE|7?5', '/sap/bc/adt/messageclass/fe/messages/7%3F5'],
+      ['/XYZ/MC|1', '/sap/bc/adt/messageclass/%2Fxyz%2Fmc/messages/001'],
+    ];
+    const expected: string[] = [];
+    for (const [name, address] of cases) {
       await utils.getWhereUsed(
         { object_name: name, object_type: 'MSAG/NN' },
         { headers: headersOf(utils, 'getWhereUsed') },
       );
+      await utils.getWhereUsedScope(
+        { object_name: name, object_type: 'MSAG/NN' },
+        { headers: headersOf(utils, 'getWhereUsedScope') },
+      );
+      const uri = encodeURIComponent(address);
+      expected.push(
+        `/sap/bc/adt/repository/informationsystem/usageReferences?uri=${uri}`,
+        `/sap/bc/adt/repository/informationsystem/usageReferences/scope?uri=${uri}`,
+      );
     }
-    const asked = (number: string) =>
-      `/sap/bc/adt/repository/informationsystem/usageReferences?uri=${encodeURIComponent(`/sap/bc/adt/messageclass/fe/messages/${encodeURIComponent(number)}`)}`;
-    assertEqual(urls, [
-      asked('1000'),
-      asked('A'),
-      asked('0752'),
-      asked('752|001'),
-    ]);
+    assertEqual(urls, expected);
   });
 
   it('throw an unknown type before any request is made', async () => {

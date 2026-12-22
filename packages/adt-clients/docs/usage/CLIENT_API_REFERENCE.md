@@ -2652,10 +2652,11 @@ message class (`MSAG/NN`, 49.4.3) is named the same way, `CLASS|NUMBER`
 (`{ object_name: 'FE|752', object_type: 'MSAG/NN' }`), and asked about at the
 address ADT gives it in the class's document,
 `/sap/bc/adt/messageclass/fe/messages/752`: the class lower-cased, the number
-in three digits — a shorter number of digits is padded (`ZMC|1` is
-`…/zmc/messages/001`), because SAP answers `messages/1` with no references at
-all. The name is split at its first `|`: the class before it, the number
-everything after, sent as given (encoded) — `FE|1000`, `FE|A`, `FE|0752` and
+in three digits — only a one- or two-character number of digits alone is
+padded to three (`ZMC|1` is `…/zmc/messages/001`, `ZMC|75` is `…/075`),
+because SAP answers `messages/1` with no references at all. The name is split
+at its first `|`: the class before it, the number everything after, otherwise
+sent as given, URL-encoded (`%`, a space, `#`, `?` and a further `|` included) — `FE|1000`, `FE|A`, `FE|0752` and
 `FE|752|001` (number `752|001`) go to SAP, which answers for them itself
 (since 49.4.4; 49.4.3 threw them). Only a name with no `|`, no class or no
 number (`FE`, `|752`, `FE|`) is thrown before any request: no address can be
