@@ -284,8 +284,10 @@ export type AdtGroupDeletionCheckCode<V extends AdtVariant = AdtModernVariant> =
 
 /**
  * The codes a group deletion deletes: those listing `delete`, but a message of
- * a message class (`MSAG/NN`), which has no address of its own — it is a row
- * of its class — and the utility codes listing `groupDeletion` (`VIEW/DV`).
+ * a message class (`MSAG/NN`) — it has a where-used address
+ * (`/sap/bc/adt/messageclass/<class>/messages/<nnn>`), but it is a row of its
+ * class and deleted through it — and the utility codes listing
+ * `groupDeletion` (`VIEW/DV`).
  */
 export type AdtGroupDeletionCode<V extends AdtVariant = AdtModernVariant> =
   | Exclude<AdtCodeWith<V, 'delete'>, 'MSAG/NN'>
