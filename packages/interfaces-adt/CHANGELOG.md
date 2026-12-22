@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [34.8.0] - 2026-12-22
+
+### Added
+
+- **A message of a message class is a where-used code (`MSAG/NN`).** SAP serves
+  ADT where-used for a single message: `/sap/bc/adt/messageclass/fe/messages/752`
+  answered `200` with three results, scope `globalType` `MSAG/NN` (measured on
+  premise; 7.40 and ABAP cloud not measured). `AdtWhereUsedCode<V>`
+  no longer excludes it, so `IAdtWhereUsedParamsOf<V>`,
+  `IAdtWhereUsedScopeParamsOf<V>` and `IAdtTypedWhereUsed` take
+  `{ object_name: '<class>|<number>', object_type: 'MSAG/NN' }`
+  (`FE|752`). A function include (`FUGR/I`) and a class's text elements
+  (`CLAS/OCX`) stay excluded. A map or exhaustive switch over
+  `AdtWhereUsedCode<V>` adds the member; no code, API or kind is new.
+
 ## [34.7.0] - 2026-12-14
 
 ### Added

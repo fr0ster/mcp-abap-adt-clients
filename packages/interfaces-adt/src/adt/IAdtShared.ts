@@ -293,17 +293,16 @@ export type AdtGroupDeletionCode<V extends AdtVariant = AdtModernVariant> =
 
 /**
  * The codes where-used is asked of: every code of `V` but a function include,
- * whose group the where-used request has no field for, a message class
- * message, which has no address of its own, and the text elements' codes
- * the systems measured did not serve there
+ * whose group the where-used request has no field for, and the text elements'
+ * codes the systems measured did not serve there
  * ({@link ITextElementsWhereUsedRefused}: `CLAS/OCX`); and the utility codes
- * listing `whereUsed` (`VIEW/DV`).
+ * listing `whereUsed` (`VIEW/DV`). A message of a message class (`MSAG/NN`,
+ * since 34.8.0) is named `<class>|<number>` (`FE|752`), the object URI being
+ * its class's message (`/sap/bc/adt/messageclass/fe/messages/752`; measured
+ * on premise).
  */
 export type AdtWhereUsedCode<V extends AdtVariant = AdtModernVariant> =
-  | Exclude<
-      AdtCodeOf<V>,
-      'FUGR/I' | 'MSAG/NN' | TextElementsWhereUsedRefused<V>
-    >
+  | Exclude<AdtCodeOf<V>, 'FUGR/I' | TextElementsWhereUsedRefused<V>>
   | AdtUtilityCodeWith<V, 'whereUsed'>;
 
 /**

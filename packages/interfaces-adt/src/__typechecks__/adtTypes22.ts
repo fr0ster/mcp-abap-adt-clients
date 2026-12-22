@@ -352,9 +352,31 @@ const _includeUsage: IAdtWhereUsedParamsOf = {
   object_type: 'FUGR/I',
 };
 void _includeUsage;
-export type WhereUsedCodes = Assert<
-  Equal<Extract<AdtWhereUsedCode<'basis740'>, 'VIEW/DV' | 'MSAG/NN'>, 'VIEW/DV'>
->;
+const _messageUsage: IAdtWhereUsedParamsOf = {
+  object_name: 'FE|752',
+  object_type: 'MSAG/NN',
+};
+void _messageUsage;
+const _classTextsUsage: IAdtWhereUsedParamsOf = {
+  object_name: 'ZCL_SOME_CLASS',
+  // @ts-expect-error the systems measured serve no where-used for a class's text elements
+  object_type: 'CLAS/OCX',
+};
+void _classTextsUsage;
+export type WhereUsedCodes = [
+  Assert<
+    Equal<
+      Extract<AdtWhereUsedCode<'basis740'>, 'VIEW/DV' | 'MSAG/NN' | 'FUGR/I'>,
+      'VIEW/DV' | 'MSAG/NN'
+    >
+  >,
+  Assert<
+    Equal<
+      Extract<AdtWhereUsedCode, 'MSAG/NN' | 'FUGR/I' | 'CLAS/OCX'>,
+      'MSAG/NN'
+    >
+  >,
+];
 
 // ── The typed atoms beside the 21.0.0 ones ─────────────────────────────────
 
