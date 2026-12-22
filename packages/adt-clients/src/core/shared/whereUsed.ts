@@ -140,10 +140,10 @@ export interface IWhereUsedRequest extends IWhereUsedScopeRequest {
  * parameters carry no separate group; a message of a message class is named
  * `CLASS|NNN` the same way (`FE|752`), and addressed as ADT spells it in the
  * class's document: `/sap/bc/adt/messageclass/fe/messages/752`, a shorter
- * number padded to three digits.
+ * number of digits padded to three; any other number goes as given.
  *
  * Throws for a function module without its group, or a message without its
- * class or number — the caller's argument, found before any request is made.
+ * class or number — no address can be built, found before any request.
  */
 export function whereUsedObjectUri(
   objectName: string,
@@ -166,34 +166,20 @@ export function whereUsedObjectUri(
     return buildObjectUri(fm, objectType, group);
   }
   if (objectType === 'MSAG/NN') {
-    const parts = objectName.split('|');
-    const [messageClass, number] = parts;
-    if (parts.length !== 2 || !messageClass || !number) {
+    // Split at the first `|` only: everything after it is the number, as
+    // given — SAP answers for any number (one that does not exist is used
+    // nowhere), so nothing is dropped or judged here.
+    const bar = objectName.indexOf('|');
+    const messageClass = bar < 0 ? '' : objectName.slice(0, bar);
+    const number = bar < 0 ? '' : objectName.slice(bar + 1);
+    if (!messageClass || !number) {
       throw new Error(
         `A message is named CLASS|NUMBER for where-used (e.g. FE|752); got ${objectName}`,
-      );
-    }
-    if (!isMessageNumber(number)) {
-      throw new Error(
-        `A message number is one to three decimal digits (e.g. 752, 001, 1); got ${number}`,
       );
     }
     return MESSAGE_CLASS.message(messageClass, number);
   }
   return buildObjectUri(objectName, objectType);
-}
-
-/**
- * Whether `text` is a message number as SAP keeps it — a three-character
- * NUMC — before padding: one to three decimal digits. Anything else
- * (`1000`, `A`, `0752`, which SAP answers `500`) is the caller's argument.
- */
-function isMessageNumber(text: string): boolean {
-  if (text.length < 1 || text.length > 3) return false;
-  for (const ch of text) {
-    if (ch < '0' || ch > '9') return false;
-  }
-  return true;
 }
 
 /**

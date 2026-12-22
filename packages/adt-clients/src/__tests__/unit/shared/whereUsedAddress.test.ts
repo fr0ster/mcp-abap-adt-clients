@@ -84,26 +84,29 @@ describe('whereUsedObjectUri', () => {
     assertThrows(() => whereUsedObjectUri('FE', 'MSAG/NN'), /CLASS\|NUMBER/);
     assertThrows(() => whereUsedObjectUri('|752', 'MSAG/NN'), /CLASS\|NUMBER/);
     assertThrows(() => whereUsedObjectUri('FE|', 'MSAG/NN'), /CLASS\|NUMBER/);
-    // Exactly one `|`: a third part is not dropped.
-    assertThrows(
-      () => whereUsedObjectUri('FE|752|001', 'MSAG/NN'),
-      /CLASS\|NUMBER/,
-    );
   });
 
-  it('takes a message number of one to three decimal digits only', () => {
+  it('sends the number as given, padding only a shorter number of digits', () => {
+    const at = (number: string) =>
+      `/sap/bc/adt/messageclass/fe/messages/${encodeURIComponent(number)}`;
+    // ADT's spelling: a shorter number of digits padded to three.
+    assert.equal(whereUsedObjectUri('FE|1', 'MSAG/NN'), at('001'));
+    assert.equal(whereUsedObjectUri('FE|75', 'MSAG/NN'), at('075'));
+    // Anything else goes to SAP as given; SAP answers for it.
+    assert.equal(whereUsedObjectUri('FE|1000', 'MSAG/NN'), at('1000'));
+    assert.equal(whereUsedObjectUri('FE|A', 'MSAG/NN'), at('A'));
+    assert.equal(whereUsedObjectUri('FE|0752', 'MSAG/NN'), at('0752'));
+    assert.equal(whereUsedObjectUri('FE|7A', 'MSAG/NN'), at('7A'));
+    // Split at the first `|` only: the rest is the number, nothing dropped.
     assert.equal(
-      whereUsedObjectUri('FE|1', 'MSAG/NN'),
-      '/sap/bc/adt/messageclass/fe/messages/001',
+      whereUsedObjectUri('FE|752|001', 'MSAG/NN'),
+      '/sap/bc/adt/messageclass/fe/messages/752%7C001',
     );
-    for (const number of ['1000', 'A', '0752', '75A', ' 75', '-1']) {
-      assertThrows(
-        () => whereUsedObjectUri(`FE|${number}`, 'MSAG/NN'),
-        /one to three decimal digits/,
-      );
-    }
-    // An empty number is a name without its number.
-    assertThrows(() => whereUsedObjectUri('FE|', 'MSAG/NN'), /CLASS\|NUMBER/);
+    // A namespaced class keeps its encoding.
+    assert.equal(
+      whereUsedObjectUri('/XYZ/MC|1', 'MSAG/NN'),
+      '/sap/bc/adt/messageclass/%2Fxyz%2Fmc/messages/001',
+    );
   });
 
   it('keeps a message out of every other address', () => {
@@ -203,10 +206,10 @@ describe('AdtUtils where-used members', () => {
     ]);
   });
 
-  it('throw a malformed message name before any request is made', async () => {
+  it('throw a message name without its class or number before any request is made', async () => {
     const { connection, urls } = recording();
     const utils = new AdtUtils(connection, { logger, results: utilDocuments });
-    for (const name of ['FE', 'FE|', 'FE|752|001']) {
+    for (const name of ['FE', '|752', 'FE|']) {
       await assertRejects(
         utils.getWhereUsed(
           { object_name: name, object_type: 'MSAG/NN' },
@@ -214,24 +217,34 @@ describe('AdtUtils where-used members', () => {
         ),
         /CLASS\|NUMBER/,
       );
-    }
-    for (const name of ['FE|1000', 'FE|A', 'FE|0752']) {
-      await assertRejects(
-        utils.getWhereUsed(
-          { object_name: name, object_type: 'MSAG/NN' },
-          { headers: headersOf(utils, 'getWhereUsed') },
-        ),
-        /one to three decimal digits/,
-      );
       await assertRejects(
         utils.getWhereUsedScope(
           { object_name: name, object_type: 'MSAG/NN' },
           { headers: headersOf(utils, 'getWhereUsedScope') },
         ),
-        /one to three decimal digits/,
+        /CLASS\|NUMBER/,
       );
     }
     assertEqual(urls, []);
+  });
+
+  it('send any other message number to SAP as given', async () => {
+    const { connection, urls } = recording();
+    const utils = new AdtUtils(connection, { logger, results: utilDocuments });
+    for (const name of ['FE|1000', 'FE|A', 'FE|0752', 'FE|752|001']) {
+      await utils.getWhereUsed(
+        { object_name: name, object_type: 'MSAG/NN' },
+        { headers: headersOf(utils, 'getWhereUsed') },
+      );
+    }
+    const asked = (number: string) =>
+      `/sap/bc/adt/repository/informationsystem/usageReferences?uri=${encodeURIComponent(`/sap/bc/adt/messageclass/fe/messages/${encodeURIComponent(number)}`)}`;
+    assertEqual(urls, [
+      asked('1000'),
+      asked('A'),
+      asked('0752'),
+      asked('752|001'),
+    ]);
   });
 
   it('throw an unknown type before any request is made', async () => {

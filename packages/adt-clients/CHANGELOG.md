@@ -28,6 +28,24 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) 
 
 ## [Unreleased] - 2026-12-22
 
+49.4.4, a patch: a message's where-used name is no longer judged.
+
+**Changed:**
+
+- **A message's number goes to SAP as given.** 49.4.3 refused, before any
+  request, a message name with more than one `|` or a number that is not one
+  to three decimal digits (`FE|1000`, `FE|A`, `FE|0752`, `FE|752|001`). SAP
+  answers for any number itself — a message that does not exist is used
+  nowhere — so those refusals added nothing and are gone. The name is split at
+  its first `|`: the class before it, the number everything after
+  (`FE|752|001` is asked about as number `752|001`, encoded, not truncated).
+  A number of digits shorter than three is still padded (`FE|1` → `001`,
+  `FE|75` → `075`), ADT's own spelling. Still thrown before any request: a name
+  with no `|`, no class or no number (`FE`, `|752`, `FE|`) — no address can be
+  built for it.
+
+## [49.4.3] - 2026-12-22
+
 49.4.3, a patch: one more code where-used takes; nothing else changes.
 
 **Fixed:**
