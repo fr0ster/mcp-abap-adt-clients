@@ -907,6 +907,12 @@ export interface IAdtObjectActivation<
  * {@link IAdtWhereUsed}'s two requests, typed by the codes where-used is asked
  * of on variant `V` (`VIEW/DV` among them). Beside the 21.0.0 atom, for the
  * reason {@link IAdtTypedGroupLifecycle} gives (22.0.0).
+ *
+ * Since 34.8.0 the codes include a message of a message class (`MSAG/NN`,
+ * named `<class>|<number>`, e.g. `FE|752`). TypeScript checks these methods
+ * bivariantly, so an implementation declaring the earlier code set still
+ * compiles while callers may now pass a message: an implementer handles
+ * `MSAG/NN` in both `getWhereUsed` and `getWhereUsedScope`.
  */
 export interface IAdtTypedWhereUsed<
   TWhereUsed,

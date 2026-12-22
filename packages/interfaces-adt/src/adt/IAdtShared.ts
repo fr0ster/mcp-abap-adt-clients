@@ -284,8 +284,10 @@ export type AdtGroupDeletionCheckCode<V extends AdtVariant = AdtModernVariant> =
 
 /**
  * The codes a group deletion deletes: those listing `delete`, but a message of
- * a message class (`MSAG/NN`), which has no address of its own — it is a row
- * of its class — and the utility codes listing `groupDeletion` (`VIEW/DV`).
+ * a message class (`MSAG/NN`) — it has a where-used address
+ * (`/sap/bc/adt/messageclass/<class>/messages/<nnn>`), but it is a row of its
+ * class and deleted through it — and the utility codes listing
+ * `groupDeletion` (`VIEW/DV`).
  */
 export type AdtGroupDeletionCode<V extends AdtVariant = AdtModernVariant> =
   | Exclude<AdtCodeWith<V, 'delete'>, 'MSAG/NN'>
@@ -293,17 +295,16 @@ export type AdtGroupDeletionCode<V extends AdtVariant = AdtModernVariant> =
 
 /**
  * The codes where-used is asked of: every code of `V` but a function include,
- * whose group the where-used request has no field for, a message class
- * message, which has no address of its own, and the text elements' codes
- * the systems measured did not serve there
+ * whose group the where-used request has no field for, and the text elements'
+ * codes the systems measured did not serve there
  * ({@link ITextElementsWhereUsedRefused}: `CLAS/OCX`); and the utility codes
- * listing `whereUsed` (`VIEW/DV`).
+ * listing `whereUsed` (`VIEW/DV`). A message of a message class (`MSAG/NN`,
+ * since 34.8.0) is named `<class>|<number>` (`FE|752`), the object URI being
+ * its class's message (`/sap/bc/adt/messageclass/fe/messages/752`; measured
+ * on premise).
  */
 export type AdtWhereUsedCode<V extends AdtVariant = AdtModernVariant> =
-  | Exclude<
-      AdtCodeOf<V>,
-      'FUGR/I' | 'MSAG/NN' | TextElementsWhereUsedRefused<V>
-    >
+  | Exclude<AdtCodeOf<V>, 'FUGR/I' | TextElementsWhereUsedRefused<V>>
   | AdtUtilityCodeWith<V, 'whereUsed'>;
 
 /**

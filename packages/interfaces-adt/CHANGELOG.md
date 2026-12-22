@@ -7,6 +7,39 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [34.8.0] - 2026-12-22
+
+### Breaking
+
+- **Widened union.** `AdtWhereUsedCode<V>` gains `'MSAG/NN'` on every variant,
+  and so do `IAdtWhereUsedParamsOf<V>['object_type']` and
+  `IAdtWhereUsedScopeParamsOf<V>['object_type']`. A minor release, as with the
+  other widened unions of 34.x.
+  - **Breaking for an exhaustive consumer.** A
+    `Record<AdtWhereUsedCode<…>, …>` or an exhaustive switch over it stops
+    compiling, and so does a callback typed with the earlier code set where a
+    `(code: AdtWhereUsedCode<…>) => …` is expected (`strictFunctionTypes`).
+    **Migration:** add a key or a case for `'MSAG/NN'`, and widen the
+    callback's parameter to `AdtWhereUsedCode<…>`.
+  - **An implementer of `IAdtTypedWhereUsed`.** TypeScript checks its methods
+    bivariantly, so an implementation declaring the earlier code set still
+    compiles while callers may now pass `{ object_name: 'FE|752',
+    object_type: 'MSAG/NN' }`. **Migration:** handle `MSAG/NN` in both
+    `getWhereUsed` and `getWhereUsedScope`.
+
+### Added
+
+- **A message of a message class is a where-used code (`MSAG/NN`).** SAP serves
+  ADT where-used for a single message: `/sap/bc/adt/messageclass/fe/messages/752`
+  answered `200` with three results, scope `globalType` `MSAG/NN` (measured on
+  premise; 7.40 and ABAP cloud not measured). `AdtWhereUsedCode<V>`
+  no longer excludes it, so `IAdtWhereUsedParamsOf<V>`,
+  `IAdtWhereUsedScopeParamsOf<V>` and `IAdtTypedWhereUsed` take
+  `{ object_name: '<class>|<number>', object_type: 'MSAG/NN' }`
+  (`FE|752`). A function include (`FUGR/I`) and a class's text elements
+  (`CLAS/OCX`) stay excluded. No code, API or kind is new; see Breaking for
+  an exhaustive consumer and an implementer.
+
 ## [34.7.0] - 2026-12-14
 
 ### Added

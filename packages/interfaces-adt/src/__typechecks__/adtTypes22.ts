@@ -352,9 +352,129 @@ const _includeUsage: IAdtWhereUsedParamsOf = {
   object_type: 'FUGR/I',
 };
 void _includeUsage;
-export type WhereUsedCodes = Assert<
-  Equal<Extract<AdtWhereUsedCode<'basis740'>, 'VIEW/DV' | 'MSAG/NN'>, 'VIEW/DV'>
->;
+const _messageUsage: IAdtWhereUsedParamsOf = {
+  object_name: 'FE|752',
+  object_type: 'MSAG/NN',
+};
+void _messageUsage;
+const _classTextsUsage: IAdtWhereUsedParamsOf = {
+  object_name: 'ZCL_SOME_CLASS',
+  // @ts-expect-error the systems measured serve no where-used for a class's text elements
+  object_type: 'CLAS/OCX',
+};
+void _classTextsUsage;
+export type WhereUsedCodes = [
+  Assert<
+    Equal<
+      Extract<AdtWhereUsedCode<'basis740'>, 'VIEW/DV' | 'MSAG/NN' | 'FUGR/I'>,
+      'VIEW/DV' | 'MSAG/NN'
+    >
+  >,
+  Assert<
+    Equal<
+      Extract<AdtWhereUsedCode, 'MSAG/NN' | 'FUGR/I' | 'CLAS/OCX'>,
+      'MSAG/NN'
+    >
+  >,
+];
+
+// Both typed where-used members, called directly on every variant: a message
+// (`MSAG/NN`, `<class>|<number>`) is taken; a function include and a class's
+// text elements are not (on 7.40 `CLAS/OCX` is no code at all).
+declare const usageOnPrem: IAdtTypedWhereUsed<string, string, 'onprem'>;
+declare const usageCloud: IAdtTypedWhereUsed<string, string, 'cloud'>;
+declare const usage740: IAdtTypedWhereUsed<string, string, 'basis740'>;
+declare const usageHeaders: IAdtHeaders;
+export function _whereUsedMessageOnEveryVariant(): void {
+  const options = { headers: usageHeaders };
+  void usageOnPrem.getWhereUsed(
+    { object_name: 'FE|752', object_type: 'MSAG/NN' },
+    options,
+  );
+  void usageOnPrem.getWhereUsedScope(
+    { object_name: 'FE|752', object_type: 'MSAG/NN' },
+    options,
+  );
+  void usageCloud.getWhereUsed(
+    { object_name: 'FE|752', object_type: 'MSAG/NN' },
+    options,
+  );
+  void usageCloud.getWhereUsedScope(
+    { object_name: 'FE|752', object_type: 'MSAG/NN' },
+    options,
+  );
+  void usage740.getWhereUsed(
+    { object_name: 'FE|752', object_type: 'MSAG/NN' },
+    options,
+  );
+  void usage740.getWhereUsedScope(
+    { object_name: 'FE|752', object_type: 'MSAG/NN' },
+    options,
+  );
+}
+export function _whereUsedRefusedOnEveryVariant(): void {
+  const options = { headers: usageHeaders };
+  void usageOnPrem.getWhereUsed(
+    // @ts-expect-error where-used has no field for a function include's group
+    { object_name: 'LZ_SOME_GROUPF01', object_type: 'FUGR/I' },
+    options,
+  );
+  void usageOnPrem.getWhereUsedScope(
+    // @ts-expect-error where-used has no field for a function include's group
+    { object_name: 'LZ_SOME_GROUPF01', object_type: 'FUGR/I' },
+    options,
+  );
+  void usageOnPrem.getWhereUsed(
+    // @ts-expect-error the systems measured serve no where-used for CLAS/OCX
+    { object_name: 'ZCL_SOME_CLASS', object_type: 'CLAS/OCX' },
+    options,
+  );
+  void usageOnPrem.getWhereUsedScope(
+    // @ts-expect-error the systems measured serve no where-used for CLAS/OCX
+    { object_name: 'ZCL_SOME_CLASS', object_type: 'CLAS/OCX' },
+    options,
+  );
+  void usageCloud.getWhereUsed(
+    // @ts-expect-error where-used has no field for a function include's group
+    { object_name: 'LZ_SOME_GROUPF01', object_type: 'FUGR/I' },
+    options,
+  );
+  void usageCloud.getWhereUsedScope(
+    // @ts-expect-error where-used has no field for a function include's group
+    { object_name: 'LZ_SOME_GROUPF01', object_type: 'FUGR/I' },
+    options,
+  );
+  void usageCloud.getWhereUsed(
+    // @ts-expect-error the systems measured serve no where-used for CLAS/OCX
+    { object_name: 'ZCL_SOME_CLASS', object_type: 'CLAS/OCX' },
+    options,
+  );
+  void usageCloud.getWhereUsedScope(
+    // @ts-expect-error the systems measured serve no where-used for CLAS/OCX
+    { object_name: 'ZCL_SOME_CLASS', object_type: 'CLAS/OCX' },
+    options,
+  );
+  void usage740.getWhereUsed(
+    // @ts-expect-error where-used has no field for a function include's group
+    { object_name: 'LZ_SOME_GROUPF01', object_type: 'FUGR/I' },
+    options,
+  );
+  void usage740.getWhereUsedScope(
+    // @ts-expect-error where-used has no field for a function include's group
+    { object_name: 'LZ_SOME_GROUPF01', object_type: 'FUGR/I' },
+    options,
+  );
+  void usage740.getWhereUsed(
+    // @ts-expect-error 7.40 has no CLAS/OCX code
+    { object_name: 'ZCL_SOME_CLASS', object_type: 'CLAS/OCX' },
+    options,
+  );
+  void usage740.getWhereUsedScope(
+    // @ts-expect-error 7.40 has no CLAS/OCX code
+    { object_name: 'ZCL_SOME_CLASS', object_type: 'CLAS/OCX' },
+    options,
+  );
+}
 
 // ── The typed atoms beside the 21.0.0 ones ─────────────────────────────────
 
