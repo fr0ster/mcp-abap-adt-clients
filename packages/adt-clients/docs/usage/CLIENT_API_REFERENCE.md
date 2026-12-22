@@ -2652,11 +2652,15 @@ message class (`MSAG/NN`, 49.4.3) is named the same way, `CLASS|NUMBER`
 (`{ object_name: 'FE|752', object_type: 'MSAG/NN' }`), and asked about at the
 address ADT gives it in the class's document,
 `/sap/bc/adt/messageclass/fe/messages/752`: the class lower-cased, the number
-in three digits — a shorter one is padded (`ZMC|1` is `…/zmc/messages/001`),
-because SAP answers `messages/1` with no references at all. The name is exactly
-`<class>|<number>`, one `|`, and the number one to three decimal digits (SAP's
-three-character NUMC): `FE|752|001`, `FE|1000`, `FE|A` or `FE|0752` (which SAP
-answers `500`) is thrown before any request. Where-used is the only member
+in three digits — only a one- or two-character number of digits alone is
+padded to three (`ZMC|1` is `…/zmc/messages/001`, `ZMC|75` is `…/075`),
+because SAP answers `messages/1` with no references at all. The name is split
+at its first `|`: the class before it, the number everything after, otherwise
+sent as given, URL-encoded (`%`, a space, `#`, `?` and a further `|` included) — `FE|1000`, `FE|A`, `FE|0752` and
+`FE|752|001` (number `752|001`) go to SAP, which answers for them itself
+(since 49.4.4; 49.4.3 threw them). Only a name with no `|`, no class or no
+number (`FE`, `|752`, `FE|`) is thrown before any request: no address can be
+built for it. Where-used is the only member
 that addresses a message alone; activation and deletion still refuse it, as a
 row of its class. Every other code's address is built by the same
 `buildObjectUri` each family's activation is checked against — a message's by

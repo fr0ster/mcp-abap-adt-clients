@@ -280,14 +280,14 @@ export const MESSAGE_CLASS = {
    * One message of the class (`MSAG/NN`), as ADT spells it in the class's
    * own document: the class lower-cased, the number in three digits
    * (`/sap/bc/adt/messageclass/fe/messages/001`). Where-used is the one
-   * request that addresses a message alone. A shorter number is padded with
-   * zeros: measured on premise (2026-12-22), `messages/1` answers 200 with no
-   * results for a message used in three places, `messages/001` finds them;
-   * a four-digit `messages/0752` is refused 500. `number` is one to three
-   * decimal digits: `whereUsedObjectUri` refuses anything else first.
+   * request that addresses a message alone. A number of digits shorter than
+   * three is padded with zeros: measured on premise (2026-12-22),
+   * `messages/1` answers 200 with no results for a message used in three
+   * places, `messages/001` finds them. Any other number goes as given
+   * (encoded): SAP answers for it itself.
    */
   message: (name: string, number: string) =>
-    `${MESSAGE_CLASS.uri(name)}/messages/${encodeURIComponent(number.padStart(3, '0'))}`,
+    `${MESSAGE_CLASS.uri(name)}/messages/${encodeURIComponent(threeDigits(number))}`,
 } as const;
 
 export const FEATURE_TOGGLE = {
@@ -298,6 +298,18 @@ export const FEATURE_TOGGLE = {
   states: (name: string) => `${FEATURE_TOGGLE.uri(name)}/states`,
   toggle: (name: string) => `${FEATURE_TOGGLE.uri(name)}/toggle`,
 } as const;
+
+/**
+ * A message number in ADT's spelling: digits shorter than three padded with
+ * leading zeros (`1` → `001`); anything else unchanged.
+ */
+function threeDigits(number: string): string {
+  if (number.length >= 3) return number;
+  for (const ch of number) {
+    if (ch < '0' || ch > '9') return number;
+  }
+  return number.padStart(3, '0');
+}
 
 /**
  * A name in a definition read's address: percent-encoded, its case as given —

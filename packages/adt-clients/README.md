@@ -1159,7 +1159,10 @@ Where-used of a program's or a function group's text elements names its
 Where-used of one message of a message class (`MSAG/NN`) names it
 `CLASS|NUMBER`, as a function module is named `GROUP|FM`:
 `{ object_name: 'FE|752', object_type: 'MSAG/NN' }`, asked about at
-`/sap/bc/adt/messageclass/fe/messages/752` (see
+`/sap/bc/adt/messageclass/fe/messages/752`. The name is split at its first
+`|`; only a one- or two-character number of digits alone is padded to three
+(`FE|1` → `messages/001`), and everything after the first `|` is otherwise sent
+as given, URL-encoded (`FE|752|001` → `messages/752%7C001`) (see
 [CLIENT_API_REFERENCE](docs/usage/CLIENT_API_REFERENCE.md#adtutils-where-used)).
 On SAP_BASIS 7.40 the factory does not compile and `AdtClientLegacy` refuses
 it: 7.40's discovery has no `/textelements`.
