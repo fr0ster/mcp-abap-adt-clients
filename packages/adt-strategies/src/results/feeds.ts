@@ -177,6 +177,14 @@ export interface IGatewayErrorEntry {
    * Backend log (code; the call itself is not measured).
    */
   detailUri?: string;
+  /**
+   * Since 0.30.7, a list entry's: the `HTTP_STATUS_CODE` attribute of the
+   * summary's `Error Context` exceptions, as SAP writes it (`'403'`, `'000'`
+   * kept as `'000'`) — the first exception that carries one, in document
+   * order; absent when none does. The error's own document leaves it out:
+   * its exceptions' attributes are in `errorContext.exceptions`.
+   */
+  httpStatus?: string;
 }
 
 /**
@@ -491,8 +499,21 @@ function idParts(
 }
 
 /**
- * Parse the `gw/errorlog` feed into its entries: the `atom:` fields, and the
- * summary's `Header Information` cells and `HTTP link`.
+ * The first `HTTP_STATUS_CODE` attribute among an error's exceptions, in
+ * document order; `undefined` when none carries one.
+ */
+function httpStatusOf(html: string): string | undefined {
+  for (const exception of errorContextOf(html).exceptions) {
+    const status = exception.attributes?.HTTP_STATUS_CODE;
+    if (status !== undefined) return status;
+  }
+  return undefined;
+}
+
+/**
+ * Parse the `gw/errorlog` feed into its entries: the `atom:` fields, the
+ * summary's `Header Information` cells and `HTTP link`, and the first
+ * `HTTP_STATUS_CODE` of its `Error Context`.
  */
 function parseGatewayErrors(xml: string): IGatewayErrorEntry[] {
   return feedEntriesOf(xml).map((entry) => {
@@ -513,6 +534,7 @@ function parseGatewayErrors(xml: string): IGatewayErrorEntry[] {
         kind,
         shortText: header.shortText ?? (rest === '' ? undefined : rest),
         dateTime: updated,
+        httpStatus: httpStatusOf(summary),
       }),
       ...idParts(id, header.type ?? kind),
     };

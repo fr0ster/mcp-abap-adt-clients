@@ -79,6 +79,7 @@ describe('feedGatewayErrors reads the recorded cloud feed', () => {
       userId: 'USERGUID1',
       client: 'CLIENT1',
       requestKind: 'Server OData V4',
+      httpStatus: '403',
       opid: 'BA98DDFC64FB1FE1B9D15494303F12B9',
       detailUri:
         '/sap/bc/adt/gw/errorlog/Frontend%20Error/BA98DDFC64FB1FE1B9D15494303F12B9',
@@ -170,6 +171,59 @@ describe('feedGatewayErrors reads the recorded cloud feed', () => {
       '/sap/bc/adt/gw/errorlog/BackendError/BA98DDFC64FB1FE1B9D0322F855592B9',
     );
   });
+
+  // The summary's `Error Context`, read as the error's own document reads
+  // it: the recorded entries carry `403`, none, `000`, `404`, none.
+  it("reads each entry's HTTP_STATUS_CODE as SAP writes it", () => {
+    assertEqual(
+      entries.map((e) => e.httpStatus),
+      ['403', undefined, '000', '404', undefined],
+    );
+  });
+
+  it('leaves httpStatus out of an entry whose exceptions carry none', () => {
+    assertNoProperty(entries[1], 'httpStatus');
+    assertNoProperty(entries[4], 'httpStatus');
+  });
+
+  it('keeps "000" as written, never a number', () => {
+    assert.equal(entries[2].httpStatus, '000');
+  });
+
+  // Built from the first recorded entry: its `/IWBEP/CX_V4_ACCESS_CHECK`
+  // exception (status 403) copied, with the status 401, before or after it
+  // in the same `Exceptions` node. The first in document order wins.
+  each(it, [
+    ['before', '401'],
+    ['after', '403'],
+  ])(
+    'takes the first status of several exceptions: a copy %s the 403 one',
+    (where, expected) => {
+      const raw = String(answer('cloud-gatewayerrors.xml').data);
+      const start = raw.lastIndexOf(
+        '&lt;tr&gt;',
+        raw.indexOf('/IWBEP/CX_V4_ACCESS_CHECK&lt;/b&gt;'),
+      );
+      const end = raw.lastIndexOf(
+        '&lt;tr&gt;',
+        raw.indexOf('CX_NO_AUTHORIZATION&lt;/b&gt;'),
+      );
+      assert.ok(start >= 0 && end > start);
+      const block = raw.slice(start, end);
+      const status403 = 'HTTP_STATUS_CODE&lt;/b&gt;&lt;/td&gt;&lt;td&gt;403';
+      assertContains(block, status403);
+      const copy = block.replace(
+        status403,
+        'HTTP_STATUS_CODE&lt;/b&gt;&lt;/td&gt;&lt;td&gt;401',
+      );
+      const at = where === 'before' ? start : end;
+      const [first] = feedGatewayErrors({
+        ...answer('cloud-gatewayerrors.xml'),
+        data: raw.slice(0, at) + copy + raw.slice(at),
+      });
+      assert.equal(first?.httpStatus, expected);
+    },
+  );
 
   it('reads the on-premise feed, which has no entry, as none', () => {
     assertEqual(feedGatewayErrors(answer('onprem-gatewayerrors.xml')), []);
