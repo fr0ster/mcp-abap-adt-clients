@@ -283,6 +283,7 @@ named `<class>|<number>` (`{ object_name: 'FE|752', object_type: 'MSAG/NN' }`).
 > widen a callback typed with the earlier set, and, in an implementation of
 > `IAdtTypedWhereUsed`, handle `MSAG/NN` in both `getWhereUsed` and
 > `getWhereUsedScope`.
+
 `IAdtTypedGroupLifecycle` and `IAdtTypedWhereUsed` declare the members over
 them, beside `IAdtGroupLifecycle` and `IAdtWhereUsed`: a contract composed of
 both takes typed references and the 21.0.0 `IObjectReference[]` alike.
