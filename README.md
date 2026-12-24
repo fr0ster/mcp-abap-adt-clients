@@ -20,7 +20,7 @@ The repository of four packages, each with its README and CHANGELOG in its direc
   only; it depends on adt-clients and is published after it).
 
 The two client packages are typed by the ADT type tables of `@mcp-abap-adt/interfaces-adt`, one per
-release variant: on premise, ABAP cloud and SAP_BASIS 7.40 — `adt-clients` 49.6.0 on `^34.10.0`,
+release variant: on premise, ABAP cloud and SAP_BASIS 7.40 — `adt-clients` 49.7.0 on `^34.11.0`,
 `adt-clients-legacy` 0.16.0 on `^34.10.0` too.
 
 This root is private and holds only the tools that build, check and publish the packages.
