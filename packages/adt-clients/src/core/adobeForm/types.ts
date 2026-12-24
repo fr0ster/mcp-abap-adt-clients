@@ -37,6 +37,7 @@ export interface ICreateAdobeFormParams {
   description?: string | undefined;
   transport_request?: string | undefined;
   masterLanguage?: string | undefined;
+  abapLanguageVersion?: 'standard' | 'cloudDevelopment' | undefined;
 }
 
 /** What `update` and `updateMetadata` send, under the caller's lock: the document as given. */

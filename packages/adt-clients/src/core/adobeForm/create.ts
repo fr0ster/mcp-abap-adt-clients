@@ -27,7 +27,11 @@ export async function createAdobeForm(
     : '';
   const description = escapeXmlAttr(args.description ?? '');
   const name = escapeXmlAttr(args.adobe_form_name);
-  const body = `<?xml version="1.0" encoding="UTF-8"?><blue:blueSource xmlns:blue="http://www.sap.com/wbobj/blue" xmlns:adtcore="http://www.sap.com/adt/core" adtcore:description="${description}"${languageAttributes(args.masterLanguage)} adtcore:name="${name}" adtcore:type="${TYPE_CODE.adobeForm}">
+  const languageVersion =
+    args.abapLanguageVersion === undefined
+      ? ''
+      : ` adtcore:abapLanguageVersion="${escapeXmlAttr(args.abapLanguageVersion)}"`;
+  const body = `<?xml version="1.0" encoding="UTF-8"?><blue:blueSource xmlns:blue="http://www.sap.com/wbobj/blue" xmlns:adtcore="http://www.sap.com/adt/core" adtcore:description="${description}"${languageVersion}${languageAttributes(args.masterLanguage)} adtcore:name="${name}" adtcore:type="${TYPE_CODE.adobeForm}">
   <adtcore:packageRef adtcore:name="${escapeXmlAttr(args.package_name)}"/>
 </blue:blueSource>`;
   return connection.makeAdtRequest({

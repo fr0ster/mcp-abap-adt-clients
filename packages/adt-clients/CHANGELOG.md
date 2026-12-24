@@ -26,6 +26,18 @@ same consequence of independent versions.
   
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) and the package follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+**Added:**
+
+- **2026-12-25 — `AdtAdobeForm.create` takes `abapLanguageVersion`
+  (`'standard' | 'cloudDevelopment'`)**, sent as `adtcore:abapLanguageVersion`
+  on the `blue:blueSource`, only when given. Measured on an on-premise
+  system: a form created without a language version was refused by SAP's form
+  reader as a legacy form, one created with `cloudDevelopment` printed; the
+  create used to have no way to say it.
+  Needs `interfaces-adt` `IAdobeFormConfig.abapLanguageVersion` (34.11.0).
+
 ## [49.6.0] - 2026-12-24
 
 **Security:**

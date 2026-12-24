@@ -19,6 +19,13 @@ export interface IAdobeFormConfig {
   description?: string | undefined;
   transportRequest?: string | undefined;
   masterLanguage?: string | undefined; // Original/master language for create; with none, none is sent
+  /**
+   * ABAP language version for create: sent as `adtcore:abapLanguageVersion`.
+   * Measured on an on-premise system: a form created with none (the standard
+   * version) was refused by SAP's form reader as a legacy form; one created
+   * with `cloudDevelopment` printed. With none, none is sent.
+   */
+  abapLanguageVersion?: 'standard' | 'cloudDevelopment' | undefined;
 }
 
 /**

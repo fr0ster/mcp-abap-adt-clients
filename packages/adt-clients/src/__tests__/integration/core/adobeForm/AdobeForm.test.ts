@@ -614,7 +614,12 @@ describe('Adobe forms (AdtAdobeForm)', () => {
           metadata: () => form.readMetadata(id, { analyse: analyseException }),
         });
         const formCreated = await form.create(
-          { adobeFormName: name, packageName, description: 'ADT form FDP' },
+          {
+            adobeFormName: name,
+            packageName,
+            description: 'ADT form FDP',
+            abapLanguageVersion: 'cloudDevelopment',
+          },
           {
             headers: integrationHeadersOf(form, 'create'),
             analyse: analyseException,
@@ -622,6 +627,20 @@ describe('Adobe forms (AdtAdobeForm)', () => {
         );
         settle(cleanup, 'form', formCreated);
         expectResult(formCreated, `create form ${name}`);
+
+        logTestStep(
+          'the metadata reads back the language version',
+          testsLogger,
+        );
+        assertContains(
+          String(
+            expectResult(
+              await form.readMetadata(id, { analyse: analyseException }),
+              'read the metadata',
+            ),
+          ),
+          'abapLanguageVersion="cloudDevelopment"',
+        );
 
         logTestStep('read the source and its ETag', testsLogger);
         const read = expectResult(

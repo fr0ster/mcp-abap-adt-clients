@@ -1209,6 +1209,12 @@ every other handler. Three things are not obvious from the types:
   `readSchema` the active one, so read the active source after activating
   (see the `version` paragraph below); `updateLayout` writes the inactive
   model.
+- **A form takes its ABAP language version at `create`.**
+  `create` takes `abapLanguageVersion` (`'standard' | 'cloudDevelopment'`) and
+  sends it as `adtcore:abapLanguageVersion` on the `blue:blueSource`, only
+  when given. Measured on an on-premise system (2026-12-25): a form created
+  without a language version (so the standard one) was refused by SAP's form
+  reader as a legacy form, and a form created with `cloudDevelopment` printed.
 - **Activation needs both.** Measured, a form with its data provider written
   and a layout uploaded activated with no message; one with no data provider
   is refused `SWB_TOOL(004)`.

@@ -404,7 +404,12 @@ collection `/sap/bc/adt/formobjects/sfpf5f`, names of at most 30 characters),
 configured by `IAdobeFormConfig` and read through `IAdobeFormResults`
 (`validation`, `created`, `metadata`, `source`, `updated`,
 `metadataUpdated`, `layout`, `layoutUpdated`, `schema`, `activation`,
-`deletion`).
+`deletion`). `IAdobeFormConfig.abapLanguageVersion`
+(`'standard' | 'cloudDevelopment'`, since 34.11.0) is sent by `create` as
+`adtcore:abapLanguageVersion`. Measured on an on-premise system
+(2026-12-25): a form created without a language version (so the standard one)
+was refused by SAP's form reader as a legacy form, and a form created with
+`cloudDevelopment` printed.
 
 - **On premise** the row lists `validate`, `create`, `read`, `source`,
   `readMetadata`, `update`, `updateMetadata`, `lock`, `unlock`,
