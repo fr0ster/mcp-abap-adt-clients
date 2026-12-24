@@ -34,12 +34,15 @@ import { requestHeaders } from '../../utils/requestHeaders';
 /** The actions of a form: its layout's two and its schema's. */
 export type AdobeFormAction = 'download' | 'upload' | 'downloadxsd';
 
+/** The model versions an action may be sent with. */
+export type AdobeFormModelVersion = 'inactive' | 'active';
+
 /**
- * The model version each action is sent with, as measured: the layout's
- * actions on the inactive model, the schema's on the active one (the
- * measured `downloadxsd` ran on an activated form).
+ * The model version each action is sent with when the caller names none, as
+ * measured: the layout's actions on the inactive model, the schema's on the
+ * active one (the measured `downloadxsd` ran on an activated form).
  */
-const MODEL_VERSION: Readonly<Record<AdobeFormAction, 'inactive' | 'active'>> =
+const MODEL_VERSION: Readonly<Record<AdobeFormAction, AdobeFormModelVersion>> =
   {
     download: 'inactive',
     upload: 'inactive',
@@ -74,12 +77,13 @@ export async function runAdobeFormAction(
   action: AdobeFormAction,
   modelSource: string,
   layout: string | undefined,
+  modelVersion: AdobeFormModelVersion | undefined,
 ): Promise<IAdtWireResponse> {
   const objectUri = ADOBE_FORM.uri(adobeFormName);
   const query = new URLSearchParams({
     objectUri,
     OBJECT_NAME: adobeFormName,
-    model_version: MODEL_VERSION[action],
+    model_version: modelVersion ?? MODEL_VERSION[action],
   });
   return connection.makeAdtRequest({
     url: `${objectUri}/actions/${action}?${query.toString()}`,

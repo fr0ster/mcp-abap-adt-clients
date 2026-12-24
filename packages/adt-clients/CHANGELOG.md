@@ -35,6 +35,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) 
 
 **Added:**
 
+- **2026-12-24 — `AdtAdobeForm.readLayout` and `readSchema` take
+  `options.version` (`'active' | 'inactive'`)**, sent as `model_version`;
+  absent, `inactive` for the layout and `active` for the schema, as before,
+  so no existing call changes. Measured on premise on an active form:
+  `active` answers the active layout; `inactive` with no inactive version,
+  `422` "The model could not be retrieved from the database". The live
+  cycle reads the replaced layout as the active one and that `422`.
 - **2026-12-24 — `AdtAdobeForm.update`: an Adobe form's source write, which
   sets its data provider.** One `PUT` of `source/main` under the caller's
   lock (`options.lockHandle`, and `config.transportRequest` as `corrNr`),

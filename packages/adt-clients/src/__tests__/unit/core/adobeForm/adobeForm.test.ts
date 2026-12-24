@@ -219,6 +219,31 @@ describe('the layout', () => {
     assert.equal(answer.ok ? answer.getResult().value : '', result);
   });
 
+  it('readLayout sends the version it is given as model_version: active and inactive', async () => {
+    for (const version of ['active', 'inactive'] as const) {
+      const { form, requests } = onPrem(answered(''));
+      await form.readLayout(
+        { adobeFormName: 'ZMCP_FORM_A' },
+        { headers: TEST_HEADERS, modelSource: SOURCE, version },
+      );
+      assertLength(requests, 1);
+      assert.equal(
+        requests[0]?.url,
+        `${OBJ}/actions/download?objectUri=%2Fsap%2Fbc%2Fadt%2Fformobjects%2Fsfpf5f%2Fzmcp_form_a&OBJECT_NAME=ZMCP_FORM_A&model_version=${version}`,
+      );
+    }
+  });
+
+  it("answers SAP's 422 for an inactive read of an active form as the failure SAP sent", async () => {
+    const { form } = onPrem(answered('<exc:exception/>', 422));
+    const answer = await form.readLayout(
+      { adobeFormName: 'ZMCP_FORM_A' },
+      { headers: TEST_HEADERS, modelSource: SOURCE, version: 'inactive' },
+    );
+    assert.equal(answer.ok, false);
+    assert.equal(answer.ok ? 0 : answer.getError().response?.status, 422);
+  });
+
   it('updateLayout POSTs the upload action with the XDP as {file: base64}, base64, and sends no lock handle', async () => {
     const { form, requests } = onPrem(
       answered(
@@ -276,6 +301,20 @@ describe('the layout', () => {
     });
     // The action's answer, whole: the XSD is the caller's to read out of it.
     assert.equal(answer.ok ? answer.getResult().value : '', result);
+  });
+
+  it('readSchema sends the version it is given as model_version: active and inactive', async () => {
+    for (const version of ['active', 'inactive'] as const) {
+      const { form, requests } = onPrem(answered(''));
+      await form.readSchema(
+        { adobeFormName: 'ZMCP_FORM_A' },
+        { headers: TEST_HEADERS, modelSource: SOURCE, version },
+      );
+      assert.equal(
+        requests[0]?.url,
+        `${OBJ}/actions/downloadxsd?objectUri=%2Fsap%2Fbc%2Fadt%2Fformobjects%2Fsfpf5f%2Fzmcp_form_a&OBJECT_NAME=ZMCP_FORM_A&model_version=${version}`,
+      );
+    }
   });
 
   it('answers a refused schema read as the failure SAP sent', async () => {

@@ -457,8 +457,10 @@ measured on premise (2026-12-24):
   writes nothing; the activation then answers `200` with `E SWB_TOOL(004)`
   "Please upload layout and click Save/Check" and `W` "Activation was
   cancelled.".
-- `readLayout` (`model_version=inactive`) on an active form with no
-  inactive version: `422`.
+- `readLayout` takes `version` (`active` or `inactive`, absent `inactive`;
+  `readSchema` the same, absent `active`): on an active form, `active`
+  answers the active layout, and `inactive` with no inactive version `422`
+  "The model could not be retrieved from the database".
 
 **The source names the data provider.** `IAdtUpdatable.update` writes
 `source/main` — one `PUT` under the caller's lock (`lockHandle`, and

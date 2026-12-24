@@ -22,10 +22,10 @@
  * SAP's measured sequence — lock, `updateMetadata` (which opens the inactive
  * version, its layout a copy of the active one: read back, it is the first
  * layout), `updateLayout` with a second layout (read back), unlock — and
- * activate (no message); the active layout is read back the only way a
- * member can, since `readLayout` reads the inactive version: another
- * metadata write copies it into the inactive version, and it is the second
- * layout. The data provider is read back on the active source. After each
+ * activate (no message); read the active layout (`version: 'active'`): it
+ * is the second; read the inactive one of the now active form: SAP answers
+ * `422` "The model could not be retrieved from the database" (measured). The
+ * data provider is read back on the active source. After each
  * unlock a second session
  * proves the lock released (`expectLockReleased`). Each object is registered
  * for cleanup before its create, and deleted in a `finally` in dependency
@@ -854,27 +854,45 @@ describe('Adobe forms (AdtAdobeForm)', () => {
           serviceDefinitionName,
           'the data provider was not kept',
         );
-        const check = expectResult(
-          await form.lock(id, { analyse: analyseException }),
-          'lock to read the active layout',
+        const activeText = String(
+          expectResult(
+            await form.read(id, 'active', { analyse: analyseException }),
+            'read the active source for the layout read',
+          ),
         );
-        await releasing(
-          async () => {
-            await writeMetadata(check, 'copy the active layout');
-            assert.equal(
-              await inactiveLayout('the copy of the active layout'),
-              LAYOUT_B,
-              'the active layout is not B',
-            );
-          },
-          () => form.unlock(id, check, { analyse: analyseException }),
-          'unlock the form after reading the active layout',
+        const activeLayout = String(
+          expectResult(
+            await form.readLayout(id, {
+              headers: integrationHeadersOf(form, 'readLayout'),
+              modelSource: activeText,
+              version: 'active',
+              analyse: analyseException,
+            }),
+            'readLayout active',
+          ),
         );
-        await expectLockReleased(
-          (c) => (c as AdtClient<'onprem'>).getAdobeForm(),
-          id,
-          `Adobe form ${name}`,
+        assert.equal(
+          layoutOf(activeLayout),
+          LAYOUT_B,
+          'the active layout is not B',
+        );
+
+        logTestStep(
+          'read the inactive layout of the active form: SAP answers 422',
           testsLogger,
+        );
+        const noInactive = await form.readLayout(id, {
+          headers: integrationHeadersOf(form, 'readLayout'),
+          modelSource: activeText,
+          version: 'inactive',
+          analyse: analyseException,
+        });
+        assert.equal(statusOf(noInactive), 422);
+        assertContains(
+          noInactive.ok
+            ? ''
+            : String(noInactive.getError().response?.data ?? ''),
+          'The model could not be retrieved from the database',
         );
         logTestSuccess(testsLogger, title);
       } catch (error) {

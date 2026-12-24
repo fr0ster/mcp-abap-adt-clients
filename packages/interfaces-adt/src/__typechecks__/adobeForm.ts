@@ -214,6 +214,19 @@ void _layout.readLayout(
 void _layout.readLayout({ adobeFormName: 'ZFORM1' }, { headers });
 // @ts-expect-error the name addresses the form
 void _layout.readLayout({}, { headers, modelSource: '{}' });
+void _layout.readLayout(
+  { adobeFormName: 'ZFORM1' },
+  { headers, modelSource: '{}', version: 'active' },
+);
+void _layout.readLayout(
+  { adobeFormName: 'ZFORM1' },
+  // @ts-expect-error the actions' model version is active or inactive: workingArea is not measured
+  { headers, modelSource: '{}', version: 'workingArea' },
+);
+void _schema.readSchema(
+  { adobeFormName: 'ZFORM1' },
+  { headers, modelSource: '{}', version: 'inactive' },
+);
 
 void _layout.updateLayout(
   { adobeFormName: 'ZFORM1' },

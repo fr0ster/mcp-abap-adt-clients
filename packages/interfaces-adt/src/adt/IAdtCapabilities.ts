@@ -651,10 +651,18 @@ export interface IAdtLockedDeletable<
  * The action `downloadxsd` (the form's data schema, {@link IAdtSchemaReadable})
  * carries the same model instance (measured on premise, 2026-12-24).
  *
+ * The model version (`model_version`): `readLayout` and `readSchema` take
+ * `version` (`active` or `inactive`; `workingArea` is not measured for the
+ * actions and not offered), absent meaning the one each sent before the
+ * option existed — `inactive` for `readLayout`, `active` for `readSchema`.
+ * `updateLayout` always sends `inactive`: an upload writes the inactive
+ * version. Measured on premise (2026-12-24) on an active form: `download`
+ * with `active` answers the active layout; with `inactive` and no inactive
+ * version, `422`, `BLUE_AFF_MESSAGES` `000` "The model could not be
+ * retrieved from the database".
+ *
  * Open, not measured: what `upload` does with a source older than the form's
- * current one, and the model version beyond the one each member sends — the
- * layout actions name `model_version=inactive`, `downloadxsd`
- * `model_version=active`, and no member takes another.
+ * current one, and `readSchema` with `inactive`.
  */
 export interface IAdtLayoutModel {
   readonly modelSource: string;
@@ -682,18 +690,26 @@ export interface IAdtLayoutReadable<
    * Read the layout — the `download` action, one request.
    *
    * @param config - Object identification
-   * @param options - `modelSource` for the form's source as read, `analyse`
-   *                  for the verdict
+   * @param options - `modelSource` for the form's source as read (of the
+   *                  version read), `version` for the layout's version
+   *                  (`active` or `inactive`; absent: `inactive`), `analyse`
+   *                  for the verdict. Measured on an active form: `active`
+   *                  answers the active layout; `inactive` with no inactive
+   *                  version, `422` "The model could not be retrieved from
+   *                  the database"
    * @returns whatever this implementation's reading makes of the answer
    */
   readLayout<E extends IAdtError>(
     config: AdtObjectIdentity<TConfig, TRequired>,
     options: { headers: IAdtHeaders } & IAdtOperationOptions<E> &
-      IAdtLayoutModel & { analyse: IAnalyse<E> },
+      IAdtLayoutModel & { version?: Exclude<AdtReadVersion, 'workingArea'> } & {
+        analyse: IAnalyse<E>;
+      },
   ): Promise<IAdtResponse<TLayout, E | IAdtError>>;
   readLayout(
     config: AdtObjectIdentity<TConfig, TRequired>,
-    options: { headers: IAdtHeaders } & IAdtOperationOptions & IAdtLayoutModel,
+    options: { headers: IAdtHeaders } & IAdtOperationOptions &
+      IAdtLayoutModel & { version?: Exclude<AdtReadVersion, 'workingArea'> },
   ): Promise<IAdtResponse<TLayout>>;
 }
 
@@ -780,17 +796,22 @@ export interface IAdtSchemaReadable<
    *
    * @param config - Object identification
    * @param options - `modelSource` for the form's source as read (the
-   *                  active one, as measured), `analyse` for the verdict
+   *                  active one, as measured), `version` for the model
+   *                  version (`active` or `inactive`; absent: `active`, the
+   *                  measured one), `analyse` for the verdict
    * @returns whatever this implementation's reading makes of the answer
    */
   readSchema<E extends IAdtError>(
     config: AdtObjectIdentity<TConfig, TRequired>,
     options: { headers: IAdtHeaders } & IAdtOperationOptions<E> &
-      IAdtLayoutModel & { analyse: IAnalyse<E> },
+      IAdtLayoutModel & { version?: Exclude<AdtReadVersion, 'workingArea'> } & {
+        analyse: IAnalyse<E>;
+      },
   ): Promise<IAdtResponse<TSchema, E | IAdtError>>;
   readSchema(
     config: AdtObjectIdentity<TConfig, TRequired>,
-    options: { headers: IAdtHeaders } & IAdtOperationOptions & IAdtLayoutModel,
+    options: { headers: IAdtHeaders } & IAdtOperationOptions &
+      IAdtLayoutModel & { version?: Exclude<AdtReadVersion, 'workingArea'> },
   ): Promise<IAdtResponse<TSchema>>;
 }
 

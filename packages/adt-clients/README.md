@@ -1225,8 +1225,11 @@ every other handler. Three things are not obvious from the types:
     "Please upload layout and click Save/Check" and `W` "Activation was
     cancelled.".
 
-  `readLayout` reads the inactive version: on an active form with none, SAP
-  answers `422` (measured).
+  `readLayout` and `readSchema` take `version: 'active' | 'inactive'` (the
+  `model_version`; absent, `inactive` for the layout and `active` for the
+  schema, as before). On an active form, measured: `readLayout` with
+  `active` answers the active layout; with `inactive` and no inactive
+  version, `422` "The model could not be retrieved from the database".
 
 ```typescript
 import type { IAdtResponse } from '@mcp-abap-adt/interfaces-adt';

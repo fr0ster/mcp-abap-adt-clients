@@ -30,6 +30,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **2026-12-24 — `readLayout` and `readSchema` take a model version.**
+  `version?: Exclude<AdtReadVersion, 'workingArea'>` on both members'
+  options, the name and type of the other version reads (`workingArea` is
+  not measured for the actions and not offered); absent, each sends what it
+  sent before — `inactive` for the layout, `active` for the schema — so no
+  existing call changes. Measured on premise on an active form: `active`
+  answers the active layout; `inactive` with no inactive version, `422`
+  "The model could not be retrieved from the database".
 - **2026-12-24 — An Adobe form's object metadata write.** The on-premise row
   lists `updateMetadata`: `IAdtMetadataUpdatable` over `IAdobeFormConfig`
   with `source` required — one `PUT` of the `blue:blueSource` document to the

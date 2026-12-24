@@ -403,20 +403,31 @@ export class AdtAdobeForm<
    * `options.modelSource`. Its answer is the `actions:actionResult`; the XDP
    * is the base64 `file` of the JSON its `genericui:content` holds, base64
    * too (`{}` when the form has none).
+   *
+   * `options.version` picks the layout's version (`model_version`):
+   * `inactive` when absent, as before the option existed, or `active`. Pass
+   * the source of the same version as `modelSource`. SAP's behaviour,
+   * measured on premise (2026-12-24) on an active form: `active` answers the
+   * active layout; `inactive` with no inactive version answers `422`,
+   * `BLUE_AFF_MESSAGES` `000` "The model could not be retrieved from the
+   * database".
    */
   readLayout<E extends IAdtError>(
     config: Identity,
     options: { headers: IAdtHeaders } & IAdtOperationOptions<E> &
-      IAdtLayoutModel & { analyse: IAnalyse<E> },
+      IAdtLayoutModel & { version?: Exclude<AdtReadVersion, 'workingArea'> } & {
+        analyse: IAnalyse<E>;
+      },
   ): Promise<IAdtResponse<T['layout'], E | IAdtError>>;
   readLayout(
     config: Identity,
-    options: { headers: IAdtHeaders } & IAdtOperationOptions & IAdtLayoutModel,
+    options: { headers: IAdtHeaders } & IAdtOperationOptions &
+      IAdtLayoutModel & { version?: Exclude<AdtReadVersion, 'workingArea'> },
   ): Promise<IAdtResponse<T['layout'], IAdtError>>;
   async readLayout<E extends IAdtError = IAdtError>(
     config: Identity,
     options: { headers: IAdtHeaders } & IAdtOperationOptions<E> &
-      IAdtLayoutModel,
+      IAdtLayoutModel & { version?: Exclude<AdtReadVersion, 'workingArea'> },
   ): Promise<IAdtResponse<T['layout'], E | IAdtError>> {
     const connection = withCallTimeout(this.connection, options?.timeout);
     const name = this.name(config);
@@ -429,6 +440,7 @@ export class AdtAdobeForm<
           'download',
           options.modelSource,
           undefined,
+          options.version,
         ),
       this.results.layout,
       options?.analyse,
@@ -466,8 +478,9 @@ export class AdtAdobeForm<
    *   `E SWB_TOOL(004)` "Please upload layout and click Save/Check" and
    *   `W` "Activation was cancelled.".
    *
-   * `readLayout` reads the inactive version (`model_version=inactive`): on an
-   * active form with no inactive version SAP answers `422` (measured).
+   * `readLayout` reads the inactive version unless told `version: 'active'`:
+   * on an active form with no inactive version, `inactive` answers `422`
+   * (measured); `active` answers the active layout (measured).
    */
   updateLayout<E extends IAdtError>(
     config: Identity,
@@ -498,6 +511,7 @@ export class AdtAdobeForm<
           'upload',
           options.modelSource,
           options.layout,
+          undefined,
         ),
       this.results.layoutUpdated,
       options?.analyse,
@@ -506,7 +520,8 @@ export class AdtAdobeForm<
 
   /**
    * Read the data schema: the action `downloadxsd`, one `POST` carrying
-   * `options.modelSource`, sent with `model_version=active`. Its answer is
+   * `options.modelSource`, sent with `model_version=active` unless
+   * `options.version` says `inactive` (not measured). Its answer is
    * the `actions:actionResult`, shaped as `readLayout`'s: the XSD is the
    * base64 `file` of the JSON its `genericui:content` holds, base64 too.
    *
@@ -519,16 +534,19 @@ export class AdtAdobeForm<
   readSchema<E extends IAdtError>(
     config: Identity,
     options: { headers: IAdtHeaders } & IAdtOperationOptions<E> &
-      IAdtLayoutModel & { analyse: IAnalyse<E> },
+      IAdtLayoutModel & { version?: Exclude<AdtReadVersion, 'workingArea'> } & {
+        analyse: IAnalyse<E>;
+      },
   ): Promise<IAdtResponse<T['schema'], E | IAdtError>>;
   readSchema(
     config: Identity,
-    options: { headers: IAdtHeaders } & IAdtOperationOptions & IAdtLayoutModel,
+    options: { headers: IAdtHeaders } & IAdtOperationOptions &
+      IAdtLayoutModel & { version?: Exclude<AdtReadVersion, 'workingArea'> },
   ): Promise<IAdtResponse<T['schema'], IAdtError>>;
   async readSchema<E extends IAdtError = IAdtError>(
     config: Identity,
     options: { headers: IAdtHeaders } & IAdtOperationOptions<E> &
-      IAdtLayoutModel,
+      IAdtLayoutModel & { version?: Exclude<AdtReadVersion, 'workingArea'> },
   ): Promise<IAdtResponse<T['schema'], E | IAdtError>> {
     const connection = withCallTimeout(this.connection, options?.timeout);
     const name = this.name(config);
@@ -541,6 +559,7 @@ export class AdtAdobeForm<
           'downloadxsd',
           options.modelSource,
           undefined,
+          options.version,
         ),
       this.results.schema,
       options?.analyse,
