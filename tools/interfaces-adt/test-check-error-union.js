@@ -96,6 +96,13 @@ assert.deepEqual(problemsOf(member('Partial<{ analyse: IAnalyse<E> }>')), [
 ]);
 assert.deepEqual(problemsOf(member('never')), [DOES_NOT_REQUIRE]);
 
+// Compiled with the package's own settings: a Node-only type (its `types`
+// are `node`, its `lib` has no DOM) resolves as in the package's build.
+assert.deepEqual(
+  problemsOf(member('NodeJS.RefCounted & { analyse: IAnalyse<E> }')),
+  [],
+);
+
 // Every member of a union requiring it: required.
 assert.deepEqual(
   problemsOf(

@@ -92,20 +92,40 @@ function requiresAnalyse(node, checker) {
   });
 }
 
-/** The options the declarations are compiled with: the package's own. */
-const OPTIONS = {
-  strict: true,
-  target: ts.ScriptTarget.ES2022,
-  module: ts.ModuleKind.CommonJS,
-  moduleResolution: ts.ModuleResolutionKind.Node10,
-  skipLibCheck: true,
-  noEmit: true,
-  types: [],
-};
+/**
+ * The options the declarations are compiled with: the package's own, read
+ * from packages/interfaces-adt/tsconfig.json (and the base it extends) — its
+ * `lib`, `types`, `strict` and the rest — so a type resolves here as it does
+ * in the package's build. Nothing is emitted.
+ */
+function packageOptions() {
+  const file = path.join(ROOT, 'packages', 'interfaces-adt', 'tsconfig.json');
+  const read = ts.readConfigFile(file, ts.sys.readFile);
+  if (read.error) {
+    throw new Error(
+      ts.flattenDiagnosticMessageText(read.error.messageText, '\n'),
+    );
+  }
+  const parsed = ts.parseJsonConfigFileContent(
+    read.config,
+    ts.sys,
+    path.dirname(file),
+    undefined,
+    file,
+  );
+  if (parsed.errors.length > 0) {
+    throw new Error(
+      parsed.errors
+        .map((e) => ts.flattenDiagnosticMessageText(e.messageText, '\n'))
+        .join('\n'),
+    );
+  }
+  return { ...parsed.options, noEmit: true };
+}
 
 /** The problems of the declarations in `files`. */
 function check(files) {
-  const program = ts.createProgram(files, OPTIONS);
+  const program = ts.createProgram(files, packageOptions());
   const checker = program.getTypeChecker();
   for (const file of files) {
     const sf = program.getSourceFile(file);
