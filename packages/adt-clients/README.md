@@ -1204,8 +1204,11 @@ every other handler. Three things are not obvious from the types:
   (`download` / `upload`) and `readSchema` (`downloadxsd`) each carry the
   form's source as you read it (`modelSource`), and answer the
   `actions:actionResult` whole: the XDP or the XSD is the base64 `file` of
-  the base64 JSON in its `genericui:content`. `readSchema` is sent on the
-  active model, so read the active source after activating.
+  the base64 JSON in its `genericui:content`. Each read takes `version`
+  (`'active' | 'inactive'`): absent, `readLayout` reads the inactive model and
+  `readSchema` the active one, so read the active source after activating
+  (see the `version` paragraph below); `updateLayout` writes the inactive
+  model.
 - **Activation needs both.** Measured, a form with its data provider written
   and a layout uploaded activated with no message; one with no data provider
   is refused `SWB_TOOL(004)`.

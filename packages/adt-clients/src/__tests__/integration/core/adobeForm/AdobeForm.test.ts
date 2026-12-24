@@ -29,15 +29,14 @@
  * unlock a second session
  * proves the lock released (`expectLockReleased`).
  *
- * Cleanup, both cycles: a test deletes only what it created itself. Names
- * carry a clock-and-random suffix (`freshSuffix`), and each description the
- * run's suffix. An object is the run's once its create succeeded; a create
- * SAP refused (a status below `500`) made nothing of the run's, and the
- * object is never deleted; a create with no decided answer (none, or a
- * `5xx`) leaves the object deleted only if its document shows the run's
- * description, else left alone and reported. What is the run's is deleted
- * in a `finally`, in dependency order (form, service definition, entity,
- * class), a `404` on the delete counting as gone, each absence read back.
+ * Cleanup, both cycles: a test deletes only what it created itself — an
+ * object whose create succeeded. Names carry a clock-and-random suffix
+ * (`freshSuffix`). A create SAP refused (a status below `500`) made nothing
+ * of the run's; a create with no decided answer (none, or a `5xx`) is not
+ * deleted either: the output names it ("create outcome unknown, not
+ * deleted"), to be removed by hand. What is the run's is deleted in a
+ * `finally`, in dependency order (form, service definition, entity, class),
+ * a `404` on the delete counting as gone, each absence read back.
  *
  * Run: npm run test:file -- integration/core/adobeForm/AdobeForm.test.ts
  */
@@ -206,9 +205,6 @@ describe('Adobe forms (AdtAdobeForm)', () => {
       const name = `ZADT_FORM_${suffix}`;
       const id = { adobeFormName: name };
       const form = onprem.getAdobeForm();
-      // The description this run sets: what shows a form whose create had no
-      // answer is this run's.
-      const marker = `${String(params.description ?? 'ADT Adobe form')} ${suffix}`;
       const cleanup: Cleanup = new Map();
       let failure: unknown;
       try {
@@ -222,12 +218,15 @@ describe('Adobe forms (AdtAdobeForm)', () => {
         logTestStep('create', testsLogger);
         claim(cleanup, 'form', {
           what: `Adobe form ${name}`,
-          marker,
           remove: () => removeFormUnderLock(form, id),
           metadata: () => form.readMetadata(id, { analyse: analyseException }),
         });
         const create = await form.create(
-          { adobeFormName: name, packageName, description: marker },
+          {
+            adobeFormName: name,
+            packageName,
+            description: String(params.description ?? 'ADT Adobe form'),
+          },
           {
             headers: integrationHeadersOf(form, 'create'),
             analyse: analyseException,
@@ -373,19 +372,13 @@ describe('Adobe forms (AdtAdobeForm)', () => {
       });
       // What this run created (`claim` before each create, `settle` on its
       // answer), deleted in dependency order: the form, then the service
-      // definition, the entity, the class. Each description carries the
-      // run's suffix: what shows an object of an unanswered create is ours.
+      // definition, the entity, the class.
       const cleanup: Cleanup = new Map();
-      const classMarker = `ADT FDP class ${suffix}`;
-      const entityMarker = `ADT FDP entity ${suffix}`;
-      const serviceMarker = `ADT FDP service ${suffix}`;
-      const formMarker = `ADT form FDP ${suffix}`;
       let failure: unknown;
       try {
         logTestStep(`create the query class ${className}`, testsLogger);
         claim(cleanup, 'class', {
           what: `class ${className}`,
-          marker: classMarker,
           remove: () =>
             cls.delete(
               { className },
@@ -398,7 +391,11 @@ describe('Adobe forms (AdtAdobeForm)', () => {
             cls.readMetadata({ className }, { analyse: analyseException }),
         });
         const classCreated = await cls.create(
-          { className, packageName, description: classMarker },
+          {
+            className,
+            packageName,
+            description: 'ADT form data provider query',
+          },
           {
             headers: integrationHeadersOf(cls, 'create'),
             analyse: analyseException,
@@ -450,7 +447,6 @@ describe('Adobe forms (AdtAdobeForm)', () => {
         logTestStep(`create the custom entity ${ddlName}`, testsLogger);
         claim(cleanup, 'entity', {
           what: `DDL source ${ddlName}`,
-          marker: entityMarker,
           remove: () =>
             ddl.delete(
               { ddlName },
@@ -463,7 +459,11 @@ describe('Adobe forms (AdtAdobeForm)', () => {
             ddl.readMetadata({ ddlName }, { analyse: analyseException }),
         });
         const entityCreated = await ddl.create(
-          { ddlName, packageName, description: entityMarker },
+          {
+            ddlName,
+            packageName,
+            description: 'ADT form data provider entity',
+          },
           {
             headers: integrationHeadersOf(ddl, 'create'),
             analyse: analyseException,
@@ -512,7 +512,6 @@ describe('Adobe forms (AdtAdobeForm)', () => {
         );
         claim(cleanup, 'service', {
           what: `service definition ${serviceDefinitionName}`,
-          marker: serviceMarker,
           remove: () =>
             srvd.delete(
               { serviceDefinitionName },
@@ -528,7 +527,11 @@ describe('Adobe forms (AdtAdobeForm)', () => {
             ),
         });
         const serviceCreated = await srvd.create(
-          { serviceDefinitionName, packageName, description: serviceMarker },
+          {
+            serviceDefinitionName,
+            packageName,
+            description: 'ADT form data provider service',
+          },
           {
             headers: integrationHeadersOf(srvd, 'create'),
             analyse: analyseException,
@@ -607,12 +610,11 @@ describe('Adobe forms (AdtAdobeForm)', () => {
         logTestStep(`create the form ${name}`, testsLogger);
         claim(cleanup, 'form', {
           what: `Adobe form ${name}`,
-          marker: formMarker,
           remove: () => removeFormUnderLock(form, id),
           metadata: () => form.readMetadata(id, { analyse: analyseException }),
         });
         const formCreated = await form.create(
-          { adobeFormName: name, packageName, description: formMarker },
+          { adobeFormName: name, packageName, description: 'ADT form FDP' },
           {
             headers: integrationHeadersOf(form, 'create'),
             analyse: analyseException,
@@ -737,7 +739,7 @@ describe('Adobe forms (AdtAdobeForm)', () => {
         assertContains(xsd, `name="${ddlName}"`);
 
         // The object metadata document the measurement sent.
-        const metadata = `<blue:blueSource xmlns:blue="http://www.sap.com/wbobj/blue" xmlns:adtcore="http://www.sap.com/adt/core" adtcore:name="${name}" adtcore:type="SFPF/5F" adtcore:description="${formMarker}" adtcore:language="EN" adtcore:masterLanguage="EN"><adtcore:packageRef adtcore:name="${packageName}"/></blue:blueSource>`;
+        const metadata = `<blue:blueSource xmlns:blue="http://www.sap.com/wbobj/blue" xmlns:adtcore="http://www.sap.com/adt/core" adtcore:name="${name}" adtcore:type="SFPF/5F" adtcore:description="ADT form FDP" adtcore:language="EN" adtcore:masterLanguage="EN"><adtcore:packageRef adtcore:name="${packageName}"/></blue:blueSource>`;
         const inactiveLayout = async (what: string): Promise<string> => {
           const modelSource = String(
             expectResult(
@@ -944,17 +946,16 @@ const CLEANUP_ORDER: readonly CleanupSlot[] = [
 ];
 
 interface CleanupEntry {
+  /** The object's type and name, as the output names it. */
   readonly what: string;
-  /** The description the run set: it shows an object of an unanswered create is the run's. */
-  readonly marker: string;
   readonly remove: () => Promise<IAdtResponse<unknown>>;
   readonly metadata: () => Promise<IAdtResponse<unknown>>;
 }
 
 /**
- * Whose an object is. `created`: its create succeeded. `unknown`: the
- * create had no answer SAP decided (none at all, or a `5xx`) — SAP may have
- * made it, so it is deleted only once its document shows the run's marker.
+ * Whose an object is. `created`: its create succeeded, so it is the run's.
+ * `unknown`: the create had no decided answer (none at all, or a `5xx`) —
+ * SAP may have made it, and nothing shows whose it is, so it is not deleted.
  */
 type Ownership = 'created' | 'unknown';
 
@@ -971,9 +972,9 @@ function claim(cleanup: Cleanup, slot: CleanupSlot, entry: CleanupEntry): void {
 
 /**
  * After a create: a success makes the object the run's; SAP's refusal (a
- * status below `500`: the name exists, a check refused it) means SAP made
- * nothing for this run, so the object — if one exists — is someone else's
- * and is never deleted; anything else leaves the outcome unknown.
+ * status below `500`: the name exists, a check refused it) made nothing of
+ * the run's, so there is nothing of ours to delete; anything else leaves
+ * the outcome unknown.
  */
 function settle(
   cleanup: Cleanup,
@@ -992,31 +993,20 @@ function settle(
 
 /**
  * Delete what the run created, in dependency order, and read each absence
- * back (`404`). An object of an unknown create is deleted only when its
- * document carries the run's marker as its description; otherwise it is
- * left alone and reported. Answers the failure to throw: the test's own, or
- * one naming what was not deleted.
+ * back (`404`). An object whose create's outcome is unknown is not deleted:
+ * the output names it, to be removed by hand. Answers the failure to throw:
+ * the test's own, or one naming what was not deleted.
  */
 async function cleanUp(cleanup: Cleanup, failure: unknown): Promise<unknown> {
   const leftOver: string[] = [];
-  const notShown: string[] = [];
+  const unknown: string[] = [];
   for (const slot of CLEANUP_ORDER) {
     const claimed = cleanup.get(slot);
     if (!claimed) continue;
     const { entry } = claimed;
     if (claimed.ownership === 'unknown') {
-      const document = await entry.metadata().catch(() => undefined);
-      // Nothing there: the create made nothing.
-      if (document !== undefined && statusOf(document) === 404) continue;
-      const ours =
-        document?.ok === true &&
-        String(document.getResult().value).includes(
-          `adtcore:description="${entry.marker}"`,
-        );
-      if (!ours) {
-        notShown.push(entry.what);
-        continue;
-      }
+      unknown.push(entry.what);
+      continue;
     }
     // A 404 on the delete is an object already gone.
     const removal = await entry.remove().catch(() => undefined);
@@ -1026,10 +1016,8 @@ async function cleanUp(cleanup: Cleanup, failure: unknown): Promise<unknown> {
     const gone = absent !== undefined && statusOf(absent) === 404;
     if (!removed || !gone) leftOver.push(entry.what);
   }
-  if (notShown.length > 0) {
-    testsLogger.warn?.(
-      `left alone, not shown to be this run's (its create had no answer): ${notShown.join(', ')}`,
-    );
+  for (const what of unknown) {
+    testsLogger.warn?.(`create outcome unknown, not deleted: ${what}`);
   }
   if (leftOver.length > 0) {
     const message = `not deleted, delete by hand: ${leftOver.join(', ')}`;
