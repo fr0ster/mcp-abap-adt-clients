@@ -12,7 +12,7 @@ import type {
   IAbapConnection,
   IAdtWireResponse,
 } from '@mcp-abap-adt/interfaces-adt-connection';
-import { AdtClient } from '../../../clients/AdtClient';
+import { AdtClientOnPrem } from '../../../clients/AdtClientVariants';
 import { headersOf } from '../../helpers/adtHeaders';
 import { assertEqual } from '../../helpers/assertions';
 import { createLibraryLogger } from '../../helpers/testLogger';
@@ -110,7 +110,7 @@ export function bodyFor(url: string, activationBody: string): string {
 }
 
 export function recordingClient(activationBody: string = ACTIVATION_OK) {
-  return recordingClientOf(AdtClient, activationBody);
+  return recordingClientOf(AdtClientOnPrem, activationBody);
 }
 
 /**
@@ -198,6 +198,9 @@ const ATOM_VERB: Record<string, string | { method: string; url: RegExp }> = {
   getVersions: 'GET',
   getVersionSource: 'GET',
   readTransport: 'GET',
+  // The layout is an ADT action of the server-driven framework: a POST.
+  readLayout: 'POST',
+  updateLayout: 'POST',
 };
 
 /**
@@ -296,6 +299,8 @@ const HEADER_MEMBERS = new Set([
   'checkDeletion',
   'check',
   'activate',
+  'readLayout',
+  'updateLayout',
 ]);
 
 /** The content URI `getVersionSource` is handed, and must fetch. */
@@ -392,6 +397,15 @@ export async function invoke(
         source: String(config.source ?? '" guard'),
         lockHandle: 'GUARD-LOCK',
       });
+    case 'readLayout':
+      return fn.call(handler, config, { ...headers, modelSource: '{}' });
+    case 'updateLayout':
+      return fn.call(handler, config, {
+        ...headers,
+        modelSource: '{}',
+        layout: '<xdp/>',
+        lockHandle: 'GUARD-LOCK',
+      });
     case 'delete':
       // A delete with no `checkDeletion` beside it is the locked one
       // (`IAdtLockedDeletable`): it runs under the caller's lock, and its
@@ -486,6 +500,17 @@ export async function invokeWithOptions(
       await fn.call(handler, config, {
         ...options,
         source: String(config.source ?? '" guard'),
+        lockHandle: 'GUARD-LOCK',
+      });
+      return;
+    case 'readLayout':
+      await fn.call(handler, config, { ...options, modelSource: '{}' });
+      return;
+    case 'updateLayout':
+      await fn.call(handler, config, {
+        ...options,
+        modelSource: '{}',
+        layout: '<xdp/>',
         lockHandle: 'GUARD-LOCK',
       });
       return;

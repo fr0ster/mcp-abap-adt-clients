@@ -4,9 +4,20 @@ All notable changes to this package are documented here. The package follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html); the repository keeps
 one changelog per package.
 
-## [Unreleased] - 2026-12-22
+## [Unreleased] - 2026-12-24
 
-No release: nothing in the published package changed. The tests read with the repository's
+**Added:**
+
+- **`getAdobeForm()` is refused on 7.40.** adt-clients hands out Adobe forms
+  (`SFPF/5F`) on premise; `ADT_TYPES_BASIS_740` has no such API, so the getter
+  does not compile on `AdtClientLegacy`. Called from outside the type system it
+  hands out `AdtAdobeFormAbsentLegacy` (extends `AdtAdobeForm`), whose every
+  operation, `readLayout` and `updateLayout` included, answers the refusal and
+  sends nothing: 7.40 SP04's discovery lists no `/sap/bc/adt/formobjects/sfpf5f`
+  (not advertised, not measured). Needs the adt-clients that ships
+  `AdtAdobeForm`.
+
+Before that, with nothing in the published package changed: the tests read with the repository's
 own test readings (adt-clients' `src/__tests__/helpers/readings/`); the
 devDependency on `@mcp-abap-adt/adt-strategies`, which left the repository, is
 gone.

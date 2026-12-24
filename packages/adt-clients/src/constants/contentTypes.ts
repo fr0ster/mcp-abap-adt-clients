@@ -246,6 +246,14 @@ export const CT_ACCESS_CONTROL = 'application/vnd.sap.adt.dclSource+xml';
 export const ACCEPT_TYPE_GROUP =
   'application/vnd.sap.adt.ddic.typegroups.v3+xml';
 
+// Adobe forms (SFPF/5F), on premise: the document is a blues one, the
+// source JSON; the layout actions are server-driven (measured on S/4HANA 2025,
+// 2026-12-24).
+export const ACCEPT_ADOBE_FORM = 'application/vnd.sap.adt.blues.v1+xml';
+export const ACCEPT_ADOBE_FORM_SOURCE = 'application/json';
+export const CT_SERVER_DRIVEN_PARAMETER_CONTENT =
+  'application/vnd.sap.adt.serverdriven.actions.parameters.content.v1+json';
+
 // Transformations (XSLT)
 export const ACCEPT_TRANSFORMATION =
   'application/vnd.sap.adt.transformations+xml';

@@ -32,6 +32,7 @@ const _kindByCode: { readonly [C in AdtTypeCode]: AdtObjectKind } = {
   'TABL/DS': 'structure',
   'TTYP/DA': 'table_type',
   'TYPE/DG': 'type_group',
+  'SFPF/5F': 'adobe_form',
   'DOMA/DD': 'domain',
   'DTEL/DE': 'data_element',
   'DCLS/DL': 'access_control',

@@ -344,6 +344,13 @@ type NewerApis =
   | 'localMacros'
   | 'request';
 
+/**
+ * The APIs and codes on premise alone: the Adobe form (`SFPF/5F`), measured
+ * on S/4HANA 2025 and not on ABAP cloud, whose discovery lists the collection.
+ */
+type OnPremiseOnlyApis = 'adobeForm';
+type OnPremiseOnlyCodes = 'SFPF/5F';
+
 /** What 7.40 serves: every other API is refused whole (`absentOnLegacy`). */
 type Basis740Apis =
   | 'class'
@@ -413,13 +420,13 @@ type Basis740Codes =
   | 'MSAG/NN';
 
 export type Projections = [
-  Assert<Equal<AdtApi<'onprem'>, NewerApis>>,
+  Assert<Equal<AdtApi<'onprem'>, NewerApis | OnPremiseOnlyApis>>,
   Assert<Equal<AdtApi<'cloud'>, NewerApis>>,
   Assert<Equal<AdtApi<'basis740'>, Basis740Apis>>,
-  Assert<Equal<AdtTypeCodeOf<'onprem'>, NewerCodes>>,
+  Assert<Equal<AdtTypeCodeOf<'onprem'>, NewerCodes | OnPremiseOnlyCodes>>,
   Assert<Equal<AdtTypeCodeOf<'cloud'>, NewerCodes>>,
   Assert<Equal<AdtTypeCodeOf<'basis740'>, Basis740Codes>>,
-  Assert<Equal<AdtTypeCode, NewerCodes>>,
+  Assert<Equal<AdtTypeCode, NewerCodes | OnPremiseOnlyCodes>>,
   Assert<Equal<AdtParentedTypeCode, 'FUGR/FF' | 'FUGR/I'>>,
   Assert<
     Equal<
@@ -442,6 +449,7 @@ export type Projections = [
       | 'DSFI/SFI'
       | 'XSLT/VT'
       | 'TYPE/DG'
+      | 'SFPF/5F'
       | 'FTG2/FT'
       | 'APLO/TYP'
       | 'SAJC'
@@ -467,6 +475,7 @@ export type Projections = [
       | 'structure'
       | 'table_type'
       | 'type_group'
+      | 'adobe_form'
       | 'domain'
       | 'data_element'
       | 'access_control'
@@ -594,7 +603,7 @@ export type NewerShapes = [
     Equal<
       AdtTypeCodeWith<'onprem', 'read'>,
       Exclude<
-        NewerCodes,
+        NewerCodes | OnPremiseOnlyCodes,
         | 'DEVC/K'
         | 'TABL/DTT'
         | 'TTYP/DA'

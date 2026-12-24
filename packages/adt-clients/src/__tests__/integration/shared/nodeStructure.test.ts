@@ -43,7 +43,7 @@ import {
   logTestStart,
   logTestSuccess,
 } from '../../helpers/testProgressLogger';
-import { adtTypeCode } from '../../helpers/typeCode';
+import { modernStructureCode } from '../../helpers/typeCode';
 
 interface INodeStructureParams {
   parent_type: string;
@@ -110,14 +110,18 @@ class NodeStructureObject implements TestableObject<INodeStructureParams> {
     // default answers the document as it came.
     return this.client
       .getUtils({ ...utilDocuments, node: utilNodeContents })
-      .fetchNodeStructure(adtTypeCode(config.parent_type), config.parent_name, {
-        analyse: analyseException,
-        headers: integrationHeadersOf(
-          this.client.getUtils({ ...utilDocuments, node: utilNodeContents }),
-          'fetchNodeStructure',
-        ),
-        nodeId: config.node_id,
-      });
+      .fetchNodeStructure(
+        modernStructureCode(config.parent_type),
+        config.parent_name,
+        {
+          analyse: analyseException,
+          headers: integrationHeadersOf(
+            this.client.getUtils({ ...utilDocuments, node: utilNodeContents }),
+            'fetchNodeStructure',
+          ),
+          nodeId: config.node_id,
+        },
+      );
   }
 
   readMetadata() {

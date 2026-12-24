@@ -39,6 +39,8 @@ export const HEADER_MEMBERS = [
   'checkDeletion',
   'check',
   'activate',
+  'readLayout',
+  'updateLayout',
   'checkState',
   'removeObject',
   'addObject',
@@ -198,6 +200,8 @@ export function objectRows(
     'check',
     'activate',
     'checkState',
+    'readLayout',
+    'updateLayout',
   ];
   for (const [name, entry] of Object.entries<HandlerEntry>(HANDLERS)) {
     const config = entry.config as Record<string, unknown>;
@@ -227,6 +231,15 @@ export function objectRows(
                 source: String(config.source ?? '" guard'),
                 lockHandle: 'GUARD-LOCK',
                 ...(member === 'update' ? entry.updateOptions : undefined),
+              });
+            case 'readLayout':
+              return fn(config, { headers, modelSource: '{}' });
+            case 'updateLayout':
+              return fn(config, {
+                headers,
+                modelSource: '{}',
+                layout: '<xdp/>',
+                lockHandle: 'GUARD-LOCK',
               });
             default:
               return fn(config, { headers });

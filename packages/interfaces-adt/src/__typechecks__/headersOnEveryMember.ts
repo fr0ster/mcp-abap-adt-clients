@@ -52,6 +52,8 @@ import type {
   IAdtEnhancementHost,
   IAdtGroupLifecycle,
   IAdtIncludeEnhancementHost,
+  IAdtLayoutReadable,
+  IAdtLayoutUpdatable,
   IAdtLockable,
   IAdtLockedDeletable,
   IAdtLockFreeMetadataUpdatable,
@@ -332,6 +334,20 @@ export type _HeadersIAdtLockedDeletable = Assert<
     IAdtLockedDeletable<Probe, Probe, keyof Probe>,
     never,
     'delete'
+  >
+>;
+export type _HeadersIAdtLayoutReadable = Assert<
+  EveryMemberTakesHeaders<
+    IAdtLayoutReadable<Probe, Probe, keyof Probe>,
+    never,
+    'readLayout'
+  >
+>;
+export type _HeadersIAdtLayoutUpdatable = Assert<
+  EveryMemberTakesHeaders<
+    IAdtLayoutUpdatable<Probe, Probe, keyof Probe>,
+    never,
+    'updateLayout'
   >
 >;
 export type _HeadersIAdtValidatable = Assert<

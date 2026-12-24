@@ -328,6 +328,7 @@ where 7.40 is not measured (its [LEGACY.md](https://github.com/fr0ster/mcp-abap-
 | Scalar function implementations | `getScalarFunctionImplementation()` | `DSFI/SFI` | ✅ | ✅ | — |
 | Transformations | `getTransformation()` | `XSLT/VT` | ✅ | ✅ | — |
 | Type groups | `getTypeGroup()` | `TYPE/DG` | ✅ | ✅ validation, reads and versions only | — |
+| Adobe forms | `getAdobeForm()` (`AdtClientOnPrem`), the layout by `readLayout` / `updateLayout` | `SFPF/5F` | ✅ | — | — |
 | Message classes | `getMessageClass()` | `MSAG/N` | ✅ | ✅ | ✅ |
 | Messages | `getMessageClassMessage()` | `MSAG/NN`, read from its class | ✅ | ✅ | ✅ |
 | Packages | `getPackage()` | `DEVC/K` | ✅ | ✅ | — |

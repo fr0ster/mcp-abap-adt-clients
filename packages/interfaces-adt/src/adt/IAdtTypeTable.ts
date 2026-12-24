@@ -46,6 +46,7 @@ export type AdtApiName =
   | 'scalarFunctionImplementation'
   | 'transformation'
   | 'typeGroup'
+  | 'adobeForm'
   | 'messageClass'
   | 'messageClassMessage'
   | 'featureToggle'
@@ -85,6 +86,7 @@ export type AdtApiName =
  * | `transport` | `readTransport` |
  * | `readEnhancementElements`, `readEnhancementOptions` | the enhancement host's two reads |
  * | `mainPrograms` | an include's `readMainPrograms` |
+ * | `readLayout`, `updateLayout` | an Adobe form's layout (its XDP): `readLayout` (the ADT action `download`) and `updateLayout` (the action `upload`), each its own member |
  * | `activateTestClasses` | a class's `activateTestClasses` |
  * | `checkCdsTestDoubles` | a DDL's `checkCdsTestDoubles` |
  * | `switchOn`, `switchOff`, `getRuntimeState`, `checkState` | a feature toggle's runtime |
@@ -120,6 +122,8 @@ export type AdtOperation =
   | 'readEnhancementElements'
   | 'readEnhancementOptions'
   | 'mainPrograms'
+  | 'readLayout'
+  | 'updateLayout'
   | 'activateTestClasses'
   | 'checkCdsTestDoubles'
   | 'switchOn'

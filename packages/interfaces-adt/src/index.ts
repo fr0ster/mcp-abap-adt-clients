@@ -133,6 +133,10 @@ export type {
   IAccessControlResults,
 } from './adt/IAdtAccessControl';
 export type {
+  IAdobeFormConfig,
+  IAdobeFormResults,
+} from './adt/IAdtAdobeForm';
+export type {
   IAppendStructureConfig,
   IAppendStructureResults,
 } from './adt/IAdtAppendStructure';
@@ -156,6 +160,9 @@ export type {
   IAdtDeletable,
   IAdtEnhancementHost,
   IAdtIncludeEnhancementHost,
+  IAdtLayoutModel,
+  IAdtLayoutReadable,
+  IAdtLayoutUpdatable,
   IAdtLockable,
   IAdtLockedDeletable,
   IAdtLockedWrite,

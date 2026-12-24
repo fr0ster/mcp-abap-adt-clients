@@ -80,6 +80,30 @@ const SENT_BEFORE_36: Record<string, IAdtHeaders> = {
     accept: 'application/abapgit.adt.repo.v3+xml',
     contentType: 'application/abapgit.adt.repo.v3+xml',
   },
+  // Not in 35.0.0: the Adobe form's pairs, as measured on S/4HANA 2025
+  // (2026-12-24, one $TMP form created and deleted).
+  'AdtAdobeForm.activate': {
+    accept: 'application/xml',
+    contentType: 'application/vnd.sap.adt.core.objectreferences.v1+xml',
+  },
+  'AdtAdobeForm.create': {
+    accept: 'application/vnd.sap.adt.blues.v1+xml',
+    contentType: 'application/vnd.sap.adt.blues.v1+xml',
+  },
+  'AdtAdobeForm.delete': {
+    accept: '*/*',
+    contentType: 'application/xml',
+  },
+  'AdtAdobeForm.readLayout': {
+    accept: 'application/vnd.sap.adt.serverdriven.actions.simple.result.v1+xml',
+    contentType:
+      'application/vnd.sap.adt.serverdriven.actions.simple.input.v1+xml',
+  },
+  'AdtAdobeForm.updateLayout': {
+    accept: 'application/vnd.sap.adt.serverdriven.actions.simple.result.v1+xml',
+    contentType:
+      'application/vnd.sap.adt.serverdriven.actions.simple.input.v1+xml',
+  },
   'AdtAccessControl.activate': {
     accept: 'application/xml',
     contentType: 'application/xml',

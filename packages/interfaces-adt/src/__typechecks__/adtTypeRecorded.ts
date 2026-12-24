@@ -586,6 +586,23 @@ type RecordedOnPremise = {
         | 'delete';
     };
   };
+  adobeForm: {
+    'SFPF/5F': {
+      parent: null;
+      operations:
+        | 'validate'
+        | 'create'
+        | 'read'
+        | 'source'
+        | 'readMetadata'
+        | 'lock'
+        | 'unlock'
+        | 'readLayout'
+        | 'updateLayout'
+        | 'activate'
+        | 'delete';
+    };
+  };
   transformation: {
     'XSLT/VT': {
       parent: null;
@@ -841,6 +858,7 @@ type RecordedCloud = Flat<
     | 'include'
     | 'featureToggle'
     | 'typeGroup'
+    | 'adobeForm'
     | 'functionGroup'
     | 'serviceBinding'
     | 'domain'
@@ -1212,11 +1230,15 @@ export type RecordedTables = [
 ];
 
 // Cloud is on-premise but for the evidence it cites, one name length, the
-// program, the include, the feature toggle, the type group, the `versions`
+// program, the include, the feature toggle, the type group, the Adobe form
+// (on premise only: the cloud is not measured), the `versions`
 // of a function group and a service binding, and the `versionList` of a
 // domain and a data element (each measured on premise, the function group's
 // `versions` on 7.40 SP04 too, none on ABAP cloud).
-type Shared<T> = Omit<T, 'program' | 'include' | 'featureToggle' | 'typeGroup'>;
+type Shared<T> = Omit<
+  T,
+  'program' | 'include' | 'featureToggle' | 'typeGroup' | 'adobeForm'
+>;
 
 /** An operations tuple without `Op`, its order kept. */
 type DropOperation<T, Op> = T extends readonly [infer H, ...infer R]

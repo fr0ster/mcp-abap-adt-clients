@@ -31,6 +31,7 @@ import type {
 import { AdtClientLegacy } from '../../clients/AdtClientLegacy';
 import {
   AdtAccessControlAbsentLegacy,
+  AdtAdobeFormAbsentLegacy,
   AdtAppendStructureAbsentLegacy,
   AdtAuthorizationFieldAbsentLegacy,
   AdtBehaviorDefinitionAbsentLegacy,
@@ -298,6 +299,7 @@ const ABSENT_HANDLERS = [
   AdtTextElementsAbsentLegacy,
   AdtTransformationAbsentLegacy,
   AdtTypeGroupAbsentLegacy,
+  AdtAdobeFormAbsentLegacy,
   ApplicationJobCatalogAbsentLegacy,
   ApplicationJobTemplateAbsentLegacy,
   ApplicationLogAbsentLegacy,

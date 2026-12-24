@@ -38,6 +38,8 @@ export const ATOM_METHODS = {
   versionable: ['getVersions', 'getVersionSource'],
   versionListable: ['getVersions'],
   transportAware: ['readTransport'],
+  layoutReadable: ['readLayout'],
+  layoutUpdatable: ['updateLayout'],
 } as const;
 
 export type Atom = keyof typeof ATOM_METHODS;
@@ -72,7 +74,12 @@ export type RequestSpec =
 
 export interface HandlerEntry {
   /** How a consumer reaches it. The closure hides any arguments the getter takes. */
-  factory: (client: AdtClient) => unknown;
+  /**
+   * Typed for the on-premise client, the widest the tables serve: a modern
+   * factory (`(c: AdtClient) => …`) takes it, and one the on-premise table
+   * alone serves (`getAdobeForm`) is written for it.
+   */
+  factory: (client: AdtClient<'onprem'>) => unknown;
   /** Enough config for every method the entry claims. */
   config: Record<string, unknown>;
   /**
@@ -869,6 +876,55 @@ export const HANDLERS = {
       readTransport: '/sap/bc/adt/xslt/transformations/zguard_xslt/transport',
     },
     capabilities: [...FULL, 'metadataUpdatable'],
+  },
+  adobeForm: {
+    // On premise only: the factory is gated by the on-premise row.
+    factory: (c: AdtClient<'onprem'>) => c.getAdobeForm(),
+    // The name is kept as given in every address but the record's, which
+    // lowercases it as the create's Location did.
+    subject: '/sap/bc/adt/formobjects/sfpf5f/zguard_form',
+    config: {
+      adobeFormName: 'ZGUARD_FORM',
+      packageName: '$TMP',
+      description: 'guard',
+    },
+    requests: {
+      create: '/sap/bc/adt/formobjects/sfpf5f',
+      read: '/sap/bc/adt/formobjects/sfpf5f/zguard_form/source/main',
+      readMetadata: '/sap/bc/adt/formobjects/sfpf5f/zguard_form',
+      readLayout: {
+        method: 'POST',
+        path: '/sap/bc/adt/formobjects/sfpf5f/zguard_form/actions/download',
+      },
+      updateLayout: {
+        method: 'POST',
+        path: '/sap/bc/adt/formobjects/sfpf5f/zguard_form/actions/upload',
+      },
+      // A DELETE on its own address under the caller's lock (measured), with
+      // no deletion check beside it.
+      delete: [
+        {
+          method: 'DELETE',
+          path: '/sap/bc/adt/formobjects/sfpf5f/zguard_form',
+        },
+      ],
+      validate: '/sap/bc/adt/formobjects/sfpf5f/validation',
+      activate: '/sap/bc/adt/activation',
+      lock: '/sap/bc/adt/formobjects/sfpf5f/zguard_form',
+      unlock: '/sap/bc/adt/formobjects/sfpf5f/zguard_form',
+    },
+    capabilities: [
+      'creatable',
+      'readable',
+      'metadataReadable',
+      'layoutReadable',
+      'layoutUpdatable',
+      'lockedDeletable',
+      'validatable',
+      'activatable',
+      'lockable',
+    ],
+    why: "an Adobe form (SFPF/5F), on premise only: its layout is read and written through the ADT actions download and upload (IAdtLayoutReadable, IAdtLayoutUpdatable), its delete is a DELETE under the caller's lock with no deletion check, and no source write, check run, metadata write, transport read or version history is measured for it",
   },
   typeGroup: {
     factory: (c: AdtClient) => c.getTypeGroup(),

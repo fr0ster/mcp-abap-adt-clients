@@ -18,6 +18,7 @@
  */
 
 export { accessControlDocuments } from './core/accessControl/types';
+export { adobeFormDocuments } from './core/adobeForm/types';
 export { appendStructureDocuments } from './core/appendStructure/types';
 export { authorizationFieldDocuments } from './core/authorizationField/types';
 export { behaviorDefinitionDocuments } from './core/behaviorDefinition/types';

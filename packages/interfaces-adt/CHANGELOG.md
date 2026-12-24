@@ -7,6 +7,66 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased] - 2026-12-24
 
+Adobe forms (`SFPF/5F`) on premise, for the ADT form objects of
+`@mcp-abap-adt/adt-clients` (2026-12-24). A new API name, two new operations,
+their atoms, the config, the results and the on-premise row.
+
+### Breaking
+
+- **Widened unions.** `AdtApiName` gains `'adobeForm'`, `AdtOperation`
+  `'readLayout'` and `'updateLayout'`, `AdtTypeCode` `'SFPF/5F'`,
+  `AdtObjectKind` `'adobe_form'` and `AdtMainType` `'SFPF'`; so do the unions
+  derived from the on-premise table (`AdtApi<'onprem'>`,
+  `AdtTypeCodeOf<'onprem'>`, `AdtSourceTypeCode`, `AdtApiWith<'onprem', …>`,
+  …). A minor release, as with the other widened unions of 34.x.
+  - **Breaking for an exhaustive consumer.** A `Record` over one of these, or
+    an exhaustive switch, stops compiling. **Migration:** add a key or a case
+    for each new member.
+  - **Also widened, on `'onprem'` only:** `AdtWhereUsedCode<'onprem'>` (and
+    `IAdtWhereUsedParamsOf<'onprem'>`), `AdtGroupDeletionCode<'onprem'>` and
+    `AdtGroupActivationCode<'onprem'>` include `'SFPF/5F'`. A form's where-used
+    and group deletion are not measured; its activation is. An implementer of
+    `IAdtTypedWhereUsed<'onprem'>` handles `SFPF/5F` in `getWhereUsed` and
+    `getWhereUsedScope` (checked bivariantly, so an implementation of the
+    earlier set still compiles).
+
+**Note.** The two modern tables no longer list the same codes: the row is on
+premise only, so `AdtApi<'onprem'>` has `'adobeForm'` and `AdtApi<'cloud'>` has
+not. `AdtCodeOf<AdtModernVariant>` (the codes both list) and the default
+helpers over it are unchanged and exclude `'SFPF/5F'`; a caller that sends a
+form names `'onprem'`. Absent from the cloud table here means not measured,
+not refused.
+
+### Added
+
+- **`adobeForm`** in `AdtApiName`, with `IAdobeFormConfig` (`adobeFormName`,
+  `packageName`, `description`, `transportRequest`, `masterLanguage`) and
+  `IAdobeFormResults` (`validation`, `created`, `metadata`, `source`, `layout`,
+  `layoutUpdated`, `activation`, `deletion`).
+- **The layout atoms.** `IAdtLayoutReadable` (`readLayout`, the ADT action
+  `download`) and `IAdtLayoutUpdatable` (`updateLayout`, the action `upload`,
+  `layout` and `lockHandle` required), both taking `headers` and
+  `IAdtLayoutModel.modelSource` — the form's `source/main` as the caller read
+  it, which each action's body carries as its model instance. In `AdtOperation`
+  they are `readLayout` and `updateLayout`. The handle on `updateLayout` is
+  part of a uniform write contract, by the owner's decision: whether ADT
+  enforces the lock on `upload` is not measured (in earlier research it was
+  accepted with no lock), and an implementation that finds no lock needed may
+  make its `lock` and `unlock` no-ops.
+- **The row.** `ADT_TYPES_ONPREM.adobeForm` (`SFPF/5F`, collection
+  `/sap/bc/adt/formobjects/sfpf5f`, `nameMaxLength` 30): `validate`, `create`,
+  `read`, `source`, `readMetadata`, `lock`, `unlock`, `readLayout`,
+  `updateLayout`, `activate`, `delete`, each measured served on S/4HANA 2025
+  (2026-12-24, one form created in `$TMP` and deleted). Activation of a form
+  without a data provider answered `activationExecuted="false"` with
+  `SWB_TOOL(004)` "Data Provider is empty"; the delete, under a lock, answered
+  `200` with an empty body. A write of the source is not measured, so `update`
+  is not listed. ABAP cloud lists the collection in its discovery and is not
+  measured, so `ADT_TYPES_CLOUD` has no row; 7.40's discovery has no such
+  collection. Open, not part of the contract: what `upload` does with a stale
+  `modelSource`, and the model version (the measured actions name
+  `model_version=inactive`; the atoms take none).
+
 ### Changed
 
 - **Developed in the mcp-abap-adt-clients repository.** From 34.9.0 on, the

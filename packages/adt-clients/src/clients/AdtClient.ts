@@ -19,6 +19,7 @@
 import type {
   AdtVariant,
   IAccessControlResults,
+  IAdobeFormResults,
   IAdtClientOptions,
   IAdtContentTypes,
   IAdtSystemContext,
@@ -61,6 +62,11 @@ import {
   AdtAccessControl,
   accessControlDocuments,
 } from '../core/accessControl';
+import {
+  type AdobeFormValues,
+  AdtAdobeForm,
+  adobeFormDocuments,
+} from '../core/adobeForm';
 import {
   AdtAppendStructure,
   type AppendStructureValues,
@@ -955,6 +961,31 @@ export class AdtClient<V extends AdtVariant = AdtModernVariant> {
   ): AdtTransformation<TransformationValues, V> {
     this.assertConnected();
     return new AdtTransformation<TransformationValues, V>(this.connection, {
+      logger: this.logger,
+      systemContext: this.systemContext,
+      lockRegistry: this.lockRegistry,
+      results,
+    });
+  }
+
+  /**
+   * Adobe forms (`SFPF/5F`), on premise only: validate, create, the document,
+   * the source and the layout read, the layout written (the ADT actions
+   * `download` and `upload`), lock, unlock, activate and delete.
+   */
+  getAdobeForm(
+    this: this & AdtServedBy<'adobeForm'>,
+  ): AdtAdobeForm<ResultValuesOf<typeof adobeFormDocuments>, V>;
+  getAdobeForm<R extends IAdobeFormResults>(
+    this: this & AdtServedBy<'adobeForm'>,
+    results: R,
+  ): AdtAdobeForm<ResultValuesOf<R>, V>;
+  getAdobeForm(
+    this: this & AdtServedBy<'adobeForm'>,
+    results: IAdobeFormResults = adobeFormDocuments,
+  ): AdtAdobeForm<AdobeFormValues, V> {
+    this.assertConnected();
+    return new AdtAdobeForm<AdobeFormValues, V>(this.connection, {
       logger: this.logger,
       systemContext: this.systemContext,
       lockRegistry: this.lockRegistry,

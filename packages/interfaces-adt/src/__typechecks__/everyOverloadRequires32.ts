@@ -15,6 +15,8 @@ import type {
   IAdtDeletable,
   IAdtEnhancementHost,
   IAdtIncludeEnhancementHost,
+  IAdtLayoutReadable,
+  IAdtLayoutUpdatable,
   IAdtLockable,
   IAdtLockFreeMetadataUpdatable,
   IAdtLockFreeUpdatable,
@@ -129,6 +131,8 @@ type L = IAdtLockable<Cfg, K>;
 type VR = IAdtVersionable<Cfg, string, string, K>;
 type VL = IAdtVersionListable<Cfg, string, K>;
 type T = IAdtTransportAware<Cfg, string, K>;
+type LR = IAdtLayoutReadable<Cfg, string, K>;
+type LU = IAdtLayoutUpdatable<Cfg, string, K>;
 type U = IAdtUpdatable<Cfg, string, K, 'source'>;
 type MU = IAdtMetadataUpdatable<Cfg, string, K, 'source'>;
 type UT = IAdtUpdatable<Cfg, string, K>;
@@ -153,6 +157,8 @@ export type _EveryIdentifyingOverload = [
   Assert<BothConfigs<VR['getVersions'], Id>>,
   Assert<BothConfigs<VL['getVersions'], Id>>,
   Assert<BothConfigs<T['readTransport'], Id>>,
+  Assert<BothConfigs<LR['readLayout'], Id>>,
+  Assert<BothConfigs<LU['updateLayout'], Id>>,
   Assert<BothConfigs<U['update'], Id>>,
   Assert<BothConfigs<MU['updateMetadata'], Id>>,
   Assert<BothConfigs<LFU['update'], Id>>,
@@ -167,6 +173,12 @@ export type _EveryWriteOption = [
   Assert<BothOptionRequired<MU['updateMetadata'], 'source', 1>>,
   // One that names no source still needs the handle.
   Assert<BothOptionRequired<UT['update'], 'lockHandle', 1>>,
+  // The layout's members send the form's source as read; the write needs its
+  // handle and its layout.
+  Assert<BothOptionRequired<LR['readLayout'], 'modelSource', 1>>,
+  Assert<BothOptionRequired<LU['updateLayout'], 'modelSource', 1>>,
+  Assert<BothOptionRequired<LU['updateLayout'], 'layout', 1>>,
+  Assert<BothOptionRequired<LU['updateLayout'], 'lockHandle', 1>>,
   // A lock-free write refuses the handle and still needs its source.
   Assert<BothOptionRefused<LFU['update'], 'lockHandle', 1>>,
   Assert<BothOptionRequired<LFU['update'], 'source', 1>>,

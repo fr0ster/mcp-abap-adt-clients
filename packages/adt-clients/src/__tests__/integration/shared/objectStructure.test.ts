@@ -38,7 +38,7 @@ import {
   logTestStart,
   logTestSuccess,
 } from '../../helpers/testProgressLogger';
-import { adtTypeCode } from '../../helpers/typeCode';
+import { modernStructureCode } from '../../helpers/typeCode';
 
 interface IObjectStructureParams {
   object_type: string;
@@ -99,9 +99,13 @@ class ObjectStructureObject implements TestableObject<IObjectStructureParams> {
     }
     return this.client
       .getUtils()
-      .getObjectStructure(adtTypeCode(config.object_type), config.object_name, {
-        analyse: analyseException,
-      });
+      .getObjectStructure(
+        modernStructureCode(config.object_type),
+        config.object_name,
+        {
+          analyse: analyseException,
+        },
+      );
   }
 
   readMetadata() {

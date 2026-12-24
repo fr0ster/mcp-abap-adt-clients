@@ -637,6 +637,103 @@ export interface IAdtLockedDeletable<
   ): Promise<IAdtResponse<TDeleted>>;
 }
 
+/**
+ * What a layout member sends beside the identity: the form's source as the
+ * caller read it.
+ *
+ * An Adobe form's layout (`SFPF/5F`) is reached through the ADT actions of its
+ * server-driven framework, `…/actions/download` and `…/actions/upload`, and
+ * each action's body carries the form's current `source/main` (a JSON
+ * document) as its model instance (measured on S/4HANA 2025, 2026-12-24). A
+ * member is one request, so reading that source is the caller's `read`, and
+ * its answer is passed here as it came; the implementation encodes it.
+ *
+ * Open, not measured: what `upload` does with a source older than the form's
+ * current one, and the model version — the measured actions name
+ * `model_version=inactive`, and no member takes another.
+ */
+export interface IAdtLayoutModel {
+  readonly modelSource: string;
+}
+
+/**
+ * The object has a **layout** of its own beside its source — an Adobe form's
+ * XDP — and it can be read.
+ *
+ * Its own atom, because the layout is neither the source (`source/main`, read
+ * by {@link IAdtReadable}) nor the object's document
+ * ({@link IAdtMetadataReadable}): ADT serves it only through the action
+ * `download`, a `POST` whose answer carries the XDP. A form with no layout
+ * answers an empty one. Whether the action serves a form SAP delivers is not
+ * measured in this shape (in earlier research, on such a form, a `GET` on the
+ * action answered `405` and a `POST` of another shape `406`); whatever SAP
+ * answers is the member's answer.
+ */
+export interface IAdtLayoutReadable<
+  TConfig,
+  TLayout,
+  TRequired extends keyof TConfig,
+> {
+  /**
+   * Read the layout — the `download` action, one request.
+   *
+   * @param config - Object identification
+   * @param options - `modelSource` for the form's source as read, `analyse`
+   *                  for the verdict
+   * @returns whatever this implementation's reading makes of the answer
+   */
+  readLayout<E extends IAdtError>(
+    config: AdtObjectIdentity<TConfig, TRequired>,
+    options: { headers: IAdtHeaders } & IAdtOperationOptions<E> &
+      IAdtLayoutModel & { analyse: IAnalyse<E> },
+  ): Promise<IAdtResponse<TLayout, E | IAdtError>>;
+  readLayout(
+    config: AdtObjectIdentity<TConfig, TRequired>,
+    options: { headers: IAdtHeaders } & IAdtOperationOptions & IAdtLayoutModel,
+  ): Promise<IAdtResponse<TLayout>>;
+}
+
+/**
+ * The object's **layout** can be written — an Adobe form's XDP, through the
+ * action `upload`.
+ *
+ * A write under the caller's lock ({@link IAdtLockedWrite}): the handle
+ * `lock` answered is required by type. **The handle is part of a uniform write
+ * contract, by the owner's decision (2026-12-24)**, not a rule measured of
+ * ADT: whether ADT enforces the lock on `upload` is not measured — in earlier
+ * research the upload was accepted with no lock at all, and on S/4HANA 2025
+ * (2026-12-24) under a lock without the handle sent, the layout read back
+ * byte for byte. An implementation that finds no lock needed may make its
+ * `lock` and `unlock` no-ops; the caller's sequence stays the same.
+ */
+export interface IAdtLayoutUpdatable<
+  TConfig,
+  TLayoutUpdated,
+  TRequired extends keyof TConfig,
+> {
+  /**
+   * Write the layout — the `upload` action, one request.
+   *
+   * @param config - Object identification
+   * @param options - `layout` for the XDP to write, `modelSource` for the
+   *                  form's source as read, `lockHandle` for the lock the
+   *                  caller took, `analyse` for the verdict
+   * @returns whatever this implementation's reading makes of the answer
+   */
+  updateLayout<E extends IAdtError>(
+    config: AdtObjectIdentity<TConfig, TRequired>,
+    options: { headers: IAdtHeaders } & IAdtOperationOptions<E> &
+      IAdtLayoutModel &
+      IAdtLockedWrite & { readonly layout: string; analyse: IAnalyse<E> },
+  ): Promise<IAdtResponse<TLayoutUpdated, E | IAdtError>>;
+  updateLayout(
+    config: AdtObjectIdentity<TConfig, TRequired>,
+    options: { headers: IAdtHeaders } & IAdtOperationOptions &
+      IAdtLayoutModel &
+      IAdtLockedWrite & { readonly layout: string },
+  ): Promise<IAdtResponse<TLayoutUpdated>>;
+}
+
 export interface IAdtValidatable<
   TConfig,
   TValidated,

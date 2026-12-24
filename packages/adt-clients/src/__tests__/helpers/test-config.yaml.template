@@ -1495,6 +1495,17 @@ create_table:
 # its settings written to non-default values under their own lock, the table
 # activated, the active settings read back, the table deleted.
 # The table name is fresh per run (ZAC_TS + 6 characters).
+adobe_forms:
+  test_cases:
+    - name: "adt_adobe_form"
+      enabled: true
+      # On premise only: the cloud table has no Adobe form row.
+      available_in: ["onprem"]
+      description: "An Adobe form of the run's own in $TMP: validate, create, read, write and read back its layout under a lock, activate, delete"
+      params:
+        package_name: "$TMP"
+        description: "ADT Adobe form"
+
 type_groups:
   test_cases:
     - name: "adt_type_group"

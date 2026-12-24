@@ -104,6 +104,7 @@ type LegacyClientGetters = AllTrue<
     | 'getMessageClass'
     | 'getTransformation'
     | 'getTypeGroup'
+    | 'getAdobeForm'
     | 'getScalarFunction'
     | 'getScalarFunctionImplementation'
     | 'getAppendStructure'

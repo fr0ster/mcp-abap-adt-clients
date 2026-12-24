@@ -517,6 +517,38 @@ export const ADT_TYPES_ONPREM = {
       },
     },
   },
+  // On premise only, as measured on S/4HANA 2025 (2026-12-24, one $TMP form
+  // created and deleted): validate, create, the document and the source
+  // (`source/main`, JSON) read, lock and unlock, the layout read and written
+  // through the ADT actions `download` and `upload`, activate (answered: a form
+  // with no data provider is cancelled with SWB_TOOL 004 "Data Provider is
+  // empty", which is the activation's answer) and delete under the lock. The
+  // cloud lists the collection in its discovery and is not measured.
+  adobeForm: {
+    kind: 'adobe_form',
+    collection: '/sap/bc/adt/formobjects/sfpf5f',
+    codes: {
+      'SFPF/5F': {
+        main: 'SFPF',
+        parent: null,
+        nameMaxLength: 30,
+        operations: [
+          'validate',
+          'create',
+          'read',
+          'source',
+          'readMetadata',
+          'lock',
+          'unlock',
+          'readLayout',
+          'updateLayout',
+          'activate',
+          'delete',
+        ],
+        evidence: 'system-description-s4-2025--07-typestructure',
+      },
+    },
+  },
   domain: {
     kind: 'domain',
     collection: '/sap/bc/adt/ddic/domains',

@@ -39,6 +39,8 @@ import type {
   IAdtError,
   IAdtGroupLifecycle,
   IAdtIncludeEnhancementHost,
+  IAdtLayoutReadable,
+  IAdtLayoutUpdatable,
   IAdtLockable,
   IAdtLockedDeletable,
   IAdtLockFreeMetadataUpdatable,
@@ -217,6 +219,12 @@ export type _IAdtDeletable = Assert<
 >;
 export type _IAdtLockedDeletable = Assert<
   EveryMemberTakesAnalyse<IAdtLockedDeletable<Probe, Probe, keyof Probe>>
+>;
+export type _IAdtLayoutReadable = Assert<
+  EveryMemberTakesAnalyse<IAdtLayoutReadable<Probe, Probe, keyof Probe>>
+>;
+export type _IAdtLayoutUpdatable = Assert<
+  EveryMemberTakesAnalyse<IAdtLayoutUpdatable<Probe, Probe, keyof Probe>>
 >;
 export type _IAdtValidatable = Assert<
   EveryMemberTakesAnalyse<IAdtValidatable<Probe, Probe, keyof Probe>>

@@ -210,6 +210,7 @@ describe('records', () => {
       Object.keys(RECORDS).sort(),
       [
         'ACCESS_CONTROL',
+        'ADOBE_FORM',
         'APPLICATION_JOB_CATALOG',
         'APPLICATION_JOB_TEMPLATE',
         'APPLICATION_LOG',

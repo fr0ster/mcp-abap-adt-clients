@@ -66,6 +66,7 @@ const absent = [
   'getTableSettings',
   'getTextElements',
   'getTypeGroup',
+  'getAdobeForm',
 ] as const;
 
 /** The endpoint each type's refusal names (its collection). */
@@ -77,6 +78,7 @@ const endpointOf: Record<string, string> = {
   getTableSettings: '/sap/bc/adt/ddic/db/settings',
   getTextElements: '/sap/bc/adt/textelements/programs',
   getTypeGroup: '/sap/bc/adt/ddic/typegroups',
+  getAdobeForm: '/sap/bc/adt/formobjects/sfpf5f',
 };
 
 /**
