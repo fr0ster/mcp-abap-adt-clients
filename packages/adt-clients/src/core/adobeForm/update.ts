@@ -38,8 +38,9 @@ import type { IUpdateAdobeFormParams } from './types';
  *
  * A guarded write (`ifMatch`) drops the `charset` of the `Content-Type`: the
  * form's ETag carries the media type (`…application/json_…`, measured on the
- * source read), which is the rule `'dropped'` states. The guarded write itself
- * is not measured.
+ * source read), which is the rule `'dropped'` states. Measured on premise
+ * (2026-12-24): a guarded write with `application/json` (no `charset`)
+ * answered `200`.
  */
 export async function updateAdobeFormSource(
   connection: IAbapConnection,

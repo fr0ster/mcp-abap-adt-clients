@@ -1260,7 +1260,9 @@ function valueOf<T>(answer: IAdtResponse<T>, what: string): T {
 const lockHandle = valueOf(await form.lock(id), 'lock');
 try {
   const read = valueOf(await wired.read(id, 'inactive'), 'read');
+  // The guard is the read's ETag: no ETag, no guarded write.
   const etag = read.headers?.etag;
+  if (typeof etag !== 'string' || etag === '') throw new Error('the read answered no ETag');
   const document = typeof read.data === 'string' ? JSON.parse(read.data) : read.data;
   document.generalInformation = { ...document.generalInformation, dataprovider: 'ZMY_FORM_SD' };
   const source = JSON.stringify(document);

@@ -53,11 +53,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) 
   activation is refused "Data Provider is empty". SAP's behaviour, measured:
   each write empties the form's generated data context until the next
   activation. A guarded write (`ifMatch`) drops the `Content-Type`'s charset,
-  as the form's ETag carries the media type; the guarded write itself is not
-  measured. Result slot `updated`.
+  as the form's ETag carries the media type; measured, a guarded write with
+  `application/json` (no `charset`) answered `200`. Result slot `updated`.
 - **2026-12-24 — `AdtAdobeForm.readSchema`: an Adobe form's data schema (the
   XSD).** One `POST` of the ADT action `downloadxsd` carrying
-  `options.modelSource`, sent with `model_version=active`; it answers the
+  `options.modelSource`, sent with the `model_version` `options.version`
+  names (`active` when absent, the measured one; `inactive` not measured); it answers the
   `actions:actionResult` whole, the XSD encoded as `readLayout`'s XDP is.
   Result slot `schema`.
 - **2026-12-24 — `update` keeps the JSON byte for byte, both ways.** The

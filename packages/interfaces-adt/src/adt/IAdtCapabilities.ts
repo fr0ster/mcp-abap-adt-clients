@@ -781,8 +781,9 @@ export interface IAdtLayoutUpdatable<
  * `download` action's answer carries the XDP (measured on premise,
  * 2026-12-24, on a `$TMP` form whose data provider was set and which was
  * activated: the answer was `status="OK"` and held a `schema` element naming
- * the data provider's entity). The action is sent with
- * `model_version=active`, as measured; what it answers for a form never
+ * the data provider's entity). The action is sent with the `model_version`
+ * `version` names — `active` when absent, the measured one; `inactive` is
+ * not measured; what it answers for a form never
  * activated, or with no data provider, is not measured — whatever SAP answers
  * is the member's answer.
  */

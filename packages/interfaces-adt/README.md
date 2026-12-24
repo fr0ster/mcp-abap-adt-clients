@@ -480,7 +480,8 @@ touched.
 
 **The data schema is its own resource too.** `IAdtSchemaReadable.readSchema`
 — the action `…/actions/downloadxsd`, its body carrying the form's source as
-read (`IAdtLayoutModel.modelSource`), sent with `model_version=active`. Its
+read (`IAdtLayoutModel.modelSource`), sent with `model_version=active`
+unless its `version` says `inactive` (not measured). Its
 answer carries the XSD encoded as `download`'s carries the XDP; measured on a
 form whose data provider was set and which was activated, it was a `schema`
 element naming the provider's entity. What it answers for a form never
@@ -490,9 +491,8 @@ activated, or with no data provider, is not measured.
 
 - what `upload` does with a `modelSource` older than the form's current
   source — whether it writes the model back over `source/main`;
-- the version of the model: the layout actions name `model_version=inactive`,
-  `downloadxsd` `model_version=active`, and the atoms take no version, so
-  reading the active layout after an activation is not covered.
+- `readSchema` with `version: 'inactive'` (the layout's two versions are
+  measured: see "Replacing the layout of an active form").
 
 **Activation answers what SAP answers.** A form without a data provider is
 cancelled: `activationExecuted="false"`, "Activation was cancelled." and

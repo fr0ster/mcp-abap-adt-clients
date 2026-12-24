@@ -63,7 +63,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `updated`.
 - **2026-12-24 — `IAdtSchemaReadable`** (`readSchema`, the ADT action
   `downloadxsd`): an Adobe form's data schema (the XSD), with `headers` and
-  `IAdtLayoutModel.modelSource` required, sent with `model_version=active`.
+  `IAdtLayoutModel.modelSource` required; its `version` option (below) is
+  the `model_version`, `active` when absent, the measured one.
   In `AdtOperation` it is `readSchema`; the result slot is `schema`.
   Measured on premise on a form whose data provider was set, with a layout,
   activated: the answer carried a `schema` element naming the provider's
