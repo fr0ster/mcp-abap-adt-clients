@@ -1,5 +1,5 @@
-// Every range a package of this repository declares on another package of it
-// requires what this tree builds against.
+// Every range a package being released declares on another package of this
+// repository requires what this tree builds against.
 //
 // The workspace links every sibling to its local tree, so the build and the
 // tests pass against code the declared range may not require: a package that
@@ -9,17 +9,18 @@
 // compares versions with the registry, the installed-tarball check installs
 // one package alone.
 //
-// For each dependency, peer dependency, optional or development dependency
-// on a sibling, two rules:
+// What was not changed is not released (the owner's rule). A package is being
+// released when its local version is not on the registry; only its ranges are
+// checked. A package whose version is already published is not released, and
+// its ranges, published as they are, are not looked at.
+//
+// For each dependency, peer dependency, optional or development dependency of
+// a package being released on a sibling:
 //
 //   1. the range admits the sibling's local version;
-//   2. when that version is not on the registry yet, the range admits no
-//      version on the registry below it — those are the versions without the
-//      change the local tree carries.
-//
-// A sibling whose local version is already published is checked by rule 1
-// alone: that its tree may differ from the published one is the publish
-// script's guard (the tree must equal the release tag's), not this one's.
+//   2. when the sibling is being released too (its local version is not on
+//      the registry), the range admits no older published version of it —
+//      those are the versions without the change the local tree carries.
 //
 // The registry's answer is outside data: it is read as JSON and every
 // version in it must be a valid semver, or the check fails naming it.
@@ -41,7 +42,7 @@ const FIELDS = [
 
 /**
  * The findings for `packages` (each `{ name, version, manifest }`), with
- * `published(name)` the versions the registry holds for a sibling.
+ * `published(name)` the versions the registry holds for a package.
  */
 function findings(packages, published) {
   const local = new Map(packages.map((p) => [p.name, p.version]));
@@ -50,8 +51,10 @@ function findings(packages, published) {
     if (!registry.has(name)) registry.set(name, published(name));
     return registry.get(name);
   };
+  const released = (name) => !versionsOf(name).includes(local.get(name));
   const out = [];
   for (const p of packages) {
+    if (!released(p.name)) continue;
     for (const field of FIELDS) {
       for (const [dependency, range] of Object.entries(
         p.manifest[field] ?? {},
@@ -67,9 +70,8 @@ function findings(packages, published) {
           out.push(`${where}: does not admit the local ${version}`);
           continue;
         }
-        const onRegistry = versionsOf(dependency);
-        if (onRegistry.includes(version)) continue;
-        const older = onRegistry.filter(
+        if (!released(dependency)) continue;
+        const older = versionsOf(dependency).filter(
           (v) => semver.lt(v, version) && semver.satisfies(v, range),
         );
         if (older.length > 0) {
@@ -139,7 +141,7 @@ if (require.main === module) {
   const found = findings(workspacePackages(), registryVersions);
   if (found.length > 0) {
     console.error(
-      'sibling ranges: a range does not require what this tree builds against:',
+      'sibling ranges: a package being released has a range that does not require what this tree builds against:',
     );
     for (const line of found) console.error(`  ${line}`);
     console.error(
@@ -148,7 +150,7 @@ if (require.main === module) {
     process.exit(1);
   }
   console.log(
-    'sibling ranges: every range on a sibling admits its local version and no older published one',
+    "sibling ranges: every package being released admits its siblings' local versions, and no older published one of a sibling released with it",
   );
 }
 

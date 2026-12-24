@@ -1,4 +1,5 @@
 // check-sibling-ranges' rules, against packages and registries of its own.
+// A package is being released when its local version is not on the registry.
 //   node tools/test-check-sibling-ranges.js
 const assert = require('node:assert/strict');
 const { findings, checkedVersions } = require('./check-sibling-ranges');
@@ -10,75 +11,97 @@ const pkg = (name, version, manifest = {}) => ({
 });
 const registry = (table) => (name) => table[name] ?? [];
 
-// A range that admits the local version, which is published: nothing.
+// An unchanged package (its version published) with an old range on a
+// sibling being released: not released, not checked.
 assert.deepEqual(
   findings(
-    [pkg('a', '1.2.0'), pkg('b', '2.0.0', { dependencies: { a: '^1.0.0' } })],
-    registry({ a: ['1.0.0', '1.1.0', '1.2.0'] }),
+    [pkg('a', '1.3.0'), pkg('b', '1.0.0', { dependencies: { a: '^1.0.0' } })],
+    registry({ a: ['1.0.0', '1.2.0'], b: ['1.0.0'] }),
   ),
   [],
 );
 
-// A range that does not admit the local version.
+// Not even a range that no longer admits the sibling's local version.
+assert.deepEqual(
+  findings(
+    [pkg('a', '2.0.0'), pkg('b', '1.0.0', { dependencies: { a: '^1.0.0' } })],
+    registry({ a: ['1.0.0'], b: ['1.0.0'] }),
+  ),
+  [],
+);
+
+// A released package whose range admits only the old sibling: refused.
 assert.deepEqual(
   findings(
     [
       pkg('a', '2.0.0'),
-      pkg('b', '1.0.0', { peerDependencies: { a: '^1.0.0' } }),
+      pkg('b', '1.1.0', { peerDependencies: { a: '^1.0.0' } }),
     ],
-    registry({ a: ['1.0.0'] }),
+    registry({ a: ['1.0.0'], b: ['1.0.0'] }),
   ),
   ['b peerDependencies a "^1.0.0": does not admit the local 2.0.0'],
 );
 
-// The local version is not published, and the range admits older ones.
+// A released package, a sibling released with it, and a range that admits
+// the sibling's older published versions too: refused.
 assert.deepEqual(
   findings(
     [
       pkg('a', '1.3.0'),
-      pkg('b', '1.0.0', { devDependencies: { a: '^1.1.0' } }),
+      pkg('b', '1.1.0', { devDependencies: { a: '^1.1.0' } }),
     ],
-    registry({ a: ['1.0.0', '1.1.0', '1.2.0'] }),
+    registry({ a: ['1.0.0', '1.1.0', '1.2.0'], b: ['1.0.0'] }),
   ),
   [
     'b devDependencies a "^1.1.0": the local 1.3.0 is not published, and the range admits 1.1.0, 1.2.0 from the registry',
   ],
 );
 
-// The local version is not published, and the range starts at it: nothing.
+// The same, with the range starting at the sibling's new version: nothing.
 assert.deepEqual(
   findings(
-    [pkg('a', '1.3.0'), pkg('b', '1.0.0', { dependencies: { a: '^1.3.0' } })],
-    registry({ a: ['1.0.0', '1.2.0'] }),
+    [pkg('a', '1.3.0'), pkg('b', '1.1.0', { dependencies: { a: '^1.3.0' } })],
+    registry({ a: ['1.0.0', '1.2.0'], b: ['1.0.0'] }),
   ),
   [],
 );
 
-// A sibling never published: nothing older to admit.
+// A released package on an unchanged sibling (published): rule 1 alone, so a
+// range admitting older published versions too is fine.
 assert.deepEqual(
   findings(
-    [pkg('a', '0.1.0'), pkg('b', '1.0.0', { dependencies: { a: '^0.1.0' } })],
+    [pkg('a', '1.2.0'), pkg('b', '1.1.0', { dependencies: { a: '^1.0.0' } })],
+    registry({ a: ['1.0.0', '1.1.0', '1.2.0'], b: ['1.0.0'] }),
+  ),
+  [],
+);
+
+// A sibling never published, released with a package never published.
+assert.deepEqual(
+  findings(
+    [pkg('a', '0.1.0'), pkg('b', '0.1.0', { dependencies: { a: '^0.1.0' } })],
     registry({}),
   ),
   [],
 );
 
-// A third-party dependency is not looked at, nor is the registry asked.
+// A third-party dependency is not looked at.
 assert.deepEqual(
-  findings([pkg('b', '1.0.0', { dependencies: { semver: '^7.0.0' } })], () => {
-    throw new Error('asked the registry');
-  }),
+  findings(
+    [pkg('b', '1.1.0', { dependencies: { semver: '^7.0.0' } })],
+    registry({ b: ['1.0.0'] }),
+  ),
   [],
 );
 
-// A specifier that is not a range (a link) is a finding.
+// A released package's specifier that is not a range (a link) is a finding.
 assert.deepEqual(
   findings(
     [
       pkg('a', '1.0.0'),
-      pkg('b', '1.0.0', { dependencies: { a: 'file:../a' } }),
+      pkg('b', '1.1.0', { dependencies: { a: 'file:../a' } }),
     ],
-    registry({ a: ['1.0.0'] }),
+    registry({ a: ['1.0.0'], b: ['1.0.0'] }),
   ),
   ['b dependencies a "file:../a": not a semver range'],
 );
@@ -90,5 +113,5 @@ assert.throws(() => checkedVersions('a', ['1.0.0', 'latest']), /"latest"/);
 assert.throws(() => checkedVersions('a', [{}]), /\{\}/);
 
 console.log(
-  'ok - check-sibling-ranges: local version admitted, no older published one when unpublished, registry answer checked',
+  'ok - check-sibling-ranges: only packages being released; local sibling admitted, no older published one of a sibling released with it; registry answer checked',
 );
