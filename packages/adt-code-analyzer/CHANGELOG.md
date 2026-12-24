@@ -2,7 +2,7 @@
 
 This package's own changelog. Tags are `adt-code-analyzer-v<version>`.
 
-## [Unreleased] - 2026-12-22
+## [0.3.1] - 2026-12-22
 
 0.3.1, a patch: the API is unchanged.
 
