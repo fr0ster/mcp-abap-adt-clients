@@ -109,4 +109,4 @@ const wrong: Promise<IAdtResponse<MyTree>> = mineRequests.list();
 // @ts-expect-error list takes options and nothing else
 requests.list((data: unknown) => String(data));
 
-export { MyOwnRequests, tree, mine, created, wrong };
+export { created, MyOwnRequests, mine, tree, wrong };

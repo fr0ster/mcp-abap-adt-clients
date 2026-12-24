@@ -142,8 +142,8 @@ async function _assertions(
   return { gross, count, kind, id: entries[0]?.id };
 }
 
-export type { Reader, WithViews, ListingOnly };
-export { _listingOnly, _listingAndName, _assertions };
+export type { ListingOnly, Reader, WithViews };
+export { _assertions, _listingAndName, _listingOnly };
 
 // ---------------------------------------------------------------------------
 // A consumer's own profiler.

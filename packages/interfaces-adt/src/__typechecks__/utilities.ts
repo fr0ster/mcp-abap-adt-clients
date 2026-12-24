@@ -237,18 +237,18 @@ const wrong: Promise<IAdtResponse<MyHit[]>> = rawInfo.search({
 // @ts-expect-error search takes the criteria and nothing else
 info.search({ query: 'ZCL_*' }, (data: unknown) => String(data));
 
+export type { AllUtilities };
 export {
+  columns,
+  found,
+  hits,
   idOfType,
+  inactive,
   MyDataPreview,
   MyObjectProperties,
   NodeReaderWithExtras,
-  found,
-  columns,
-  rows,
-  inactive,
   properties,
-  hits,
   raw,
+  rows,
   wrong,
 };
-export type { AllUtilities };

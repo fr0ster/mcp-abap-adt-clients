@@ -295,7 +295,7 @@ export interface IAdtEnhancementHost<
  * of function group SVIM). A name, not an ADT uri: the implementation owns the
  * address and sends it as `?context=<the program's uri>`, which SAP answered
  * 200; without it, both reads answered 400 ED/258 "No main program for include
- * … found" (E19, 2026-10-15). It remains optional: an include with a single
+ * … found" (on premise, 2026-10-15). It remains optional: an include with a single
  * main program is unmeasured.
  */
 export interface IAdtIncludeEnhancementHost<
@@ -308,7 +308,7 @@ export interface IAdtIncludeEnhancementHost<
    * …/source/main/enhancements/elements — the enhancement implementations in
    * the object's source. `context` is an include's main program by name —
    * `SAPLSVIM` for an include of function group SVIM; without it an include
-   * answered 400 ED/258 (E19, 2026-10-15).
+   * answered 400 ED/258 (on premise, 2026-10-15).
    */
   readEnhancementElements<E extends IAdtError>(
     config: AdtObjectIdentity<TConfig, TRequired>,
@@ -343,7 +343,7 @@ export interface IAdtIncludeEnhancementHost<
  * `adtcore:objectReferences`, one `adtcore:objectReference` (uri, type, name)
  * each — a program (`PROG/P`), or for an include of a function group the group
  * (`FUGR/F`: `LSVIMTOP` answered `SVIM`) — and none for an include no program
- * includes directly (E19, 2026-11-02). The include's enhancement reads take a
+ * includes directly (on premise, 2026-11-02). The include's enhancement reads take a
  * program name as `context` ({@link IAdtIncludeEnhancementHost}: `SAPLSVIM`
  * for `LSVIMTOP`), not the group this read answers.
  */

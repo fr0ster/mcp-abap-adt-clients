@@ -14,13 +14,13 @@
   "sideEffects": false,
   "author": "Oleksii Kyslytsia <oleksij.kyslytsja@gmail.com>",
   "license": "LGPL-3.0-only",
-  "homepage": "https://github.com/fr0ster/mcp-abap-adt-interfaces/tree/master/packages/interfaces-adt#readme",
+  "homepage": "https://github.com/fr0ster/mcp-abap-adt-clients/tree/main/packages/interfaces-adt#readme",
   "bugs": {
-    "url": "https://github.com/fr0ster/mcp-abap-adt-interfaces/issues"
+    "url": "https://github.com/fr0ster/mcp-abap-adt-clients/issues"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/fr0ster/mcp-abap-adt-interfaces.git",
+    "url": "git+https://github.com/fr0ster/mcp-abap-adt-clients.git",
     "directory": "packages/interfaces-adt"
   },
   "publishConfig": {
@@ -33,7 +33,7 @@
     "prepublishOnly": "npm run --prefix ../.. check"
   },
   "engines": {
-    "node": ">=18.0.0"
+    "node": ">=22"
   },
   "dependencies": {
     "@mcp-abap-adt/interfaces-adt-connection": "^5.0.0"

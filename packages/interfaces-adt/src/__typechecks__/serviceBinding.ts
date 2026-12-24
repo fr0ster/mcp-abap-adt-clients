@@ -147,4 +147,4 @@ async function _mineAnswers(): Promise<IBindingSummary | undefined> {
 }
 void _mineAnswers;
 
-export type { WholeBinding, PublishingOnly, PublicationKeys, IBindingSummary };
+export type { IBindingSummary, PublicationKeys, PublishingOnly, WholeBinding };

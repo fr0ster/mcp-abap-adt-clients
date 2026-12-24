@@ -4,6 +4,7 @@ on:
   push:
     tags:
       # <package directory>-v<version>, as tools/publish-changed.js requires
+      - 'interfaces-adt-v*.*.*'
       - 'adt-clients-v*.*.*'
       - 'adt-clients-legacy-v*.*.*'
       - 'adt-code-analyzer-v*.*.*'
@@ -12,6 +13,103 @@ permissions:
   contents: write  # Required for creating releases
 
 jobs:
+  release-interfaces-adt:
+    if: startsWith(github.ref_name, 'interfaces-adt-v')
+    # A hung step is capped here instead of by GitHub's 6-hour default; a
+    # release takes about a minute.
+    timeout-minutes: 10
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      - name: Tag matches package.json version
+        run: |
+          TAG="${GITHUB_REF#refs/tags/interfaces-adt-v}"
+          VERSION="$(node -p "require('./packages/interfaces-adt/package.json').version")"
+          if [ "$TAG" != "$VERSION" ]; then
+            echo "Tag interfaces-adt-v$TAG does not match package.json version $VERSION" >&2
+            exit 1
+          fi
+
+      # One install at the root, which covers every workspace package.
+      # --ignore-scripts: the runner's npm may predate 11.19.0, which reads
+      # package.json `allowScripts` in full, and no dependency's install
+      # script is needed to build or pack.
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
+
+      # A tag with a known advisory of moderate severity or above anywhere in
+      # the tree, development dependencies included, is not released.
+      - name: Security audit (moderate+)
+        run: npm audit --audit-level=moderate
+
+      - name: Build the package
+        run: npm run build --workspace packages/interfaces-adt
+
+      # --ignore-scripts, as tools/publish-changed.js publishes: the tarball
+      # holds what the build made, nothing a pack-time script adds.
+      - name: Create package
+        working-directory: packages/interfaces-adt
+        run: npm pack --ignore-scripts
+
+      - name: Get package filename
+        id: package
+        run: |
+          PACKAGE_FILE=$(cd packages/interfaces-adt && ls mcp-abap-adt-interfaces-adt-*.tgz)
+          echo "filename=$PACKAGE_FILE" >> $GITHUB_OUTPUT
+          echo "Package created: $PACKAGE_FILE"
+
+      # A release for this tag may already exist, written by hand before the tag
+      # was pushed. Its notes are the ones worth keeping — the workflow's are a
+      # fallback, not an improvement on them.
+      - name: Is there already a release for this tag?
+        id: existing
+        run: |
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            echo 'exists=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'exists=false' >> "$GITHUB_OUTPUT"
+          fi
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      # Attach the package and touch nothing else. `--clobber` replaces the
+      # asset rather than failing on a second run, so a rerun changes nothing.
+      - name: Attach the package to the existing release
+        if: steps.existing.outputs.exists == 'true'
+        run: gh release upload "$GITHUB_REF_NAME" "packages/interfaces-adt/${{ steps.package.outputs.filename }}" --clobber
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      # Only when nobody wrote one: then there are no notes to protect, and the
+      # generated changelog is better than an empty release.
+      - name: Create the release
+        if: steps.existing.outputs.exists == 'false'
+        uses: softprops/action-gh-release@v3
+        with:
+          files: packages/interfaces-adt/${{ steps.package.outputs.filename }}
+          generate_release_notes: true
+          draft: false
+          prerelease: false
+          body: |
+            ## Installation
+
+            Download the `.tgz` package and install:
+
+            ```bash
+            npm install -g ./${{ steps.package.outputs.filename }}
+            ```
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
   release-adt-clients:
     if: startsWith(github.ref_name, 'adt-clients-v')
     # A hung step is capped here instead of by GitHub's 6-hour default; a
@@ -50,8 +148,12 @@ jobs:
       - name: Security audit (moderate+)
         run: npm audit --audit-level=moderate
 
+      # interfaces-adt first: this package compiles against its built
+      # declarations, through the workspace link.
       - name: Build the package
-        run: npm run build --workspace packages/adt-clients
+        run: |
+          npm run build --workspace packages/interfaces-adt
+          npm run build --workspace packages/adt-clients
 
       # --ignore-scripts, as tools/publish-changed.js publishes: the tarball
       # holds what the build made, nothing a pack-time script adds.
@@ -147,10 +249,11 @@ jobs:
       - name: Security audit (moderate+)
         run: npm audit --audit-level=moderate
 
-      # adt-clients first: this package compiles against its built
-      # declarations, through the workspace link.
+      # interfaces-adt, then adt-clients: this package compiles against
+      # their built declarations, through the workspace link.
       - name: Build the package
         run: |
+          npm run build --workspace packages/interfaces-adt
           npm run build --workspace packages/adt-clients
           npm run build --workspace packages/adt-clients-legacy
 
@@ -250,8 +353,9 @@ jobs:
 
       - name: Build the package
         # The analyzer compiles against its siblings' built declarations
-        # through the workspace link: adt-clients first.
+        # through the workspace link: interfaces-adt, then adt-clients.
         run: |
+          npm run build --workspace packages/interfaces-adt
           npm run build --workspace packages/adt-clients
           npm run build --workspace packages/adt-code-analyzer
 

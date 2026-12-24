@@ -29,7 +29,7 @@ void _highNamed;
 const _config: ITransportSearchConfiguration = {
   uri: '/sap/bc/adt/cts/transportrequests/searchconfiguration/configurations/7E5B',
   etag: '20260807095048',
-  attributes: { createdBy: 'CB9980008038', client: '100' },
+  attributes: { createdBy: 'DEVELOPER', client: '100' },
 };
 void _config;
 

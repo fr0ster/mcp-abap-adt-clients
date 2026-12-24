@@ -86,4 +86,4 @@ function _narrow(): string {
 }
 void _narrow;
 
-export type { MyCrossTrace, IDumpSummary };
+export type { IDumpSummary, MyCrossTrace };

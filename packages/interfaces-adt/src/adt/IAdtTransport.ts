@@ -14,7 +14,7 @@ import type { IAdtError, IAdtResponse, IResultStrategy } from './IAdtResponse';
  * Low level. `configUri` is REQUIRED: this layer requests, it does not resolve.
  *
  * The five filter fields this replaces were never read by the server. Probed on
- * the trial 2026-08-07: `/sap/bc/adt/cts/transportrequests` answers with the
+ * ABAP cloud 2026-08-07: `/sap/bc/adt/cts/transportrequests` answers with the
  * same 309-byte empty root for `?user=`, for `?status=`, for the configuration's
  * own property spellings, and for no parameters at all — while 15 requests
  * existed. The transport list is a saved-configuration search: reference the

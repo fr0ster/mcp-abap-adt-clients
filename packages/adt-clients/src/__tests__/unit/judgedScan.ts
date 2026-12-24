@@ -43,7 +43,10 @@ function isContractDeclaration(declaration: ts.Declaration): boolean {
   const file = declaration.getSourceFile().fileName;
   return (
     (file.includes('/src/') && !file.includes('/src/__tests__/')) ||
-    file.includes('node_modules/@mcp-abap-adt/')
+    file.includes('node_modules/@mcp-abap-adt/') ||
+    // The workspace's own contract package, reached through its link (the
+    // compiler reads the link's target, not node_modules).
+    file.includes('/packages/interfaces-adt/')
   );
 }
 
@@ -140,6 +143,7 @@ function contractMemberNames(
     const file = source.fileName;
     const contract =
       file.includes('node_modules/@mcp-abap-adt/interfaces-adt/') ||
+      file.includes('/packages/interfaces-adt/') ||
       (file.includes('/src/') &&
         !file.includes('/src/__tests__/') &&
         !file.includes('node_modules'));

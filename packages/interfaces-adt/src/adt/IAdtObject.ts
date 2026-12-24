@@ -235,7 +235,7 @@ export interface IAdtOperationOptions<E extends IAdtError = IAdtError>
    * in none of the three bodies.
    *
    * The cost of the wrong exception was silence. Five classes created with full
-   * bodies on E19 answered ok at every step, activated, and came back as ADT's
+   * bodies on premise answered ok at every step, activated, and came back as ADT's
    * empty skeleton — the only symptom arriving later, when the entry point
    * refused to run because it did not implement the interface its source
    * declared. `create` no longer accepts this field, so that call now fails to

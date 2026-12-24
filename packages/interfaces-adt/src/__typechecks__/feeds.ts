@@ -50,5 +50,5 @@ const anyString: Promise<IAdtResponse<MyVariant[]>> =
 // @ts-expect-error this implementation answers MyVariant[], not MyFeed[]
 const wrongShape: Promise<IAdtResponse<MyFeed[]>> = feeds.variants('dumps');
 
-export type { Feeds, MyFeed, MyVariant, MyEntry };
-export { withCategory, withoutCategory, anyString, wrongShape };
+export type { Feeds, MyEntry, MyFeed, MyVariant };
+export { anyString, withCategory, withoutCategory, wrongShape };
