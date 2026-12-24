@@ -18,6 +18,7 @@ import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { describe } from 'node:test';
+import type { IAdtResponse } from '@mcp-abap-adt/interfaces-adt';
 import type {
   IAbapConnection,
   ISessionLifecycleAware,
@@ -120,13 +121,10 @@ function layoutOf(result: string): string | undefined {
 }
 
 /** A failure's status and what SAP said, for the log of a failing step. */
-function said(answer: { ok: boolean; getError?: () => unknown }): string {
-  if (answer.ok || !answer.getError) return 'ok';
-  const failure = answer.getError() as {
-    message?: string;
-    response?: { status?: number; data?: unknown };
-  };
-  return `HTTP ${failure.response?.status ?? '?'}: ${failure.message ?? ''} ${String(failure.response?.data ?? '').slice(0, 400)}`;
+function said(answer: IAdtResponse<unknown>): string {
+  if (answer.ok) return 'ok';
+  const failure = answer.getError();
+  return `HTTP ${failure.response?.status ?? '?'}: ${failure.message} ${String(failure.response?.data ?? '').slice(0, 400)}`;
 }
 
 describe('Adobe forms (AdtAdobeForm)', () => {

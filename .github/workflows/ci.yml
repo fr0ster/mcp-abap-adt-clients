@@ -109,6 +109,14 @@ jobs:
       - name: Publish path, this repository's manifests
         run: npm run check:publish:root
 
+      # Every range a package declares on a sibling admits the sibling's
+      # local version, and — when that version is not on the registry yet —
+      # no older published one: the workspace links build against the local
+      # tree, so a range nothing checks can name a sibling without the code
+      # this tree uses. Reads the registry (npm view).
+      - name: Sibling ranges
+        run: npm run check:siblings
+
       - name: Summary
         if: success()
         run: |
@@ -120,3 +128,4 @@ jobs:
           echo "- Unit tests: OK"
           echo "- interfaces-adt surface, graph, error union and installed tarball: OK"
           echo "- Packed contents and publish path: OK"
+          echo "- Sibling ranges: OK"
