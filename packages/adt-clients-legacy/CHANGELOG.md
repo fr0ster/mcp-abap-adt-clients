@@ -4,7 +4,7 @@ All notable changes to this package are documented here. The package follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html); the repository keeps
 one changelog per package.
 
-## [Unreleased] - 2026-12-24
+## [0.15.0] - 2026-12-24
 
 **Added:**
 

@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased] - 2026-12-24
+## [34.9.0] - 2026-12-24
 
 Adobe forms (`SFPF/5F`) on premise, for the ADT form objects of
 `@mcp-abap-adt/adt-clients` (2026-12-24). A new API name, two new operations,
@@ -75,8 +75,9 @@ not refused.
   package lives in `packages/interfaces-adt` of
   [mcp-abap-adt-clients](https://github.com/fr0ster/mcp-abap-adt-clients),
   beside `@mcp-abap-adt/adt-clients`. It moved with its git history. The
-  package is still published on its own, under the same name. Nothing changes
-  for a consumer: no symbol, no dependency, no `engines` floor (`node >=18.0.0`;
+  package is still published on its own, under the same name. The move itself
+  changes nothing for a consumer (the Adobe form additions above are this
+  release's own changes): no symbol, no dependency, no `engines` floor (`node >=18.0.0`;
   the importer of a contracts package sets their own floor).
   - Issues and pull requests go to that repository. `repository`,
     `homepage` and `bugs` in `package.json` point there.

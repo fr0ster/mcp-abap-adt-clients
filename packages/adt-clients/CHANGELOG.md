@@ -26,7 +26,7 @@ same consequence of independent versions.
   
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) and the package follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased] - 2026-12-24
+## [49.5.0] - 2026-12-24
 
 **Added:**
 
@@ -35,8 +35,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) 
   type table of `@mcp-abap-adt/interfaces-adt` (the cloud table has no row, so
   the factory does not compile there). `AdtAdobeForm` validates a name,
   creates a form (`blue:blueSource`), reads its metadata and its source
-  (`source/main`, a JSON document), locks, unlocks, activates and deletes it
-  under the caller's lock. Its layout (the XDP) is read and written through
+  (`source/main`, a JSON document), locks and unlocks it, activates it, and
+  deletes it under the caller's lock. Its layout (the XDP) is read and written through
   the ADT actions `download` and `upload`: `readLayout` and `updateLayout`
   take the form's source as read (`modelSource`); `updateLayout` takes the
   XDP (`layout`) and the caller's `lockHandle`, which the contract requires
@@ -52,6 +52,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) 
   empty"). The readings are `adobeFormDocuments`; the endpoints `ADOBE_FORM`.
   It needs the `@mcp-abap-adt/interfaces-adt` that declares the Adobe form
   contracts (`IAdtAdobeForm`, `IAdtLayoutReadable`, `IAdtLayoutUpdatable`).
+
+## [49.4.4] - 2026-12-22
 
 49.4.4, a patch: a message's where-used name is no longer judged.
 

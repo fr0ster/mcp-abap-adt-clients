@@ -12,7 +12,7 @@ The repository of four packages, each with its README and CHANGELOG in its direc
 - [`packages/adt-clients-legacy`](packages/adt-clients-legacy/README.md) —
   `@mcp-abap-adt/adt-clients-legacy`, the clients for legacy systems (SAP_BASIS 7.40,
   measured on 7.40 SP04, over RFC only). It takes `@mcp-abap-adt/adt-clients`
-  as a peer, `^49.4.0`; `adt-clients` holds no legacy code, and the consumer declares the system type by
+  as a peer, `^49.5.0`; `adt-clients` holds no legacy code, and the consumer declares the system type by
   constructing `AdtClientLegacy` from it;
 - [`packages/adt-code-analyzer`](packages/adt-code-analyzer/README.md) —
   `@mcp-abap-adt/adt-code-analyzer`, an ABAP object's source read in parts: its outline, each
@@ -20,8 +20,8 @@ The repository of four packages, each with its README and CHANGELOG in its direc
   only; it depends on adt-clients and is published after it).
 
 The two client packages are typed by the ADT type tables of `@mcp-abap-adt/interfaces-adt`, one per
-release variant: on premise, ABAP cloud and SAP_BASIS 7.40 — `adt-clients` 49.4.4 on `^34.8.0`,
-`adt-clients-legacy` on its own range (`^34.7.0`).
+release variant: on premise, ABAP cloud and SAP_BASIS 7.40 — `adt-clients` 49.5.0 on `^34.9.0`,
+`adt-clients-legacy` 0.15.0 on `^34.9.0` too.
 
 This root is private and holds only the tools that build, check and publish the packages.
 
