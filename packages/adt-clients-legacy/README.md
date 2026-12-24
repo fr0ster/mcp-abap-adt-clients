@@ -18,7 +18,7 @@ behind each claim, and what is not measured, are in
 npm install @mcp-abap-adt/adt-clients-legacy @mcp-abap-adt/adt-clients
 ```
 
-`@mcp-abap-adt/adt-clients` is a peer dependency (`^49.5.0`): the consumer installs it, and the
+`@mcp-abap-adt/adt-clients` is a peer dependency (`^49.6.0`): the consumer installs it, and the
 legacy classes extend that one copy, so `AdtClientLegacy` is an `AdtClient` of the consumer's own
 version. npm warns when the installed version is outside the range.
 
@@ -48,7 +48,7 @@ const program = client.getProgram();                          // the getters 7.4
   a 7.40 system is not a supported wire (no logon without a workaround, a write
   under a lock answers `423`, some reads disagree with RFC; the records are in
   LEGACY.md). The package does not detect the wire and has no branch for it.
-- The package takes `@mcp-abap-adt/adt-clients` `^49.5.0` as a peer dependency (above). It also exports
+- The package takes `@mcp-abap-adt/adt-clients` `^49.6.0` as a peer dependency (above). It also exports
   `AdtRequestLegacy`.
 - **Each getter answers a class** (since 0.2.0): its legacy class
   (`getProgram(): AdtProgramLegacy<…>`, `getInclude(): AdtIncludeLegacy<…>`, …)
