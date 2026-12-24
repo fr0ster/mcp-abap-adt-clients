@@ -33,7 +33,7 @@
     "prepublishOnly": "npm run --prefix ../.. check"
   },
   "engines": {
-    "node": ">=22"
+    "node": ">=18.0.0"
   },
   "dependencies": {
     "@mcp-abap-adt/interfaces-adt-connection": "^5.0.0"
