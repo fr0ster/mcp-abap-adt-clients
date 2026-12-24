@@ -18,8 +18,11 @@
  * write its source naming the provider (`update`, a guarded write with the
  * read's ETag), read the provider back, upload a layout, activate the form
  * (no message), read its XSD (`readSchema`, on the active source) and check
- * it is a `schema` naming the entity. Everything is deleted in a `finally`,
- * each absence read back (`404`).
+ * it is a `schema` naming the entity. After each unlock a second session
+ * proves the lock released (`expectLockReleased`). Each object is registered
+ * for cleanup before its create, and deleted in a `finally` in dependency
+ * order (form, service definition, entity, class), a `404` on the delete
+ * counting as gone; each absence is read back (`404`).
  *
  * Run: npm run test:file -- integration/core/adobeForm/AdobeForm.test.ts
  */
@@ -35,6 +38,7 @@ import type {
 } from '@mcp-abap-adt/interfaces-adt-connection';
 import type { ILogger } from '@mcp-abap-adt/interfaces-utils';
 import * as dotenv from 'dotenv';
+import type { AdtClient } from '../../../../clients/AdtClient';
 import { AdtClientOnPrem } from '../../../../clients/AdtClientVariants';
 import { adobeFormDocuments } from '../../../../core/adobeForm';
 import { wireItself } from '../../../../utils/resultStrategy';
@@ -49,6 +53,7 @@ import {
 import { expectResult, releasing } from '../../../helpers/contract';
 import { judged } from '../../../helpers/judged';
 import { after, before } from '../../../helpers/liveHooks';
+import { expectLockReleased } from '../../../helpers/lockReleased';
 import { sourceDirOf } from '../../../helpers/packagePaths';
 import {
   analyseActivation,
@@ -352,25 +357,29 @@ describe('Adobe forms (AdtAdobeForm)', () => {
         ...adobeFormDocuments,
         source: wireItself,
       });
-      // What this run created, in creation order; deleted in reverse.
-      const created: Array<{
-        what: string;
-        remove: () => Promise<boolean>;
-        absent: () => Promise<IAdtResponse<unknown>>;
-      }> = [];
-      const removeSource = (
-        what: string,
-        remove: () => Promise<IAdtResponse<unknown>>,
-        absent: () => Promise<IAdtResponse<unknown>>,
-      ) =>
-        created.push({
-          what,
-          remove: async () => (await remove()).ok,
-          absent,
-        });
+      // What this run may have created, each registered before its create
+      // (a create that fails after SAP made the object still leaves it), and
+      // deleted in dependency order: the form, then the service definition,
+      // the entity, the class.
+      const cleanup = new Map<CleanupSlot, CleanupEntry>();
+      const register = (slot: CleanupSlot, entry: CleanupEntry) =>
+        cleanup.set(slot, entry);
       let failure: unknown;
       try {
         logTestStep(`create the query class ${className}`, testsLogger);
+        register('class', {
+          what: `class ${className}`,
+          remove: () =>
+            cls.delete(
+              { className },
+              {
+                headers: integrationHeadersOf(cls, 'delete'),
+                analyse: judged(analyseDeletion),
+              },
+            ),
+          absent: () =>
+            cls.readMetadata({ className }, { analyse: analyseException }),
+        });
         expectResult(
           await cls.create(
             {
@@ -384,18 +393,6 @@ describe('Adobe forms (AdtAdobeForm)', () => {
             },
           ),
           `create class ${className}`,
-        );
-        removeSource(
-          `class ${className}`,
-          () =>
-            cls.delete(
-              { className },
-              {
-                headers: integrationHeadersOf(cls, 'delete'),
-                analyse: judged(analyseDeletion),
-              },
-            ),
-          () => cls.readMetadata({ className }, { analyse: analyseException }),
         );
         const classSource = [
           `CLASS ${className.toLowerCase()} DEFINITION PUBLIC FINAL CREATE PUBLIC.`,
@@ -429,9 +426,29 @@ describe('Adobe forms (AdtAdobeForm)', () => {
               analyse: analyseException,
             }),
           `class ${className}`,
+          () =>
+            expectLockReleased(
+              (c) => c.getClass(),
+              { className },
+              `class ${className}`,
+              testsLogger,
+            ),
         );
 
         logTestStep(`create the custom entity ${ddlName}`, testsLogger);
+        register('entity', {
+          what: `DDL source ${ddlName}`,
+          remove: () =>
+            ddl.delete(
+              { ddlName },
+              {
+                headers: integrationHeadersOf(ddl, 'delete'),
+                analyse: judged(analyseDeletion),
+              },
+            ),
+          absent: () =>
+            ddl.readMetadata({ ddlName }, { analyse: analyseException }),
+        });
         expectResult(
           await ddl.create(
             {
@@ -445,18 +462,6 @@ describe('Adobe forms (AdtAdobeForm)', () => {
             },
           ),
           `create DDL source ${ddlName}`,
-        );
-        removeSource(
-          `DDL source ${ddlName}`,
-          () =>
-            ddl.delete(
-              { ddlName },
-              {
-                headers: integrationHeadersOf(ddl, 'delete'),
-                analyse: judged(analyseDeletion),
-              },
-            ),
-          () => ddl.readMetadata({ ddlName }, { analyse: analyseException }),
         );
         const entitySource = [
           "@EndUserText.label: 'ADT form data provider entity'",
@@ -484,12 +489,35 @@ describe('Adobe forms (AdtAdobeForm)', () => {
           (lockHandle) =>
             ddl.unlock({ ddlName }, lockHandle, { analyse: analyseException }),
           `DDL source ${ddlName}`,
+          () =>
+            expectLockReleased(
+              (c) => c.getDdl(),
+              { ddlName },
+              `DDL source ${ddlName}`,
+              testsLogger,
+            ),
         );
 
         logTestStep(
           `create the service definition ${serviceDefinitionName}`,
           testsLogger,
         );
+        register('service', {
+          what: `service definition ${serviceDefinitionName}`,
+          remove: () =>
+            srvd.delete(
+              { serviceDefinitionName },
+              {
+                headers: integrationHeadersOf(srvd, 'delete'),
+                analyse: judged(analyseDeletion),
+              },
+            ),
+          absent: () =>
+            srvd.readMetadata(
+              { serviceDefinitionName },
+              { analyse: analyseException },
+            ),
+        });
         expectResult(
           await srvd.create(
             {
@@ -503,22 +531,6 @@ describe('Adobe forms (AdtAdobeForm)', () => {
             },
           ),
           `create service definition ${serviceDefinitionName}`,
-        );
-        removeSource(
-          `service definition ${serviceDefinitionName}`,
-          () =>
-            srvd.delete(
-              { serviceDefinitionName },
-              {
-                headers: integrationHeadersOf(srvd, 'delete'),
-                analyse: judged(analyseDeletion),
-              },
-            ),
-          () =>
-            srvd.readMetadata(
-              { serviceDefinitionName },
-              { analyse: analyseException },
-            ),
         );
         const serviceSource = [
           "@EndUserText.label: 'ADT form data provider service'",
@@ -546,6 +558,13 @@ describe('Adobe forms (AdtAdobeForm)', () => {
               analyse: analyseException,
             }),
           `service definition ${serviceDefinitionName}`,
+          () =>
+            expectLockReleased(
+              (c) => c.getServiceDefinition(),
+              { serviceDefinitionName },
+              `service definition ${serviceDefinitionName}`,
+              testsLogger,
+            ),
         );
 
         logTestStep('activate the data provider', testsLogger);
@@ -579,6 +598,11 @@ describe('Adobe forms (AdtAdobeForm)', () => {
         );
 
         logTestStep(`create the form ${name}`, testsLogger);
+        register('form', {
+          what: `Adobe form ${name}`,
+          remove: () => removeFormUnderLock(form, id),
+          absent: () => form.readMetadata(id, { analyse: analyseException }),
+        });
         expectResult(
           await form.create(
             { adobeFormName: name, packageName, description: 'ADT form FDP' },
@@ -589,11 +613,6 @@ describe('Adobe forms (AdtAdobeForm)', () => {
           ),
           `create form ${name}`,
         );
-        created.push({
-          what: `Adobe form ${name}`,
-          remove: () => deleteUnderLock(form, id),
-          absent: () => form.readMetadata(id, { analyse: analyseException }),
-        });
 
         logTestStep('read the source and its ETag', testsLogger);
         const read = expectResult(
@@ -646,6 +665,12 @@ describe('Adobe forms (AdtAdobeForm)', () => {
           },
           () => form.unlock(id, handle, { analyse: analyseException }),
           'unlock the form',
+        );
+        await expectLockReleased(
+          (c) => (c as AdtClient<'onprem'>).getAdobeForm(),
+          id,
+          `Adobe form ${name}`,
+          testsLogger,
         );
 
         logTestStep('read the data provider back', testsLogger);
@@ -709,13 +734,15 @@ describe('Adobe forms (AdtAdobeForm)', () => {
         logTestError(testsLogger, title, error);
       } finally {
         const leftOver: string[] = [];
-        for (const object of [...created].reverse()) {
-          const removed = await object.remove().catch(() => false);
+        for (const slot of CLEANUP_ORDER) {
+          const object = cleanup.get(slot);
+          if (!object) continue;
+          // A 404 on the delete is an object already gone (or never made).
+          const removal = await object.remove().catch(() => undefined);
+          const removed =
+            removal !== undefined && (removal.ok || statusOf(removal) === 404);
           const absent = await object.absent().catch(() => undefined);
-          const gone =
-            absent !== undefined &&
-            !absent.ok &&
-            absent.getError().response?.status === 404;
+          const gone = absent !== undefined && statusOf(absent) === 404;
           if (!removed || !gone) leftOver.push(object.what);
         }
         logTestEnd(testsLogger, title);
@@ -739,12 +766,16 @@ function headerOf(headers: unknown, name: string): string | undefined {
   return undefined;
 }
 
-/** Lock, write, unlock: the write must succeed and the lock is released. */
+/**
+ * Lock, write, unlock: the write must succeed, and the lock is proved
+ * released from a second session (`expectLockReleased`, RUNNING_TESTS.md).
+ */
 async function writeUnderLock(
   takeLock: () => Promise<IAdtResponse<string>>,
   write: (lockHandle: string) => Promise<IAdtResponse<unknown>>,
   releaseLock: (lockHandle: string) => Promise<IAdtResponse<unknown>>,
   what: string,
+  verifyReleased: () => Promise<void>,
 ): Promise<void> {
   const lockHandle = expectResult(await takeLock(), `lock ${what}`);
   await releasing(
@@ -753,6 +784,50 @@ async function writeUnderLock(
     },
     () => releaseLock(lockHandle),
     `unlock ${what}`,
+  );
+  await verifyReleased();
+}
+
+/** The objects the data provider cycle cleans up, in the order it deletes. */
+type CleanupSlot = 'form' | 'service' | 'entity' | 'class';
+const CLEANUP_ORDER: readonly CleanupSlot[] = [
+  'form',
+  'service',
+  'entity',
+  'class',
+];
+
+interface CleanupEntry {
+  readonly what: string;
+  readonly remove: () => Promise<IAdtResponse<unknown>>;
+  readonly absent: () => Promise<IAdtResponse<unknown>>;
+}
+
+/** A failure's HTTP status; `undefined` for a success. */
+function statusOf(answer: IAdtResponse<unknown>): number | undefined {
+  return answer.ok ? undefined : answer.getError().response?.status;
+}
+
+/**
+ * Lock, delete, unlock: the delete's answer, or the lock's refusal (a `404`
+ * when the form is not there).
+ */
+async function removeFormUnderLock(
+  form: ReturnType<AdtClientOnPrem['getAdobeForm']>,
+  id: { adobeFormName: string },
+): Promise<IAdtResponse<unknown>> {
+  const locked = await form.lock(id, { analyse: analyseException });
+  if (!locked.ok) return locked;
+  const handle = locked.getResult().value;
+  return releasing(
+    () =>
+      form.delete(id, {
+        headers: integrationHeadersOf(form, 'delete'),
+        lockHandle: handle,
+        analyse: analyseException,
+      }),
+    () => form.unlock(id, handle, { analyse: analyseException }),
+    'unlock after delete',
   );
 }
 

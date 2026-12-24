@@ -11,7 +11,12 @@
  *   caller's.
  * - SAP answered `200`, the JSON it kept, and a new ETag.
  *
- * The answer is SAP's, as it came.
+ * Byte for byte both ways. The body goes as its UTF-8 bytes: handed a string
+ * under a JSON `Content-Type`, axios's default request transform trims it,
+ * and wraps one that does not parse in a JSON string. Bytes it leaves alone,
+ * and the RFC wire reads them as the same text. The answer is read with
+ * `rawText`, so the HTTP wire does not parse it, and the `updated` strategy
+ * gets the text SAP sent, its formatting included.
  */
 import type { IAdtHeaders } from '@mcp-abap-adt/interfaces-adt';
 import type {
@@ -47,7 +52,8 @@ export async function updateAdobeFormSource(
     url: `${sourceUri(ADOBE_FORM.uri(args.adobe_form_name))}${writeQuery(lockHandle, args.transport_request)}`,
     method: 'PUT',
     timeout: 0,
-    data: args.source,
+    data: Buffer.from(args.source, 'utf8'),
     headers: updateRequestHeaders(headers, ifMatch, 'dropped'),
+    rawText: true,
   });
 }

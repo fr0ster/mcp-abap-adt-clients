@@ -66,6 +66,9 @@ const SOURCE =
   '{"formatVersion":"1","header":{"description":"probe","originalLanguage":"en"},"generalInformation":{}}';
 const XDP =
   '<?xml version="1.0"?><xdp:xdp xmlns:xdp="http://ns.adobe.com/xdp/">ü</xdp:xdp>';
+/** A body the client sent, as text: the source write sends bytes. */
+const sentText = (data: unknown): string =>
+  Buffer.isBuffer(data) ? data.toString('utf8') : String(data);
 const b64 = (text: string) => Buffer.from(text, 'utf8').toString('base64');
 const unb64 = (text: string) => Buffer.from(text, 'base64').toString('utf8');
 
@@ -305,8 +308,11 @@ describe('the source write', () => {
     assertLength(requests, 1);
     assert.equal(requests[0]?.method, 'PUT');
     assert.equal(requests[0]?.url, `${OBJ}/source/main?lockHandle=H%2F1`);
-    // Byte for byte: no member renamed, added or reordered.
-    assert.equal(requests[0]?.data, WITH_PROVIDER);
+    // Byte for byte: no member renamed, added or reordered. The body goes as
+    // its UTF-8 bytes and the answer is read raw, so no transform of the wire
+    // touches either (adobeFormSourceWire.test.ts proves it through axios).
+    assert.equal(sentText(requests[0]?.data), WITH_PROVIDER);
+    assert.equal(requests[0]?.rawText, true);
     assertEqual(requests[0]?.headers, {
       Accept: TEST_HEADERS.accept,
       'Content-Type': TEST_HEADERS.contentType,
@@ -323,7 +329,7 @@ describe('the source write', () => {
       { adobeFormName: 'ZMCP_FORM_A' },
       { headers: TEST_HEADERS, source: camel, lockHandle: 'H1' },
     );
-    assert.equal(requests[0]?.data, camel);
+    assert.equal(sentText(requests[0]?.data), camel);
   });
 
   it('carries the transport request as corrNr', async () => {

@@ -23,6 +23,7 @@
  */
 
 import type {
+  IAdobeFormConfig,
   IAdtActivatable,
   IAdtCheckable,
   IAdtCreatable,
@@ -171,9 +172,15 @@ type OffersAtom<T, A extends string> = A extends 'enhancementHost'
                                           IAdtLayoutUpdatable<any, any, never>
                                         >
                                       : A extends 'schemaReadable'
-                                        ? Offers<
+                                        ? // Typed over its one user, the Adobe form: its
+                                          // config and key, the answer left open.
+                                          Offers<
                                             T,
-                                            IAdtSchemaReadable<any, any, never>
+                                            IAdtSchemaReadable<
+                                              IAdobeFormConfig,
+                                              unknown,
+                                              'adobeFormName'
+                                            >
                                           >
                                         : // An atom this chain does not know resolves to
                                           // `never`, and `never extends true` is vacuously true

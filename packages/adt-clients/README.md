@@ -1211,33 +1211,61 @@ every other handler. Three things are not obvious from the types:
   is refused `SWB_TOOL(004)`.
 
 ```typescript
-import { AdtClientOnPrem } from '@mcp-abap-adt/adt-clients';
+import type { IAdtResponse } from '@mcp-abap-adt/interfaces-adt';
+import { AdtClientOnPrem, adobeFormDocuments, wireItself } from '@mcp-abap-adt/adt-clients';
 
-const form = new AdtClientOnPrem(connection).getAdobeForm();
+const client = new AdtClientOnPrem(connection);
+const form = client.getAdobeForm();
+// The source read as it came on the wire: its ETag guards the write.
+const wired = client.getAdobeForm({ ...adobeFormDocuments, source: wireItself });
 const id = { adobeFormName: 'ZMY_FORM' };
 const json = { accept: 'application/json', contentType: 'application/json; charset=utf-8' };
 const action = {
   accept: 'application/vnd.sap.adt.serverdriven.actions.simple.result.v1+xml',
   contentType: 'application/vnd.sap.adt.serverdriven.actions.simple.input.v1+xml',
 };
+const activation = {
+  accept: 'application/xml',
+  contentType: 'application/vnd.sap.adt.core.objectreferences.v1+xml',
+};
 
-const read = await form.read(id);
-if (!read.ok) throw new Error(read.getError().message);
-const document = JSON.parse(String(read.getResult().value));
-document.generalInformation = { ...document.generalInformation, dataprovider: 'ZMY_FORM_SD' };
-const source = JSON.stringify(document);
+/** The value of a successful answer; a refusal stops the sequence. */
+function valueOf<T>(answer: IAdtResponse<T>, what: string): T {
+  if (!answer.ok) throw new Error(`${what}: ${answer.getError().message}`);
+  return answer.getResult().value;
+}
 
-const locked = await form.lock(id);
-if (!locked.ok) throw new Error(locked.getError().message);
-const lockHandle = locked.getResult().value;
-await form.update(id, { headers: json, source, lockHandle });
-await form.updateLayout(id, { headers: action, modelSource: source, layout: xdp, lockHandle });
-await form.unlock(id, lockHandle);
-await form.activate(id, { headers: { accept: 'application/xml', contentType: 'application/vnd.sap.adt.core.objectreferences.v1+xml' } });
+// Lock first, then read: the source written is the one held under the lock.
+const lockHandle = valueOf(await form.lock(id), 'lock');
+try {
+  const read = valueOf(await wired.read(id, 'inactive'), 'read');
+  const etag = read.headers?.etag;
+  const document = typeof read.data === 'string' ? JSON.parse(read.data) : read.data;
+  document.generalInformation = { ...document.generalInformation, dataprovider: 'ZMY_FORM_SD' };
+  const source = JSON.stringify(document);
 
-const active = await form.read(id, 'active');
-if (!active.ok) throw new Error(active.getError().message);
-const schema = await form.readSchema(id, { headers: action, modelSource: String(active.getResult().value) });
+  // A 412 here means the form changed after the read: read again.
+  valueOf(await form.update(id, { headers: json, source, lockHandle, ifMatch: etag }), 'update');
+  const uploaded = String(
+    valueOf(
+      await form.updateLayout(id, { headers: action, modelSource: source, layout: xdp, lockHandle }),
+      'updateLayout',
+    ),
+  );
+  if (!uploaded.includes('status="OK"')) throw new Error(`upload not accepted: ${uploaded}`);
+} finally {
+  valueOf(await form.unlock(id, lockHandle), 'unlock');
+}
+
+// A cancelled activation answers 200 too: read its checklist. Reading the
+// schema after one would answer the previous active version's.
+const checklist = String(valueOf(await form.activate(id, { headers: activation }), 'activate'));
+if (!checklist.includes('activationExecuted="true"')) {
+  throw new Error(`activation cancelled: ${checklist}`);
+}
+
+const active = String(valueOf(await form.read(id, 'active'), 'read the active source'));
+const schema = valueOf(await form.readSchema(id, { headers: action, modelSource: active }), 'readSchema');
 ```
 
 ### Writing only if the object is unchanged
@@ -1301,10 +1329,14 @@ program's and a class's source and a domain's metadata document):
   the same with `; charset=utf-8` answered `412`; a structure's source read
   answered an ETag ending `text/plain2`, and a write with
   `text/plain; charset=utf-8` was refused where `text/plain` was not (measured
-  on premise, 2026-11-03). So, when `ifMatch` is given, every `updateMetadata`,
-  the message class message's `update` and the DDIC source `update`s
-  (structure, table, append structure) send their `Content-Type` without the
-  `charset` parameter (an XML document's declaration carries its encoding);
+  on premise, 2026-11-03). An Adobe form's source read answers an ETag
+  carrying `application/json`, and a guarded write of it with
+  `application/json` (no `charset`) answered `200` (measured on premise,
+  2026-12-24). So, when `ifMatch` is given, every `updateMetadata`, the
+  message class message's `update`, the DDIC source `update`s (structure,
+  table, append structure) and the Adobe form's `update` send their
+  `Content-Type` without the `charset` parameter (an XML document's
+  declaration carries its encoding; the form's JSON is sent as UTF-8 bytes);
   every other source keeps it — its ETag carries no media type, and a guarded
   write with it was measured passing for a program, a class and a DDL source.
   Without `ifMatch` every header goes byte for byte as before. Whether a DDIC

@@ -48,6 +48,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) 
   `options.modelSource`, sent with `model_version=active`; it answers the
   `actions:actionResult` whole, the XSD encoded as `readLayout`'s XDP is.
   Result slot `schema`.
+- **2026-12-24 — `update` keeps the JSON byte for byte, both ways.** The
+  source goes as its UTF-8 bytes, so Axios's request transform (which, under
+  a JSON `Content-Type`, trims a string and wraps one that does not parse in a
+  JSON string) leaves it alone; the answer is read with `rawText`, so the
+  `updated` slot is the text SAP sent, its formatting kept, instead of a
+  parsed and re-serialised copy.
 - Both measured on S/4HANA 2025 (2026-12-24): a `$TMP` form with a `$TMP`
   data provider (class, custom entity, service definition), its data
   provider written, a layout uploaded, activated with no message, its schema
