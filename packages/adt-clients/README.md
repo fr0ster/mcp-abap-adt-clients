@@ -219,7 +219,7 @@ This package interacts with external packages **ONLY through interfaces**:
   Earlier moves, still in force: `HttpError` is `-network`'s and `XmlNode` is `-utils`'s (both since `interfaces-adt` 9.0.0).
 - **`@mcp-abap-adt/connection`**: Uses the `IAbapConnection` interface for HTTP requests — does not know about the concrete connection implementation. It is a **dev** dependency; consumers supply their own implementation.
 - **Readings and verdicts are yours**: a result strategy (`IResultStrategy`) per slot, an `analyse` (`IAnalyse`) per call, both contracts of `@mcp-abap-adt/interfaces-adt`. This package ships none and depends on no package of them; what its own abapGit client reduces its answers with is internal.
-- **No other direct package dependencies**: all remaining interactions happen through well-defined interfaces
+- **Other direct dependencies**: `@mcp-abap-adt/logger`, `axios` and `fast-xml-parser` (see `package.json`); everything else happens through the contract packages above
 
 > **Coming from 17.x?** 18.0.0 is a breaking release — see
 > [docs/usage/MIGRATION-18.0.md](docs/usage/MIGRATION-18.0.md) for what changes

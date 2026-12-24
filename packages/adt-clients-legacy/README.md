@@ -36,7 +36,7 @@ const program = client.getProgram();                          // the getters 7.4
   of `@mcp-abap-adt/adt-clients` answers a modern client (`'onprem'` or
   `'cloud'`) only.
 - **Typed by 7.40's ADT type table** (since 0.2.0). `AdtClientLegacy` is
-  `AdtClient<'basis740'>` of adt-clients 38, typed by `ADT_TYPES_BASIS_740` of
+  `AdtClient<'basis740'>` of the adt-clients it depends on, typed by `ADT_TYPES_BASIS_740` of
   `@mcp-abap-adt/interfaces-adt`: a getter or member that table does not list
   does not compile (`client.getTable()`, `getClass().checkDeletion()`), and
   every override keeps its base's gate. It is not assignable to a modern
