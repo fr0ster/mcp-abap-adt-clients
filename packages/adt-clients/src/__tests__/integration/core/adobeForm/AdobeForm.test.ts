@@ -1016,8 +1016,10 @@ async function cleanUp(cleanup: Cleanup, failure: unknown): Promise<unknown> {
     const gone = absent !== undefined && statusOf(absent) === 404;
     if (!removed || !gone) leftOver.push(entry.what);
   }
+  // Written to stderr unconditionally: the tests logger drops a warning
+  // unless debugging is on, and a leftover must always be named.
   for (const what of unknown) {
-    testsLogger.warn?.(`create outcome unknown, not deleted: ${what}`);
+    process.stderr.write(`create outcome unknown, not deleted: ${what}\n`);
   }
   if (leftOver.length > 0) {
     const message = `not deleted, delete by hand: ${leftOver.join(', ')}`;
