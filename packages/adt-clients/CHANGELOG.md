@@ -26,6 +26,77 @@ same consequence of independent versions.
   
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) and the package follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+**Security:**
+
+- **2026-12-24 — axios floor raised to ^1.23.0 (GHSA-6746-99mh-37fc,
+  GHSA-26pv-57r2-4g6r).**
+
+**Added:**
+
+- **2026-12-24 — `AdtAdobeForm.readLayout` and `readSchema` take
+  `options.version` (`'active' | 'inactive'`)**, sent as `model_version`;
+  absent, `inactive` for the layout and `active` for the schema, as before,
+  so no existing call changes. Measured on premise on an active form:
+  `active` answers the active layout; `inactive` with no inactive version,
+  `422` "The model could not be retrieved from the database". The live
+  cycle reads the replaced layout as the active one and that `422`.
+- **2026-12-24 — `AdtAdobeForm.update`: an Adobe form's source write, which
+  sets its data provider.** One `PUT` of `source/main` under the caller's
+  lock (`options.lockHandle`, and `config.transportRequest` as `corrNr`),
+  with the caller's headers (measured: `application/json; charset=utf-8`).
+  `options.source` is the form's whole JSON document, sent as given — the
+  library builds, parses and corrects nothing. The data provider is
+  `generalInformation.dataprovider`, **all lowercase**: SAP skips
+  `dataProvider` without a word, the `PUT` still answers `200`, and the
+  activation is refused "Data Provider is empty". SAP's behaviour, measured:
+  each write empties the form's generated data context until the next
+  activation. A guarded write (`ifMatch`) drops the `Content-Type`'s charset,
+  as the form's ETag carries the media type; measured, a guarded write with
+  `application/json` (no `charset`) answered `200`. Result slot `updated`.
+- **2026-12-24 — `AdtAdobeForm.readSchema`: an Adobe form's data schema (the
+  XSD).** One `POST` of the ADT action `downloadxsd` carrying
+  `options.modelSource`, sent with the `model_version` `options.version`
+  names (`active` when absent, the measured one; `inactive` not measured); it answers the
+  `actions:actionResult` whole, the XSD encoded as `readLayout`'s XDP is.
+  Result slot `schema`.
+- **2026-12-24 — `update` keeps the JSON byte for byte, both ways.** The
+  source goes as its UTF-8 bytes, so Axios's request transform (which, under
+  a JSON `Content-Type`, trims a string and wraps one that does not parse in a
+  JSON string) leaves it alone; the answer is read with `rawText`, so the
+  `updated` slot is the text SAP sent, its formatting kept, instead of a
+  parsed and re-serialised copy.
+- Both measured on S/4HANA 2025 (2026-12-24): a `$TMP` form with a `$TMP`
+  data provider (class, custom entity, service definition), its data
+  provider written, a layout uploaded, activated with no message, its schema
+  read (a `schema` element naming the provider's entity), everything deleted.
+  `adobeFormDocuments` carries the two slots; the layout action module's
+  function is now `runAdobeFormAction` (internal). The live cycle
+  `adobe_forms/adt_adobe_form_data_provider` runs it. Needs the
+  `@mcp-abap-adt/interfaces-adt` that declares `IAdtSchemaReadable` and the
+  two slots.
+- **2026-12-24 — `AdtAdobeForm.updateMetadata`: an Adobe form's object
+  metadata write, which lets the layout of an active form be replaced.** One
+  `PUT` of the form's own address under the caller's lock
+  (`options.lockHandle`, and `config.transportRequest` as `corrNr`), with the
+  caller's headers (measured: `application/vnd.sap.adt.blues.v1+xml` both
+  ways); `options.source`, the `blue:blueSource` document, goes as its UTF-8
+  bytes and the answer is read with `rawText`, byte for byte as `update`. It
+  does not lock. SAP's behaviour, measured on premise: the write opens the
+  form's inactive version, its layout a copy of the active one, so `lock` →
+  `updateMetadata` → `updateLayout` → `unlock` → `activate` replaces the
+  layout, the data provider kept. Without it SAP answers, uploaded straight
+  onto the active form, `422` `BLUE_AFF_MESSAGES` `000` "The model could not
+  be retrieved from the database"; after `update` instead, an upload of
+  `200` "The file is uploaded successfully" that writes nothing, and an
+  activation of `E SWB_TOOL(004)` "Please upload layout and click
+  Save/Check". `updateLayout`'s comment and the README say so, with an
+  example. Result slot `metadataUpdated`, carried by `adobeFormDocuments`.
+  The live cycle `adobe_forms/adt_adobe_form_data_provider` now replaces the
+  active layout and reads it back. Needs the `@mcp-abap-adt/interfaces-adt`
+  that declares the slot.
+
 ## [49.5.0] - 2026-12-24
 
 **Added:**

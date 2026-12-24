@@ -151,6 +151,7 @@
   "IAdtLayoutModel": "interfaces-adt",
   "IAdtLayoutReadable": "interfaces-adt",
   "IAdtLayoutUpdatable": "interfaces-adt",
+  "IAdtSchemaReadable": "interfaces-adt",
   "IAdtLockedDeletable": "interfaces-adt",
   "IAdtDiscovery": "interfaces-adt",
   "IAdtEnhancementHost": "interfaces-adt",

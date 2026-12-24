@@ -80,6 +80,8 @@ const SENDS_NO_REQUEST: ReadonlySet<string> = new Set([
   'AdtScalarFunctionImplementationAbsentLegacy.update',
   'AdtScalarFunctionImplementationAbsentLegacy.updateMetadata',
   'AdtAppendStructureAbsentLegacy.update',
+  'AdtAdobeFormAbsentLegacy.update',
+  'AdtAdobeFormAbsentLegacy.updateMetadata',
 ]);
 
 /** The handler the legacy client's getter of this manifest entry hands out. */

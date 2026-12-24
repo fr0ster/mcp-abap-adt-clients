@@ -11,17 +11,21 @@ export type {
 } from '@mcp-abap-adt/interfaces-adt';
 
 /**
- * The documents as they arrived, one slot per member. The layout slots answer
- * the action's `actions:actionResult` whole: the XDP is in it, encoded, and
- * reading it out is the caller's (README, "Adobe forms").
+ * The documents as they arrived, one slot per member. The layout slots and
+ * `schema` answer the action's `actions:actionResult` whole: the XDP (the XSD)
+ * is in it, encoded, and reading it out is the caller's (README, "Adobe
+ * forms").
  */
 export const adobeFormDocuments = {
   validation: rawDocument,
   created: rawDocument,
   metadata: rawDocument,
   source: rawDocument,
+  updated: rawDocument,
+  metadataUpdated: rawDocument,
   layout: rawDocument,
   layoutUpdated: rawDocument,
+  schema: rawDocument,
   activation: rawDocument,
   deletion: rawDocument,
 } satisfies IAdobeFormResults;
@@ -33,6 +37,13 @@ export interface ICreateAdobeFormParams {
   description?: string | undefined;
   transport_request?: string | undefined;
   masterLanguage?: string | undefined;
+}
+
+/** What `update` and `updateMetadata` send, under the caller's lock: the document as given. */
+export interface IUpdateAdobeFormParams {
+  adobe_form_name: string;
+  source: string;
+  transport_request?: string | undefined;
 }
 
 /** What `delete` sends, under the caller's lock. */

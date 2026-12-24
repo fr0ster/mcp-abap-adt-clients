@@ -5,6 +5,75 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Breaking
+
+- **2026-12-24 — Widened unions and a wider result set for Adobe forms.**
+  `AdtOperation` gains `'readSchema'`; the on-premise row lists `update`, so
+  `AdtTypeCodeWith<'onprem', 'update'>` gains `'SFPF/5F'` and
+  `AdtApiWith<'onprem', 'update'>` `'adobeForm'`; `IAdobeFormResults`
+  requires two new slots, `updated` and `schema`.
+  - **Breaking for an exhaustive consumer and for a hand-built result set.**
+    **Migration:** add a case or a key for `'readSchema'` (and for
+    `'SFPF/5F'` / `'adobeForm'` where the union is the `update` one), and add
+    `updated` and `schema` to an `IAdobeFormResults` built by hand.
+- **2026-12-24 — One more required Adobe form slot and widened unions for
+  its object metadata write.** The on-premise row lists `updateMetadata`, so
+  `AdtTypeCodeWith<'onprem', 'updateMetadata'>` gains `'SFPF/5F'` and
+  `AdtApiWith<'onprem', 'updateMetadata'>` `'adobeForm'`; `IAdobeFormResults`
+  requires `metadataUpdated`.
+  - **Breaking for an exhaustive consumer and for a hand-built result set.**
+    **Migration:** add a case for `'SFPF/5F'` / `'adobeForm'` where the union
+    is the `updateMetadata` one, and add `metadataUpdated` to an
+    `IAdobeFormResults` built by hand.
+
+### Added
+
+- **2026-12-24 — `readLayout` and `readSchema` take a model version.**
+  `version?: Exclude<AdtReadVersion, 'workingArea'>` on both members'
+  options, the name and type of the other version reads (`workingArea` is
+  not measured for the actions and not offered); absent, each sends what it
+  sent before — `inactive` for the layout, `active` for the schema — so no
+  existing call changes. Measured on premise on an active form: `active`
+  answers the active layout; `inactive` with no inactive version, `422`
+  "The model could not be retrieved from the database".
+- **2026-12-24 — An Adobe form's object metadata write.** The on-premise row
+  lists `updateMetadata`: `IAdtMetadataUpdatable` over `IAdobeFormConfig`
+  with `source` required — one `PUT` of the `blue:blueSource` document to the
+  form's own address under the caller's lock. The result slot is
+  `metadataUpdated`. It is what replacing the layout of an active form
+  needs; `IAdtLayoutUpdatable`'s comment states SAP's behaviour, measured on
+  premise: `lock` → `updateMetadata` → `updateLayout` → `unlock` →
+  `activate` replaces it; uploaded straight onto the active form, `422`
+  `BLUE_AFF_MESSAGES` `000` "The model could not be retrieved from the
+  database"; after a source write instead, the upload answers `200` and
+  writes nothing, and the activation answers `E SWB_TOOL(004)` "Please
+  upload layout and click Save/Check".
+
+- **2026-12-24 — An Adobe form's source write.** The on-premise row lists
+  `update`: `IAdtUpdatable` over `IAdobeFormConfig` with `source` required —
+  one `PUT` of `source/main` under the caller's lock, the form's JSON
+  (abap-file-formats `sfpf`) as given. It is the write that names the form's
+  data provider: `generalInformation.dataprovider`, all lowercase (SAP's
+  transformation skips `dataProvider` without a word, the `PUT` still
+  answers `200`, and the activation is then refused "Data Provider is
+  empty"). SAP's behaviour, measured: each write empties the form's
+  generated data context until the next activation. The result slot is
+  `updated`.
+- **2026-12-24 — `IAdtSchemaReadable`** (`readSchema`, the ADT action
+  `downloadxsd`): an Adobe form's data schema (the XSD), with `headers` and
+  `IAdtLayoutModel.modelSource` required; its `version` option (below) is
+  the `model_version`, `active` when absent, the measured one.
+  In `AdtOperation` it is `readSchema`; the result slot is `schema`.
+  Measured on premise on a form whose data provider was set, with a layout,
+  activated: the answer carried a `schema` element naming the provider's
+  entity. What it answers for a form never activated is not measured.
+- Both measured on S/4HANA 2025 (2026-12-24), on `$TMP` forms with a `$TMP`
+  data provider, activated and deleted. `IAdobeFormConfig`'s and
+  `IAdtLayoutModel`'s comments say so; `tools/interfaces-adt/package-map.json`
+  names `IAdtSchemaReadable`.
+
 ## [34.9.0] - 2026-12-24
 
 Adobe forms (`SFPF/5F`) on premise, for the ADT form objects of

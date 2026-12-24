@@ -328,7 +328,7 @@ where 7.40 is not measured (its [LEGACY.md](https://github.com/fr0ster/mcp-abap-
 | Scalar function implementations | `getScalarFunctionImplementation()` | `DSFI/SFI` | ✅ | ✅ | — |
 | Transformations | `getTransformation()` | `XSLT/VT` | ✅ | ✅ | — |
 | Type groups | `getTypeGroup()` | `TYPE/DG` | ✅ | ✅ validation, reads and versions only | — |
-| Adobe forms | `getAdobeForm()` (`AdtClientOnPrem`), the layout by `readLayout` / `updateLayout` | `SFPF/5F` | ✅ | — | — |
+| Adobe forms | `getAdobeForm()` (`AdtClientOnPrem`), the source (data provider) by `update`, the layout by `readLayout` / `updateLayout` (on an active form after `updateMetadata`), the XSD by `readSchema` | `SFPF/5F` | ✅ | — | — |
 | Message classes | `getMessageClass()` | `MSAG/N` | ✅ | ✅ | ✅ |
 | Messages | `getMessageClassMessage()` | `MSAG/NN`, read from its class | ✅ | ✅ | ✅ |
 | Packages | `getPackage()` | `DEVC/K` | ✅ | ✅ | — |
@@ -1186,6 +1186,150 @@ readings and verdicts that became strategies. Every
 sequence 19.0.0 handed back to the consumer is written out under
 [`examples/`](examples), one file per removed member.
 
+### Adobe forms
+
+`getAdobeForm()` (`SFPF/5F`, on premise only) is one member per request, like
+every other handler. Three things are not obvious from the types:
+
+- **The source names the data provider.** `update` writes `source/main` — the
+  form's whole JSON document (abap-file-formats `sfpf`), sent as you give it;
+  the library builds, parses and corrects nothing. The data provider is
+  `generalInformation.dataprovider`, **all lowercase**: the name of a service
+  definition whose leading entity supports `#OUTPUT_FORM_DATA_PROVIDER`. SAP
+  skips `dataProvider` (camel case) without a word — the `PUT` still answers
+  `200` — and the activation is then refused "Data Provider is empty"
+  (measured). Each write also empties the form's generated data context until
+  the next activation regenerates it (SAP's behaviour, measured).
+- **The layout and the schema are ADT actions.** `readLayout` / `updateLayout`
+  (`download` / `upload`) and `readSchema` (`downloadxsd`) each carry the
+  form's source as you read it (`modelSource`), and answer the
+  `actions:actionResult` whole: the XDP or the XSD is the base64 `file` of
+  the base64 JSON in its `genericui:content`. Each read takes `version`
+  (`'active' | 'inactive'`): absent, `readLayout` reads the inactive model and
+  `readSchema` the active one, so read the active source after activating
+  (see the `version` paragraph below); `updateLayout` writes the inactive
+  model.
+- **Activation needs both.** Measured, a form with its data provider written
+  and a layout uploaded activated with no message; one with no data provider
+  is refused `SWB_TOOL(004)`.
+- **Replacing the layout of an active form takes the metadata write first.**
+  SAP's upload writes only into the form's inactive version, and an active
+  form has none. `updateMetadata` — a `PUT` of the form's `blue:blueSource`
+  document to its own address, under your lock — opens it: SAP writes the
+  inactive version, its layout a copy of the active one, which the upload
+  then overwrites. The sequence is `lock` → `updateMetadata` →
+  `updateLayout` → `unlock` → `activate`; the data provider is kept. SAP's
+  behaviour without it, measured on premise:
+  - uploaded straight onto the active form: `422`, `BLUE_AFF_MESSAGES` `000`
+    "The model could not be retrieved from the database";
+  - after `update` (the source) instead of `updateMetadata`: the upload
+    answers `200`, status `OK`, "The file is uploaded successfully", and
+    writes nothing; `activate` then answers `200` with `E SWB_TOOL(004)`
+    "Please upload layout and click Save/Check" and `W` "Activation was
+    cancelled.".
+
+  `readLayout` and `readSchema` take `version: 'active' | 'inactive'` (the
+  `model_version`; absent, `inactive` for the layout and `active` for the
+  schema, as before). On an active form, measured: `readLayout` with
+  `active` answers the active layout; with `inactive` and no inactive
+  version, `422` "The model could not be retrieved from the database".
+
+```typescript
+import type { IAdtResponse } from '@mcp-abap-adt/interfaces-adt';
+import { AdtClientOnPrem, adobeFormDocuments, wireItself } from '@mcp-abap-adt/adt-clients';
+
+const client = new AdtClientOnPrem(connection);
+const form = client.getAdobeForm();
+// The source read as it came on the wire: its ETag guards the write.
+const wired = client.getAdobeForm({ ...adobeFormDocuments, source: wireItself });
+const id = { adobeFormName: 'ZMY_FORM' };
+const json = { accept: 'application/json', contentType: 'application/json; charset=utf-8' };
+const action = {
+  accept: 'application/vnd.sap.adt.serverdriven.actions.simple.result.v1+xml',
+  contentType: 'application/vnd.sap.adt.serverdriven.actions.simple.input.v1+xml',
+};
+const activation = {
+  accept: 'application/xml',
+  contentType: 'application/vnd.sap.adt.core.objectreferences.v1+xml',
+};
+
+/** The value of a successful answer; a refusal stops the sequence. */
+function valueOf<T>(answer: IAdtResponse<T>, what: string): T {
+  if (!answer.ok) throw new Error(`${what}: ${answer.getError().message}`);
+  return answer.getResult().value;
+}
+
+// Lock first, then read: the source written is the one held under the lock.
+const lockHandle = valueOf(await form.lock(id), 'lock');
+try {
+  const read = valueOf(await wired.read(id, 'inactive'), 'read');
+  // The guard is the read's ETag: no ETag, no guarded write.
+  const etag = read.headers?.etag;
+  if (typeof etag !== 'string' || etag === '') throw new Error('the read answered no ETag');
+  const document = typeof read.data === 'string' ? JSON.parse(read.data) : read.data;
+  document.generalInformation = { ...document.generalInformation, dataprovider: 'ZMY_FORM_SD' };
+  const source = JSON.stringify(document);
+
+  // A 412 here means the form changed after the read: read again.
+  valueOf(await form.update(id, { headers: json, source, lockHandle, ifMatch: etag }), 'update');
+  const uploaded = String(
+    valueOf(
+      await form.updateLayout(id, { headers: action, modelSource: source, layout: xdp, lockHandle }),
+      'updateLayout',
+    ),
+  );
+  if (!uploaded.includes('status="OK"')) throw new Error(`upload not accepted: ${uploaded}`);
+} finally {
+  valueOf(await form.unlock(id, lockHandle), 'unlock');
+}
+
+// A cancelled activation answers 200 too: read its checklist. Reading the
+// schema after one would answer the previous active version's.
+const checklist = String(valueOf(await form.activate(id, { headers: activation }), 'activate'));
+if (!checklist.includes('activationExecuted="true"')) {
+  throw new Error(`activation cancelled: ${checklist}`);
+}
+
+const active = String(valueOf(await form.read(id, 'active'), 'read the active source'));
+const schema = valueOf(await form.readSchema(id, { headers: action, modelSource: active }), 'readSchema');
+```
+
+Replacing the layout of the form once it is active — the measured sequence,
+every answer checked. The metadata document below is the one the measurement
+sent; `updateMetadata` sends yours as you give it.
+
+```typescript
+const blues = {
+  accept: 'application/vnd.sap.adt.blues.v1+xml',
+  contentType: 'application/vnd.sap.adt.blues.v1+xml',
+};
+const metadata =
+  '<blue:blueSource xmlns:blue="http://www.sap.com/wbobj/blue" xmlns:adtcore="http://www.sap.com/adt/core"' +
+  ' adtcore:name="ZMY_FORM" adtcore:type="SFPF/5F" adtcore:description="My form"' +
+  ' adtcore:language="EN" adtcore:masterLanguage="EN"><adtcore:packageRef adtcore:name="$TMP"/></blue:blueSource>';
+
+const relock = valueOf(await form.lock(id), 'lock');
+try {
+  // Opens the inactive version: its layout is a copy of the active one.
+  valueOf(await form.updateMetadata(id, { headers: blues, source: metadata, lockHandle: relock }), 'updateMetadata');
+  const inactive = String(valueOf(await form.read(id, 'inactive'), 'read the inactive source'));
+  const replaced = String(
+    valueOf(
+      await form.updateLayout(id, { headers: action, modelSource: inactive, layout: newXdp, lockHandle: relock }),
+      'updateLayout',
+    ),
+  );
+  if (!replaced.includes('status="OK"')) throw new Error(`upload not accepted: ${replaced}`);
+} finally {
+  valueOf(await form.unlock(id, relock), 'unlock');
+}
+
+const relayout = String(valueOf(await form.activate(id, { headers: activation }), 'activate'));
+if (!relayout.includes('activationExecuted="true"') || relayout.includes('<msg ')) {
+  throw new Error(`activation not clean: ${relayout}`);
+}
+```
+
 ### Writing only if the object is unchanged
 
 `update` and `updateMetadata` take `ifMatch` (since **42.2.0**,
@@ -1247,10 +1391,14 @@ program's and a class's source and a domain's metadata document):
   the same with `; charset=utf-8` answered `412`; a structure's source read
   answered an ETag ending `text/plain2`, and a write with
   `text/plain; charset=utf-8` was refused where `text/plain` was not (measured
-  on premise, 2026-11-03). So, when `ifMatch` is given, every `updateMetadata`,
-  the message class message's `update` and the DDIC source `update`s
-  (structure, table, append structure) send their `Content-Type` without the
-  `charset` parameter (an XML document's declaration carries its encoding);
+  on premise, 2026-11-03). An Adobe form's source read answers an ETag
+  carrying `application/json`, and a guarded write of it with
+  `application/json` (no `charset`) answered `200` (measured on premise,
+  2026-12-24). So, when `ifMatch` is given, every `updateMetadata`, the
+  message class message's `update`, the DDIC source `update`s (structure,
+  table, append structure) and the Adobe form's `update` send their
+  `Content-Type` without the `charset` parameter (an XML document's
+  declaration carries its encoding; the form's JSON is sent as UTF-8 bytes);
   every other source keeps it — its ETag carries no media type, and a guarded
   write with it was measured passing for a program, a class and a DDL source.
   Without `ifMatch` every header goes byte for byte as before. Whether a DDIC

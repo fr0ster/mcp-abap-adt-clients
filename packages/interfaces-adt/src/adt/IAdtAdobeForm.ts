@@ -9,9 +9,9 @@ import type { IResultStrategy } from './IAdtResponse';
  * `nameMaxLength`), its package and description. The measured create carries
  * `adtcore:type="SFPF/5F"`, the name, the description and the package, and
  * nothing that selects a kind, so there is no subtype field. Its source
- * (`source/main`, a JSON document) is read — a write of it is not measured;
- * its layout (the XDP)
- * is written by `updateLayout`, so neither is a config field.
+ * (`source/main`, a JSON document) is read by `read` and written by `update`
+ * (`options.source`), its layout (the XDP) is written by `updateLayout`, so
+ * neither is a config field.
  */
 export interface IAdobeFormConfig {
   adobeFormName: string;
@@ -24,8 +24,8 @@ export interface IAdobeFormConfig {
 /**
  * One strategy per member of an Adobe form implementation. See
  * `IClassResults`. Lock and unlock have no slot: they answer the handle and
- * nothing. None is measured for a source write, a check, a metadata write,
- * a transport, a deletion check or a version history, so none has a slot.
+ * nothing. None is measured for a check, a transport, a deletion check or a
+ * version history, so none has a slot.
  */
 export interface IAdobeFormResults {
   /** What a name validation answers. */
@@ -35,10 +35,19 @@ export interface IAdobeFormResults {
   readonly metadata: IResultStrategy<unknown>;
   /** `source/main`: a JSON document. */
   readonly source: IResultStrategy<unknown>;
+  /** What the `source/main` write answers: SAP echoes the JSON it kept. */
+  readonly updated: IResultStrategy<unknown>;
   /** What the `download` action answers: its result carries the XDP. */
   readonly layout: IResultStrategy<unknown>;
+  /**
+   * What the object metadata write (`updateMetadata`, a `PUT` of the
+   * `blue:blueSource` document) answers: SAP echoes the document it kept.
+   */
+  readonly metadataUpdated: IResultStrategy<unknown>;
   /** What the `upload` action answers. */
   readonly layoutUpdated: IResultStrategy<unknown>;
+  /** What the `downloadxsd` action answers: its result carries the XSD. */
+  readonly schema: IResultStrategy<unknown>;
   /** The activation's checklist, as SAP answered it. */
   readonly activation: IResultStrategy<unknown>;
   readonly deletion: IResultStrategy<unknown>;

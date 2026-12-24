@@ -618,8 +618,11 @@ const ABSENT = {
     'read',
     'readLayout',
     'readMetadata',
+    'readSchema',
     'unlock',
+    'update',
     'updateLayout',
+    'updateMetadata',
     'validate',
   ],
   getTypeGroup: [

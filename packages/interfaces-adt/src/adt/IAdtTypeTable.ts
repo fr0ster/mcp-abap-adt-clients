@@ -87,6 +87,7 @@ export type AdtApiName =
  * | `readEnhancementElements`, `readEnhancementOptions` | the enhancement host's two reads |
  * | `mainPrograms` | an include's `readMainPrograms` |
  * | `readLayout`, `updateLayout` | an Adobe form's layout (its XDP): `readLayout` (the ADT action `download`) and `updateLayout` (the action `upload`), each its own member |
+ * | `readSchema` | an Adobe form's data schema (its XSD): `readSchema` (the ADT action `downloadxsd`) |
  * | `activateTestClasses` | a class's `activateTestClasses` |
  * | `checkCdsTestDoubles` | a DDL's `checkCdsTestDoubles` |
  * | `switchOn`, `switchOff`, `getRuntimeState`, `checkState` | a feature toggle's runtime |
@@ -124,6 +125,7 @@ export type AdtOperation =
   | 'mainPrograms'
   | 'readLayout'
   | 'updateLayout'
+  | 'readSchema'
   | 'activateTestClasses'
   | 'checkCdsTestDoubles'
   | 'switchOn'

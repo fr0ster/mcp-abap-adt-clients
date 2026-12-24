@@ -40,6 +40,7 @@ export const ATOM_METHODS = {
   transportAware: ['readTransport'],
   layoutReadable: ['readLayout'],
   layoutUpdatable: ['updateLayout'],
+  schemaReadable: ['readSchema'],
 } as const;
 
 export type Atom = keyof typeof ATOM_METHODS;
@@ -900,6 +901,13 @@ export const HANDLERS = {
         method: 'POST',
         path: '/sap/bc/adt/formobjects/sfpf5f/zguard_form/actions/upload',
       },
+      readSchema: {
+        method: 'POST',
+        path: '/sap/bc/adt/formobjects/sfpf5f/zguard_form/actions/downloadxsd',
+      },
+      update: '/sap/bc/adt/formobjects/sfpf5f/zguard_form/source/main',
+      // The object metadata write: a PUT of the form's own address.
+      updateMetadata: '/sap/bc/adt/formobjects/sfpf5f/zguard_form',
       // A DELETE on its own address under the caller's lock (measured), with
       // no deletion check beside it.
       delete: [
@@ -917,14 +925,17 @@ export const HANDLERS = {
       'creatable',
       'readable',
       'metadataReadable',
+      'updatable',
+      'metadataUpdatable',
       'layoutReadable',
       'layoutUpdatable',
+      'schemaReadable',
       'lockedDeletable',
       'validatable',
       'activatable',
       'lockable',
     ],
-    why: "an Adobe form (SFPF/5F), on premise only: its layout is read and written through the ADT actions download and upload (IAdtLayoutReadable, IAdtLayoutUpdatable), its delete is a DELETE under the caller's lock with no deletion check, and no source write, check run, metadata write, transport read or version history is measured for it",
+    why: "an Adobe form (SFPF/5F), on premise only: its source (source/main, JSON, which names the data provider) is written by a PUT under the caller's lock, its layout is read and written through the ADT actions download and upload (IAdtLayoutReadable, IAdtLayoutUpdatable) and its data schema read through downloadxsd (IAdtSchemaReadable), its object metadata (blue:blueSource) is written by a PUT of its own address under the caller's lock (IAdtMetadataUpdatable), which opens the inactive version a layout upload onto an active form needs, its delete is a DELETE under the caller's lock with no deletion check, and no check run, transport read or version history is measured for it",
   },
   typeGroup: {
     factory: (c: AdtClient) => c.getTypeGroup(),

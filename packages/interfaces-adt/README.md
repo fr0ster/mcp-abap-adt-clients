@@ -22,6 +22,7 @@ ADT contracts: object operations, runtime analysis, execution, feeds and service
 - Since 29.0.0 `ITableSettings.translation` is an `ITableTranslation`, the `ts:translation` element's four attributes, where 28.0.0 had a string: a `ts:translation` element written with an attribute missing is refused (400 `00/001`), and an absent element is accepted (both measured on both systems). See "Migrating to 29.0.0".
 - Since 28.0.0 a table's technical settings (`TABL/DTT`, `tableSettings` in the on-premise and cloud tables) are their own contract: `ITableSettingsConfig`, `ITableSettingsUpdateConfig` with the full `ITableSettings`, the write atom `IAdtTableSettingsUpdatable` and `ITableSettingsResults`. A map over `AdtApiName`, `AdtTypeCode`, `AdtObjectKind`, `CodesOfMain<'TABL'>` or a union derived from the tables (`AdtApi<V>`, `AdtTypeCodeOf<V>`, `AdtApiWith<V, Op>`, …) adds the new member — the reason for the major. See "A table's technical settings" and "Migrating to 28.0.0".
 - Since 27.0.0 `IUtilResults` requires `objectActivation`, the reading of the new atom `IAdtObjectActivation` (`activateObjects`, the synchronous `POST /activation` for several objects); `activate` takes `IAdtActivationOptions` (`preauditRequested`); and `IAnalyse` takes an optional third parameter, `IAdtAnalyseContext`. See "Activation" and "Migrating to 27.0.0".
+- Unreleased (after 34.9.0): an Adobe form's source is written — `update` on the on-premise row (`IAdtUpdatable`, `options.source` the form's JSON, under the caller's lock), the write that names the form's data provider (`generalInformation.dataprovider`, all lowercase) — and its data schema (the XSD) is read through the new atom `IAdtSchemaReadable` (`readSchema`, the ADT action `downloadxsd`, sending the form's source as read). `AdtOperation` gains `readSchema`; `IAdobeFormResults` gains the required slots `updated` and `schema`. **Breaking for an exhaustive consumer and for a hand-built result set:** an exhaustive switch or map over `AdtOperation` adds `'readSchema'`, one over `AdtTypeCodeWith<'onprem', 'update'>` / `AdtApiWith<'onprem', 'update'>` adds `'SFPF/5F'` / `'adobeForm'`, and an `IAdobeFormResults` built by hand adds the two slots. Unreleased too: the object metadata write `updateMetadata` (`IAdtMetadataUpdatable`, the `blue:blueSource` document, under the caller's lock), which opens the inactive version an upload onto an active form needs; `IAdobeFormResults` gains the required slot `metadataUpdated` (breaking for a hand-built result set; an exhaustive switch over `AdtTypeCodeWith<'onprem', 'updateMetadata'>` adds `'SFPF/5F'`). See "Adobe forms".
 - Since 34.9.0: Adobe forms are an API on premise (`adobeForm`, `SFPF/5F`, kind `adobe_form`, main type `SFPF`, collection `/sap/bc/adt/formobjects/sfpf5f`) with `IAdobeFormConfig`, `IAdobeFormResults` and the layout atoms `IAdtLayoutReadable` (`readLayout`) and `IAdtLayoutUpdatable` (`updateLayout`, under the caller's lock), which both send the form's source as read (`IAdtLayoutModel.modelSource`). `AdtOperation` gains `readLayout` and `updateLayout`. ABAP cloud is not measured and lists none, so `AdtCodeOf<AdtModernVariant>` no longer equals the on-premise codes. **Breaking for an exhaustive consumer:** a map or exhaustive switch over `AdtApiName`, `AdtOperation`, `AdtTypeCode`, `AdtObjectKind`, `AdtMainType` or a union derived from the on-premise table adds the members. See "Adobe forms".
 - Since 34.8.0 a message of a message class (`MSAG/NN`) is a where-used code: `AdtWhereUsedCode<V>`, and with it `IAdtWhereUsedParamsOf<V>` / `IAdtWhereUsedScopeParamsOf<V>`, take it, named `<class>|<number>` (`FE|752`). SAP serves where-used for `/sap/bc/adt/messageclass/fe/messages/752` (`200`, three results, measured on premise); 7.40 and ABAP cloud not measured. **Breaking for an exhaustive consumer:** a `Record<AdtWhereUsedCode<…>, …>` or an exhaustive switch adds a key or a case for `'MSAG/NN'`, and a callback typed with the earlier set widens its parameter to `AdtWhereUsedCode<…>` (`strictFunctionTypes`). An implementer of `IAdtTypedWhereUsed` handles `MSAG/NN` in both `getWhereUsed` and `getWhereUsedScope` — the methods are checked bivariantly, so an implementation declaring the earlier set still compiles. No code, API or kind is new.
 - Since 34.7.0 the 7.40 table (`ADT_TYPES_BASIS_740`) lists `versions` for a program include (`PROG/I`) and a function group (`FUGR/F`), as the on-premise one does since 34.5.0 — measured on SAP_BASIS 7.40 SP04 (2026-12-14): both `…/source/main/versions` feeds answered `200`, and the entry content read `200 text/plain`; `…/functions/groups/svim/versions` answered `404`. `…/ddic/domains/mandt/versions`, `…/ddic/dataelements/mandt/versions` and `…/businessservices/bindings/x/versions` (a binding `x` not known to exist) answered `404` on 7.40; the 7.40 table has none of the three APIs, and nothing is added for them. A map or exhaustive switch over `AdtTypeCodeWith<'basis740', 'versions'>` (or `AdtApiWith`) adds the two; no code, API or kind is new.
@@ -132,7 +133,7 @@ an empty `codes` that `satisfies` cannot see.
 `unlock`, `activate`, `check`, `validate`, `versions` (`getVersions` and
 `getVersionSource`), `versionList` (`getVersions` alone; 34.6.0),
 `deletionCheck`, `delete`, `transport`; `readLayout` and `updateLayout` (an
-Adobe form's XDP layout); the families of one API (`readEnhancementElements`,
+Adobe form's XDP layout) and `readSchema` (its XSD data schema); the families of one API (`readEnhancementElements`,
 `readEnhancementOptions`, `activateTestClasses`, `checkCdsTestDoubles`, the
 feature toggle's `switchOn`, `switchOff`, `getRuntimeState`, `checkState`, the
 service binding's `getServiceBindingTypes`, `getServiceGroup`, the transport
@@ -386,22 +387,32 @@ type TypeGroupDelete = IAdtLockedDeletable<ITypeGroupConfig, string, 'typeGroupN
 ## Adobe forms
 
 > **Breaking for an exhaustive consumer.** `AdtApiName` (`'adobeForm'`),
-> `AdtOperation` (`'readLayout'`, `'updateLayout'`), `AdtTypeCode`
-> (`'SFPF/5F'`), `AdtObjectKind` (`'adobe_form'`), `AdtMainType` (`'SFPF'`)
-> and the unions derived from the on-premise table widen. Migration: add a case
-> or a key for each in an exhaustive switch or map.
+> `AdtOperation` (`'readLayout'`, `'updateLayout'`; unreleased: `'readSchema'`),
+> `AdtTypeCode` (`'SFPF/5F'`), `AdtObjectKind` (`'adobe_form'`), `AdtMainType`
+> (`'SFPF'`) and the unions derived from the on-premise table widen
+> (unreleased: `AdtTypeCodeWith<'onprem', 'update'>` and
+> `AdtTypeCodeWith<'onprem', 'updateMetadata'>` gain `'SFPF/5F'`).
+> Migration: add a case or a key for each in an exhaustive switch or map.
+>
+> **Unreleased, breaking for a hand-built result set.** `IAdobeFormResults`
+> requires `updated`, `metadataUpdated` and `schema`. Migration: add the
+> three slots (the shipped
+> `adobeFormDocuments` of `@mcp-abap-adt/adt-clients` carries them).
 
 `adobeForm` is the API for Adobe forms (`SFPF/5F`, kind `adobe_form`,
 collection `/sap/bc/adt/formobjects/sfpf5f`, names of at most 30 characters),
 configured by `IAdobeFormConfig` and read through `IAdobeFormResults`
-(`validation`, `created`, `metadata`, `source`, `layout`, `layoutUpdated`,
-`activation`, `deletion`).
+(`validation`, `created`, `metadata`, `source`, `updated`,
+`metadataUpdated`, `layout`, `layoutUpdated`, `schema`, `activation`,
+`deletion`).
 
 - **On premise** the row lists `validate`, `create`, `read`, `source`,
-  `readMetadata`, `lock`, `unlock`, `readLayout`, `updateLayout`, `activate`
-  and `delete`, each measured served on S/4HANA 2025 (2026-12-24, one form
-  created in `$TMP` and deleted). The source (`source/main`) is a JSON
-  document, read; a write of it is not measured, so `update` is not listed.
+  `readMetadata`, `update`, `updateMetadata`, `lock`, `unlock`,
+  `readLayout`, `updateLayout`, `readSchema`, `activate` and `delete`, each
+  measured served on S/4HANA 2025 (2026-12-24, forms created in `$TMP` and
+  deleted). The source (`source/main`) is a JSON document, read by `read`
+  and written by `update`; the object's `blue:blueSource` document is read
+  by `readMetadata` and written by `updateMetadata`.
 - **On ABAP cloud** there is no row: the discovery lists the collection, and
   nothing is measured there — not measured, not refused. **On 7.40** there is no row: the discovery has no
   such collection.
@@ -430,17 +441,64 @@ came in `modelSource` (`IAdtLayoutModel`):
   make its `lock` and `unlock` no-ops; the caller's sequence (lock, write,
   unlock) stays the same.
 
+**Replacing the layout of an active form** takes the object metadata write
+first. SAP's upload writes only into the form's inactive version, and an
+active form has none; `IAdtMetadataUpdatable.updateMetadata` — one `PUT` of
+the `blue:blueSource` document to the form's own address under the caller's
+lock — opens it, its layout a copy of the active one. SAP's behaviour,
+measured on premise (2026-12-24):
+
+- `lock` → `updateMetadata` → `updateLayout` → `unlock` → `activate`
+  replaces the layout; the activation is clean and the data provider kept.
+- Uploaded straight onto the active form: `422`, `BLUE_AFF_MESSAGES` `000`
+  "The model could not be retrieved from the database".
+- After a source write (`update`) instead of the metadata write: the upload
+  answers `200`, status `OK`, "The file is uploaded successfully", and
+  writes nothing; the activation then answers `200` with `E SWB_TOOL(004)`
+  "Please upload layout and click Save/Check" and `W` "Activation was
+  cancelled.".
+- `readLayout` takes `version` (`active` or `inactive`, absent `inactive`;
+  `readSchema` the same, absent `active`): on an active form, `active`
+  answers the active layout, and `inactive` with no inactive version `422`
+  "The model could not be retrieved from the database".
+
+**The source names the data provider.** `IAdtUpdatable.update` writes
+`source/main` — one `PUT` under the caller's lock (`lockHandle`, and
+`transportRequest` as `corrNr`), `options.source` the form's whole JSON
+document (abap-file-formats `sfpf`: `formatVersion`, `header`,
+`generalInformation`), sent as given. The data provider is
+`generalInformation.dataprovider`, **all lowercase**: the name of a service
+definition whose leading entity supports `#OUTPUT_FORM_DATA_PROVIDER`. SAP's
+transformation skips a member it does not know without a word, so
+`dataProvider` (camel case) is dropped while the `PUT` still answers `200`,
+and the activation is then refused "Data Provider is empty" (measured
+2026-12-24, and read in SAP's handler). The siblings are `fontEmbed`,
+`layoutMirroring` and `reduceDataVolume`. SAP's behaviour, measured: each
+write rebuilds the form's context record, so its generated data context is
+empty until the next activation regenerates it; the active version is not
+touched.
+
+**The data schema is its own resource too.** `IAdtSchemaReadable.readSchema`
+— the action `…/actions/downloadxsd`, its body carrying the form's source as
+read (`IAdtLayoutModel.modelSource`), sent with `model_version=active`
+unless its `version` says `inactive` (not measured). Its
+answer carries the XSD encoded as `download`'s carries the XDP; measured on a
+form whose data provider was set and which was activated, it was a `schema`
+element naming the provider's entity. What it answers for a form never
+activated, or with no data provider, is not measured.
+
 **Open, not part of the contract** (neither is measured):
 
 - what `upload` does with a `modelSource` older than the form's current
   source — whether it writes the model back over `source/main`;
-- the version of the model: the measured actions name `model_version=inactive`,
-  and the atoms take no version, so reading the active layout after an
-  activation is not covered.
+- `readSchema` with `version: 'inactive'` (the layout's two versions are
+  measured: see "Replacing the layout of an active form").
 
 **Activation answers what SAP answers.** A form without a data provider is
 cancelled: `activationExecuted="false"`, "Activation was cancelled." and
-`SWB_TOOL(004)` "Data Provider is empty" (measured). A form is deleted under
+`SWB_TOOL(004)` "Data Provider is empty" (measured). With the data provider
+written, a layout uploaded and the form activated, the checklist carried no
+message (measured). A form is deleted under
 the caller's lock (`DELETE …?lockHandle=`, `200` with an empty body), the atom
 `IAdtLockedDeletable`.
 
@@ -456,6 +514,11 @@ exclude it — the cloud has no row — so a caller that sends a form there name
 type FormLayout = IAdtLayoutReadable<IAdobeFormConfig, string, 'adobeFormName'> &
   IAdtLayoutUpdatable<IAdobeFormConfig, string, 'adobeFormName'>;
 // updateLayout({ adobeFormName }, { headers, modelSource, layout }) does not compile: no lockHandle
+
+type FormSource = IAdtUpdatable<IAdobeFormConfig, string, 'adobeFormName', 'source'>;
+// update({ adobeFormName }, { headers, source }) does not compile: no lockHandle
+type FormSchema = IAdtSchemaReadable<IAdobeFormConfig, string, 'adobeFormName'>;
+// readSchema({ adobeFormName }, { headers }) does not compile: no modelSource
 ```
 
 ## The ABAP Unit run registry
@@ -614,7 +677,7 @@ Which request sets what was read from `@mcp-abap-adt/adt-clients`. Since
 (the PUT) included. Where a member's implementations disagree, the majority
 decides.
 
-The members that take `headers`: `IAdtAbapGitClient`: `pull`; `IAdtAbapGitLinkNewForm`: `link`; `IAdtAbapGitCheckExternalRepoNewForm`: `checkExternalRepo`; `IAdtAbapGitPullRepo`: `pullRepo`; `IAdtAbapGitPullRepoInDialog`: `pullRepoInDialog`; `IAdtAbapGitBranchInfo`: `getBranchInfo`; `IAdtCreatable`: `create`; `IAdtUpdatable`: `update`; `IAdtMetadataUpdatable`: `updateMetadata`; `IAdtLockFreeUpdatable`: `update`; `IAdtLockFreeMetadataUpdatable`: `updateMetadata`; `IAdtMessageClassMessageUpdatable`: `update`; `IAdtDeletable`: `delete`, `checkDeletion`; `IAdtLockedDeletable`: `delete`; `IAdtLayoutReadable`: `readLayout`; `IAdtLayoutUpdatable`: `updateLayout`; `IAdtCheckable`: `check`; `IAdtActivatable`: `activate`; `IFeatureToggleObject`: `checkState`; `IAdtTransportObjectActions`: `removeObject`, `addObject`, `createTask`, `changeTaskType`; `IAdtTransportMoveObjects`: `moveObjects`; `IAbapUnitRunner`: `runSync`; `IAdtWhereUsed`: `getWhereUsed`, `getWhereUsedScope`; `IAdtVirtualFolders`: `getVirtualFoldersContents`; `IAdtRepositoryStructure`: `fetchNodeStructure`; `IAdtGroupLifecycle`: `activateObjectsGroup`, `checkDeletionGroup`, `deleteObjectsGroup`; `IAdtObjectActivation`: `activateObjects`; `IAdtDataPreview`: `getSqlQuery`, `getTableContents`; `ITraceScheduling`: `scheduleTrace`; `IAbapDebugger`: `setBreakpoints`, `getChildVariables`, `getVariables`, `syncBreakpoints`, `setDebuggerSettings`; `IAmdpDebugger`: `getDataPreview`.
+The members that take `headers`: `IAdtAbapGitClient`: `pull`; `IAdtAbapGitLinkNewForm`: `link`; `IAdtAbapGitCheckExternalRepoNewForm`: `checkExternalRepo`; `IAdtAbapGitPullRepo`: `pullRepo`; `IAdtAbapGitPullRepoInDialog`: `pullRepoInDialog`; `IAdtAbapGitBranchInfo`: `getBranchInfo`; `IAdtCreatable`: `create`; `IAdtUpdatable`: `update`; `IAdtMetadataUpdatable`: `updateMetadata`; `IAdtLockFreeUpdatable`: `update`; `IAdtLockFreeMetadataUpdatable`: `updateMetadata`; `IAdtMessageClassMessageUpdatable`: `update`; `IAdtDeletable`: `delete`, `checkDeletion`; `IAdtLockedDeletable`: `delete`; `IAdtLayoutReadable`: `readLayout`; `IAdtLayoutUpdatable`: `updateLayout`; `IAdtSchemaReadable`: `readSchema`; `IAdtCheckable`: `check`; `IAdtActivatable`: `activate`; `IFeatureToggleObject`: `checkState`; `IAdtTransportObjectActions`: `removeObject`, `addObject`, `createTask`, `changeTaskType`; `IAdtTransportMoveObjects`: `moveObjects`; `IAbapUnitRunner`: `runSync`; `IAdtWhereUsed`: `getWhereUsed`, `getWhereUsedScope`; `IAdtVirtualFolders`: `getVirtualFoldersContents`; `IAdtRepositoryStructure`: `fetchNodeStructure`; `IAdtGroupLifecycle`: `activateObjectsGroup`, `checkDeletionGroup`, `deleteObjectsGroup`; `IAdtObjectActivation`: `activateObjects`; `IAdtDataPreview`: `getSqlQuery`, `getTableContents`; `ITraceScheduling`: `scheduleTrace`; `IAbapDebugger`: `setBreakpoints`, `getChildVariables`, `getVariables`, `syncBreakpoints`, `setDebuggerSettings`; `IAmdpDebugger`: `getDataPreview`.
 
 The field is on each member's own options, not on `IAdtAnalyseOptions` or
 `IAdtOperationOptions`. `src/__typechecks__/headersOnEveryMember.ts` holds this

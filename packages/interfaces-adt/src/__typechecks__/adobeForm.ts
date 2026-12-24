@@ -1,7 +1,8 @@
 // Compile-only assertions. If these stop compiling, the types regressed.
 //
 // Adobe forms (`SFPF/5F`): their config, their result set, the two layout
-// atoms they are the first to use, and the rows — on premise as measured on
+// atoms and the schema atom they are the first to use, the source write, and
+// the rows — on premise as measured on
 // S/4HANA 2025 (2026-12-24), on ABAP cloud none, so a row edit changes one of
 // these on purpose.
 
@@ -15,6 +16,9 @@ import type { IAdobeFormConfig, IAdobeFormResults } from '../adt/IAdtAdobeForm';
 import type {
   IAdtLayoutReadable,
   IAdtLayoutUpdatable,
+  IAdtMetadataUpdatable,
+  IAdtSchemaReadable,
+  IAdtUpdatable,
 } from '../adt/IAdtCapabilities';
 import type { IAdtHeaders } from '../adt/IAdtContentTypes';
 import type {
@@ -67,7 +71,7 @@ void _noName;
 
 const _noSource: IAdobeFormConfig = {
   adobeFormName: 'ZFORM1',
-  // @ts-expect-error a form's source is read, not configured
+  // @ts-expect-error a form's source is `update`'s option, not the config's
   source: '{}',
 };
 void _noSource;
@@ -79,7 +83,7 @@ const _noLayout: IAdobeFormConfig = {
 };
 void _noLayout;
 
-// ── The result set: exactly eight slots ─────────────────────────────────────
+// ── The result set: exactly eleven slots ────────────────────────────────────
 
 declare const slot: IResultStrategy<unknown>;
 const _results: IAdobeFormResults = {
@@ -87,8 +91,11 @@ const _results: IAdobeFormResults = {
   created: slot,
   metadata: slot,
   source: slot,
+  updated: slot,
+  metadataUpdated: slot,
   layout: slot,
   layoutUpdated: slot,
+  schema: slot,
   activation: slot,
   deletion: slot,
 };
@@ -101,8 +108,11 @@ export type ResultSlots = Assert<
     | 'created'
     | 'metadata'
     | 'source'
+    | 'updated'
+    | 'metadataUpdated'
     | 'layout'
     | 'layoutUpdated'
+    | 'schema'
     | 'activation'
     | 'deletion'
   >
@@ -110,10 +120,78 @@ export type ResultSlots = Assert<
 
 const _extra: IAdobeFormResults = {
   ..._results,
-  // @ts-expect-error a source write is not measured, so it has no slot
-  updated: slot,
+  // @ts-expect-error a check is not measured, so it has no slot
+  check: slot,
 };
 void _extra;
+
+// ── The source write ────────────────────────────────────────────────────────
+
+const _source: IAdtUpdatable<
+  IAdobeFormConfig,
+  string,
+  'adobeFormName',
+  'source'
+> = {
+  update: async () => answered(''),
+};
+void _source.update(
+  { adobeFormName: 'ZFORM1' },
+  { headers, source: '{}', lockHandle: 'HANDLE' },
+);
+void _source.update(
+  { adobeFormName: 'ZFORM1' },
+  // @ts-expect-error the write runs under the caller's lock: the handle is required
+  { headers, source: '{}' },
+);
+void _source.update(
+  { adobeFormName: 'ZFORM1' },
+  // @ts-expect-error the JSON to write is required
+  { headers, lockHandle: 'HANDLE' },
+);
+
+// ── The object metadata write ───────────────────────────────────────────────
+
+const _metadata: IAdtMetadataUpdatable<
+  IAdobeFormConfig,
+  string,
+  'adobeFormName',
+  'source'
+> = {
+  updateMetadata: async () => answered(''),
+};
+void _metadata.updateMetadata(
+  { adobeFormName: 'ZFORM1' },
+  { headers, source: '<blue:blueSource/>', lockHandle: 'HANDLE' },
+);
+void _metadata.updateMetadata(
+  { adobeFormName: 'ZFORM1' },
+  // @ts-expect-error the write runs under the caller's lock: the handle is required
+  { headers, source: '<blue:blueSource/>' },
+);
+void _metadata.updateMetadata(
+  { adobeFormName: 'ZFORM1' },
+  // @ts-expect-error the document to write is required
+  { headers, lockHandle: 'HANDLE' },
+);
+
+// ── The schema atom ─────────────────────────────────────────────────────────
+
+const _schema: IAdtSchemaReadable<IAdobeFormConfig, string, 'adobeFormName'> = {
+  readSchema: async () => answered(''),
+};
+void _schema.readSchema(
+  { adobeFormName: 'ZFORM1' },
+  { headers, modelSource: '{}' },
+);
+void _schema.readSchema(
+  { adobeFormName: 'ZFORM1' },
+  { headers, modelSource: '{}', analyse: () => ({ kind: 'none' }) as never },
+);
+// @ts-expect-error the action sends the form's source: it is required
+void _schema.readSchema({ adobeFormName: 'ZFORM1' }, { headers });
+// @ts-expect-error the name addresses the form
+void _schema.readSchema({}, { headers, modelSource: '{}' });
 
 // ── The layout atoms ────────────────────────────────────────────────────────
 
@@ -136,6 +214,19 @@ void _layout.readLayout(
 void _layout.readLayout({ adobeFormName: 'ZFORM1' }, { headers });
 // @ts-expect-error the name addresses the form
 void _layout.readLayout({}, { headers, modelSource: '{}' });
+void _layout.readLayout(
+  { adobeFormName: 'ZFORM1' },
+  { headers, modelSource: '{}', version: 'active' },
+);
+void _layout.readLayout(
+  { adobeFormName: 'ZFORM1' },
+  // @ts-expect-error the actions' model version is active or inactive: workingArea is not measured
+  { headers, modelSource: '{}', version: 'workingArea' },
+);
+void _schema.readSchema(
+  { adobeFormName: 'ZFORM1' },
+  { headers, modelSource: '{}', version: 'inactive' },
+);
 
 void _layout.updateLayout(
   { adobeFormName: 'ZFORM1' },
@@ -179,10 +270,13 @@ export type Rows = [
       | 'read'
       | 'source'
       | 'readMetadata'
+      | 'update'
+      | 'updateMetadata'
       | 'lock'
       | 'unlock'
       | 'readLayout'
       | 'updateLayout'
+      | 'readSchema'
       | 'activate'
       | 'delete'
     >
@@ -207,9 +301,12 @@ export type Rows = [
   Assert<
     Equal<Extract<AdtTypeCodeWith<'cloud', 'readLayout'>, 'SFPF/5F'>, never>
   >,
-  // The layout operations are the form's alone.
+  // The layout and schema operations are the form's alone.
   Assert<Equal<AdtTypeCodeWith<'onprem', 'readLayout'>, 'SFPF/5F'>>,
   Assert<Equal<AdtTypeCodeWith<'onprem', 'updateLayout'>, 'SFPF/5F'>>,
-  // A write of its source is not measured, so `update` is not listed.
-  Assert<Equal<Extract<AdtTypeCodeWith<'onprem', 'update'>, 'SFPF/5F'>, never>>,
+  Assert<Equal<AdtTypeCodeWith<'onprem', 'readSchema'>, 'SFPF/5F'>>,
+  // The source write is measured (2026-12-24), so `update` is listed.
+  Assert<
+    Equal<Extract<AdtTypeCodeWith<'onprem', 'update'>, 'SFPF/5F'>, 'SFPF/5F'>
+  >,
 ];

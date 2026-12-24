@@ -4,6 +4,16 @@ All notable changes to this package are documented here. The package follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html); the repository keeps
 one changelog per package.
 
+## [Unreleased]
+
+**Added:**
+
+- **2026-12-24 — `AdtAdobeFormAbsentLegacy` refuses `update`, `readSchema`
+  and `updateMetadata` too**, the three members adt-clients adds to
+  `AdtAdobeForm`:
+  each answers the refusal and sends nothing, as every other operation of the
+  handler does on 7.40.
+
 ## [0.15.0] - 2026-12-24
 
 **Added:**
