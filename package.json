@@ -23,7 +23,7 @@
     "check": "npm run build && npm run test:check && npm run lint:check && npm run check:rules && npm run test && npm run check:packed && npm run check:interfaces && npm run check:interfaces:installed && npm run check:publish && npm run check:publish:root && npm run check:siblings",
     "check:rules": "node tools/test-sourceRules.js && node tools/test-compare-emit.js && node tools/node-test-inventory/test-inventory.js && node tools/test-check-packed.js && node tools/test-noJest.js && node tools/noJest.js && node tools/test-noJestInDocs.js",
     "check:packed": "node tools/check-packed.js",
-    "check:interfaces": "node tools/interfaces-adt/check-surface.js --placement all && node tools/interfaces-adt/check-graph.js && node tools/interfaces-adt/check-error-union.js",
+    "check:interfaces": "node tools/interfaces-adt/test-exports.js && node tools/interfaces-adt/test-check-error-union.js && node tools/interfaces-adt/check-surface.js --placement all && node tools/interfaces-adt/check-graph.js && node tools/interfaces-adt/check-error-union.js",
     "check:interfaces:installed": "node tools/interfaces-adt/check-installed.js",
     "test:inventory": "node tools/node-test-inventory/check.js",
     "check:siblings": "node tools/test-check-sibling-ranges.js && node tools/check-sibling-ranges.js",

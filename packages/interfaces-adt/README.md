@@ -419,7 +419,9 @@ came in `modelSource` (`IAdtLayoutModel`):
   form, a `GET` on the action answered `405` and a `POST` of another shape
   `406`. Whatever SAP answers is the member's answer.
 - `IAdtLayoutUpdatable.updateLayout` — the `upload` action, with `layout`
-  (the XDP) and `lockHandle` required by type (`IAdtLockedWrite`). **The
+  (the XDP) and `lockHandle` required by type (`IAdtLockedWrite`). The
+  layout is sent as its UTF-8 bytes, neither parsed nor transcoded: its XML
+  declaration must say UTF-8, or name no encoding. **The
   handle is part of a uniform write contract, by the owner's decision**
   (2026-12-24), not a rule measured of ADT: whether ADT enforces the lock on
   `upload` is not measured — in earlier research the upload was accepted with

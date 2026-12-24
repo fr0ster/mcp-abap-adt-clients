@@ -30,6 +30,12 @@ import { requestHeaders } from '../../utils/requestHeaders';
 /** The two actions of a form's layout. */
 export type AdobeFormLayoutAction = 'download' | 'upload';
 
+/**
+ * A text as the base64 of its UTF-8 bytes. The layout goes this way too,
+ * whatever its XML declaration says: nothing here parses or transcodes it, so
+ * its declaration must say UTF-8 or name no encoding (the contract's
+ * `IAdtLayoutUpdatable.updateLayout`).
+ */
 const base64 = (text: string): string =>
   Buffer.from(text, 'utf8').toString('base64');
 

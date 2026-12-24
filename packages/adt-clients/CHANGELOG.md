@@ -41,7 +41,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) 
   take the form's source as read (`modelSource`); `updateLayout` takes the
   XDP (`layout`) and the caller's `lockHandle`, which the contract requires
   and the action does not send (on S/4HANA 2025 an upload under a lock
-  without the handle read back byte for byte). Measured on S/4HANA 2025,
+  without the handle read back byte for byte). The layout is sent as its
+  UTF-8 bytes, neither parsed nor transcoded, so its XML declaration must
+  say UTF-8 or name no encoding. Since the form is on premise only,
+  `AdtAdobeForm`'s variant is `AdtAdobeFormVariant` (the variants whose table
+  serves it, and 7.40's refusing handler): `AdtAdobeForm<…, 'cloud'>` does
+  not compile. Measured on S/4HANA 2025,
   2026-12-24, with one `$TMP` form created and deleted; a form with no
   interface is refused activation by SAP (`SWB_TOOL(004)`, "Data Provider is
   empty"). The readings are `adobeFormDocuments`; the endpoints `ADOBE_FORM`.

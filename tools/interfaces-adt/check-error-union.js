@@ -74,150 +74,168 @@ const shapeOf = (member, sf) =>
     .join(' , ');
 
 /**
- * Whether a type requires `analyse`: a property `analyse` with no `?`, in the
- * type itself or in a type alias of the same file it refers to (the runtime
- * contracts write `WithAnalyse<E, O>`).
+ * Whether a type requires `analyse`, read by its structure:
+ *
+ * - a type literal requires it when it declares `analyse` with no `?`;
+ * - an intersection, when one of its members does;
+ * - a union, only when **every** member does — `{} | { analyse: … }` lets a
+ *   caller leave the strategy out;
+ * - a reference to a type alias of the same file (the runtime contracts write
+ *   `WithAnalyse<E, O>`), when the alias's type does;
+ * - anything else (another interface, a mapped or conditional type) adds no
+ *   requirement.
  */
 function requiresAnalyse(type, aliases, seen = new Set()) {
-  let found = false;
-  const walk = (t) => {
-    if (ts.isTypeReferenceNode(t) && ts.isIdentifier(t.typeName)) {
-      const alias = aliases.get(t.typeName.text);
-      if (alias && !seen.has(alias)) {
-        seen.add(alias);
-        if (requiresAnalyse(alias.type, aliases, seen)) found = true;
-      }
-    }
-    if (
-      ts.isPropertySignature(t) &&
-      t.name &&
-      ts.isIdentifier(t.name) &&
-      t.name.text === 'analyse' &&
-      !t.questionToken
-    ) {
-      found = true;
-    }
-    ts.forEachChild(t, walk);
-  };
-  walk(type);
-  return found;
-}
-
-for (const file of tsFiles(SRC)) {
-  const sf = ts.createSourceFile(
-    file,
-    fs.readFileSync(file, 'utf8'),
-    ts.ScriptTarget.Latest,
-    true,
-  );
-  const where = (node) =>
-    `${path.relative(ROOT, file)}:${sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1}`;
-  const aliases = new Map();
-  for (const statement of sf.statements) {
-    if (ts.isTypeAliasDeclaration(statement)) {
-      aliases.set(statement.name.text, statement);
-    }
+  if (ts.isParenthesizedTypeNode(type)) {
+    return requiresAnalyse(type.type, aliases, seen);
   }
-  const visit = (node) => {
-    if (ts.isInterfaceDeclaration(node)) {
-      const members = node.members.filter(ts.isMethodSignature);
-      // The plain counterpart of every distinct generic signature, by shape.
-      // A plain overload that requires `analyse` is no counterpart: a caller
-      // with no strategy could not call it.
-      const plainShapes = new Map();
-      for (const m of members) {
-        if (!(m.typeParameters ?? []).some((tp) => isErrorParam(tp, sf))) {
-          const last = m.parameters[m.parameters.length - 1];
-          if (last?.type && requiresAnalyse(last.type, aliases)) {
-            problems.push(
-              `${where(m)} ${m.name.getText(sf)}: the plain overload requires \`analyse\``,
-            );
-            continue;
-          }
-          const key = `${m.name.getText(sf)}(${shapeOf(m, sf)})`;
-          plainShapes.set(key, (plainShapes.get(key) ?? 0) + 1);
-        }
-      }
-      for (const member of members) {
-        const errorParams = (member.typeParameters ?? []).filter((tp) =>
-          isErrorParam(tp, sf),
-        );
-        for (const tp of errorParams) {
-          checked += 1;
-          const label = member.name.getText(sf);
-          const name = tp.name.text;
-          const constraint = tp.constraint.getText(sf);
-          if (tp.default) {
-            problems.push(
-              `${where(member)} ${label}: \`${name}\` has a default, so a generic call needs no \`analyse\``,
-            );
-          }
-          const last = member.parameters[member.parameters.length - 1];
-          // Required, and not `undefined`: `options: X | undefined` would let
-          // a generic call leave the strategy out.
-          const admitsUndefined =
-            last?.type &&
-            ts.isUnionTypeNode(last.type) &&
-            last.type.types.some(
-              (t) =>
-                t.kind === ts.SyntaxKind.UndefinedKeyword ||
-                (ts.isLiteralTypeNode(t) &&
-                  t.literal.kind === ts.SyntaxKind.NullKeyword),
-            );
-          if (
-            !last ||
-            last.questionToken ||
-            !last.type ||
-            admitsUndefined ||
-            !requiresAnalyse(last.type, aliases)
-          ) {
-            problems.push(
-              `${where(member)} ${label}: the generic overload does not require \`analyse\``,
-            );
-          }
-          const key = `${label}(${shapeOf(member, sf)})`;
-          const left = plainShapes.get(key) ?? 0;
-          if (left === 0) {
-            problems.push(
-              `${where(member)} ${label}: no plain overload of the same parameters beside the generic one`,
-            );
-          } else {
-            plainShapes.set(key, left - 1);
-          }
-          let answers = 0;
-          const inspect = (t) => {
-            if (
-              ts.isTypeReferenceNode(t) &&
-              t.typeName.getText(sf) === 'IAdtResponse'
-            ) {
-              answers += 1;
-              const error = t.typeArguments?.[1];
-              if (!(error && unionWith(error, name, constraint, sf)))
-                problems.push(
-                  `${where(t)} ${label}: answers \`${t.getText(sf)}\`, not one whose error is \`${name} | ${constraint}\``,
-                );
-            }
-            ts.forEachChild(t, inspect);
-          };
-          if (member.type) inspect(member.type);
-          if (answers === 0) {
-            problems.push(
-              `${where(member)} ${label}: the generic overload answers no \`IAdtResponse\``,
-            );
-          }
-        }
-      }
-    }
-    ts.forEachChild(node, visit);
-  };
-  visit(sf);
+  if (ts.isUnionTypeNode(type)) {
+    return type.types.every((t) => requiresAnalyse(t, aliases, seen));
+  }
+  if (ts.isIntersectionTypeNode(type)) {
+    return type.types.some((t) => requiresAnalyse(t, aliases, seen));
+  }
+  if (ts.isTypeLiteralNode(type)) {
+    return type.members.some(
+      (m) =>
+        ts.isPropertySignature(m) &&
+        m.name &&
+        ts.isIdentifier(m.name) &&
+        m.name.text === 'analyse' &&
+        !m.questionToken,
+    );
+  }
+  if (ts.isTypeReferenceNode(type) && ts.isIdentifier(type.typeName)) {
+    const alias = aliases.get(type.typeName.text);
+    if (!alias || seen.has(alias)) return false;
+    return requiresAnalyse(alias.type, aliases, new Set([...seen, alias]));
+  }
+  return false;
 }
 
-if (problems.length > 0) {
-  for (const p of problems) console.error(p);
-  console.error(`${problems.length} problem(s)`);
-  process.exit(1);
+/** The problems of the declarations in `files`. */
+function check(files) {
+  for (const file of files) {
+    const sf = ts.createSourceFile(
+      file,
+      fs.readFileSync(file, 'utf8'),
+      ts.ScriptTarget.Latest,
+      true,
+    );
+    const where = (node) =>
+      `${path.relative(ROOT, file)}:${sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1}`;
+    const aliases = new Map();
+    for (const statement of sf.statements) {
+      if (ts.isTypeAliasDeclaration(statement)) {
+        aliases.set(statement.name.text, statement);
+      }
+    }
+    const visit = (node) => {
+      if (ts.isInterfaceDeclaration(node)) {
+        const members = node.members.filter(ts.isMethodSignature);
+        // The plain counterpart of every distinct generic signature, by shape.
+        // A plain overload that requires `analyse` is no counterpart: a caller
+        // with no strategy could not call it.
+        const plainShapes = new Map();
+        for (const m of members) {
+          if (!(m.typeParameters ?? []).some((tp) => isErrorParam(tp, sf))) {
+            const last = m.parameters[m.parameters.length - 1];
+            if (last?.type && requiresAnalyse(last.type, aliases)) {
+              problems.push(
+                `${where(m)} ${m.name.getText(sf)}: the plain overload requires \`analyse\``,
+              );
+              continue;
+            }
+            const key = `${m.name.getText(sf)}(${shapeOf(m, sf)})`;
+            plainShapes.set(key, (plainShapes.get(key) ?? 0) + 1);
+          }
+        }
+        for (const member of members) {
+          const errorParams = (member.typeParameters ?? []).filter((tp) =>
+            isErrorParam(tp, sf),
+          );
+          for (const tp of errorParams) {
+            checked += 1;
+            const label = member.name.getText(sf);
+            const name = tp.name.text;
+            const constraint = tp.constraint.getText(sf);
+            if (tp.default) {
+              problems.push(
+                `${where(member)} ${label}: \`${name}\` has a default, so a generic call needs no \`analyse\``,
+              );
+            }
+            const last = member.parameters[member.parameters.length - 1];
+            // Required, and not `undefined`: `options: X | undefined` would let
+            // a generic call leave the strategy out.
+            const admitsUndefined =
+              last?.type &&
+              ts.isUnionTypeNode(last.type) &&
+              last.type.types.some(
+                (t) =>
+                  t.kind === ts.SyntaxKind.UndefinedKeyword ||
+                  (ts.isLiteralTypeNode(t) &&
+                    t.literal.kind === ts.SyntaxKind.NullKeyword),
+              );
+            if (
+              !last ||
+              last.questionToken ||
+              !last.type ||
+              admitsUndefined ||
+              !requiresAnalyse(last.type, aliases)
+            ) {
+              problems.push(
+                `${where(member)} ${label}: the generic overload does not require \`analyse\``,
+              );
+            }
+            const key = `${label}(${shapeOf(member, sf)})`;
+            const left = plainShapes.get(key) ?? 0;
+            if (left === 0) {
+              problems.push(
+                `${where(member)} ${label}: no plain overload of the same parameters beside the generic one`,
+              );
+            } else {
+              plainShapes.set(key, left - 1);
+            }
+            let answers = 0;
+            const inspect = (t) => {
+              if (
+                ts.isTypeReferenceNode(t) &&
+                t.typeName.getText(sf) === 'IAdtResponse'
+              ) {
+                answers += 1;
+                const error = t.typeArguments?.[1];
+                if (!(error && unionWith(error, name, constraint, sf)))
+                  problems.push(
+                    `${where(t)} ${label}: answers \`${t.getText(sf)}\`, not one whose error is \`${name} | ${constraint}\``,
+                  );
+              }
+              ts.forEachChild(t, inspect);
+            };
+            if (member.type) inspect(member.type);
+            if (answers === 0) {
+              problems.push(
+                `${where(member)} ${label}: the generic overload answers no \`IAdtResponse\``,
+              );
+            }
+          }
+        }
+      }
+      ts.forEachChild(node, visit);
+    };
+    visit(sf);
+  }
 }
-console.log(
-  `error union: ${checked} generic member(s) answer the library's error and have a plain overload`,
-);
+
+if (require.main === module) {
+  check(tsFiles(SRC));
+  if (problems.length > 0) {
+    for (const p of problems) console.error(p);
+    console.error(`${problems.length} problem(s)`);
+    process.exit(1);
+  }
+  console.log(
+    `error union: ${checked} generic member(s) answer the library's error and have a plain overload`,
+  );
+}
+
+module.exports = { check, problems };

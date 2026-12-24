@@ -26,11 +26,21 @@ function isTypeOnlyExport(symbol) {
   );
 }
 
-/** The package directory under packages/ that declares a file, or null. */
-function packageDirOf(fileName) {
-  const real = fs.realpathSync(fileName);
-  const m = real.match(/[\\/]packages[\\/]([^\\/]+)[\\/]/);
-  return m ? m[1] : null;
+/**
+ * The package directory under `<root>/packages/` that declares a file, or
+ * null. A file inside a `node_modules` segment belongs to no package of this
+ * repository, whichever package it is installed under: it is a registry
+ * dependency's.
+ */
+function packageDirOf(fileName, root = ROOT) {
+  const relative = path.relative(
+    fs.realpathSync(root),
+    fs.realpathSync(fileName),
+  );
+  const segments = relative.split(path.sep);
+  if (segments.length < 3 || segments[0] !== 'packages') return null;
+  if (segments.includes('node_modules')) return null;
+  return segments[1];
 }
 
 /**

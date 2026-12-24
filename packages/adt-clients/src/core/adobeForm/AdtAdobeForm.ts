@@ -16,7 +16,6 @@
 import type {
   AdtObjectIdentity,
   AdtReadVersion,
-  AdtVariant,
   IAdobeFormResults,
   IAdtActivatable,
   IAdtActivationOptions,
@@ -36,12 +35,13 @@ import type {
   IAdtReadable,
   IAdtResponse,
   IAdtSystemContext,
+  IAdtTypeTables,
   IAdtValidatable,
   IAnalyse,
 } from '@mcp-abap-adt/interfaces-adt';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import type { ILogger } from '@mcp-abap-adt/interfaces-utils';
-import type { AdtModernVariant } from '../../clients/variant';
+import type { AdtServingVariantsIn } from '../../clients/variant';
 import { answering } from '../../utils/adtResponse';
 import { withCallTimeout } from '../../utils/callTimeout';
 import { lockHandleOf } from '../../utils/lockHandle';
@@ -77,9 +77,19 @@ export type AdobeFormValues = {
 
 type Identity = AdtObjectIdentity<IAdobeFormConfig, 'adobeFormName'>;
 
+/**
+ * The variants an Adobe form handler is typed for: those whose type table
+ * serves `adobeForm` (on premise only), and 7.40, whose client hands out a
+ * handler that refuses every operation. The cloud is not among them: an
+ * `AdtAdobeForm<…, 'cloud'>` does not compile.
+ */
+export type AdtAdobeFormVariant =
+  | AdtServingVariantsIn<IAdtTypeTables, 'adobeForm'>
+  | 'basis740';
+
 export class AdtAdobeForm<
   T extends AdobeFormValues = ResultValuesOf<typeof adobeFormDocuments>,
-  V extends AdtVariant = AdtModernVariant,
+  V extends AdtAdobeFormVariant = 'onprem',
 > implements
     IAdtValidatable<IAdobeFormConfig, T['validation'], 'adobeFormName'>,
     IAdtCreatable<IAdobeFormConfig, T['created']>,
@@ -284,6 +294,9 @@ export class AdtAdobeForm<
   /**
    * Write the layout: the action `upload`, one `POST` carrying
    * `options.layout` (the XDP) and `options.modelSource`.
+   *
+   * The layout is sent as its UTF-8 bytes, neither parsed nor transcoded: its
+   * XML declaration must say UTF-8, or name no encoding.
    *
    * `options.lockHandle` is required by the uniform write contract and not
    * sent: the measured upload carried none (see `layout.ts`). Take the lock

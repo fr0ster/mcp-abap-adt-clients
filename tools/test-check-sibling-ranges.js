@@ -53,7 +53,7 @@ assert.deepEqual(
     registry({ a: ['1.0.0', '1.1.0', '1.2.0'], b: ['1.0.0'] }),
   ),
   [
-    'b devDependencies a "^1.1.0": the local 1.3.0 is not published, and the range admits 1.1.0, 1.2.0 from the registry',
+    'b devDependencies a "^1.1.0": the range admits 1.1.0, 1.2.0 from the registry, older than the local 1.3.0',
   ],
 );
 
@@ -66,11 +66,23 @@ assert.deepEqual(
   [],
 );
 
-// A released package on an unchanged sibling (published): rule 1 alone, so a
-// range admitting older published versions too is fine.
+// A partial release: the sibling's new version is published already, this
+// package not yet, and its range still admits the sibling's older versions —
+// refused as if the two were released together.
 assert.deepEqual(
   findings(
     [pkg('a', '1.2.0'), pkg('b', '1.1.0', { dependencies: { a: '^1.0.0' } })],
+    registry({ a: ['1.0.0', '1.1.0', '1.2.0'], b: ['1.0.0'] }),
+  ),
+  [
+    'b dependencies a "^1.0.0": the range admits 1.0.0, 1.1.0 from the registry, older than the local 1.2.0',
+  ],
+);
+
+// The same partial release, the range raised to the published sibling: nothing.
+assert.deepEqual(
+  findings(
+    [pkg('a', '1.2.0'), pkg('b', '1.1.0', { dependencies: { a: '^1.2.0' } })],
     registry({ a: ['1.0.0', '1.1.0', '1.2.0'], b: ['1.0.0'] }),
   ),
   [],
@@ -113,5 +125,5 @@ assert.throws(() => checkedVersions('a', ['1.0.0', 'latest']), /"latest"/);
 assert.throws(() => checkedVersions('a', [{}]), /\{\}/);
 
 console.log(
-  'ok - check-sibling-ranges: only packages being released; local sibling admitted, no older published one of a sibling released with it; registry answer checked',
+  'ok - check-sibling-ranges: only packages being released; local sibling admitted, no older published one; registry answer checked',
 );

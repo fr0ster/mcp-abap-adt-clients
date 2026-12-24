@@ -18,9 +18,12 @@
 // a package being released on a sibling:
 //
 //   1. the range admits the sibling's local version;
-//   2. when the sibling is being released too (its local version is not on
-//      the registry), the range admits no older published version of it —
-//      those are the versions without the change the local tree carries.
+//   2. the range admits no published version of the sibling older than its
+//      local one, whether the sibling is released now or was already: the
+//      package was built and tested against the local sibling, and an older
+//      one may lack what it uses. After a partial release (the sibling
+//      published, this package not yet), a range still naming the sibling's
+//      previous versions is refused just the same.
 //
 // The registry's answer is outside data: it is read as JSON and every
 // version in it must be a valid semver, or the check fails naming it.
@@ -70,13 +73,12 @@ function findings(packages, published) {
           out.push(`${where}: does not admit the local ${version}`);
           continue;
         }
-        if (!released(dependency)) continue;
         const older = versionsOf(dependency).filter(
           (v) => semver.lt(v, version) && semver.satisfies(v, range),
         );
         if (older.length > 0) {
           out.push(
-            `${where}: the local ${version} is not published, and the range admits ${older.join(', ')} from the registry`,
+            `${where}: the range admits ${older.join(', ')} from the registry, older than the local ${version}`,
           );
         }
       }
@@ -150,7 +152,7 @@ if (require.main === module) {
     process.exit(1);
   }
   console.log(
-    "sibling ranges: every package being released admits its siblings' local versions, and no older published one of a sibling released with it",
+    "sibling ranges: every package being released admits its siblings' local versions, and no older published one",
   );
 }
 

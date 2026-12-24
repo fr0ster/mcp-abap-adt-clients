@@ -34,7 +34,11 @@ export {
   type AccessControlValues,
   AdtAccessControl,
 } from './core/accessControl';
-export { type AdobeFormValues, AdtAdobeForm } from './core/adobeForm';
+export {
+  type AdobeFormValues,
+  AdtAdobeForm,
+  type AdtAdobeFormVariant,
+} from './core/adobeForm';
 export {
   AdtAppendStructure,
   type AppendStructureValues,

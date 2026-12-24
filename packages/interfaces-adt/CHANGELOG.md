@@ -52,7 +52,9 @@ not refused.
   part of a uniform write contract, by the owner's decision: whether ADT
   enforces the lock on `upload` is not measured (in earlier research it was
   accepted with no lock), and an implementation that finds no lock needed may
-  make its `lock` and `unlock` no-ops.
+  make its `lock` and `unlock` no-ops. The layout is sent as its UTF-8
+  bytes, neither parsed nor transcoded: its XML declaration must say UTF-8,
+  or name no encoding.
 - **The row.** `ADT_TYPES_ONPREM.adobeForm` (`SFPF/5F`, collection
   `/sap/bc/adt/formobjects/sfpf5f`, `nameMaxLength` 30): `validate`, `create`,
   `read`, `source`, `readMetadata`, `lock`, `unlock`, `readLayout`,

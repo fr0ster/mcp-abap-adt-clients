@@ -65,6 +65,7 @@ import {
 import {
   type AdobeFormValues,
   AdtAdobeForm,
+  type AdtAdobeFormVariant,
   adobeFormDocuments,
 } from '../core/adobeForm';
 import {
@@ -975,22 +976,28 @@ export class AdtClient<V extends AdtVariant = AdtModernVariant> {
    */
   getAdobeForm(
     this: this & AdtServedBy<'adobeForm'>,
-  ): AdtAdobeForm<ResultValuesOf<typeof adobeFormDocuments>, V>;
+  ): AdtAdobeForm<
+    ResultValuesOf<typeof adobeFormDocuments>,
+    Extract<V, AdtAdobeFormVariant>
+  >;
   getAdobeForm<R extends IAdobeFormResults>(
     this: this & AdtServedBy<'adobeForm'>,
     results: R,
-  ): AdtAdobeForm<ResultValuesOf<R>, V>;
+  ): AdtAdobeForm<ResultValuesOf<R>, Extract<V, AdtAdobeFormVariant>>;
   getAdobeForm(
     this: this & AdtServedBy<'adobeForm'>,
     results: IAdobeFormResults = adobeFormDocuments,
-  ): AdtAdobeForm<AdobeFormValues, V> {
+  ): AdtAdobeForm<AdobeFormValues, Extract<V, AdtAdobeFormVariant>> {
     this.assertConnected();
-    return new AdtAdobeForm<AdobeFormValues, V>(this.connection, {
-      logger: this.logger,
-      systemContext: this.systemContext,
-      lockRegistry: this.lockRegistry,
-      results,
-    });
+    return new AdtAdobeForm<AdobeFormValues, Extract<V, AdtAdobeFormVariant>>(
+      this.connection,
+      {
+        logger: this.logger,
+        systemContext: this.systemContext,
+        lockRegistry: this.lockRegistry,
+        results,
+      },
+    );
   }
 
   /**
