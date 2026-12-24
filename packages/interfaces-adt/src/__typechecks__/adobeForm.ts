@@ -16,6 +16,7 @@ import type { IAdobeFormConfig, IAdobeFormResults } from '../adt/IAdtAdobeForm';
 import type {
   IAdtLayoutReadable,
   IAdtLayoutUpdatable,
+  IAdtMetadataUpdatable,
   IAdtSchemaReadable,
   IAdtUpdatable,
 } from '../adt/IAdtCapabilities';
@@ -82,7 +83,7 @@ const _noLayout: IAdobeFormConfig = {
 };
 void _noLayout;
 
-// ── The result set: exactly ten slots ───────────────────────────────────────
+// ── The result set: exactly eleven slots ────────────────────────────────────
 
 declare const slot: IResultStrategy<unknown>;
 const _results: IAdobeFormResults = {
@@ -91,6 +92,7 @@ const _results: IAdobeFormResults = {
   metadata: slot,
   source: slot,
   updated: slot,
+  metadataUpdated: slot,
   layout: slot,
   layoutUpdated: slot,
   schema: slot,
@@ -107,6 +109,7 @@ export type ResultSlots = Assert<
     | 'metadata'
     | 'source'
     | 'updated'
+    | 'metadataUpdated'
     | 'layout'
     | 'layoutUpdated'
     | 'schema'
@@ -144,6 +147,31 @@ void _source.update(
 void _source.update(
   { adobeFormName: 'ZFORM1' },
   // @ts-expect-error the JSON to write is required
+  { headers, lockHandle: 'HANDLE' },
+);
+
+// ── The object metadata write ───────────────────────────────────────────────
+
+const _metadata: IAdtMetadataUpdatable<
+  IAdobeFormConfig,
+  string,
+  'adobeFormName',
+  'source'
+> = {
+  updateMetadata: async () => answered(''),
+};
+void _metadata.updateMetadata(
+  { adobeFormName: 'ZFORM1' },
+  { headers, source: '<blue:blueSource/>', lockHandle: 'HANDLE' },
+);
+void _metadata.updateMetadata(
+  { adobeFormName: 'ZFORM1' },
+  // @ts-expect-error the write runs under the caller's lock: the handle is required
+  { headers, source: '<blue:blueSource/>' },
+);
+void _metadata.updateMetadata(
+  { adobeFormName: 'ZFORM1' },
+  // @ts-expect-error the document to write is required
   { headers, lockHandle: 'HANDLE' },
 );
 
@@ -230,6 +258,7 @@ export type Rows = [
       | 'source'
       | 'readMetadata'
       | 'update'
+      | 'updateMetadata'
       | 'lock'
       | 'unlock'
       | 'readLayout'

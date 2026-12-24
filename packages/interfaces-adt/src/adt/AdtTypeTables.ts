@@ -527,8 +527,11 @@ export const ADT_TYPES_ONPREM = {
   // whose `generalInformation.dataprovider` names the data provider) and the
   // data schema (`readSchema`: the action `downloadxsd`) were measured on the
   // same release on 2026-12-24, on a $TMP form with a $TMP data provider,
-  // activated and deleted. The cloud lists the collection in its discovery
-  // and is not measured.
+  // activated and deleted. The object metadata write (`updateMetadata`: a PUT
+  // of the `blue:blueSource` document under the lock) was measured the same
+  // day: on an active form it opens the inactive version a layout upload
+  // needs. The cloud lists the collection in its discovery and is not
+  // measured.
   adobeForm: {
     kind: 'adobe_form',
     collection: '/sap/bc/adt/formobjects/sfpf5f',
@@ -544,6 +547,7 @@ export const ADT_TYPES_ONPREM = {
           'source',
           'readMetadata',
           'update',
+          'updateMetadata',
           'lock',
           'unlock',
           'readLayout',

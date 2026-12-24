@@ -80,9 +80,39 @@ function inMemory(sent: unknown[]): HttpClientFactory {
   };
 }
 
-/** The body the wire sent, as text, and the `updated` slot's value. */
+type Form = ReturnType<AdtClientOnPrem['getAdobeForm']>;
+
+/** The source write, under a lock, with the measured headers. */
+const sourceWrite = (form: Form, source: string) =>
+  form.update(
+    { adobeFormName: 'ZMCP_FORM_A' },
+    {
+      headers: {
+        accept: 'application/json',
+        contentType: 'application/json; charset=utf-8',
+      },
+      source,
+      lockHandle: 'H1',
+    },
+  );
+
+const BLUES = 'application/vnd.sap.adt.blues.v1+xml';
+
+/** The object metadata write, under a lock, with the measured headers. */
+const metadataWrite = (form: Form, source: string) =>
+  form.updateMetadata(
+    { adobeFormName: 'ZMCP_FORM_A' },
+    {
+      headers: { accept: BLUES, contentType: BLUES },
+      source,
+      lockHandle: 'H1',
+    },
+  );
+
+/** The body the wire sent, as text, and the written slot's value. */
 async function writeThroughTheWire(
   source: string,
+  write: typeof sourceWrite = sourceWrite,
 ): Promise<{ sent: string; answered: unknown }> {
   const sent: unknown[] = [];
   const connection = new AdtOnPremConnector(
@@ -97,16 +127,9 @@ async function writeThroughTheWire(
   );
   await connection.connect();
   try {
-    const answer = await new AdtClientOnPrem(connection).getAdobeForm().update(
-      { adobeFormName: 'ZMCP_FORM_A' },
-      {
-        headers: {
-          accept: 'application/json',
-          contentType: 'application/json; charset=utf-8',
-        },
-        source,
-        lockHandle: 'H1',
-      },
+    const answer = await write(
+      new AdtClientOnPrem(connection).getAdobeForm(),
+      source,
     );
     if (!answer.ok) throw new Error(answer.getError().message);
     assert.equal(sent.length, 1, 'one PUT');
@@ -138,6 +161,28 @@ describe('AdtAdobeForm.update over the real HTTP wire', () => {
 
   it("answers SAP's text as it came, its formatting kept", async () => {
     const { answered } = await writeThroughTheWire('{}');
+    assert.equal(answered, ANSWER);
+  });
+});
+
+describe('AdtAdobeForm.updateMetadata over the real HTTP wire', () => {
+  each(it, [
+    [
+      'leading and trailing whitespace',
+      '  \n<blue:blueSource xmlns:blue="http://www.sap.com/wbobj/blue"/>\n\t ',
+    ],
+    ['a body that is not well-formed XML', '<blue:blueSource'],
+    [
+      'non-ASCII text',
+      '<blue:blueSource xmlns:blue="http://www.sap.com/wbobj/blue" xmlns:adtcore="http://www.sap.com/adt/core" adtcore:description="Formular ü — ä"/>',
+    ],
+  ])('sends %s byte for byte', async (_name, source) => {
+    const { sent } = await writeThroughTheWire(source, metadataWrite);
+    assert.equal(sent, source);
+  });
+
+  it("answers SAP's text as it came", async () => {
+    const { answered } = await writeThroughTheWire('<x/>', metadataWrite);
     assert.equal(answered, ANSWER);
   });
 });

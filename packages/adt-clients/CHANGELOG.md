@@ -28,6 +28,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) 
 
 ## [Unreleased]
 
+**Security:**
+
+- **2026-12-24 — axios floor raised to ^1.23.0 (GHSA-6746-99mh-37fc,
+  GHSA-26pv-57r2-4g6r).**
+
 **Added:**
 
 - **2026-12-24 — `AdtAdobeForm.update`: an Adobe form's source write, which
@@ -63,6 +68,26 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) 
   `adobe_forms/adt_adobe_form_data_provider` runs it. Needs the
   `@mcp-abap-adt/interfaces-adt` that declares `IAdtSchemaReadable` and the
   two slots.
+- **2026-12-24 — `AdtAdobeForm.updateMetadata`: an Adobe form's object
+  metadata write, which lets the layout of an active form be replaced.** One
+  `PUT` of the form's own address under the caller's lock
+  (`options.lockHandle`, and `config.transportRequest` as `corrNr`), with the
+  caller's headers (measured: `application/vnd.sap.adt.blues.v1+xml` both
+  ways); `options.source`, the `blue:blueSource` document, goes as its UTF-8
+  bytes and the answer is read with `rawText`, byte for byte as `update`. It
+  does not lock. SAP's behaviour, measured on premise: the write opens the
+  form's inactive version, its layout a copy of the active one, so `lock` →
+  `updateMetadata` → `updateLayout` → `unlock` → `activate` replaces the
+  layout, the data provider kept. Without it SAP answers, uploaded straight
+  onto the active form, `422` `BLUE_AFF_MESSAGES` `000` "The model could not
+  be retrieved from the database"; after `update` instead, an upload of
+  `200` "The file is uploaded successfully" that writes nothing, and an
+  activation of `E SWB_TOOL(004)` "Please upload layout and click
+  Save/Check". `updateLayout`'s comment and the README say so, with an
+  example. Result slot `metadataUpdated`, carried by `adobeFormDocuments`.
+  The live cycle `adobe_forms/adt_adobe_form_data_provider` now replaces the
+  active layout and reads it back. Needs the `@mcp-abap-adt/interfaces-adt`
+  that declares the slot.
 
 ## [49.5.0] - 2026-12-24
 

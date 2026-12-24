@@ -622,6 +622,7 @@ const ABSENT = {
     'unlock',
     'update',
     'updateLayout',
+    'updateMetadata',
     'validate',
   ],
   getTypeGroup: [

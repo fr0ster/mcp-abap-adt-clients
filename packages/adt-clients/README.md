@@ -328,7 +328,7 @@ where 7.40 is not measured (its [LEGACY.md](https://github.com/fr0ster/mcp-abap-
 | Scalar function implementations | `getScalarFunctionImplementation()` | `DSFI/SFI` | ✅ | ✅ | — |
 | Transformations | `getTransformation()` | `XSLT/VT` | ✅ | ✅ | — |
 | Type groups | `getTypeGroup()` | `TYPE/DG` | ✅ | ✅ validation, reads and versions only | — |
-| Adobe forms | `getAdobeForm()` (`AdtClientOnPrem`), the source (data provider) by `update`, the layout by `readLayout` / `updateLayout`, the XSD by `readSchema` | `SFPF/5F` | ✅ | — | — |
+| Adobe forms | `getAdobeForm()` (`AdtClientOnPrem`), the source (data provider) by `update`, the layout by `readLayout` / `updateLayout` (on an active form after `updateMetadata`), the XSD by `readSchema` | `SFPF/5F` | ✅ | — | — |
 | Message classes | `getMessageClass()` | `MSAG/N` | ✅ | ✅ | ✅ |
 | Messages | `getMessageClassMessage()` | `MSAG/NN`, read from its class | ✅ | ✅ | ✅ |
 | Packages | `getPackage()` | `DEVC/K` | ✅ | ✅ | — |
@@ -1209,6 +1209,24 @@ every other handler. Three things are not obvious from the types:
 - **Activation needs both.** Measured, a form with its data provider written
   and a layout uploaded activated with no message; one with no data provider
   is refused `SWB_TOOL(004)`.
+- **Replacing the layout of an active form takes the metadata write first.**
+  SAP's upload writes only into the form's inactive version, and an active
+  form has none. `updateMetadata` — a `PUT` of the form's `blue:blueSource`
+  document to its own address, under your lock — opens it: SAP writes the
+  inactive version, its layout a copy of the active one, which the upload
+  then overwrites. The sequence is `lock` → `updateMetadata` →
+  `updateLayout` → `unlock` → `activate`; the data provider is kept. SAP's
+  behaviour without it, measured on premise:
+  - uploaded straight onto the active form: `422`, `BLUE_AFF_MESSAGES` `000`
+    "The model could not be retrieved from the database";
+  - after `update` (the source) instead of `updateMetadata`: the upload
+    answers `200`, status `OK`, "The file is uploaded successfully", and
+    writes nothing; `activate` then answers `200` with `E SWB_TOOL(004)`
+    "Please upload layout and click Save/Check" and `W` "Activation was
+    cancelled.".
+
+  `readLayout` reads the inactive version: on an active form with none, SAP
+  answers `422` (measured).
 
 ```typescript
 import type { IAdtResponse } from '@mcp-abap-adt/interfaces-adt';
@@ -1266,6 +1284,42 @@ if (!checklist.includes('activationExecuted="true"')) {
 
 const active = String(valueOf(await form.read(id, 'active'), 'read the active source'));
 const schema = valueOf(await form.readSchema(id, { headers: action, modelSource: active }), 'readSchema');
+```
+
+Replacing the layout of the form once it is active — the measured sequence,
+every answer checked. The metadata document below is the one the measurement
+sent; `updateMetadata` sends yours as you give it.
+
+```typescript
+const blues = {
+  accept: 'application/vnd.sap.adt.blues.v1+xml',
+  contentType: 'application/vnd.sap.adt.blues.v1+xml',
+};
+const metadata =
+  '<blue:blueSource xmlns:blue="http://www.sap.com/wbobj/blue" xmlns:adtcore="http://www.sap.com/adt/core"' +
+  ' adtcore:name="ZMY_FORM" adtcore:type="SFPF/5F" adtcore:description="My form"' +
+  ' adtcore:language="EN" adtcore:masterLanguage="EN"><adtcore:packageRef adtcore:name="$TMP"/></blue:blueSource>';
+
+const relock = valueOf(await form.lock(id), 'lock');
+try {
+  // Opens the inactive version: its layout is a copy of the active one.
+  valueOf(await form.updateMetadata(id, { headers: blues, source: metadata, lockHandle: relock }), 'updateMetadata');
+  const inactive = String(valueOf(await form.read(id, 'inactive'), 'read the inactive source'));
+  const replaced = String(
+    valueOf(
+      await form.updateLayout(id, { headers: action, modelSource: inactive, layout: newXdp, lockHandle: relock }),
+      'updateLayout',
+    ),
+  );
+  if (!replaced.includes('status="OK"')) throw new Error(`upload not accepted: ${replaced}`);
+} finally {
+  valueOf(await form.unlock(id, relock), 'unlock');
+}
+
+const relayout = String(valueOf(await form.activate(id, { headers: activation }), 'activate'));
+if (!relayout.includes('activationExecuted="true"') || relayout.includes('<msg ')) {
+  throw new Error(`activation not clean: ${relayout}`);
+}
 ```
 
 ### Writing only if the object is unchanged

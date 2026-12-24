@@ -8,8 +8,9 @@ one changelog per package.
 
 **Added:**
 
-- **2026-12-24 — `AdtAdobeFormAbsentLegacy` refuses `update` and
-  `readSchema` too**, the two members adt-clients adds to `AdtAdobeForm`:
+- **2026-12-24 — `AdtAdobeFormAbsentLegacy` refuses `update`, `readSchema`
+  and `updateMetadata` too**, the three members adt-clients adds to
+  `AdtAdobeForm`:
   each answers the refusal and sends nothing, as every other operation of the
   handler does on 7.40.
 

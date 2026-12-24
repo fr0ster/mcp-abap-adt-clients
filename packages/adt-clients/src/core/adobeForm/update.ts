@@ -57,3 +57,39 @@ export async function updateAdobeFormSource(
     rawText: true,
   });
 }
+
+/**
+ * Write the object metadata: one `PUT` of the form's own address (not
+ * `source/main`) under the caller's lock, with `lockHandle` and, when given,
+ * `corrNr`. The body is the caller's `blue:blueSource` document, sent as its
+ * UTF-8 bytes, and the answer is read with `rawText`, for the reasons the
+ * source write gives. The measured write sent
+ * `application/vnd.sap.adt.blues.v1+xml` as both `Content-Type` and `Accept`;
+ * the pair is the caller's.
+ *
+ * **The whole content, every time.** This is a replace, never a merge: what
+ * the document leaves out is not kept by anything here.
+ *
+ * SAP's behaviour, measured on premise (2026-12-24, a `$TMP` form): on an
+ * active form the write opens its inactive version — all four inactive rows,
+ * the layout a copy of the active one — which a layout upload then
+ * overwrites. SAP answered `200` with the document it kept and a new ETag,
+ * whose media type is the `blues` one, so a guarded write drops the
+ * `charset` (`'dropped'`).
+ */
+export async function updateAdobeFormMetadata(
+  connection: IAbapConnection,
+  headers: IAdtHeaders,
+  ifMatch: string | undefined,
+  args: IUpdateAdobeFormParams,
+  lockHandle: string,
+): Promise<IAdtWireResponse> {
+  return connection.makeAdtRequest({
+    url: `${ADOBE_FORM.uri(args.adobe_form_name)}${writeQuery(lockHandle, args.transport_request)}`,
+    method: 'PUT',
+    timeout: 0,
+    data: Buffer.from(args.source, 'utf8'),
+    headers: updateRequestHeaders(headers, ifMatch, 'dropped'),
+    rawText: true,
+  });
+}

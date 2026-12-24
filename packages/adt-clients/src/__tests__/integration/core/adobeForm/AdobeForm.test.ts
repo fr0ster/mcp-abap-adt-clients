@@ -18,7 +18,15 @@
  * write its source naming the provider (`update`, a guarded write with the
  * read's ETag), read the provider back, upload a layout, activate the form
  * (no message), read its XSD (`readSchema`, on the active source) and check
- * it is a `schema` naming the entity. After each unlock a second session
+ * it is a `schema` naming the entity. Then replace the active layout by
+ * SAP's measured sequence — lock, `updateMetadata` (which opens the inactive
+ * version, its layout a copy of the active one: read back, it is the first
+ * layout), `updateLayout` with a second layout (read back), unlock — and
+ * activate (no message); the active layout is read back the only way a
+ * member can, since `readLayout` reads the inactive version: another
+ * metadata write copies it into the inactive version, and it is the second
+ * layout. The data provider is read back on the active source. After each
+ * unlock a second session
  * proves the lock released (`expectLockReleased`). Each object is registered
  * for cleanup before its create, and deleted in a `finally` in dependency
  * order (form, service definition, entity, class), a `404` on the delete
@@ -129,6 +137,9 @@ const LAYOUT = [
   '</xdp:xdp>',
   '',
 ].join('\n');
+
+/** A second layout, to replace the first on the active form. */
+const LAYOUT_B = LAYOUT.replace('ADT layout', 'ADT layout B');
 
 /**
  * The layout a download answered: the `{file}` of the action result's
@@ -728,6 +739,143 @@ describe('Adobe forms (AdtAdobeForm)', () => {
         const root = xsd.indexOf('<schema');
         assert.notEqual(root, -1, 'the XSD has no schema element');
         assertContains(xsd, `name="${ddlName}"`);
+
+        // The object metadata document the measurement sent.
+        const metadata = `<blue:blueSource xmlns:blue="http://www.sap.com/wbobj/blue" xmlns:adtcore="http://www.sap.com/adt/core" adtcore:name="${name}" adtcore:type="SFPF/5F" adtcore:description="ADT form FDP" adtcore:language="EN" adtcore:masterLanguage="EN"><adtcore:packageRef adtcore:name="${packageName}"/></blue:blueSource>`;
+        const inactiveLayout = async (what: string): Promise<string> => {
+          const modelSource = String(
+            expectResult(
+              await form.read(id, 'inactive', { analyse: analyseException }),
+              `read the inactive source (${what})`,
+            ),
+          );
+          const result = String(
+            expectResult(
+              await form.readLayout(id, {
+                headers: integrationHeadersOf(form, 'readLayout'),
+                modelSource,
+                analyse: analyseException,
+              }),
+              `readLayout (${what})`,
+            ),
+          );
+          return layoutOf(result) ?? '';
+        };
+        const writeMetadata = async (lockHandle: string, what: string) => {
+          const kept = String(
+            expectResult(
+              await form.updateMetadata(id, {
+                headers: integrationHeadersOf(form, 'updateMetadata'),
+                source: metadata,
+                lockHandle,
+                analyse: analyseException,
+              }),
+              `updateMetadata (${what})`,
+            ),
+          );
+          assertContains(kept, `adtcore:name="${name}"`);
+        };
+
+        logTestStep(
+          'replace the active layout: lock, metadata, layout B, unlock',
+          testsLogger,
+        );
+        const relock = expectResult(
+          await form.lock(id, { analyse: analyseException }),
+          'lock the active form',
+        );
+        await releasing(
+          async () => {
+            await writeMetadata(relock, 'open the inactive version');
+            assert.equal(
+              await inactiveLayout('after the metadata write'),
+              LAYOUT,
+              'the metadata write did not copy the active layout',
+            );
+            const modelSource = String(
+              expectResult(
+                await form.read(id, 'inactive', { analyse: analyseException }),
+                'read the inactive source for the upload',
+              ),
+            );
+            const replaced = String(
+              expectResult(
+                await form.updateLayout(id, {
+                  headers: integrationHeadersOf(form, 'updateLayout'),
+                  modelSource,
+                  layout: LAYOUT_B,
+                  lockHandle: relock,
+                  analyse: analyseException,
+                }),
+                'updateLayout B',
+              ),
+            );
+            assertContains(replaced, 'status="OK"');
+            assert.equal(await inactiveLayout('after the upload'), LAYOUT_B);
+          },
+          () => form.unlock(id, relock, { analyse: analyseException }),
+          'unlock the form after the layout replacement',
+        );
+        await expectLockReleased(
+          (c) => (c as AdtClient<'onprem'>).getAdobeForm(),
+          id,
+          `Adobe form ${name}`,
+          testsLogger,
+        );
+
+        logTestStep('activate the form with layout B', testsLogger);
+        const relayout = String(
+          expectResult(
+            await form.activate(id, {
+              headers: integrationHeadersOf(form, 'activate'),
+              analyse: analyseException,
+            }),
+            'activate with layout B',
+          ),
+        );
+        assertContains(relayout, 'activationExecuted="true"');
+        assert.equal(
+          relayout.includes('<msg '),
+          false,
+          `the activation carried messages: ${relayout.slice(0, 600)}`,
+        );
+
+        logTestStep('read the active layout and data provider', testsLogger);
+        const activeAfter = JSON.parse(
+          String(
+            expectResult(
+              await form.read(id, 'active', { analyse: analyseException }),
+              'read the active source after the replacement',
+            ),
+          ),
+        ) as { generalInformation?: { dataprovider?: unknown } };
+        assert.equal(
+          activeAfter.generalInformation?.dataprovider,
+          serviceDefinitionName,
+          'the data provider was not kept',
+        );
+        const check = expectResult(
+          await form.lock(id, { analyse: analyseException }),
+          'lock to read the active layout',
+        );
+        await releasing(
+          async () => {
+            await writeMetadata(check, 'copy the active layout');
+            assert.equal(
+              await inactiveLayout('the copy of the active layout'),
+              LAYOUT_B,
+              'the active layout is not B',
+            );
+          },
+          () => form.unlock(id, check, { analyse: analyseException }),
+          'unlock the form after reading the active layout',
+        );
+        await expectLockReleased(
+          (c) => (c as AdtClient<'onprem'>).getAdobeForm(),
+          id,
+          `Adobe form ${name}`,
+          testsLogger,
+        );
         logTestSuccess(testsLogger, title);
       } catch (error) {
         failure = error;

@@ -596,6 +596,7 @@ type RecordedOnPremise = {
         | 'source'
         | 'readMetadata'
         | 'update'
+        | 'updateMetadata'
         | 'lock'
         | 'unlock'
         | 'readLayout'

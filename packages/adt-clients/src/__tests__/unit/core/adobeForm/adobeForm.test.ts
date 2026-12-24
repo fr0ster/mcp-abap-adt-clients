@@ -376,6 +376,74 @@ describe('the source write', () => {
   });
 });
 
+describe('the object metadata write', () => {
+  const BLUES = 'application/vnd.sap.adt.blues.v1+xml';
+  const METADATA =
+    '<blue:blueSource xmlns:blue="http://www.sap.com/wbobj/blue" xmlns:adtcore="http://www.sap.com/adt/core" adtcore:name="ZMCP_FORM_A" adtcore:type="SFPF/5F" adtcore:description="ä probe" adtcore:language="EN" adtcore:masterLanguage="EN"><adtcore:packageRef adtcore:name="$TMP"/></blue:blueSource>';
+  const blues = { accept: BLUES, contentType: BLUES };
+
+  it("PUTs the form's own address under the lock handle with the document exactly as given and the caller headers", async () => {
+    const kept = `<?xml version="1.0" encoding="utf-8"?>\n${METADATA}\n`;
+    const { form, requests, sessions } = onPrem(answered(kept));
+    const answer = await form.updateMetadata(
+      { adobeFormName: 'ZMCP_FORM_A' },
+      { headers: blues, source: METADATA, lockHandle: 'H/1' },
+    );
+    assertLength(requests, 1);
+    assert.equal(requests[0]?.method, 'PUT');
+    // The object's address, not source/main.
+    assert.equal(requests[0]?.url, `${OBJ}?lockHandle=H%2F1`);
+    // Its UTF-8 bytes, the answer read raw, as the source write.
+    assert.ok(Buffer.isBuffer(requests[0]?.data));
+    assert.equal(sentText(requests[0]?.data), METADATA);
+    assert.equal(requests[0]?.rawText, true);
+    assertEqual(requests[0]?.headers, {
+      Accept: BLUES,
+      'Content-Type': BLUES,
+    });
+    // It does not lock: the session is left alone.
+    assertLength(sessions, 0);
+    assert.equal(answer.ok ? answer.getResult().value : '', kept);
+  });
+
+  it('carries the transport request as corrNr', async () => {
+    const { form, requests } = onPrem(answered(''));
+    await form.updateMetadata(
+      { adobeFormName: 'ZMCP_FORM_A', transportRequest: 'DEVK900001' },
+      { headers: blues, source: METADATA, lockHandle: 'H1' },
+    );
+    assert.equal(requests[0]?.url, `${OBJ}?lockHandle=H1&corrNr=DEVK900001`);
+  });
+
+  it('a guarded write sends If-Match and the Content-Type without its charset', async () => {
+    const { form, requests } = onPrem(answered(''));
+    await form.updateMetadata(
+      { adobeFormName: 'ZMCP_FORM_A' },
+      {
+        headers: { accept: BLUES, contentType: `${BLUES}; charset=utf-8` },
+        source: METADATA,
+        lockHandle: 'H1',
+        ifMatch: 'ETAG1',
+      },
+    );
+    assertEqual(requests[0]?.headers, {
+      Accept: BLUES,
+      'Content-Type': BLUES,
+      'If-Match': 'ETAG1',
+    });
+  });
+
+  it('answers a refused write as the failure SAP sent', async () => {
+    const { form } = onPrem(answered('<exc:exception/>', 423));
+    const answer = await form.updateMetadata(
+      { adobeFormName: 'ZMCP_FORM_A' },
+      { headers: blues, source: METADATA, lockHandle: 'H1' },
+    );
+    assert.equal(answer.ok, false);
+    assert.equal(answer.ok ? 0 : answer.getError().response?.status, 423);
+  });
+});
+
 describe('lock, unlock, delete', () => {
   it('lock POSTs LOCK stateful for that request and answers the handle', async () => {
     const { form, requests, sessions } = onPrem(

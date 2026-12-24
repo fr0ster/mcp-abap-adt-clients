@@ -709,6 +709,17 @@ export interface IAdtLayoutReadable<
  * (2026-12-24) under a lock without the handle sent, the layout read back
  * byte for byte. An implementation that finds no lock needed may make its
  * `lock` and `unlock` no-ops; the caller's sequence stays the same.
+ *
+ * **An active Adobe form** takes an upload only into its inactive version.
+ * SAP's behaviour, measured on premise (2026-12-24): `lock` →
+ * `updateMetadata` (the `blue:blueSource` document, which opens the inactive
+ * version with a copy of the active layout) → `updateLayout` → `unlock` →
+ * `activate` replaces the layout. Uploaded straight onto the active form, SAP
+ * answers `422` `BLUE_AFF_MESSAGES` `000` "The model could not be retrieved
+ * from the database"; after a source write instead of the metadata write, the
+ * upload answers `200` "The file is uploaded successfully" and writes
+ * nothing, and the activation answers `E SWB_TOOL(004)` "Please upload layout
+ * and click Save/Check".
  */
 export interface IAdtLayoutUpdatable<
   TConfig,

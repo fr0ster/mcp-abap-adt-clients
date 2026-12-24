@@ -18,8 +18,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     **Migration:** add a case or a key for `'readSchema'` (and for
     `'SFPF/5F'` / `'adobeForm'` where the union is the `update` one), and add
     `updated` and `schema` to an `IAdobeFormResults` built by hand.
+- **2026-12-24 — One more required Adobe form slot and widened unions for
+  its object metadata write.** The on-premise row lists `updateMetadata`, so
+  `AdtTypeCodeWith<'onprem', 'updateMetadata'>` gains `'SFPF/5F'` and
+  `AdtApiWith<'onprem', 'updateMetadata'>` `'adobeForm'`; `IAdobeFormResults`
+  requires `metadataUpdated`.
+  - **Breaking for an exhaustive consumer and for a hand-built result set.**
+    **Migration:** add a case for `'SFPF/5F'` / `'adobeForm'` where the union
+    is the `updateMetadata` one, and add `metadataUpdated` to an
+    `IAdobeFormResults` built by hand.
 
 ### Added
+
+- **2026-12-24 — An Adobe form's object metadata write.** The on-premise row
+  lists `updateMetadata`: `IAdtMetadataUpdatable` over `IAdobeFormConfig`
+  with `source` required — one `PUT` of the `blue:blueSource` document to the
+  form's own address under the caller's lock. The result slot is
+  `metadataUpdated`. It is what replacing the layout of an active form
+  needs; `IAdtLayoutUpdatable`'s comment states SAP's behaviour, measured on
+  premise: `lock` → `updateMetadata` → `updateLayout` → `unlock` →
+  `activate` replaces it; uploaded straight onto the active form, `422`
+  `BLUE_AFF_MESSAGES` `000` "The model could not be retrieved from the
+  database"; after a source write instead, the upload answers `200` and
+  writes nothing, and the activation answers `E SWB_TOOL(004)` "Please
+  upload layout and click Save/Check".
 
 - **2026-12-24 — An Adobe form's source write.** The on-premise row lists
   `update`: `IAdtUpdatable` over `IAdobeFormConfig` with `source` required —

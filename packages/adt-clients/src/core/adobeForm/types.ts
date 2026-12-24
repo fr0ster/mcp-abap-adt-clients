@@ -22,6 +22,7 @@ export const adobeFormDocuments = {
   metadata: rawDocument,
   source: rawDocument,
   updated: rawDocument,
+  metadataUpdated: rawDocument,
   layout: rawDocument,
   layoutUpdated: rawDocument,
   schema: rawDocument,
@@ -38,7 +39,7 @@ export interface ICreateAdobeFormParams {
   masterLanguage?: string | undefined;
 }
 
-/** What `update` sends, under the caller's lock: the JSON as given. */
+/** What `update` and `updateMetadata` send, under the caller's lock: the document as given. */
 export interface IUpdateAdobeFormParams {
   adobe_form_name: string;
   source: string;

@@ -113,6 +113,10 @@ const SENT_BEFORE_36: Record<string, IAdtHeaders> = {
     accept: 'application/json',
     contentType: 'application/json; charset=utf-8',
   },
+  'AdtAdobeForm.updateMetadata': {
+    accept: 'application/vnd.sap.adt.blues.v1+xml',
+    contentType: 'application/vnd.sap.adt.blues.v1+xml',
+  },
   'AdtAccessControl.activate': {
     accept: 'application/xml',
     contentType: 'application/xml',

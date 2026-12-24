@@ -35,6 +35,7 @@ import type {
   IAdtLockedDeletable,
   IAdtLockedWrite,
   IAdtMetadataReadable,
+  IAdtMetadataUpdatable,
   IAdtOperationOptions,
   IAdtReadable,
   IAdtResponse,
@@ -75,7 +76,7 @@ import { lockAdobeForm } from './lock';
 import { getAdobeForm, getAdobeFormSource } from './read';
 import type { adobeFormDocuments, IAdobeFormConfig } from './types';
 import { unlockAdobeForm } from './unlock';
-import { updateAdobeFormSource } from './update';
+import { updateAdobeFormMetadata, updateAdobeFormSource } from './update';
 import { validateAdobeFormName } from './validation';
 
 /** What each slot of the result set answers. */
@@ -102,6 +103,12 @@ export class AdtAdobeForm<
     IAdtValidatable<IAdobeFormConfig, T['validation'], 'adobeFormName'>,
     IAdtCreatable<IAdobeFormConfig, T['created']>,
     IAdtMetadataReadable<IAdobeFormConfig, T['metadata'], 'adobeFormName'>,
+    IAdtMetadataUpdatable<
+      IAdobeFormConfig,
+      T['metadataUpdated'],
+      'adobeFormName',
+      'source'
+    >,
     IAdtReadable<IAdobeFormConfig, T['source'], 'adobeFormName'>,
     IAdtUpdatable<IAdobeFormConfig, T['updated'], 'adobeFormName', 'source'>,
     IAdtLayoutReadable<IAdobeFormConfig, T['layout'], 'adobeFormName'>,
@@ -331,6 +338,67 @@ export class AdtAdobeForm<
   }
 
   /**
+   * Write the object metadata — one `PUT` of the `blue:blueSource` document
+   * to the form's own address, under the caller's lock
+   * (`options.lockHandle`, and `config.transportRequest` as `corrNr`), with
+   * the caller's headers; the measured write sent
+   * `application/vnd.sap.adt.blues.v1+xml` as `Content-Type` and `Accept`.
+   * It does not lock: the caller holds the lock.
+   *
+   * `options.source` is the whole document, sent as given — its bytes, byte
+   * for byte — and SAP's answer is kept as the text it sent.
+   *
+   * **The whole content, every time.** This is a replace, never a merge:
+   * anything the document leaves out is not kept by anything here. The
+   * measured write sent a `blue:blueSource` carrying `adtcore:name`,
+   * `adtcore:type`, `adtcore:description`, `adtcore:language`,
+   * `adtcore:masterLanguage` and an `adtcore:packageRef`.
+   *
+   * **Why it exists: replacing the layout of an active form.** SAP's
+   * behaviour, measured on premise (2026-12-24): this write opens the
+   * form's inactive version — SAP writes all four inactive rows, the layout
+   * a copy of the active one — and `updateLayout` then overwrites that copy.
+   * See `updateLayout` for the sequence and for what SAP answers without it.
+   */
+  updateMetadata<E extends IAdtError>(
+    config: Identity,
+    options: { headers: IAdtHeaders } & IAdtUpdateOptions<E> &
+      IAdtLockedWrite &
+      AdtRequiredUpdateOptions<'source'> & { analyse: IAnalyse<E> },
+  ): Promise<IAdtResponse<T['metadataUpdated'], E | IAdtError>>;
+  updateMetadata(
+    config: Identity,
+    options: { headers: IAdtHeaders } & IAdtUpdateOptions<IAdtError> &
+      IAdtLockedWrite &
+      AdtRequiredUpdateOptions<'source'>,
+  ): Promise<IAdtResponse<T['metadataUpdated'], IAdtError>>;
+  async updateMetadata<E extends IAdtError = IAdtError>(
+    config: Identity,
+    options: { headers: IAdtHeaders } & IAdtUpdateOptions<E> &
+      IAdtLockedWrite &
+      AdtRequiredUpdateOptions<'source'>,
+  ): Promise<IAdtResponse<T['metadataUpdated'], E | IAdtError>> {
+    const connection = withCallTimeout(this.connection, options?.timeout);
+    const name = this.name(config);
+    return answering(
+      () =>
+        updateAdobeFormMetadata(
+          connection,
+          options.headers,
+          options.ifMatch,
+          {
+            adobe_form_name: name,
+            source: options.source,
+            transport_request: config.transportRequest,
+          },
+          options.lockHandle,
+        ),
+      this.results.metadataUpdated,
+      options?.analyse,
+    );
+  }
+
+  /**
    * Read the layout: the action `download`, one `POST` carrying
    * `options.modelSource`. Its answer is the `actions:actionResult`; the XDP
    * is the base64 `file` of the JSON its `genericui:content` holds, base64
@@ -377,6 +445,29 @@ export class AdtAdobeForm<
    * `options.lockHandle` is required by the uniform write contract and not
    * sent: the measured upload carried none (see `layout.ts`). Take the lock
    * first all the same — `lock`, `updateLayout`, `unlock` is the sequence.
+   *
+   * **On an active form** the upload needs the form's inactive version, and
+   * SAP's upload writes only into an existing inactive layout row, or one
+   * built from an inactive context row. SAP's behaviour, measured on premise
+   * (2026-12-24, a `$TMP` form):
+   *
+   * - The sequence that replaces the layout: `lock` → `updateMetadata` (the
+   *   form's `blue:blueSource` document) → `updateLayout` → `unlock` →
+   *   `activate`. The metadata write opens the inactive version, its layout a
+   *   copy of the active one; the upload overwrites it; the activation is
+   *   clean, the active layout is the new one, and the data provider is
+   *   kept.
+   * - Straight onto the active form (`lock`, `updateLayout`, `unlock`): `422`,
+   *   `BLUE_AFF_MESSAGES` `000` "The model could not be retrieved from the
+   *   database".
+   * - After a source write (`update`) instead of the metadata write: the
+   *   upload answers `200`, status `OK`, "The file is uploaded successfully",
+   *   and writes nothing; `activate` then answers `200` with
+   *   `E SWB_TOOL(004)` "Please upload layout and click Save/Check" and
+   *   `W` "Activation was cancelled.".
+   *
+   * `readLayout` reads the inactive version (`model_version=inactive`): on an
+   * active form with no inactive version SAP answers `422` (measured).
    */
   updateLayout<E extends IAdtError>(
     config: Identity,
