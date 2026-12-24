@@ -1209,6 +1209,11 @@ every other handler. Three things are not obvious from the types:
   `readSchema` the active one, so read the active source after activating
   (see the `version` paragraph below); `updateLayout` writes the inactive
   model.
+- **A form is printed only with `abapLanguageVersion: 'cloudDevelopment'`.**
+  `create` takes `abapLanguageVersion` (`'standard' | 'cloudDevelopment'`) and
+  sends it as `adtcore:abapLanguageVersion` on the `blue:blueSource`, only
+  when given. A form created without it activates but the system does not
+  print it (measured on premise, 2026-12-25).
 - **Activation needs both.** Measured, a form with its data provider written
   and a layout uploaded activated with no message; one with no data provider
   is refused `SWB_TOOL(004)`.

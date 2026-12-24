@@ -138,6 +138,32 @@ describe('create', () => {
     });
   });
 
+  it('sends adtcore:abapLanguageVersion only when given', async () => {
+    const withVersion = onPrem(answered('', 201));
+    await withVersion.form.create(
+      {
+        adobeFormName: 'ZMCP_FORM_A',
+        packageName: '$TMP',
+        description: 'd',
+        abapLanguageVersion: 'cloudDevelopment',
+      },
+      { headers: TEST_HEADERS },
+    );
+    const without = onPrem(answered('', 201));
+    await without.form.create(
+      { adobeFormName: 'ZMCP_FORM_A', packageName: '$TMP', description: 'd' },
+      { headers: TEST_HEADERS },
+    );
+    const body = String(withVersion.requests[0]?.data);
+    const plain = String(without.requests[0]?.data);
+    assertContains(body, 'adtcore:abapLanguageVersion="cloudDevelopment"');
+    assert.equal(plain.includes('abapLanguageVersion'), false);
+    assert.equal(
+      body.replace(' adtcore:abapLanguageVersion="cloudDevelopment"', ''),
+      plain,
+    );
+  });
+
   it('carries the transport request as corrNr', async () => {
     const { form, requests } = onPrem(answered('', 201));
     await form.create(

@@ -404,7 +404,10 @@ collection `/sap/bc/adt/formobjects/sfpf5f`, names of at most 30 characters),
 configured by `IAdobeFormConfig` and read through `IAdobeFormResults`
 (`validation`, `created`, `metadata`, `source`, `updated`,
 `metadataUpdated`, `layout`, `layoutUpdated`, `schema`, `activation`,
-`deletion`).
+`deletion`). `IAdobeFormConfig.abapLanguageVersion`
+(`'standard' | 'cloudDevelopment'`, since 34.11.0) is sent by `create` as
+`adtcore:abapLanguageVersion`; only a form of `cloudDevelopment` is printed
+(measured on premise, 2026-12-25).
 
 - **On premise** the row lists `validate`, `create`, `read`, `source`,
   `readMetadata`, `update`, `updateMetadata`, `lock`, `unlock`,

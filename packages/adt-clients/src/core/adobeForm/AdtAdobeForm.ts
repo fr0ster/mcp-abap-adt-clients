@@ -218,6 +218,7 @@ export class AdtAdobeForm<
             config.masterLanguage,
             this.systemContext.masterLanguage,
           ),
+          abapLanguageVersion: config.abapLanguageVersion,
         }),
       this.results.created,
       options?.analyse,
