@@ -715,15 +715,14 @@ export interface IAdtLayoutUpdatable<
    * Write the layout — the `upload` action, one request.
    *
    * @param config - Object identification
-   * `layout` is text, and it is sent as its **UTF-8** bytes: nothing reads
-   * its XML declaration, and nothing transcodes it. Its declaration must say
-   * UTF-8 (`encoding="utf-8"`), or name no encoding; a layout declaring
-   * another one reaches SAP saying what its bytes are not.
-   *
-   * @param config - Object identification
-   * @param options - `layout` for the XDP to write, `modelSource` for the
-   *                  form's source as read, `lockHandle` for the lock the
-   *                  caller took, `analyse` for the verdict
+   * @param options - `layout` for the XDP to write, sent as its **UTF-8**
+   *                  bytes: nothing reads its XML declaration and nothing
+   *                  transcodes it, so the declaration must say UTF-8
+   *                  (`encoding="utf-8"`) or name no encoding — one declaring
+   *                  another reaches SAP saying what its bytes are not;
+   *                  `modelSource` for the form's source as read,
+   *                  `lockHandle` for the lock the caller took, `analyse`
+   *                  for the verdict
    * @returns whatever this implementation's reading makes of the answer
    */
   updateLayout<E extends IAdtError>(

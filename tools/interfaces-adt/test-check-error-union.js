@@ -20,8 +20,17 @@ function problemsOf(declarations) {
   }
 }
 
+/** The names the fixtures use, declared so the type checker resolves them. */
+const BASE = `
+interface IAdtError { message: string }
+type IAnalyse<E> = (answer: unknown) => E | undefined;
+interface IAdtOperationOptions<E> { headers?: string; marker?: E }
+interface IAdtResponse<T, E = IAdtError> { value?: T; error?: E }
+`;
+
 /** An interface whose generic overload takes `options: <optionsType>`. */
-const member = (optionsType, prelude = '') => `${prelude}
+const member = (optionsType, prelude = '') => `${BASE}
+${prelude}
 interface IReader {
   read<E extends IAdtError>(
     config: string,
@@ -69,6 +78,24 @@ assert.deepEqual(problemsOf(member('{ analyse?: IAnalyse<E> }')), [
 assert.deepEqual(problemsOf(member('{ inner: { analyse: IAnalyse<E> } }')), [
   DOES_NOT_REQUIRE,
 ]);
+// Resolved by the type checker: `Readonly` keeps it required, `never` drops
+// out of a union, an interface declaring it counts.
+assert.deepEqual(problemsOf(member('Readonly<{ analyse: IAnalyse<E> }>')), []);
+assert.deepEqual(problemsOf(member('never | { analyse: IAnalyse<E> }')), []);
+assert.deepEqual(
+  problemsOf(
+    member(
+      'IWithAnalyse<E>',
+      'interface IWithAnalyse<E> { analyse: IAnalyse<E> }',
+    ),
+  ),
+  [],
+);
+assert.deepEqual(problemsOf(member('Partial<{ analyse: IAnalyse<E> }>')), [
+  DOES_NOT_REQUIRE,
+]);
+assert.deepEqual(problemsOf(member('never')), [DOES_NOT_REQUIRE]);
+
 // Every member of a union requiring it: required.
 assert.deepEqual(
   problemsOf(
@@ -78,5 +105,5 @@ assert.deepEqual(
 );
 
 console.log(
-  'ok - check-error-union: `analyse` required in every member of a union, through intersections and local aliases',
+  'ok - check-error-union: `analyse` required on every constituent of the resolved type (unions, intersections, aliases, Readonly, never)',
 );

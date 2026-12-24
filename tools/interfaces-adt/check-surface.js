@@ -23,47 +23,71 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { ROOT, TOOLS, exportsOf } = require('./lib/exports');
 
-const placementArg = process.argv.indexOf('--placement');
-const only = placementArg === -1 ? null : process.argv[placementArg + 1];
+/**
+ * The placement problems of `exported` (the entries `exportsOf` answers) of
+ * the package `pkg`, against `map`. The map names only packages of this
+ * repository, so it cannot say a symbol comes from outside: a mapped export
+ * whose declaration belongs to no package of this repository — one under a
+ * `node_modules` segment, a registry dependency's — is a problem.
+ */
+function placementProblems(pkg, exported, map) {
+  const problems = [];
+  let placed = 0;
+  for (const e of exported) {
+    const want = map[e.name];
+    if (want === undefined) continue;
+    placed += 1;
+    if (e.packageDir === null)
+      problems.push(
+        `${e.name} is exported by ${pkg} but declared in no package of this repository (${e.file ?? 'no declaration'}); the map says ${want}`,
+      );
+    else if (e.packageDir !== want)
+      problems.push(
+        `${e.name} is exported by ${pkg} but declared in ${e.packageDir}; the map says ${want}`,
+      );
+    if (want === 'interfaces')
+      problems.push(
+        `${e.name} is mapped to the deleted facade; give it a package`,
+      );
+  }
+  return { problems, placed };
+}
 
-const problems = [];
-const map = JSON.parse(
-  fs.readFileSync(path.join(TOOLS, 'package-map.json'), 'utf8'),
-);
-const packages = ['interfaces-adt'];
-let placed = 0;
-if (only) {
-  for (const pkg of packages) {
-    if (only !== 'all' && only !== pkg) continue;
-    const entry = path.join(ROOT, 'packages', pkg, 'dist', 'index.d.ts');
-    if (!fs.existsSync(entry)) {
-      problems.push(`${pkg} is not built`);
-      continue;
-    }
-    for (const e of exportsOf(entry)) {
-      const want = map[e.name];
-      if (want === undefined) continue;
-      placed += 1;
-      if (e.packageDir && e.packageDir !== want)
-        problems.push(
-          `${e.name} is exported by ${pkg} but declared in ${e.packageDir}; the map says ${want}`,
-        );
-      if (want === 'interfaces')
-        problems.push(
-          `${e.name} is mapped to the deleted facade; give it a package`,
-        );
+if (require.main === module) {
+  const placementArg = process.argv.indexOf('--placement');
+  const only = placementArg === -1 ? null : process.argv[placementArg + 1];
+
+  const problems = [];
+  const map = JSON.parse(
+    fs.readFileSync(path.join(TOOLS, 'package-map.json'), 'utf8'),
+  );
+  const packages = ['interfaces-adt'];
+  let placed = 0;
+  if (only) {
+    for (const pkg of packages) {
+      if (only !== 'all' && only !== pkg) continue;
+      const entry = path.join(ROOT, 'packages', pkg, 'dist', 'index.d.ts');
+      if (!fs.existsSync(entry)) {
+        problems.push(`${pkg} is not built`);
+        continue;
+      }
+      const found = placementProblems(pkg, exportsOf(entry), map);
+      problems.push(...found.problems);
+      placed += found.placed;
     }
   }
+
+  if (problems.length) {
+    for (const p of problems) console.error(p);
+    console.error(`${problems.length} problem(s)`);
+    process.exit(1);
+  }
+
+  console.log(
+    only
+      ? `surface: placement ok (${only}, ${placed} symbol(s) checked)`
+      : 'surface: nothing to check without --placement',
+  );
 }
 
-if (problems.length) {
-  for (const p of problems) console.error(p);
-  console.error(`${problems.length} problem(s)`);
-  process.exit(1);
-}
-
-console.log(
-  only
-    ? `surface: placement ok (${only}, ${placed} symbol(s) checked)`
-    : 'surface: nothing to check without --placement',
-);
+module.exports = { placementProblems };

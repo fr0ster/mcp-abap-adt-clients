@@ -74,62 +74,44 @@ const shapeOf = (member, sf) =>
     .join(' , ');
 
 /**
- * Whether a type requires `analyse`, read by its structure:
- *
- * - a type literal requires it when it declares `analyse` with no `?`;
- * - an intersection, when one of its members does;
- * - a union, only when **every** member does — `{} | { analyse: … }` lets a
- *   caller leave the strategy out;
- * - a reference to a type alias of the same file (the runtime contracts write
- *   `WithAnalyse<E, O>`), when the alias's type does;
- * - anything else (another interface, a mapped or conditional type) adds no
- *   requirement.
+ * Whether the options type written at `node` requires `analyse`, by the type
+ * checker: the type is resolved (aliases, intersections, `Readonly`, mapped
+ * types), and every constituent of the resolved union must carry `analyse`
+ * as a property that is not optional. `{} | { analyse: … }` lets a caller
+ * leave the strategy out; `never | { analyse: … }` resolves to the second.
  */
-function requiresAnalyse(type, aliases, seen = new Set()) {
-  if (ts.isParenthesizedTypeNode(type)) {
-    return requiresAnalyse(type.type, aliases, seen);
-  }
-  if (ts.isUnionTypeNode(type)) {
-    return type.types.every((t) => requiresAnalyse(t, aliases, seen));
-  }
-  if (ts.isIntersectionTypeNode(type)) {
-    return type.types.some((t) => requiresAnalyse(t, aliases, seen));
-  }
-  if (ts.isTypeLiteralNode(type)) {
-    return type.members.some(
-      (m) =>
-        ts.isPropertySignature(m) &&
-        m.name &&
-        ts.isIdentifier(m.name) &&
-        m.name.text === 'analyse' &&
-        !m.questionToken,
+function requiresAnalyse(node, checker) {
+  const type = checker.getTypeFromTypeNode(node);
+  if (type.flags & ts.TypeFlags.Never) return false;
+  const parts = type.isUnion() ? type.types : [type];
+  return parts.every((part) => {
+    const analyse = checker.getPropertyOfType(part, 'analyse');
+    return (
+      analyse !== undefined && (analyse.flags & ts.SymbolFlags.Optional) === 0
     );
-  }
-  if (ts.isTypeReferenceNode(type) && ts.isIdentifier(type.typeName)) {
-    const alias = aliases.get(type.typeName.text);
-    if (!alias || seen.has(alias)) return false;
-    return requiresAnalyse(alias.type, aliases, new Set([...seen, alias]));
-  }
-  return false;
+  });
 }
+
+/** The options the declarations are compiled with: the package's own. */
+const OPTIONS = {
+  strict: true,
+  target: ts.ScriptTarget.ES2022,
+  module: ts.ModuleKind.CommonJS,
+  moduleResolution: ts.ModuleResolutionKind.Node10,
+  skipLibCheck: true,
+  noEmit: true,
+  types: [],
+};
 
 /** The problems of the declarations in `files`. */
 function check(files) {
+  const program = ts.createProgram(files, OPTIONS);
+  const checker = program.getTypeChecker();
   for (const file of files) {
-    const sf = ts.createSourceFile(
-      file,
-      fs.readFileSync(file, 'utf8'),
-      ts.ScriptTarget.Latest,
-      true,
-    );
+    const sf = program.getSourceFile(file);
+    if (!sf) throw new Error(`cannot read ${file}`);
     const where = (node) =>
       `${path.relative(ROOT, file)}:${sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1}`;
-    const aliases = new Map();
-    for (const statement of sf.statements) {
-      if (ts.isTypeAliasDeclaration(statement)) {
-        aliases.set(statement.name.text, statement);
-      }
-    }
     const visit = (node) => {
       if (ts.isInterfaceDeclaration(node)) {
         const members = node.members.filter(ts.isMethodSignature);
@@ -140,7 +122,7 @@ function check(files) {
         for (const m of members) {
           if (!(m.typeParameters ?? []).some((tp) => isErrorParam(tp, sf))) {
             const last = m.parameters[m.parameters.length - 1];
-            if (last?.type && requiresAnalyse(last.type, aliases)) {
+            if (last?.type && requiresAnalyse(last.type, checker)) {
               problems.push(
                 `${where(m)} ${m.name.getText(sf)}: the plain overload requires \`analyse\``,
               );
@@ -181,7 +163,7 @@ function check(files) {
               last.questionToken ||
               !last.type ||
               admitsUndefined ||
-              !requiresAnalyse(last.type, aliases)
+              !requiresAnalyse(last.type, checker)
             ) {
               problems.push(
                 `${where(member)} ${label}: the generic overload does not require \`analyse\``,
