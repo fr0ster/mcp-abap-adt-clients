@@ -21,7 +21,7 @@ import type {
   IAbapConnection,
   IAdtWireResponse,
 } from '@mcp-abap-adt/interfaces-adt-connection';
-import { AdtClient } from '../../../clients/AdtClient';
+import { AdtClientOnPrem } from '../../../clients/AdtClientVariants';
 import {
   arrayContaining,
   assertCompare,
@@ -85,7 +85,7 @@ function clientAnswering(unlock: UnlockAnswer) {
       } as IAdtWireResponse;
     },
   } as unknown as IAbapConnection;
-  const client = new AdtClient(connection, createLibraryLogger());
+  const client = new AdtClientOnPrem(connection, createLibraryLogger());
   return { client, unlocks };
 }
 

@@ -60,6 +60,7 @@ export const TABLE_ACTIVATING_APIS: string[] = [
  */
 const ACTIVATING = {
   accessControl: (c: AdtClient): IActivating => c.getAccessControl(),
+  adobeForm: (c: AdtClient<'onprem'>): IActivating => c.getAdobeForm(),
   appendStructure: (c: AdtClient): IActivating => c.getAppendStructure(),
   authorizationField: (c: AdtClient): IActivating => c.getAuthorizationField(),
   behaviorDefinition: (c: AdtClient): IActivating => c.getBehaviorDefinition(),

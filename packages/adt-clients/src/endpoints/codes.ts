@@ -25,6 +25,7 @@ import {
 } from '@mcp-abap-adt/interfaces-adt';
 import {
   ACCESS_CONTROL,
+  ADOBE_FORM,
   APPLICATION_JOB_CATALOG,
   APPLICATION_JOB_TEMPLATE,
   APPLICATION_LOG,
@@ -155,6 +156,7 @@ export const OWN_ADDRESS = {
   'DOMA/DD': (name: string) => DOMAIN.uri(name),
   'DTEL/DE': (name: string) => DATA_ELEMENT.uri(name),
   'DCLS/DL': (name: string) => ACCESS_CONTROL.uri(name),
+  'SFPF/5F': (name: string) => ADOBE_FORM.uri(name),
   'BDEF/BDO': (name: string) => BEHAVIOR_DEFINITION.uri(name),
   'DDLX/EX': (name: string) => METADATA_EXTENSION.uri(name),
   'SRVD/SRV': (name: string) => SERVICE_DEFINITION.uri(name),

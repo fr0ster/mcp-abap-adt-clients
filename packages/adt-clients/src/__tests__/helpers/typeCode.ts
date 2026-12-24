@@ -15,6 +15,7 @@ import {
   type AdtActivationCode,
   type AdtMetadataReadCode,
   type AdtSourceReadCode,
+  type AdtStructureCode,
   METADATA_READ_CODE,
   SOURCE_READ_CODE,
 } from '../../core/shared/codeSets';
@@ -25,6 +26,25 @@ const CODES: ReadonlySet<string> = new Set(
     Object.values(table).flatMap((entry) => Object.keys(entry.codes)),
   ),
 );
+
+/** The codes of one table. */
+const codesOf = (
+  table: typeof ADT_TYPES_ONPREM | typeof ADT_TYPES_CLOUD,
+): ReadonlySet<string> =>
+  new Set(Object.values(table).flatMap((entry) => Object.keys(entry.codes)));
+
+/**
+ * The codes a modern client's structure reads are asked of: those both modern
+ * tables list, and `DEVC/K` (`AdtStructureCode<AdtModernVariant>`). A code one
+ * table alone lists — `SFPF/5F`, on premise only — is not among them.
+ */
+const MODERN_STRUCTURE_CODES: ReadonlySet<string> = (() => {
+  const cloud = codesOf(ADT_TYPES_CLOUD);
+  return new Set([
+    'DEVC/K',
+    ...[...codesOf(ADT_TYPES_ONPREM)].filter((code) => cloud.has(code)),
+  ]);
+})();
 
 /** Whether `value` is a code of the tables. */
 export function isAdtTypeCode(value: string): value is AdtTypeCode {
@@ -37,6 +57,32 @@ export function adtTypeCode(value: string): AdtTypeCode {
     throw new Error(`'${value}' is no code of the ADT type tables`);
   }
   return value;
+}
+
+/**
+ * Whether `code` is one a modern client's node and object structure reads are
+ * asked of.
+ */
+function isModernStructureCode(
+  code: AdtTypeCode,
+): code is AdtStructureCode<AdtModernVariant> {
+  return MODERN_STRUCTURE_CODES.has(code);
+}
+
+/**
+ * `value` as a code a modern client's structure reads take; throws for any
+ * other — a code of one modern table alone included.
+ */
+export function modernStructureCode(
+  value: string,
+): AdtStructureCode<AdtModernVariant> {
+  const code = adtTypeCode(value);
+  if (!isModernStructureCode(code)) {
+    throw new Error(
+      `'${value}' is not a code both modern tables list, so a modern client's structure read takes none`,
+    );
+  }
+  return code;
 }
 
 /** Whether a table lists `source` for `code`. */

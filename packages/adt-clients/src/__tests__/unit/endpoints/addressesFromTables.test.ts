@@ -17,6 +17,7 @@ import {
 import { PARENTED_SEGMENT } from '../../../endpoints/codes';
 import {
   ACCESS_CONTROL,
+  ADOBE_FORM,
   APPLICATION_JOB_CATALOG,
   APPLICATION_JOB_TEMPLATE,
   APPLICATION_LOG,
@@ -79,6 +80,7 @@ const EXPECTED: Readonly<Record<Exclude<AdtTypeCode, 'MSAG/NN'>, string>> = {
   'DOMA/DD': DOMAIN.uri(NAME),
   'DTEL/DE': DATA_ELEMENT.uri(NAME),
   'DCLS/DL': ACCESS_CONTROL.uri(NAME),
+  'SFPF/5F': ADOBE_FORM.uri(NAME),
   'BDEF/BDO': BEHAVIOR_DEFINITION.uri(NAME),
   'DDLX/EX': METADATA_EXTENSION.uri(NAME),
   'SRVD/SRV': SERVICE_DEFINITION.uri(NAME),

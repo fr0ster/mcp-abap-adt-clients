@@ -20,6 +20,7 @@ export type CodeOf<A extends AdtApi<'onprem'>> =
 /** The code of each API with one code, as its payloads write it. */
 export const TYPE_CODE = {
   accessControl: 'DCLS/DL',
+  adobeForm: 'SFPF/5F',
   appendStructure: 'TABL/DS',
   behaviorDefinition: 'BDEF/BDO',
   behaviorImplementation: 'CLAS/OC',

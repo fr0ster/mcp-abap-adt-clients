@@ -25,6 +25,7 @@ import type {
   AdtPerformingVariantsIn,
   IAdtServedOn,
 } from '../../../clients/variant';
+import type { AdobeFormValues, AdtAdobeForm } from '../../../core/adobeForm';
 import { buildObjectUri } from '../../../utils/activationUtils';
 
 async function variantGates(
@@ -149,6 +150,20 @@ async function variantGates(
   await tgCloud.delete(tg, { ...tgHeaders, lockHandle: 'L' });
   // @ts-expect-error -- ADT_TYPES_BASIS_740 serves no `typeGroup`
   basis740.getTypeGroup();
+
+  // Adobe forms: on premise only. The cloud row has none, so neither the
+  // factory nor the class compiles there.
+  onprem.getAdobeForm();
+  // @ts-expect-error -- ADT_TYPES_CLOUD serves no `adobeForm`
+  cloud.getAdobeForm();
+  // @ts-expect-error -- the modern client may be the cloud
+  modern.getAdobeForm();
+  // @ts-expect-error -- ADT_TYPES_BASIS_740 serves no `adobeForm`
+  basis740.getAdobeForm();
+  // @ts-expect-error -- an Adobe form handler is not typed for the cloud
+  type CloudForm = AdtAdobeForm<AdobeFormValues, 'cloud'>;
+  const cloudForm: CloudForm | undefined = undefined;
+  assert.equal(cloudForm, undefined);
 
   // A metadata write: on premise only for a program, on both modern variants
   // for the other four, and on no 7.40 client, whose table lists none.

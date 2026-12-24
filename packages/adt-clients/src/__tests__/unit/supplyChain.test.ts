@@ -135,11 +135,24 @@ it('CI runs its one job on Node 22 and 24, the lines SAP BTP Cloud Foundry offer
   );
 });
 
-each(it, PACKAGES)('%s declares engines node >=22', (dir) => {
+// The one exception, by name: interfaces-adt is a contracts package — types
+// and constants a consumer imports — so the package that imports it sets its
+// own Node floor, and the contracts keep the one they had (`>=18.0.0`). Every
+// other package of this repository runs, and declares Node 22.
+const ENGINES_EXCEPTIONS: Readonly<Record<string, string>> = {
+  'packages/interfaces-adt': '>=18.0.0',
+};
+
+each(it, PACKAGES)('%s declares its engines node floor', (dir) => {
   const { engines } = JSON.parse(
     readFileSync(join(ROOT, dir, 'package.json'), 'utf8'),
   ) as { engines?: { node?: string } };
-  assert.equal(engines?.node, '>=22');
+  assert.equal(engines?.node, ENGINES_EXCEPTIONS[dir] ?? '>=22');
+});
+
+it('the engines exception names a package that exists', () => {
+  for (const dir of Object.keys(ENGINES_EXCEPTIONS))
+    assertContains(PACKAGES, dir);
 });
 
 it('no package script, git hook or runner script calls npx', () => {

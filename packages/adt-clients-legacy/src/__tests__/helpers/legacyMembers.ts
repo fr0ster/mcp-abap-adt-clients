@@ -233,6 +233,11 @@ export const CONFIGS: Record<string, Record<string, unknown>> = {
     msgtext: 'guard',
   },
   getRequest: { transportNumber: 'GUARD_REQUEST', description: 'guard' },
+  getAdobeForm: {
+    adobeFormName: 'ZGUARD_FORM',
+    packageName: '$TMP',
+    description: 'guard',
+  },
   getTypeGroup: {
     typeGroupName: 'ZGRD',
     source: 'TYPE-POOL zgrd .',
@@ -605,6 +610,18 @@ const ABSENT = {
   getStructure: [...SOURCE_OBJECT_MEMBERS, 'updateMetadata'],
   getTable: [...SOURCE_OBJECT_MEMBERS, 'updateMetadata'],
   getTransformation: [...SOURCE_OBJECT_MEMBERS, 'updateMetadata'],
+  getAdobeForm: [
+    'activate',
+    'create',
+    'delete',
+    'lock',
+    'read',
+    'readLayout',
+    'readMetadata',
+    'unlock',
+    'updateLayout',
+    'validate',
+  ],
   getTypeGroup: [
     'activate',
     'create',
@@ -637,6 +654,7 @@ const ABSENT = {
 
 const CLIENT_GETTERS = [
   'getAccessControl',
+  'getAdobeForm',
   'getAppendStructure',
   'getApplicationJobCatalog',
   'getApplicationJobTemplate',
@@ -1649,6 +1667,11 @@ export const NON_PUBLIC: Record<string, { file: string; className: string }> = {
           'getTableType',
           '../adt-clients/src/core/tabletype/AdtDdicTableType.ts',
           'AdtDdicTableType',
+        ],
+        [
+          'getAdobeForm',
+          '../adt-clients/src/core/adobeForm/AdtAdobeForm.ts',
+          'AdtAdobeForm',
         ],
         [
           'getTypeGroup',

@@ -19,6 +19,8 @@ const HEADER_MEMBERS = new Set([
   'checkDeletion',
   'check',
   'activate',
+  'readLayout',
+  'updateLayout',
   'checkState',
   'removeObject',
   'addObject',

@@ -83,6 +83,16 @@
           }
         }
       }
+    },
+    {
+      "includes": ["packages/interfaces-adt/src/**"],
+      "linter": {
+        "rules": {
+          "suspicious": {
+            "noExplicitAny": "error"
+          }
+        }
+      }
     }
   ]
 }

@@ -26,7 +26,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
-import { AdtClient } from '../../../clients/AdtClient';
+import { AdtClientOnPrem } from '../../../clients/AdtClientVariants';
 import {
   assertCompare,
   assertHasProperty,
@@ -76,7 +76,7 @@ describe('a create without a package', () => {
     if (NOT_IN_A_PACKAGE[name]) continue;
 
     it(`is refused by ${name}, before any request`, async () => {
-      const client = new AdtClient(refusing());
+      const client = new AdtClientOnPrem(refusing());
       // biome-ignore lint/suspicious/noExplicitAny: the manifest is untyped by design
       const handler = entry.factory(client) as any;
       if (typeof handler.create !== 'function') return;
@@ -121,7 +121,7 @@ describe('a create without the object\u2019s name', () => {
     if (!key) continue;
 
     it(`is refused by ${name}, before any request`, async () => {
-      const client = new AdtClient(refusing());
+      const client = new AdtClientOnPrem(refusing());
       // biome-ignore lint/suspicious/noExplicitAny: the manifest is untyped by design
       const handler = (entry as any).factory(client) as any;
       if (typeof handler.create !== 'function') return;

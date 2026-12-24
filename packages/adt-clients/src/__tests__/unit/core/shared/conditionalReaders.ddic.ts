@@ -4,6 +4,7 @@
  */
 
 import { accessControlDocuments } from '../../../../core/accessControl/types';
+import { adobeFormDocuments } from '../../../../core/adobeForm/types';
 import { appendStructureDocuments } from '../../../../core/appendStructure/types';
 import { authorizationFieldDocuments } from '../../../../core/authorizationField/types';
 import { dataElementDocuments } from '../../../../core/dataElement/types';
@@ -149,6 +150,23 @@ export const DDIC_READERS: readonly ConditionalReader[] = [
       h.readMetadata({ typeGroupName: 'ZTG_C' }, withVersion(v, o)),
     url: '/sap/bc/adt/ddic/typegroups/ZTG_C',
     accept: 'application/vnd.sap.adt.ddic.typegroups.v3+xml',
+  }),
+  reader({
+    kind: 'adobe form',
+    handler: (c) =>
+      c.getAdobeForm({ ...adobeFormDocuments, source: wireItself }),
+    call: (h, v, o) => h.read({ adobeFormName: 'ZFORM_C' }, v, o),
+    url: '/sap/bc/adt/formobjects/sfpf5f/zform_c/source/main',
+    accept: 'application/json',
+  }),
+  reader({
+    kind: 'adobe form metadata',
+    handler: (c) =>
+      c.getAdobeForm({ ...adobeFormDocuments, metadata: wireItself }),
+    call: (h, v, o) =>
+      h.readMetadata({ adobeFormName: 'ZFORM_C' }, withVersion(v, o)),
+    url: '/sap/bc/adt/formobjects/sfpf5f/zform_c',
+    accept: 'application/vnd.sap.adt.blues.v1+xml',
   }),
   reader({
     kind: 'access control',

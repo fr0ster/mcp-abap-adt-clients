@@ -16,7 +16,10 @@
 import {
   ACCESS_CONTROL,
   type AccessControlValues,
+  ADOBE_FORM,
+  type AdobeFormValues,
   AdtAccessControl,
+  AdtAdobeForm,
   AdtAppendStructure,
   AdtAuthorizationField,
   AdtBehaviorDefinition,
@@ -1230,6 +1233,61 @@ export class AdtTransformationAbsentLegacy extends AdtTransformation<
   }
 
   override async getVersionSource(): Promise<IAdtResponse<never>> {
+    return failed(this.#absence());
+  }
+}
+
+/**
+ * AdtAdobeForm on a legacy system: every operation refuses, nothing is sent.
+ * 7.40 SP04's discovery lists no Adobe form collection (the corpus's
+ * `system-description-basis-740--03-discovery`); not measured.
+ */
+export class AdtAdobeFormAbsentLegacy extends AdtAdobeForm<
+  AdobeFormValues,
+  'basis740'
+> {
+  /** The refusal every operation answers. */
+  #absence(): IAdtError {
+    return absentRefusal('AdobeForm', ADOBE_FORM.collection, 'not-advertised');
+  }
+
+  override async validate(): Promise<IAdtResponse<never>> {
+    return failed(this.#absence());
+  }
+
+  override async create(): Promise<IAdtResponse<never>> {
+    return failed(this.#absence());
+  }
+
+  override async read(): Promise<IAdtResponse<never>> {
+    return failed(this.#absence());
+  }
+
+  override async readMetadata(): Promise<IAdtResponse<never>> {
+    return failed(this.#absence());
+  }
+
+  override async readLayout(): Promise<IAdtResponse<never>> {
+    return failed(this.#absence());
+  }
+
+  override async updateLayout(): Promise<IAdtResponse<never>> {
+    return failed(this.#absence());
+  }
+
+  override async delete(): Promise<IAdtResponse<never>> {
+    return failed(this.#absence());
+  }
+
+  override async activate(): Promise<IAdtResponse<never>> {
+    return failed(this.#absence());
+  }
+
+  override async lock(): Promise<IAdtResponse<never>> {
+    return failed(this.#absence());
+  }
+
+  override async unlock(): Promise<IAdtResponse<never>> {
     return failed(this.#absence());
   }
 }

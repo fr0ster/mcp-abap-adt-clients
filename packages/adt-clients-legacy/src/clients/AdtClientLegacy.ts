@@ -23,7 +23,9 @@
 import {
   ACCESS_CONTROL,
   type AccessControlValues,
+  type AdobeFormValues,
   type AdtAccessControl,
+  type AdtAdobeForm,
   type AdtAppendStructure,
   type AdtAuthorizationField,
   type AdtBehaviorDefinition,
@@ -63,6 +65,7 @@ import {
   AUTHORIZATION_FIELD,
   type AuthorizationFieldValues,
   accessControlDocuments,
+  adobeFormDocuments,
   appendStructureDocuments,
   applicationJobDocuments,
   applicationLogDocuments,
@@ -147,6 +150,7 @@ import {
 } from '@mcp-abap-adt/adt-clients';
 import type {
   IAccessControlResults,
+  IAdobeFormResults,
   IAdtClientOptions,
   IAppendStructureResults,
   IAuthorizationFieldResults,
@@ -195,6 +199,7 @@ import { AdtUtilsLegacy } from '../core/shared/AdtUtilsLegacy';
 import { AdtRequestLegacy } from '../core/transport/AdtRequestLegacy';
 import {
   AdtAccessControlAbsentLegacy,
+  AdtAdobeFormAbsentLegacy,
   AdtAppendStructureAbsentLegacy,
   AdtAuthorizationFieldAbsentLegacy,
   AdtBehaviorDefinitionAbsentLegacy,
@@ -933,6 +938,26 @@ export class AdtClientLegacy extends AdtClient<'basis740'> {
   ): AdtFeatureToggle<FeatureToggleValues> {
     this.assertConnected();
     return new AdtFeatureToggleAbsentLegacy(this.connection, {
+      logger: this.logger,
+      systemContext: this.systemContext,
+      lockRegistry: this.lockRegistry,
+      results,
+    });
+  }
+
+  override getAdobeForm(
+    this: this & AdtServedBy<'adobeForm'>,
+  ): AdtAdobeForm<ResultValuesOf<typeof adobeFormDocuments>, 'basis740'>;
+  override getAdobeForm<R extends IAdobeFormResults>(
+    this: this & AdtServedBy<'adobeForm'>,
+    results: R,
+  ): AdtAdobeForm<ResultValuesOf<R>, 'basis740'>;
+  override getAdobeForm(
+    this: this & AdtServedBy<'adobeForm'>,
+    results: IAdobeFormResults = adobeFormDocuments,
+  ): AdtAdobeForm<AdobeFormValues, 'basis740'> {
+    this.assertConnected();
+    return new AdtAdobeFormAbsentLegacy(this.connection, {
       logger: this.logger,
       systemContext: this.systemContext,
       lockRegistry: this.lockRegistry,

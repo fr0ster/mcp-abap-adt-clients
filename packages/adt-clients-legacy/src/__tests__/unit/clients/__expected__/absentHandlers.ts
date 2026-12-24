@@ -1865,4 +1865,70 @@ export const EXPECTED: Readonly<Record<string, unknown>> = {
         },
       },
     },
+  'an absent legacy handler refuses every operation, as before getAdobeForm: each operation answers the same refusal and sends nothing 1':
+    {
+      objectType: 'AdobeForm',
+      refusals: {
+        activate: {
+          origin: 'refusal',
+          code: 'ADT_UNSUPPORTED_OPERATION',
+          message:
+            'AdobeForm is not supported on this SAP system: /sap/bc/adt/formobjects/sfpf5f, the endpoint this type needs, is absent from the discovery of a legacy system (7.40 SP04): not advertised, not measured, so the type is refused until a run measures it.',
+        },
+        create: {
+          origin: 'refusal',
+          code: 'ADT_UNSUPPORTED_OPERATION',
+          message:
+            'AdobeForm is not supported on this SAP system: /sap/bc/adt/formobjects/sfpf5f, the endpoint this type needs, is absent from the discovery of a legacy system (7.40 SP04): not advertised, not measured, so the type is refused until a run measures it.',
+        },
+        delete: {
+          origin: 'refusal',
+          code: 'ADT_UNSUPPORTED_OPERATION',
+          message:
+            'AdobeForm is not supported on this SAP system: /sap/bc/adt/formobjects/sfpf5f, the endpoint this type needs, is absent from the discovery of a legacy system (7.40 SP04): not advertised, not measured, so the type is refused until a run measures it.',
+        },
+        lock: {
+          origin: 'refusal',
+          code: 'ADT_UNSUPPORTED_OPERATION',
+          message:
+            'AdobeForm is not supported on this SAP system: /sap/bc/adt/formobjects/sfpf5f, the endpoint this type needs, is absent from the discovery of a legacy system (7.40 SP04): not advertised, not measured, so the type is refused until a run measures it.',
+        },
+        read: {
+          origin: 'refusal',
+          code: 'ADT_UNSUPPORTED_OPERATION',
+          message:
+            'AdobeForm is not supported on this SAP system: /sap/bc/adt/formobjects/sfpf5f, the endpoint this type needs, is absent from the discovery of a legacy system (7.40 SP04): not advertised, not measured, so the type is refused until a run measures it.',
+        },
+        readLayout: {
+          origin: 'refusal',
+          code: 'ADT_UNSUPPORTED_OPERATION',
+          message:
+            'AdobeForm is not supported on this SAP system: /sap/bc/adt/formobjects/sfpf5f, the endpoint this type needs, is absent from the discovery of a legacy system (7.40 SP04): not advertised, not measured, so the type is refused until a run measures it.',
+        },
+        readMetadata: {
+          origin: 'refusal',
+          code: 'ADT_UNSUPPORTED_OPERATION',
+          message:
+            'AdobeForm is not supported on this SAP system: /sap/bc/adt/formobjects/sfpf5f, the endpoint this type needs, is absent from the discovery of a legacy system (7.40 SP04): not advertised, not measured, so the type is refused until a run measures it.',
+        },
+        unlock: {
+          origin: 'refusal',
+          code: 'ADT_UNSUPPORTED_OPERATION',
+          message:
+            'AdobeForm is not supported on this SAP system: /sap/bc/adt/formobjects/sfpf5f, the endpoint this type needs, is absent from the discovery of a legacy system (7.40 SP04): not advertised, not measured, so the type is refused until a run measures it.',
+        },
+        updateLayout: {
+          origin: 'refusal',
+          code: 'ADT_UNSUPPORTED_OPERATION',
+          message:
+            'AdobeForm is not supported on this SAP system: /sap/bc/adt/formobjects/sfpf5f, the endpoint this type needs, is absent from the discovery of a legacy system (7.40 SP04): not advertised, not measured, so the type is refused until a run measures it.',
+        },
+        validate: {
+          origin: 'refusal',
+          code: 'ADT_UNSUPPORTED_OPERATION',
+          message:
+            'AdobeForm is not supported on this SAP system: /sap/bc/adt/formobjects/sfpf5f, the endpoint this type needs, is absent from the discovery of a legacy system (7.40 SP04): not advertised, not measured, so the type is refused until a run measures it.',
+        },
+      },
+    },
 };

@@ -35,6 +35,11 @@ export {
   AdtAccessControl,
 } from './core/accessControl';
 export {
+  type AdobeFormValues,
+  AdtAdobeForm,
+  type AdtAdobeFormVariant,
+} from './core/adobeForm';
+export {
   AdtAppendStructure,
   type AppendStructureValues,
 } from './core/appendStructure';
@@ -232,6 +237,7 @@ export type {
 } from './endpoints/codes';
 export {
   ACCESS_CONTROL,
+  ADOBE_FORM,
   APPLICATION_JOB_CATALOG,
   APPLICATION_JOB_TEMPLATE,
   APPLICATION_LOG,

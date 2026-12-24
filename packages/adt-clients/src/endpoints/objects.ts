@@ -240,6 +240,17 @@ export const ACCESS_CONTROL = {
   uri: (name: string) => `/sap/bc/adt/acm/dcl/sources/${seg(name)}`,
 } as const;
 
+/**
+ * An Adobe form (`SFPF/5F`), on premise. The object's address is the one its
+ * create answered in `Location`: the name lowercased under the collection
+ * (measured 2026-12-24, one form created in `$TMP` and deleted).
+ */
+export const ADOBE_FORM = {
+  collection: '/sap/bc/adt/formobjects/sfpf5f',
+  validation: '/sap/bc/adt/formobjects/sfpf5f/validation',
+  uri: (name: string) => `/sap/bc/adt/formobjects/sfpf5f/${seg(name)}`,
+} as const;
+
 export const METADATA_EXTENSION = {
   collection: '/sap/bc/adt/ddic/ddlx/sources',
   validation: '/sap/bc/adt/ddic/ddlx/sources/validation',
@@ -417,6 +428,7 @@ export const RECORDS = {
   SERVICE_DEFINITION,
   SERVICE_BINDING,
   ACCESS_CONTROL,
+  ADOBE_FORM,
   METADATA_EXTENSION,
   TRANSFORMATION,
   TYPE_GROUP,

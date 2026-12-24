@@ -51,6 +51,7 @@ const own = (name: string, code: AdtAddressableCode): string =>
  */
 const EXPECTED: Record<ActivatingApi, () => string[]> = {
   accessControl: () => [own('ZGUARD_DCL', 'DCLS/DL')],
+  adobeForm: () => [own('ZGUARD_FORM', 'SFPF/5F')],
   appendStructure: () => [own('ZGUARD_APP', 'TABL/DS')],
   authorizationField: () => [own('ZGUARD_AUTH', 'AUTH')],
   behaviorDefinition: () => [own('ZGUARD_BDEF', 'BDEF/BDO')],

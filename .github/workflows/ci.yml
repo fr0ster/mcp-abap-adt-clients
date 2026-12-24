@@ -89,6 +89,17 @@ jobs:
       - name: Packed contents
         run: npm run check:packed
 
+      # interfaces-adt's own guards, ported with it from the interfaces
+      # repository: every name declared where its map says, its imports
+      # allowed and declared, every generic member answering the library's
+      # error beside a plain overload, and the package installed from its
+      # tarball (its dependency from the registry) compiling and loading.
+      - name: interfaces-adt checks
+        run: npm run check:interfaces
+
+      - name: interfaces-adt installed from its tarball
+        run: npm run check:interfaces:installed
+
       # The publish script against throwaway repositories with a fake npm,
       # then against this repository's own manifests with --dry-run: no
       # registry credentials, nothing published.
@@ -97,6 +108,16 @@ jobs:
 
       - name: Publish path, this repository's manifests
         run: npm run check:publish:root
+
+      # A package being released (its local version not on the registry)
+      # declares ranges on its siblings that admit their local versions, and
+      # no older published version of a sibling released with it: the
+      # workspace links build against the local tree, so a range nothing
+      # checks can name a sibling without the code this tree uses. A package
+      # whose version is published is not released, and is not checked.
+      # Reads the registry (npm view).
+      - name: Sibling ranges
+        run: npm run check:siblings
 
       - name: Summary
         if: success()
@@ -107,4 +128,6 @@ jobs:
           echo "- TypeScript, test configs: OK"
           echo "- Biome lint and documentation imports: OK"
           echo "- Unit tests: OK"
+          echo "- interfaces-adt surface, graph, error union and installed tarball: OK"
           echo "- Packed contents and publish path: OK"
+          echo "- Sibling ranges: OK"

@@ -1,7 +1,12 @@
 # mcp-abap-adt-clients
 
-The repository of three packages, each with its README and CHANGELOG in its directory:
+The repository of four packages, each with its README and CHANGELOG in its directory:
 
+- [`packages/interfaces-adt`](packages/interfaces-adt/README.md) — `@mcp-abap-adt/interfaces-adt`,
+  the ADT contracts the clients implement: object operations, the ADT type tables per release
+  variant, `IAdtResponse` and the error codes. Types and constants only. It is developed here from
+  34.9.0 on, with its history from the interfaces repository. It is published first and on its own,
+  for a consumer that needs only the contracts;
 - [`packages/adt-clients`](packages/adt-clients/README.md) — `@mcp-abap-adt/adt-clients`, the ADT
   clients for SAP ABAP systems;
 - [`packages/adt-clients-legacy`](packages/adt-clients-legacy/README.md) —
@@ -14,7 +19,7 @@ The repository of three packages, each with its README and CHANGELOG in its dire
   element located in its one include, each piece's interface, over adt-clients' members (read
   only; it depends on adt-clients and is published after it).
 
-The first two are typed by the ADT type tables of `@mcp-abap-adt/interfaces-adt`, one per
+The two client packages are typed by the ADT type tables of `@mcp-abap-adt/interfaces-adt`, one per
 release variant: on premise, ABAP cloud and SAP_BASIS 7.40 — `adt-clients` 49.4.4 on `^34.8.0`,
 `adt-clients-legacy` on its own range (`^34.7.0`).
 
@@ -28,7 +33,7 @@ denied: `.npmrc` sets `strict-allow-scripts=true` (npm 11.19 or later), and `pac
 ```bash
 npm ci --ignore-scripts     # every package's dependencies
 npm run build               # every package
-npm run check               # build, type-check, lint, unit tests, packed contents, publish path
+npm run check               # build, type-check, lint, unit tests, packed contents, interfaces-adt guards, publish path
 npm run release:publish     # publishes the packages whose version is not on the registry (the owner runs it)
 npm run release:publish -- --dry-run   # the plan, and nothing published
 ```
@@ -37,7 +42,7 @@ At the root, `npm test` runs the unit suites of every package and needs no SAP s
 integration suites run in `packages/adt-clients` against a real system:
 [RUNNING_TESTS.md](packages/adt-clients/docs/development/RUNNING_TESTS.md).
 
-Releases are tagged `<package directory>-v<version>` (`adt-clients-v<version>`,
+Releases are tagged `<package directory>-v<version>` (`interfaces-adt-v<version>`, `adt-clients-v<version>`,
 `adt-clients-legacy-v<version>`, `adt-code-analyzer-v<version>`). `release:publish` publishes in `publishOrder` (the root
 `package.json`), only from a clean tree whose tags name `HEAD`, and only after `npm run check`
 passed.

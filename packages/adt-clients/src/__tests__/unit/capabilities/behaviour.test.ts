@@ -22,7 +22,7 @@ import type {
   IAbapConnection,
   IAdtWireResponse,
 } from '@mcp-abap-adt/interfaces-adt-connection';
-import { AdtClient } from '../../../clients/AdtClient';
+import { AdtClientOnPrem } from '../../../clients/AdtClientVariants';
 import {
   assertCompare,
   assertEqual,
@@ -234,7 +234,7 @@ describe('capability guard — a failed lock window restores the session', () =>
         throw new Error('guard: the server refused this request');
       },
     } as unknown as IAbapConnection;
-    const client = new AdtClient(connection, createLibraryLogger());
+    const client = new AdtClientOnPrem(connection, createLibraryLogger());
     return { client, sessionTypes };
   }
 
@@ -307,7 +307,7 @@ describe('capability guard — LOCK and UNLOCK are the stateful requests', () =>
         } as IAdtWireResponse;
       },
     } as unknown as IAbapConnection;
-    const client = new AdtClient(connection, createLibraryLogger());
+    const client = new AdtClientOnPrem(connection, createLibraryLogger());
     return { client, sent, mode: () => mode };
   }
 
