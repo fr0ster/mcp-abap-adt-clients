@@ -138,30 +138,35 @@ describe('create', () => {
     });
   });
 
-  it('sends adtcore:abapLanguageVersion only when given', async () => {
-    const withVersion = onPrem(answered('', 201));
-    await withVersion.form.create(
-      {
-        adobeFormName: 'ZMCP_FORM_A',
-        packageName: '$TMP',
-        description: 'd',
-        abapLanguageVersion: 'cloudDevelopment',
-      },
-      { headers: TEST_HEADERS },
-    );
-    const without = onPrem(answered('', 201));
-    await without.form.create(
-      { adobeFormName: 'ZMCP_FORM_A', packageName: '$TMP', description: 'd' },
-      { headers: TEST_HEADERS },
-    );
-    const body = String(withVersion.requests[0]?.data);
-    const plain = String(without.requests[0]?.data);
-    assertContains(body, 'adtcore:abapLanguageVersion="cloudDevelopment"');
+  it('sends adtcore:abapLanguageVersion only when given, on the root element', async () => {
+    const bodyOf = async (
+      abapLanguageVersion?: 'standard' | 'cloudDevelopment',
+    ): Promise<string> => {
+      const { form, requests } = onPrem(answered('', 201));
+      await form.create(
+        {
+          adobeFormName: 'ZMCP_FORM_A',
+          packageName: '$TMP',
+          description: 'd',
+          ...(abapLanguageVersion ? { abapLanguageVersion } : {}),
+        },
+        { headers: TEST_HEADERS },
+      );
+      return String(requests[0]?.data);
+    };
+    const rootTag = (body: string): string => {
+      const start = body.indexOf('<blue:blueSource');
+      return body.slice(start, body.indexOf('>', start) + 1);
+    };
+    const plain = await bodyOf();
     assert.equal(plain.includes('abapLanguageVersion'), false);
-    assert.equal(
-      body.replace(' adtcore:abapLanguageVersion="cloudDevelopment"', ''),
-      plain,
-    );
+    for (const value of ['standard', 'cloudDevelopment'] as const) {
+      const body = await bodyOf(value);
+      const attribute = ` adtcore:abapLanguageVersion="${value}"`;
+      assertContains(rootTag(body), attribute);
+      assert.equal(body.split('abapLanguageVersion').length - 1, 1);
+      assert.equal(body.replace(attribute, ''), plain);
+    }
   });
 
   it('carries the transport request as corrNr', async () => {
