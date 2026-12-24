@@ -11,6 +11,16 @@
  * that; lock, delete, unlock; read its absence back. The form is deleted
  * also when a step failed.
  *
+ * `adobe_forms/adt_adobe_form_data_provider`: create a data provider of the
+ * run's own through the library's clients — a query class, a custom entity
+ * (`@ObjectModel.supportedCapabilities: [ #OUTPUT_FORM_DATA_PROVIDER ]`) and
+ * a service definition leading with it — and activate them; create a form,
+ * write its source naming the provider (`update`, a guarded write with the
+ * read's ETag), read the provider back, upload a layout, activate the form
+ * (no message), read its XSD (`readSchema`, on the active source) and check
+ * it is a `schema` naming the entity. Everything is deleted in a `finally`,
+ * each absence read back (`404`).
+ *
  * Run: npm run test:file -- integration/core/adobeForm/AdobeForm.test.ts
  */
 
@@ -26,6 +36,8 @@ import type {
 import type { ILogger } from '@mcp-abap-adt/interfaces-utils';
 import * as dotenv from 'dotenv';
 import { AdtClientOnPrem } from '../../../../clients/AdtClientVariants';
+import { adobeFormDocuments } from '../../../../core/adobeForm';
+import { wireItself } from '../../../../utils/resultStrategy';
 import { isCloudEnvironment } from '../../../../utils/systemInfo';
 import { integrationHeadersOf } from '../../../helpers/adtHeaders';
 import { assertContains } from '../../../helpers/assertions';
@@ -35,9 +47,14 @@ import {
   missingCaseMessage,
 } from '../../../helpers/caseGate';
 import { expectResult, releasing } from '../../../helpers/contract';
+import { judged } from '../../../helpers/judged';
 import { after, before } from '../../../helpers/liveHooks';
 import { sourceDirOf } from '../../../helpers/packagePaths';
-import { analyseException } from '../../../helpers/readings';
+import {
+  analyseActivation,
+  analyseDeletion,
+  analyseException,
+} from '../../../helpers/readings';
 import {
   createTestConnection,
   releaseTestConnection,
@@ -72,14 +89,19 @@ const testsLogger: ILogger = createTestsLogger();
 
 const SECTION = 'adobe_forms';
 const CYCLE = 'adt_adobe_form';
+const PROVIDER_CYCLE = 'adt_adobe_form_data_provider';
 
-/** A fresh customer name: `ZADT_FORM_` and six of base 36. */
-function freshName(): string {
-  const six = Math.floor(Math.random() * 36 ** 6)
+/** Six characters of base 36, fresh per call. */
+function freshSuffix(): string {
+  return Math.floor(Math.random() * 36 ** 6)
     .toString(36)
     .padStart(6, '0')
     .toUpperCase();
-  return `ZADT_FORM_${six}`;
+}
+
+/** A fresh customer name: `ZADT_FORM_` and six of base 36. */
+function freshName(): string {
+  return `ZADT_FORM_${freshSuffix()}`;
 }
 
 /** The smallest layout that is one: a page and a text. */
@@ -119,6 +141,9 @@ function layoutOf(result: string): string | undefined {
     ? Buffer.from(json.file, 'base64').toString('utf8')
     : undefined;
 }
+
+/** The text of a base64 `{file}` an action result's `genericui:content` holds. */
+const fileOf = layoutOf;
 
 /** A failure's status and what SAP said, for the log of a failing step. */
 function said(answer: IAdtResponse<unknown>): string {
@@ -291,7 +316,445 @@ describe('Adobe forms (AdtAdobeForm)', () => {
       }
     },
   );
+
+  gate(SECTION, PROVIDER_CYCLE)(
+    'sets the data provider through the source, activates and reads the XSD of a form of its own',
+    async () => {
+      const testCase = configuredCase(SECTION, PROVIDER_CYCLE);
+      if (!testCase) {
+        throw new Error(missingCaseMessage(SECTION, PROVIDER_CYCLE));
+      }
+      if (isCloudSystem) {
+        throw new Error(
+          `${SECTION}/${PROVIDER_CYCLE} is on premise only: the cloud table has no Adobe form row (available_in)`,
+        );
+      }
+      const title = 'AdobeForm - data provider and schema';
+      logTestStart(testsLogger, title, testCase);
+      const params = testCase.params ?? {};
+      const packageName = resolvePackageName(params.package_name);
+      if (packageName !== '$TMP') {
+        throw new Error(
+          `${SECTION}/${PROVIDER_CYCLE} creates its objects in $TMP only, not ${String(packageName)}`,
+        );
+      }
+      const suffix = freshSuffix();
+      const className = `ZADT_FDP_CL_${suffix}`;
+      const ddlName = `ZADT_FDP_CE_${suffix}`;
+      const serviceDefinitionName = `ZADT_FDP_SD_${suffix}`;
+      const name = `ZADT_FORM_${suffix}`;
+      const id = { adobeFormName: name };
+      const cls = onprem.getClass();
+      const ddl = onprem.getDdl();
+      const srvd = onprem.getServiceDefinition();
+      const form = onprem.getAdobeForm();
+      const wired = onprem.getAdobeForm({
+        ...adobeFormDocuments,
+        source: wireItself,
+      });
+      // What this run created, in creation order; deleted in reverse.
+      const created: Array<{
+        what: string;
+        remove: () => Promise<boolean>;
+        absent: () => Promise<IAdtResponse<unknown>>;
+      }> = [];
+      const removeSource = (
+        what: string,
+        remove: () => Promise<IAdtResponse<unknown>>,
+        absent: () => Promise<IAdtResponse<unknown>>,
+      ) =>
+        created.push({
+          what,
+          remove: async () => (await remove()).ok,
+          absent,
+        });
+      let failure: unknown;
+      try {
+        logTestStep(`create the query class ${className}`, testsLogger);
+        expectResult(
+          await cls.create(
+            {
+              className,
+              packageName,
+              description: 'ADT form data provider query',
+            },
+            {
+              headers: integrationHeadersOf(cls, 'create'),
+              analyse: analyseException,
+            },
+          ),
+          `create class ${className}`,
+        );
+        removeSource(
+          `class ${className}`,
+          () =>
+            cls.delete(
+              { className },
+              {
+                headers: integrationHeadersOf(cls, 'delete'),
+                analyse: judged(analyseDeletion),
+              },
+            ),
+          () => cls.readMetadata({ className }, { analyse: analyseException }),
+        );
+        const classSource = [
+          `CLASS ${className.toLowerCase()} DEFINITION PUBLIC FINAL CREATE PUBLIC.`,
+          '  PUBLIC SECTION.',
+          '    INTERFACES if_rap_query_provider.',
+          'ENDCLASS.',
+          '',
+          `CLASS ${className.toLowerCase()} IMPLEMENTATION.`,
+          '  METHOD if_rap_query_provider~select.',
+          '    IF io_request->is_total_numb_of_rec_requested( ).',
+          '      io_response->set_total_number_of_records( 0 ).',
+          '    ENDIF.',
+          '  ENDMETHOD.',
+          'ENDCLASS.',
+          '',
+        ].join('\n');
+        await writeUnderLock(
+          () => cls.lock({ className }, { analyse: analyseException }),
+          (lockHandle) =>
+            cls.update(
+              { className },
+              {
+                headers: integrationHeadersOf(cls, 'update'),
+                source: classSource,
+                lockHandle,
+                analyse: analyseException,
+              },
+            ),
+          (lockHandle) =>
+            cls.unlock({ className }, lockHandle, {
+              analyse: analyseException,
+            }),
+          `class ${className}`,
+        );
+
+        logTestStep(`create the custom entity ${ddlName}`, testsLogger);
+        expectResult(
+          await ddl.create(
+            {
+              ddlName,
+              packageName,
+              description: 'ADT form data provider entity',
+            },
+            {
+              headers: integrationHeadersOf(ddl, 'create'),
+              analyse: analyseException,
+            },
+          ),
+          `create DDL source ${ddlName}`,
+        );
+        removeSource(
+          `DDL source ${ddlName}`,
+          () =>
+            ddl.delete(
+              { ddlName },
+              {
+                headers: integrationHeadersOf(ddl, 'delete'),
+                analyse: judged(analyseDeletion),
+              },
+            ),
+          () => ddl.readMetadata({ ddlName }, { analyse: analyseException }),
+        );
+        const entitySource = [
+          "@EndUserText.label: 'ADT form data provider entity'",
+          `@ObjectModel.query.implementedBy: 'ABAP:${className}'`,
+          '@ObjectModel.supportedCapabilities: [ #OUTPUT_FORM_DATA_PROVIDER ]',
+          `define root custom entity ${ddlName}`,
+          '{',
+          '  key Id : abap.char(10);',
+          '  Title : abap.char(40);',
+          '}',
+          '',
+        ].join('\n');
+        await writeUnderLock(
+          () => ddl.lock({ ddlName }, { analyse: analyseException }),
+          (lockHandle) =>
+            ddl.update(
+              { ddlName },
+              {
+                headers: integrationHeadersOf(ddl, 'update'),
+                source: entitySource,
+                lockHandle,
+                analyse: analyseException,
+              },
+            ),
+          (lockHandle) =>
+            ddl.unlock({ ddlName }, lockHandle, { analyse: analyseException }),
+          `DDL source ${ddlName}`,
+        );
+
+        logTestStep(
+          `create the service definition ${serviceDefinitionName}`,
+          testsLogger,
+        );
+        expectResult(
+          await srvd.create(
+            {
+              serviceDefinitionName,
+              packageName,
+              description: 'ADT form data provider service',
+            },
+            {
+              headers: integrationHeadersOf(srvd, 'create'),
+              analyse: analyseException,
+            },
+          ),
+          `create service definition ${serviceDefinitionName}`,
+        );
+        removeSource(
+          `service definition ${serviceDefinitionName}`,
+          () =>
+            srvd.delete(
+              { serviceDefinitionName },
+              {
+                headers: integrationHeadersOf(srvd, 'delete'),
+                analyse: judged(analyseDeletion),
+              },
+            ),
+          () =>
+            srvd.readMetadata(
+              { serviceDefinitionName },
+              { analyse: analyseException },
+            ),
+        );
+        const serviceSource = [
+          "@EndUserText.label: 'ADT form data provider service'",
+          `@ObjectModel.leadingEntity.name: '${ddlName}'`,
+          `define service ${serviceDefinitionName} {`,
+          `  expose ${ddlName};`,
+          '}',
+          '',
+        ].join('\n');
+        await writeUnderLock(
+          () =>
+            srvd.lock({ serviceDefinitionName }, { analyse: analyseException }),
+          (lockHandle) =>
+            srvd.update(
+              { serviceDefinitionName },
+              {
+                headers: integrationHeadersOf(srvd, 'update'),
+                source: serviceSource,
+                lockHandle,
+                analyse: analyseException,
+              },
+            ),
+          (lockHandle) =>
+            srvd.unlock({ serviceDefinitionName }, lockHandle, {
+              analyse: analyseException,
+            }),
+          `service definition ${serviceDefinitionName}`,
+        );
+
+        logTestStep('activate the data provider', testsLogger);
+        const utils = onprem.getUtils();
+        expectResult(
+          await utils.activateObjects(
+            [
+              {
+                type: 'CLAS/OC',
+                name: className,
+                uri: `/sap/bc/adt/oo/classes/${className.toLowerCase()}`,
+              },
+              {
+                type: 'DDLS/DF',
+                name: ddlName,
+                uri: `/sap/bc/adt/ddic/ddl/sources/${ddlName.toLowerCase()}`,
+              },
+              {
+                type: 'SRVD/SRV',
+                name: serviceDefinitionName,
+                uri: `/sap/bc/adt/ddic/srvd/sources/${serviceDefinitionName.toLowerCase()}`,
+              },
+            ],
+            true,
+            {
+              headers: integrationHeadersOf(utils, 'activateObjects'),
+              analyse: judged(analyseActivation),
+            },
+          ),
+          'activate the data provider',
+        );
+
+        logTestStep(`create the form ${name}`, testsLogger);
+        expectResult(
+          await form.create(
+            { adobeFormName: name, packageName, description: 'ADT form FDP' },
+            {
+              headers: integrationHeadersOf(form, 'create'),
+              analyse: analyseException,
+            },
+          ),
+          `create form ${name}`,
+        );
+        created.push({
+          what: `Adobe form ${name}`,
+          remove: () => deleteUnderLock(form, id),
+          absent: () => form.readMetadata(id, { analyse: analyseException }),
+        });
+
+        logTestStep('read the source and its ETag', testsLogger);
+        const read = expectResult(
+          await wired.read(id, undefined, { analyse: analyseException }),
+          'read the source on the wire',
+        );
+        const etag = headerOf(read.headers, 'etag');
+        assert.ok(etag, 'the source read answered no ETag');
+        const document = JSON.parse(
+          typeof read.data === 'string' ? read.data : JSON.stringify(read.data),
+        ) as { generalInformation?: Record<string, unknown> };
+        document.generalInformation = {
+          ...document.generalInformation,
+          dataprovider: serviceDefinitionName,
+        };
+        const source = JSON.stringify(document);
+
+        logTestStep(
+          'lock, write the data provider (guarded), write the layout, unlock',
+          testsLogger,
+        );
+        const handle = expectResult(
+          await form.lock(id, { analyse: analyseException }),
+          'lock the form',
+        );
+        await releasing(
+          async () => {
+            const written = expectResult(
+              await form.update(id, {
+                headers: integrationHeadersOf(form, 'update'),
+                source,
+                lockHandle: handle,
+                ifMatch: etag,
+                analyse: analyseException,
+              }),
+              'update the source',
+            );
+            assertContains(String(written), `"${serviceDefinitionName}"`);
+            const uploaded = expectResult(
+              await form.updateLayout(id, {
+                headers: integrationHeadersOf(form, 'updateLayout'),
+                modelSource: source,
+                layout: LAYOUT,
+                lockHandle: handle,
+                analyse: analyseException,
+              }),
+              'updateLayout',
+            );
+            assertContains(String(uploaded), 'status="OK"');
+          },
+          () => form.unlock(id, handle, { analyse: analyseException }),
+          'unlock the form',
+        );
+
+        logTestStep('read the data provider back', testsLogger);
+        const back = JSON.parse(
+          String(
+            expectResult(
+              await form.read(id, 'inactive', { analyse: analyseException }),
+              'read the source back',
+            ),
+          ),
+        ) as { generalInformation?: { dataprovider?: unknown } };
+        assert.equal(
+          back.generalInformation?.dataprovider,
+          serviceDefinitionName,
+        );
+
+        logTestStep('activate the form', testsLogger);
+        const activation = String(
+          expectResult(
+            await form.activate(id, {
+              headers: integrationHeadersOf(form, 'activate'),
+              analyse: analyseException,
+            }),
+            'activate the form',
+          ),
+        );
+        assertContains(activation, 'activationExecuted="true"');
+        assert.equal(
+          activation.includes('<msg '),
+          false,
+          `the activation carried messages: ${activation.slice(0, 600)}`,
+        );
+
+        logTestStep('read the XSD on the active source', testsLogger);
+        const active = String(
+          expectResult(
+            await form.read(id, 'active', { analyse: analyseException }),
+            'read the active source',
+          ),
+        );
+        const schema = String(
+          expectResult(
+            await form.readSchema(id, {
+              headers: integrationHeadersOf(form, 'readSchema'),
+              modelSource: active,
+              analyse: analyseException,
+            }),
+            'readSchema',
+          ),
+        );
+        assertContains(schema, 'status="OK"');
+        const xsd = fileOf(schema);
+        assert.ok(xsd, 'the schema action answered no file');
+        testsLogger.info?.(`XSD (${xsd.length} characters): ${xsd}`);
+        const root = xsd.indexOf('<schema');
+        assert.notEqual(root, -1, 'the XSD has no schema element');
+        assertContains(xsd, `name="${ddlName}"`);
+        logTestSuccess(testsLogger, title);
+      } catch (error) {
+        failure = error;
+        logTestError(testsLogger, title, error);
+      } finally {
+        const leftOver: string[] = [];
+        for (const object of [...created].reverse()) {
+          const removed = await object.remove().catch(() => false);
+          const absent = await object.absent().catch(() => undefined);
+          const gone =
+            absent !== undefined &&
+            !absent.ok &&
+            absent.getError().response?.status === 404;
+          if (!removed || !gone) leftOver.push(object.what);
+        }
+        logTestEnd(testsLogger, title);
+        if (leftOver.length > 0) {
+          const message = `not deleted, delete by hand: ${leftOver.join(', ')}`;
+          testsLogger.warn?.(message);
+          if (failure === undefined) failure = new Error(message);
+        }
+      }
+      if (failure !== undefined) throw failure;
+    },
+  );
 });
+
+/** A header's value, whatever its case. */
+function headerOf(headers: unknown, name: string): string | undefined {
+  if (typeof headers !== 'object' || headers === null) return undefined;
+  for (const [key, value] of Object.entries(headers)) {
+    if (key.toLowerCase() === name) return String(value);
+  }
+  return undefined;
+}
+
+/** Lock, write, unlock: the write must succeed and the lock is released. */
+async function writeUnderLock(
+  takeLock: () => Promise<IAdtResponse<string>>,
+  write: (lockHandle: string) => Promise<IAdtResponse<unknown>>,
+  releaseLock: (lockHandle: string) => Promise<IAdtResponse<unknown>>,
+  what: string,
+): Promise<void> {
+  const lockHandle = expectResult(await takeLock(), `lock ${what}`);
+  await releasing(
+    async () => {
+      expectResult(await write(lockHandle), `write ${what}`);
+    },
+    () => releaseLock(lockHandle),
+    `unlock ${what}`,
+  );
+}
 
 /** Lock, delete, unlock: whether the delete succeeded. */
 async function deleteUnderLock(

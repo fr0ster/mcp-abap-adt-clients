@@ -173,6 +173,7 @@ export type {
   IAdtMetadataReadable,
   IAdtMetadataUpdatable,
   IAdtReadable,
+  IAdtSchemaReadable,
   IAdtTransportAware,
   IAdtUpdatable,
   IAdtValidatable,

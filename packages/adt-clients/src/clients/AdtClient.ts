@@ -971,8 +971,10 @@ export class AdtClient<V extends AdtVariant = AdtModernVariant> {
 
   /**
    * Adobe forms (`SFPF/5F`), on premise only: validate, create, the document,
-   * the source and the layout read, the layout written (the ADT actions
-   * `download` and `upload`), lock, unlock, activate and delete.
+   * the source and the layout read, the source written (`source/main`, which
+   * names the data provider), the layout written (the ADT actions `download`
+   * and `upload`), the data schema read (the action `downloadxsd`), lock,
+   * unlock, activate and delete.
    */
   getAdobeForm(
     this: this & AdtServedBy<'adobeForm'>,

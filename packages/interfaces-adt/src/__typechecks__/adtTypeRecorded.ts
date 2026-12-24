@@ -595,10 +595,12 @@ type RecordedOnPremise = {
         | 'read'
         | 'source'
         | 'readMetadata'
+        | 'update'
         | 'lock'
         | 'unlock'
         | 'readLayout'
         | 'updateLayout'
+        | 'readSchema'
         | 'activate'
         | 'delete';
     };

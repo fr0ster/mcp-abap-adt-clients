@@ -21,6 +21,7 @@ const HEADER_MEMBERS = new Set([
   'activate',
   'readLayout',
   'updateLayout',
+  'readSchema',
   'checkState',
   'removeObject',
   'addObject',

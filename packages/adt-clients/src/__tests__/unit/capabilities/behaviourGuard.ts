@@ -201,6 +201,7 @@ const ATOM_VERB: Record<string, string | { method: string; url: RegExp }> = {
   // The layout is an ADT action of the server-driven framework: a POST.
   readLayout: 'POST',
   updateLayout: 'POST',
+  readSchema: 'POST',
 };
 
 /**
@@ -301,6 +302,7 @@ const HEADER_MEMBERS = new Set([
   'activate',
   'readLayout',
   'updateLayout',
+  'readSchema',
 ]);
 
 /** The content URI `getVersionSource` is handed, and must fetch. */
@@ -398,6 +400,7 @@ export async function invoke(
         lockHandle: 'GUARD-LOCK',
       });
     case 'readLayout':
+    case 'readSchema':
       return fn.call(handler, config, { ...headers, modelSource: '{}' });
     case 'updateLayout':
       return fn.call(handler, config, {
@@ -504,6 +507,7 @@ export async function invokeWithOptions(
       });
       return;
     case 'readLayout':
+    case 'readSchema':
       await fn.call(handler, config, { ...options, modelSource: '{}' });
       return;
     case 'updateLayout':

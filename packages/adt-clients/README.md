@@ -328,7 +328,7 @@ where 7.40 is not measured (its [LEGACY.md](https://github.com/fr0ster/mcp-abap-
 | Scalar function implementations | `getScalarFunctionImplementation()` | `DSFI/SFI` | ✅ | ✅ | — |
 | Transformations | `getTransformation()` | `XSLT/VT` | ✅ | ✅ | — |
 | Type groups | `getTypeGroup()` | `TYPE/DG` | ✅ | ✅ validation, reads and versions only | — |
-| Adobe forms | `getAdobeForm()` (`AdtClientOnPrem`), the layout by `readLayout` / `updateLayout` | `SFPF/5F` | ✅ | — | — |
+| Adobe forms | `getAdobeForm()` (`AdtClientOnPrem`), the source (data provider) by `update`, the layout by `readLayout` / `updateLayout`, the XSD by `readSchema` | `SFPF/5F` | ✅ | — | — |
 | Message classes | `getMessageClass()` | `MSAG/N` | ✅ | ✅ | ✅ |
 | Messages | `getMessageClassMessage()` | `MSAG/NN`, read from its class | ✅ | ✅ | ✅ |
 | Packages | `getPackage()` | `DEVC/K` | ✅ | ✅ | — |
@@ -1185,6 +1185,60 @@ write rule, [`docs/usage/MIGRATION-23.md`](docs/usage/MIGRATION-23.md) for the
 readings and verdicts that became strategies. Every
 sequence 19.0.0 handed back to the consumer is written out under
 [`examples/`](examples), one file per removed member.
+
+### Adobe forms
+
+`getAdobeForm()` (`SFPF/5F`, on premise only) is one member per request, like
+every other handler. Three things are not obvious from the types:
+
+- **The source names the data provider.** `update` writes `source/main` — the
+  form's whole JSON document (abap-file-formats `sfpf`), sent as you give it;
+  the library builds, parses and corrects nothing. The data provider is
+  `generalInformation.dataprovider`, **all lowercase**: the name of a service
+  definition whose leading entity supports `#OUTPUT_FORM_DATA_PROVIDER`. SAP
+  skips `dataProvider` (camel case) without a word — the `PUT` still answers
+  `200` — and the activation is then refused "Data Provider is empty"
+  (measured). Each write also empties the form's generated data context until
+  the next activation regenerates it (SAP's behaviour, measured).
+- **The layout and the schema are ADT actions.** `readLayout` / `updateLayout`
+  (`download` / `upload`) and `readSchema` (`downloadxsd`) each carry the
+  form's source as you read it (`modelSource`), and answer the
+  `actions:actionResult` whole: the XDP or the XSD is the base64 `file` of
+  the base64 JSON in its `genericui:content`. `readSchema` is sent on the
+  active model, so read the active source after activating.
+- **Activation needs both.** Measured, a form with its data provider written
+  and a layout uploaded activated with no message; one with no data provider
+  is refused `SWB_TOOL(004)`.
+
+```typescript
+import { AdtClientOnPrem } from '@mcp-abap-adt/adt-clients';
+
+const form = new AdtClientOnPrem(connection).getAdobeForm();
+const id = { adobeFormName: 'ZMY_FORM' };
+const json = { accept: 'application/json', contentType: 'application/json; charset=utf-8' };
+const action = {
+  accept: 'application/vnd.sap.adt.serverdriven.actions.simple.result.v1+xml',
+  contentType: 'application/vnd.sap.adt.serverdriven.actions.simple.input.v1+xml',
+};
+
+const read = await form.read(id);
+if (!read.ok) throw new Error(read.getError().message);
+const document = JSON.parse(String(read.getResult().value));
+document.generalInformation = { ...document.generalInformation, dataprovider: 'ZMY_FORM_SD' };
+const source = JSON.stringify(document);
+
+const locked = await form.lock(id);
+if (!locked.ok) throw new Error(locked.getError().message);
+const lockHandle = locked.getResult().value;
+await form.update(id, { headers: json, source, lockHandle });
+await form.updateLayout(id, { headers: action, modelSource: source, layout: xdp, lockHandle });
+await form.unlock(id, lockHandle);
+await form.activate(id, { headers: { accept: 'application/xml', contentType: 'application/vnd.sap.adt.core.objectreferences.v1+xml' } });
+
+const active = await form.read(id, 'active');
+if (!active.ok) throw new Error(active.getError().message);
+const schema = await form.readSchema(id, { headers: action, modelSource: String(active.getResult().value) });
+```
 
 ### Writing only if the object is unchanged
 

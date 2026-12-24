@@ -26,6 +26,38 @@ same consequence of independent versions.
   
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) and the package follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+**Added:**
+
+- **2026-12-24 — `AdtAdobeForm.update`: an Adobe form's source write, which
+  sets its data provider.** One `PUT` of `source/main` under the caller's
+  lock (`options.lockHandle`, and `config.transportRequest` as `corrNr`),
+  with the caller's headers (measured: `application/json; charset=utf-8`).
+  `options.source` is the form's whole JSON document, sent as given — the
+  library builds, parses and corrects nothing. The data provider is
+  `generalInformation.dataprovider`, **all lowercase**: SAP skips
+  `dataProvider` without a word, the `PUT` still answers `200`, and the
+  activation is refused "Data Provider is empty". SAP's behaviour, measured:
+  each write empties the form's generated data context until the next
+  activation. A guarded write (`ifMatch`) drops the `Content-Type`'s charset,
+  as the form's ETag carries the media type; the guarded write itself is not
+  measured. Result slot `updated`.
+- **2026-12-24 — `AdtAdobeForm.readSchema`: an Adobe form's data schema (the
+  XSD).** One `POST` of the ADT action `downloadxsd` carrying
+  `options.modelSource`, sent with `model_version=active`; it answers the
+  `actions:actionResult` whole, the XSD encoded as `readLayout`'s XDP is.
+  Result slot `schema`.
+- Both measured on S/4HANA 2025 (2026-12-24): a `$TMP` form with a `$TMP`
+  data provider (class, custom entity, service definition), its data
+  provider written, a layout uploaded, activated with no message, its schema
+  read (a `schema` element naming the provider's entity), everything deleted.
+  `adobeFormDocuments` carries the two slots; the layout action module's
+  function is now `runAdobeFormAction` (internal). The live cycle
+  `adobe_forms/adt_adobe_form_data_provider` runs it. Needs the
+  `@mcp-abap-adt/interfaces-adt` that declares `IAdtSchemaReadable` and the
+  two slots.
+
 ## [49.5.0] - 2026-12-24
 
 **Added:**

@@ -39,6 +39,7 @@ import type {
   IAdtMetadataReadable,
   IAdtMetadataUpdatable,
   IAdtReadable,
+  IAdtSchemaReadable,
   IAdtTransportAware,
   IAdtUpdatable,
   IAdtValidatable,
@@ -169,13 +170,18 @@ type OffersAtom<T, A extends string> = A extends 'enhancementHost'
                                           T,
                                           IAdtLayoutUpdatable<any, any, never>
                                         >
-                                      : // An atom this chain does not know resolves to
-                                        // `never`, and `never extends true` is vacuously true
-                                        // — so it would drop out of the product and be checked
-                                        // by nothing at all. `everyAtomIsMapped` below refuses
-                                        // to compile if a new atom is added to the manifest
-                                        // without a line here.
-                                        never;
+                                      : A extends 'schemaReadable'
+                                        ? Offers<
+                                            T,
+                                            IAdtSchemaReadable<any, any, never>
+                                          >
+                                        : // An atom this chain does not know resolves to
+                                          // `never`, and `never extends true` is vacuously true
+                                          // — so it would drop out of the product and be checked
+                                          // by nothing at all. `everyAtomIsMapped` below refuses
+                                          // to compile if a new atom is added to the manifest
+                                          // without a line here.
+                                          never;
 
 /**
  * Every atom in the manifest has a line in the chain above.

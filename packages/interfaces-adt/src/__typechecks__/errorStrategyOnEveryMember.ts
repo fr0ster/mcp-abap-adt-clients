@@ -58,6 +58,7 @@ import type {
   IAdtRequest,
   IAdtResponse,
   IAdtRunnable,
+  IAdtSchemaReadable,
   IAdtServiceBindingTypes,
   IAdtServiceGroupReadable,
   IAdtTransportAware,
@@ -225,6 +226,9 @@ export type _IAdtLayoutReadable = Assert<
 >;
 export type _IAdtLayoutUpdatable = Assert<
   EveryMemberTakesAnalyse<IAdtLayoutUpdatable<Probe, Probe, keyof Probe>>
+>;
+export type _IAdtSchemaReadable = Assert<
+  EveryMemberTakesAnalyse<IAdtSchemaReadable<Probe, Probe, keyof Probe>>
 >;
 export type _IAdtValidatable = Assert<
   EveryMemberTakesAnalyse<IAdtValidatable<Probe, Probe, keyof Probe>>

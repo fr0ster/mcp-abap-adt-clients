@@ -70,6 +70,7 @@ import type {
   IAdtRepositoryStructure,
   IAdtRequest,
   IAdtRunnable,
+  IAdtSchemaReadable,
   IAdtServiceBindingTypes,
   IAdtServiceGroupReadable,
   IAdtTransportAware,
@@ -348,6 +349,13 @@ export type _HeadersIAdtLayoutUpdatable = Assert<
     IAdtLayoutUpdatable<Probe, Probe, keyof Probe>,
     never,
     'updateLayout'
+  >
+>;
+export type _HeadersIAdtSchemaReadable = Assert<
+  EveryMemberTakesHeaders<
+    IAdtSchemaReadable<Probe, Probe, keyof Probe>,
+    never,
+    'readSchema'
   >
 >;
 export type _HeadersIAdtValidatable = Assert<

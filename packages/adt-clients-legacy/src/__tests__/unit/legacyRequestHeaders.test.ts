@@ -193,6 +193,8 @@ const SENDS_NO_REQUEST: ReadonlySet<string> = new Set([
   'AdtAdobeFormAbsentLegacy.activate',
   'AdtAdobeFormAbsentLegacy.readLayout',
   'AdtAdobeFormAbsentLegacy.updateLayout',
+  'AdtAdobeFormAbsentLegacy.update',
+  'AdtAdobeFormAbsentLegacy.readSchema',
   'AdtScalarFunctionAbsentLegacy.create',
   'AdtScalarFunctionAbsentLegacy.update',
   'AdtScalarFunctionAbsentLegacy.updateMetadata',

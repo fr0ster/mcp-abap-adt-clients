@@ -1505,6 +1505,13 @@ adobe_forms:
       params:
         package_name: "$TMP"
         description: "ADT Adobe form"
+    - name: "adt_adobe_form_data_provider"
+      enabled: true
+      # On premise only: the cloud table has no Adobe form row.
+      available_in: ["onprem"]
+      description: "A data provider of the run's own in $TMP (query class, custom entity, service definition), a form whose source names it, a layout, the activation and the XSD; everything deleted"
+      params:
+        package_name: "$TMP"
 
 type_groups:
   test_cases:

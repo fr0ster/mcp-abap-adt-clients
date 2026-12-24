@@ -24,6 +24,7 @@ import type {
   IAdtMetadataReadable,
   IAdtMetadataUpdatable,
   IAdtReadable,
+  IAdtSchemaReadable,
   IAdtTransportAware,
   IAdtUpdatable,
   IAdtValidatable,
@@ -133,6 +134,7 @@ type VL = IAdtVersionListable<Cfg, string, K>;
 type T = IAdtTransportAware<Cfg, string, K>;
 type LR = IAdtLayoutReadable<Cfg, string, K>;
 type LU = IAdtLayoutUpdatable<Cfg, string, K>;
+type SR = IAdtSchemaReadable<Cfg, string, K>;
 type U = IAdtUpdatable<Cfg, string, K, 'source'>;
 type MU = IAdtMetadataUpdatable<Cfg, string, K, 'source'>;
 type UT = IAdtUpdatable<Cfg, string, K>;
@@ -159,6 +161,7 @@ export type _EveryIdentifyingOverload = [
   Assert<BothConfigs<T['readTransport'], Id>>,
   Assert<BothConfigs<LR['readLayout'], Id>>,
   Assert<BothConfigs<LU['updateLayout'], Id>>,
+  Assert<BothConfigs<SR['readSchema'], Id>>,
   Assert<BothConfigs<U['update'], Id>>,
   Assert<BothConfigs<MU['updateMetadata'], Id>>,
   Assert<BothConfigs<LFU['update'], Id>>,
@@ -179,6 +182,8 @@ export type _EveryWriteOption = [
   Assert<BothOptionRequired<LU['updateLayout'], 'modelSource', 1>>,
   Assert<BothOptionRequired<LU['updateLayout'], 'layout', 1>>,
   Assert<BothOptionRequired<LU['updateLayout'], 'lockHandle', 1>>,
+  // The schema's member sends the form's source as read too.
+  Assert<BothOptionRequired<SR['readSchema'], 'modelSource', 1>>,
   // A lock-free write refuses the handle and still needs its source.
   Assert<BothOptionRefused<LFU['update'], 'lockHandle', 1>>,
   Assert<BothOptionRequired<LFU['update'], 'source', 1>>,

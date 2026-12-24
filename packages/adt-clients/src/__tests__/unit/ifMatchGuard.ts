@@ -216,8 +216,10 @@ function contentTypeOf(call: Recorded): unknown[] {
  * The update members whose guarded write goes without the `charset`
  * parameter, by `<class>.<member>` — SAP builds their ETag with the media
  * type. Every `updateMetadata` writes an XML document and is one of them;
- * these `update`s are too: the DDIC sources and the message class message
- * (a `PUT` of its class's XML document).
+ * these `update`s are too: the DDIC sources, the message class message
+ * (a `PUT` of its class's XML document) and the Adobe form's source, whose
+ * read answers an ETag carrying `application/json` (measured on premise,
+ * 2026-12-24; the guarded write is proved by the live data provider cycle).
  */
 export const SOURCES_WITHOUT_CHARSET_WHEN_GUARDED: ReadonlySet<string> =
   new Set([
@@ -225,6 +227,7 @@ export const SOURCES_WITHOUT_CHARSET_WHEN_GUARDED: ReadonlySet<string> =
     'AdtTable.update',
     'AdtAppendStructure.update',
     'AdtMessageClassMessage.update',
+    'AdtAdobeForm.update',
   ]);
 
 /** Whether a member's guarded write drops the charset (see above). */

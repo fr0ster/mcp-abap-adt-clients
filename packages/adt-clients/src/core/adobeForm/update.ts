@@ -1,0 +1,53 @@
+/**
+ * An Adobe form's source write: one `PUT` of `source/main` under the caller's
+ * lock, as measured on premise (2026-12-24, one `$TMP` form with a `$TMP`
+ * data provider, activated and deleted).
+ *
+ * - The address is the source's, with `lockHandle` and, when given, `corrNr`.
+ * - The body is the caller's JSON (the abap-file-formats `sfpf` document:
+ *   `formatVersion`, `header`, `generalInformation`), sent as given: nothing
+ *   here builds, parses or corrects it. The measured write sent
+ *   `Content-Type: application/json; charset=utf-8`; the pair is the
+ *   caller's.
+ * - SAP answered `200`, the JSON it kept, and a new ETag.
+ *
+ * The answer is SAP's, as it came.
+ */
+import type { IAdtHeaders } from '@mcp-abap-adt/interfaces-adt';
+import type {
+  IAbapConnection,
+  IAdtWireResponse,
+} from '@mcp-abap-adt/interfaces-adt-connection';
+import { ADOBE_FORM, sourceUri } from '../../endpoints/objects';
+import { writeQuery } from '../../utils/internalUtils';
+import { updateRequestHeaders } from '../../utils/requestHeaders';
+import type { IUpdateAdobeFormParams } from './types';
+
+/**
+ * Write the source.
+ *
+ * **The whole content, every time.** This is a replace, never a merge: SAP
+ * rebuilds the form's settings from the JSON, so a field left out is gone.
+ * Read what the form holds, change what you mean to change, and pass the
+ * result.
+ *
+ * A guarded write (`ifMatch`) drops the `charset` of the `Content-Type`: the
+ * form's ETag carries the media type (`…application/json_…`, measured on the
+ * source read), which is the rule `'dropped'` states. The guarded write itself
+ * is not measured.
+ */
+export async function updateAdobeFormSource(
+  connection: IAbapConnection,
+  headers: IAdtHeaders,
+  ifMatch: string | undefined,
+  args: IUpdateAdobeFormParams,
+  lockHandle: string,
+): Promise<IAdtWireResponse> {
+  return connection.makeAdtRequest({
+    url: `${sourceUri(ADOBE_FORM.uri(args.adobe_form_name))}${writeQuery(lockHandle, args.transport_request)}`,
+    method: 'PUT',
+    timeout: 0,
+    data: args.source,
+    headers: updateRequestHeaders(headers, ifMatch, 'dropped'),
+  });
+}

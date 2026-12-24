@@ -8,14 +8,18 @@
  *
  * Served on premise only: the factory is gated by the on-premise row of
  * `ADT_TYPES_ONPREM` (the cloud lists the collection and is not measured).
- * The layout (the XDP) is reached through the ADT actions `download` and
- * `upload`, each of which carries the form's source as the caller read it
- * (`modelSource`). What SAP answers is the member's answer — on a form SAP
- * delivers too, where earlier research saw the action refused.
+ * The source (`source/main`, a JSON document) is written by `update` under
+ * the caller's lock; it names the form's data provider. The layout (the XDP)
+ * is reached through the ADT actions `download` and `upload`, the data schema
+ * (the XSD) through `downloadxsd`, each of which carries the form's source as
+ * the caller read it (`modelSource`). What SAP answers is the member's
+ * answer — on a form SAP delivers too, where earlier research saw the action
+ * refused.
  */
 import type {
   AdtObjectIdentity,
   AdtReadVersion,
+  AdtRequiredUpdateOptions,
   IAdobeFormResults,
   IAdtActivatable,
   IAdtActivationOptions,
@@ -34,8 +38,11 @@ import type {
   IAdtOperationOptions,
   IAdtReadable,
   IAdtResponse,
+  IAdtSchemaReadable,
   IAdtSystemContext,
   IAdtTypeTables,
+  IAdtUpdatable,
+  IAdtUpdateOptions,
   IAdtValidatable,
   IAnalyse,
 } from '@mcp-abap-adt/interfaces-adt';
@@ -63,11 +70,12 @@ import type { IReadOptions } from '../shared/types';
 import { activateAdobeForm } from './activation';
 import { createAdobeForm } from './create';
 import { deleteAdobeForm } from './delete';
-import { runAdobeFormLayoutAction } from './layout';
+import { runAdobeFormAction } from './layout';
 import { lockAdobeForm } from './lock';
 import { getAdobeForm, getAdobeFormSource } from './read';
 import type { adobeFormDocuments, IAdobeFormConfig } from './types';
 import { unlockAdobeForm } from './unlock';
+import { updateAdobeFormSource } from './update';
 import { validateAdobeFormName } from './validation';
 
 /** What each slot of the result set answers. */
@@ -95,8 +103,10 @@ export class AdtAdobeForm<
     IAdtCreatable<IAdobeFormConfig, T['created']>,
     IAdtMetadataReadable<IAdobeFormConfig, T['metadata'], 'adobeFormName'>,
     IAdtReadable<IAdobeFormConfig, T['source'], 'adobeFormName'>,
+    IAdtUpdatable<IAdobeFormConfig, T['updated'], 'adobeFormName', 'source'>,
     IAdtLayoutReadable<IAdobeFormConfig, T['layout'], 'adobeFormName'>,
     IAdtLayoutUpdatable<IAdobeFormConfig, T['layoutUpdated'], 'adobeFormName'>,
+    IAdtSchemaReadable<IAdobeFormConfig, T['schema'], 'adobeFormName'>,
     IAdtLockable<IAdobeFormConfig, 'adobeFormName'>,
     IAdtActivatable<IAdobeFormConfig, T['activation'], 'adobeFormName'>,
     IAdtLockedDeletable<IAdobeFormConfig, T['deletion'], 'adobeFormName'>
@@ -232,6 +242,72 @@ export class AdtAdobeForm<
     );
   }
 
+  /**
+   * Write the source — one `PUT` of `source/main` under the caller's lock
+   * (`options.lockHandle`, and `config.transportRequest` as `corrNr`), with
+   * the caller's headers; the measured write sent
+   * `application/json; charset=utf-8`.
+   *
+   * `options.source` is the form's whole JSON document (abap-file-formats
+   * `sfpf`: `formatVersion`, `header`, `generalInformation`), sent as given:
+   * nothing here builds, parses or corrects it.
+   *
+   * **The whole content, every time.** This is a replace, never a merge: read
+   * the form's JSON with `read`, change what you mean to change, and pass the
+   * result — a field left out is gone.
+   *
+   * **The data provider** is `generalInformation.dataprovider`, spelled all
+   * lowercase: the name of a service definition whose leading entity
+   * supports `#OUTPUT_FORM_DATA_PROVIDER`. SAP's transformation skips a
+   * member it does not know without a word, so `dataProvider` (camel case)
+   * is dropped, the `PUT` still answers `200`, and the activation is then
+   * refused with `SWB_TOOL(004)` "Data Provider is empty" (measured on
+   * premise, 2026-12-24; SAP's handler read). The siblings SAP's schema
+   * names are `fontEmbed`, `layoutMirroring` and `reduceDataVolume`.
+   *
+   * SAP's behaviour, measured: every write rebuilds the form's context
+   * record from the JSON, so the generated data context (FPCONTEXT-CONTEXT)
+   * is empty until the next activation regenerates it; the active version is
+   * not touched. SAP answers `200` with the JSON it kept and a new ETag.
+   */
+  update<E extends IAdtError>(
+    config: Identity,
+    options: { headers: IAdtHeaders } & IAdtUpdateOptions<E> &
+      IAdtLockedWrite &
+      AdtRequiredUpdateOptions<'source'> & { analyse: IAnalyse<E> },
+  ): Promise<IAdtResponse<T['updated'], E | IAdtError>>;
+  update(
+    config: Identity,
+    options: { headers: IAdtHeaders } & IAdtUpdateOptions<IAdtError> &
+      IAdtLockedWrite &
+      AdtRequiredUpdateOptions<'source'>,
+  ): Promise<IAdtResponse<T['updated'], IAdtError>>;
+  async update<E extends IAdtError = IAdtError>(
+    config: Identity,
+    options: { headers: IAdtHeaders } & IAdtUpdateOptions<E> &
+      IAdtLockedWrite &
+      AdtRequiredUpdateOptions<'source'>,
+  ): Promise<IAdtResponse<T['updated'], E | IAdtError>> {
+    const connection = withCallTimeout(this.connection, options?.timeout);
+    const name = this.name(config);
+    return answering(
+      () =>
+        updateAdobeFormSource(
+          connection,
+          options.headers,
+          options.ifMatch,
+          {
+            adobe_form_name: name,
+            source: options.source,
+            transport_request: config.transportRequest,
+          },
+          options.lockHandle,
+        ),
+      this.results.updated,
+      options?.analyse,
+    );
+  }
+
   /** Read the `blue:blueSource` document. */
   readMetadata<E extends IAdtError>(
     config: Identity,
@@ -278,7 +354,7 @@ export class AdtAdobeForm<
     const name = this.name(config);
     return answering(
       () =>
-        runAdobeFormLayoutAction(
+        runAdobeFormAction(
           connection,
           options.headers,
           name,
@@ -324,7 +400,7 @@ export class AdtAdobeForm<
     const name = this.name(config);
     return answering(
       () =>
-        runAdobeFormLayoutAction(
+        runAdobeFormAction(
           connection,
           options.headers,
           name,
@@ -333,6 +409,49 @@ export class AdtAdobeForm<
           options.layout,
         ),
       this.results.layoutUpdated,
+      options?.analyse,
+    );
+  }
+
+  /**
+   * Read the data schema: the action `downloadxsd`, one `POST` carrying
+   * `options.modelSource`, sent with `model_version=active`. Its answer is
+   * the `actions:actionResult`, shaped as `readLayout`'s: the XSD is the
+   * base64 `file` of the JSON its `genericui:content` holds, base64 too.
+   *
+   * Measured on premise (2026-12-24) on a form whose data provider was set
+   * and which was activated, with its active source as `modelSource`: the XSD
+   * was a `schema` element whose `Form` element holds the provider's entity.
+   * What SAP answers for a form not activated, or with no data provider, is
+   * not measured.
+   */
+  readSchema<E extends IAdtError>(
+    config: Identity,
+    options: { headers: IAdtHeaders } & IAdtOperationOptions<E> &
+      IAdtLayoutModel & { analyse: IAnalyse<E> },
+  ): Promise<IAdtResponse<T['schema'], E | IAdtError>>;
+  readSchema(
+    config: Identity,
+    options: { headers: IAdtHeaders } & IAdtOperationOptions & IAdtLayoutModel,
+  ): Promise<IAdtResponse<T['schema'], IAdtError>>;
+  async readSchema<E extends IAdtError = IAdtError>(
+    config: Identity,
+    options: { headers: IAdtHeaders } & IAdtOperationOptions<E> &
+      IAdtLayoutModel,
+  ): Promise<IAdtResponse<T['schema'], E | IAdtError>> {
+    const connection = withCallTimeout(this.connection, options?.timeout);
+    const name = this.name(config);
+    return answering(
+      () =>
+        runAdobeFormAction(
+          connection,
+          options.headers,
+          name,
+          'downloadxsd',
+          options.modelSource,
+          undefined,
+        ),
+      this.results.schema,
       options?.analyse,
     );
   }

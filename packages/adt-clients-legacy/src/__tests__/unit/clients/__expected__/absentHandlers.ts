@@ -1911,7 +1911,19 @@ export const EXPECTED: Readonly<Record<string, unknown>> = {
           message:
             'AdobeForm is not supported on this SAP system: /sap/bc/adt/formobjects/sfpf5f, the endpoint this type needs, is absent from the discovery of a legacy system (7.40 SP04): not advertised, not measured, so the type is refused until a run measures it.',
         },
+        readSchema: {
+          origin: 'refusal',
+          code: 'ADT_UNSUPPORTED_OPERATION',
+          message:
+            'AdobeForm is not supported on this SAP system: /sap/bc/adt/formobjects/sfpf5f, the endpoint this type needs, is absent from the discovery of a legacy system (7.40 SP04): not advertised, not measured, so the type is refused until a run measures it.',
+        },
         unlock: {
+          origin: 'refusal',
+          code: 'ADT_UNSUPPORTED_OPERATION',
+          message:
+            'AdobeForm is not supported on this SAP system: /sap/bc/adt/formobjects/sfpf5f, the endpoint this type needs, is absent from the discovery of a legacy system (7.40 SP04): not advertised, not measured, so the type is refused until a run measures it.',
+        },
+        update: {
           origin: 'refusal',
           code: 'ADT_UNSUPPORTED_OPERATION',
           message:

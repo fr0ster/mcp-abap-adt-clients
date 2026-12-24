@@ -104,6 +104,15 @@ const SENT_BEFORE_36: Record<string, IAdtHeaders> = {
     contentType:
       'application/vnd.sap.adt.serverdriven.actions.simple.input.v1+xml',
   },
+  'AdtAdobeForm.readSchema': {
+    accept: 'application/vnd.sap.adt.serverdriven.actions.simple.result.v1+xml',
+    contentType:
+      'application/vnd.sap.adt.serverdriven.actions.simple.input.v1+xml',
+  },
+  'AdtAdobeForm.update': {
+    accept: 'application/json',
+    contentType: 'application/json; charset=utf-8',
+  },
   'AdtAccessControl.activate': {
     accept: 'application/xml',
     contentType: 'application/xml',

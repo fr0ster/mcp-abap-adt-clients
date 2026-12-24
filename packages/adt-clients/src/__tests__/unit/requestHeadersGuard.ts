@@ -41,6 +41,7 @@ export const HEADER_MEMBERS = [
   'activate',
   'readLayout',
   'updateLayout',
+  'readSchema',
   'checkState',
   'removeObject',
   'addObject',
@@ -202,6 +203,7 @@ export function objectRows(
     'checkState',
     'readLayout',
     'updateLayout',
+    'readSchema',
   ];
   for (const [name, entry] of Object.entries<HandlerEntry>(HANDLERS)) {
     const config = entry.config as Record<string, unknown>;
@@ -233,6 +235,7 @@ export function objectRows(
                 ...(member === 'update' ? entry.updateOptions : undefined),
               });
             case 'readLayout':
+            case 'readSchema':
               return fn(config, { headers, modelSource: '{}' });
             case 'updateLayout':
               return fn(config, {

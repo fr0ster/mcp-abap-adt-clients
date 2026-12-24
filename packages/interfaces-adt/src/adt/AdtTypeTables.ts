@@ -523,7 +523,12 @@ export const ADT_TYPES_ONPREM = {
   // through the ADT actions `download` and `upload`, activate (answered: a form
   // with no data provider is cancelled with SWB_TOOL 004 "Data Provider is
   // empty", which is the activation's answer) and delete under the lock. The
-  // cloud lists the collection in its discovery and is not measured.
+  // source write (`update`: a PUT of `source/main` under the lock, the JSON
+  // whose `generalInformation.dataprovider` names the data provider) and the
+  // data schema (`readSchema`: the action `downloadxsd`) were measured on the
+  // same release on 2026-12-24, on a $TMP form with a $TMP data provider,
+  // activated and deleted. The cloud lists the collection in its discovery
+  // and is not measured.
   adobeForm: {
     kind: 'adobe_form',
     collection: '/sap/bc/adt/formobjects/sfpf5f',
@@ -538,10 +543,12 @@ export const ADT_TYPES_ONPREM = {
           'read',
           'source',
           'readMetadata',
+          'update',
           'lock',
           'unlock',
           'readLayout',
           'updateLayout',
+          'readSchema',
           'activate',
           'delete',
         ],

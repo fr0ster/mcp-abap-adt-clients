@@ -648,9 +648,13 @@ export interface IAdtLockedDeletable<
  * member is one request, so reading that source is the caller's `read`, and
  * its answer is passed here as it came; the implementation encodes it.
  *
+ * The action `downloadxsd` (the form's data schema, {@link IAdtSchemaReadable})
+ * carries the same model instance (measured on premise, 2026-12-24).
+ *
  * Open, not measured: what `upload` does with a source older than the form's
- * current one, and the model version — the measured actions name
- * `model_version=inactive`, and no member takes another.
+ * current one, and the model version beyond the one each member sends — the
+ * layout actions name `model_version=inactive`, `downloadxsd`
+ * `model_version=active`, and no member takes another.
  */
 export interface IAdtLayoutModel {
   readonly modelSource: string;
@@ -737,6 +741,46 @@ export interface IAdtLayoutUpdatable<
       IAdtLayoutModel &
       IAdtLockedWrite & { readonly layout: string },
   ): Promise<IAdtResponse<TLayoutUpdated>>;
+}
+
+/**
+ * The object has a **data schema** derived from it — an Adobe form's XSD, the
+ * structure of the data its data provider supplies — and it can be read.
+ *
+ * Its own atom, because the schema is neither the source, the document nor
+ * the layout: ADT serves it only through the action `downloadxsd`, a `POST`
+ * whose body carries the form's source as its model instance
+ * ({@link IAdtLayoutModel}) and whose answer carries the XSD, encoded as the
+ * `download` action's answer carries the XDP (measured on premise,
+ * 2026-12-24, on a `$TMP` form whose data provider was set and which was
+ * activated: the answer was `status="OK"` and held a `schema` element naming
+ * the data provider's entity). The action is sent with
+ * `model_version=active`, as measured; what it answers for a form never
+ * activated, or with no data provider, is not measured — whatever SAP answers
+ * is the member's answer.
+ */
+export interface IAdtSchemaReadable<
+  TConfig,
+  TSchema,
+  TRequired extends keyof TConfig,
+> {
+  /**
+   * Read the data schema — the `downloadxsd` action, one request.
+   *
+   * @param config - Object identification
+   * @param options - `modelSource` for the form's source as read (the
+   *                  active one, as measured), `analyse` for the verdict
+   * @returns whatever this implementation's reading makes of the answer
+   */
+  readSchema<E extends IAdtError>(
+    config: AdtObjectIdentity<TConfig, TRequired>,
+    options: { headers: IAdtHeaders } & IAdtOperationOptions<E> &
+      IAdtLayoutModel & { analyse: IAnalyse<E> },
+  ): Promise<IAdtResponse<TSchema, E | IAdtError>>;
+  readSchema(
+    config: AdtObjectIdentity<TConfig, TRequired>,
+    options: { headers: IAdtHeaders } & IAdtOperationOptions & IAdtLayoutModel,
+  ): Promise<IAdtResponse<TSchema>>;
 }
 
 export interface IAdtValidatable<

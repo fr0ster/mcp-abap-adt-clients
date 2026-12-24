@@ -1275,6 +1275,14 @@ export class AdtAdobeFormAbsentLegacy extends AdtAdobeForm<
     return failed(this.#absence());
   }
 
+  override async update(): Promise<IAdtResponse<never>> {
+    return failed(this.#absence());
+  }
+
+  override async readSchema(): Promise<IAdtResponse<never>> {
+    return failed(this.#absence());
+  }
+
   override async delete(): Promise<IAdtResponse<never>> {
     return failed(this.#absence());
   }

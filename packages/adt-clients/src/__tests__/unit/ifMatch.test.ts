@@ -150,6 +150,7 @@ describe('a guarded write of an XML document or a DDIC source drops the charset'
       stripped,
       [
         'accessControl.updateMetadata',
+        'adobeForm.update',
         'appendStructure.update',
         'behaviorDefinition.updateMetadata',
         'class.updateMetadata',

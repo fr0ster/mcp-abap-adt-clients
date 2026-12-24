@@ -249,10 +249,124 @@ describe('the layout', () => {
     assert.equal(unb64(contentAfter(body, '<genericui:source>')), SOURCE);
   });
 
+  it('readSchema POSTs the downloadxsd action on the active model with the source as its model instance', async () => {
+    const xsd =
+      '<?xml version="1.0" encoding="utf-8"?><schema version="1"><element name="Form"/></schema>';
+    const result = `<actions:actionResult status="OK" xmlns:actions="http://www.sap.com/adt/actions"><genericui:uiInfo xmlns:genericui="http://www.sap.com/adt/genericui"><genericui:content><adtcore:content adtcore:encoding="base64" xmlns:adtcore="http://www.sap.com/adt/core">${b64(JSON.stringify({ file: b64(xsd) }))}</adtcore:content></genericui:content></genericui:uiInfo></actions:actionResult>`;
+    const { form, requests } = onPrem(answered(result));
+    const answer = await form.readSchema(
+      { adobeFormName: 'ZMCP_FORM_A' },
+      { headers: TEST_HEADERS, modelSource: SOURCE },
+    );
+    assertLength(requests, 1);
+    assert.equal(requests[0]?.method, 'POST');
+    assert.equal(
+      requests[0]?.url,
+      `${OBJ}/actions/downloadxsd?objectUri=%2Fsap%2Fbc%2Fadt%2Fformobjects%2Fsfpf5f%2Fzmcp_form_a&OBJECT_NAME=ZMCP_FORM_A&model_version=active`,
+    );
+    const body = String(requests[0]?.data);
+    assertNotContains(body, '<actions:parameter>');
+    assert.equal(unb64(contentAfter(body, '<genericui:source>')), SOURCE);
+    assertEqual(requests[0]?.headers, {
+      Accept: TEST_HEADERS.accept,
+      'Content-Type': TEST_HEADERS.contentType,
+    });
+    // The action's answer, whole: the XSD is the caller's to read out of it.
+    assert.equal(answer.ok ? answer.getResult().value : '', result);
+  });
+
+  it('answers a refused schema read as the failure SAP sent', async () => {
+    const { form } = onPrem(answered('<exc:exception/>', 400));
+    const answer = await form.readSchema(
+      { adobeFormName: 'ZMCP_FORM_A' },
+      { headers: TEST_HEADERS, modelSource: SOURCE },
+    );
+    assert.equal(answer.ok, false);
+    assert.equal(answer.ok ? 0 : answer.getError().response?.status, 400);
+  });
+
   it('the action body escapes nothing it carries: every value is base64', () => {
     const body = layoutActionBody('{"a":"<&>"}', '<x/>');
     assertNotContains(body, '<&>');
     assertNotContains(body, '<x/>');
+  });
+});
+
+describe('the source write', () => {
+  const WITH_PROVIDER =
+    '{"formatVersion":"1","header":{"description":"probe","originalLanguage":"en"},"generalInformation":{"dataprovider":"ZMCP_SD_A"}}';
+
+  it('PUTs source/main under the lock handle with the JSON exactly as given and the caller headers', async () => {
+    const { form, requests, sessions } = onPrem(answered(WITH_PROVIDER));
+    const answer = await form.update(
+      { adobeFormName: 'ZMCP_FORM_A' },
+      { headers: TEST_HEADERS, source: WITH_PROVIDER, lockHandle: 'H/1' },
+    );
+    assertLength(requests, 1);
+    assert.equal(requests[0]?.method, 'PUT');
+    assert.equal(requests[0]?.url, `${OBJ}/source/main?lockHandle=H%2F1`);
+    // Byte for byte: no member renamed, added or reordered.
+    assert.equal(requests[0]?.data, WITH_PROVIDER);
+    assertEqual(requests[0]?.headers, {
+      Accept: TEST_HEADERS.accept,
+      'Content-Type': TEST_HEADERS.contentType,
+    });
+    // The write leaves the session alone: only LOCK and UNLOCK are stateful.
+    assertLength(sessions, 0);
+    assert.equal(answer.ok ? answer.getResult().value : '', WITH_PROVIDER);
+  });
+
+  it('sends a camel-case dataProvider as given: the library corrects nothing', async () => {
+    const camel = WITH_PROVIDER.replace('dataprovider', 'dataProvider');
+    const { form, requests } = onPrem(answered(''));
+    await form.update(
+      { adobeFormName: 'ZMCP_FORM_A' },
+      { headers: TEST_HEADERS, source: camel, lockHandle: 'H1' },
+    );
+    assert.equal(requests[0]?.data, camel);
+  });
+
+  it('carries the transport request as corrNr', async () => {
+    const { form, requests } = onPrem(answered(''));
+    await form.update(
+      { adobeFormName: 'ZMCP_FORM_A', transportRequest: 'DEVK900001' },
+      { headers: TEST_HEADERS, source: SOURCE, lockHandle: 'H1' },
+    );
+    assert.equal(
+      requests[0]?.url,
+      `${OBJ}/source/main?lockHandle=H1&corrNr=DEVK900001`,
+    );
+  });
+
+  it('a guarded write sends If-Match and the Content-Type without its charset', async () => {
+    const { form, requests } = onPrem(answered(''));
+    await form.update(
+      { adobeFormName: 'ZMCP_FORM_A' },
+      {
+        headers: {
+          accept: 'application/json',
+          contentType: 'application/json; charset=utf-8',
+        },
+        source: SOURCE,
+        lockHandle: 'H1',
+        ifMatch: 'ETAG1',
+      },
+    );
+    assertEqual(requests[0]?.headers, {
+      Accept: 'application/json',
+      'Content-Type': 'application/json',
+      'If-Match': 'ETAG1',
+    });
+  });
+
+  it('answers a refused write as the failure SAP sent', async () => {
+    const { form } = onPrem(answered('<exc:exception/>', 423));
+    const answer = await form.update(
+      { adobeFormName: 'ZMCP_FORM_A' },
+      { headers: TEST_HEADERS, source: SOURCE, lockHandle: 'H1' },
+    );
+    assert.equal(answer.ok, false);
+    assert.equal(answer.ok ? 0 : answer.getError().response?.status, 423);
   });
 });
 
