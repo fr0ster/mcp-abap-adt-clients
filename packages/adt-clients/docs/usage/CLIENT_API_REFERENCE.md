@@ -3087,6 +3087,14 @@ request each, in the order you call them:
   /atc/worklists/{worklistId}/{objectSetName}`, one set of the worklist in
   the worklist's shape. Slot `objectSet`.
 
+Both slots are optional in `IAtcResults`, so a result set written for 49.7.0
+still fits. Each member answers its slot's strategy's type when the set gives
+it, the raw document's `string` when the set leaves it out, and either when
+the set's type names the slot as optional (`AtcSlotValue`) — never
+`undefined`. `getAtc(results)` answers `AdtAtc<AtcValuesOf<typeof results>>`;
+a direct `new AdtAtc<…>(connection, { logger, results })` passes the same
+`AtcValuesOf<typeof results>`.
+
 ```typescript
 const created = await atc.createWorklist();
 if (!created.ok) throw new Error(created.getError().message);

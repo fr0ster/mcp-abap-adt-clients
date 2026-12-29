@@ -36,11 +36,7 @@ import type { ILogger } from '@mcp-abap-adt/interfaces-utils';
 import type { AdtLoggedOptions } from '../../core/shared/handlerOptions';
 import { AdtOperationError } from '../../utils/adtErrors';
 import { answering } from '../../utils/adtResponse';
-import {
-  type ResultStrategiesOf,
-  type ResultValuesOf,
-  rawDocument,
-} from '../../utils/resultStrategy';
+import { type ResultValuesOf, rawDocument } from '../../utils/resultStrategy';
 import { getAtcResult, listAtcResults } from './results';
 import {
   buildAtcObjectUri,
@@ -132,15 +128,66 @@ type RawDocumentValue = ResultValuesOf<{
 type IsOptional<T, K extends keyof T> =
   Record<never, never> extends Pick<T, K> ? true : false;
 
+declare const atcSlotValue: unique symbol;
+
+/**
+ * An optional slot's value in a values map: the strategy's value `X`, boxed,
+ * so the `undefined` an optional key adds (with `exactOptionalPropertyTypes`
+ * off) never mixes with an `undefined` the strategy itself answers. A type
+ * only: nothing of this shape is ever built.
+ */
+export interface AtcSlotBox<X> {
+  readonly [atcSlotValue]: X;
+}
+
+/**
+ * The value a slot of a values map holds: a box's content, or the value
+ * itself for a slot the map names plainly (`ResultValuesOf` of a set that
+ * gives the slot). An absent slot's `undefined` is no box and no value.
+ */
+type Unboxed<V> = V extends AtcSlotBox<infer X> ? X : Exclude<V, undefined>;
+
+/** The value a strategy answers; a slot left out (`undefined`) answers none. */
+type StrategyValue<S> =
+  Exclude<S, undefined> extends IResultStrategy<infer X> ? X : never;
+
+/**
+ * The values a result set answers, slot by slot — `ResultValuesOf`, except
+ * that a slot the set's type names as optional holds its strategy's value
+ * boxed. Homomorphic, so a slot keeps its optionality; `AtcSlotValue` reads
+ * an optional one as its strategy's value or the raw document.
+ */
+export type AtcValuesOf<R> = {
+  readonly [K in keyof R]: K extends AtcOptionalSlot
+    ? IsOptional<R, K> extends true
+      ? AtcSlotBox<StrategyValue<R[K]>>
+      : StrategyValue<R[K]>
+    : R[K] extends IResultStrategy<infer X>
+      ? X
+      : never;
+};
+
+/**
+ * The result strategies that answer the values `T`, slot by slot: an optional
+ * slot's strategy answers its unboxed value. Homomorphic over `T`, so a slot
+ * optional in `T` is optional here.
+ */
+export type AtcStrategiesOf<T> = {
+  readonly [K in keyof T]: K extends AtcOptionalSlot
+    ? IResultStrategy<Unboxed<T[K]>>
+    : IResultStrategy<T[K]>;
+};
+
 /**
  * What a member of an optional slot answers for the values `T`: the slot's
  * value when `T` names it, the raw document when `T` leaves it out, either
- * when `T` names it as optional — it may be absent at run time.
+ * when `T` names it as optional — it may be absent at run time. Never the
+ * `undefined` an optional key adds.
  */
 export type AtcSlotValue<T, K extends AtcOptionalSlot> = K extends keyof T
   ? IsOptional<T, K> extends true
-    ? T[K] | RawDocumentValue
-    : T[K]
+    ? Unboxed<T[K]> | RawDocumentValue
+    : Unboxed<T[K]>
   : RawDocumentValue;
 
 /** A strategy for each optional slot, typed by what its member answers. */
@@ -156,10 +203,10 @@ type AtcOptionalReaders<T> = {
  * slots of any set, as `getAtc`'s does.
  */
 function optionalReaders<T extends AtcValues>(
-  results: ResultStrategiesOf<T>,
+  results: AtcStrategiesOf<T>,
 ): AtcOptionalReaders<T>;
 function optionalReaders(
-  results: ResultStrategiesOf<AtcValues>,
+  results: AtcStrategiesOf<AtcValues>,
 ): AtcOptionalReaders<AtcValues> {
   return {
     loadedResult: results.loadedResult ?? rawDocument,
@@ -179,13 +226,13 @@ export class AdtAtc<T extends AtcValues = ResultValuesOf<typeof atcDocuments>>
     IAtcFindings<T['findings']>,
     IAtcResultsReadable<T['resultList'], T['result']>
 {
-  private readonly results: ResultStrategiesOf<T>;
+  private readonly results: AtcStrategiesOf<T>;
   private readonly optional: AtcOptionalReaders<T>;
   private readonly logger: ILogger;
 
   constructor(
     private readonly connection: IAbapConnection,
-    options: AdtLoggedOptions<ResultStrategiesOf<T>>,
+    options: AdtLoggedOptions<AtcStrategiesOf<T>>,
   ) {
     this.logger = options.logger;
     this.results = options.results;

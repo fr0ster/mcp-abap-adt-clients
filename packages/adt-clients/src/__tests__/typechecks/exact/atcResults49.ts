@@ -10,6 +10,7 @@
 import {
   AdtAtc,
   type AdtRuntimeClient,
+  type AtcValuesOf,
   type ResultValuesOf,
   rawDocument,
 } from '@mcp-abap-adt/adt-clients';
@@ -94,5 +95,76 @@ export async function shippedDefault(): Promise<void> {
   if (set.ok) {
     const value = set.getResult().value;
     exactly<typeof value, string>(true);
+  }
+}
+
+/**
+ * A result set whose type names the two new slots as optional, as
+ * `IAtcResults` does. The answer follows the slot: a strategy the type names
+ * answers its own value — with the raw document beside it, since the slot may
+ * be absent at run time — never `undefined`; through `getAtc` and the
+ * constructor alike.
+ */
+interface ResultsWithOptionalSlots {
+  readonly checkVariant: typeof rawDocument;
+  readonly checkVariants: typeof rawDocument;
+  readonly worklist: typeof rawDocument;
+  readonly startedRun: typeof rawDocument;
+  readonly waitingRun: typeof rawDocument;
+  readonly runStatus: typeof rawDocument;
+  readonly findings: typeof rawDocument;
+  readonly resultList: typeof rawDocument;
+  readonly result: typeof rawDocument;
+  readonly loadedResult?: () => { readonly loaded: true };
+  readonly objectSet?: () => number;
+}
+declare const optionalSlots: ResultsWithOptionalSlots;
+
+export async function optionalSlotsNamed(): Promise<void> {
+  const atc = runtime.getAtc(optionalSlots);
+  const loaded = await atc.loadResult('W', 'D');
+  if (loaded.ok) {
+    const value = loaded.getResult().value;
+    exactly<typeof value, { readonly loaded: true } | string>(true);
+  }
+  const set = await atc.getObjectSet('W', 'S');
+  if (set.ok) {
+    const value = set.getResult().value;
+    exactly<typeof value, number | string>(true);
+  }
+
+  const constructed = new AdtAtc<AtcValuesOf<ResultsWithOptionalSlots>>(
+    connection,
+    { logger, results: optionalSlots },
+  );
+  const viaNew = await constructed.getObjectSet('W', 'S');
+  if (viaNew.ok) {
+    const value = viaNew.getResult().value;
+    exactly<typeof value, number | string>(true);
+  }
+}
+
+export async function strategyGiven(): Promise<void> {
+  const atc = runtime.getAtc({ ...results497, objectSet: () => 42 });
+  const set = await atc.getObjectSet('W', 'S');
+  if (set.ok) {
+    const value = set.getResult().value;
+    exactly<typeof value, number>(true);
+  }
+  const loaded = await atc.loadResult('W', 'D');
+  if (loaded.ok) {
+    const value = loaded.getResult().value;
+    exactly<typeof value, string>(true);
+  }
+
+  const results = { ...results497, objectSet: () => 42 };
+  const constructed = new AdtAtc<AtcValuesOf<typeof results>>(connection, {
+    logger,
+    results,
+  });
+  const viaNew = await constructed.getObjectSet('W', 'S');
+  if (viaNew.ok) {
+    const value = viaNew.getResult().value;
+    exactly<typeof value, number>(true);
   }
 }

@@ -60,8 +60,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) 
 - `IAtcResults` gains the two slots, **optional**: a 49.7.0 result set without
   them still fits `getAtc` and the constructor, and the two members then
   answer `rawDocument`'s value, as the types say (`AtcSlotValue`: the slot's
-  own type when given, the raw document's when left out). `atcDocuments`
-  names both as `rawDocument`.
+  own type when given, the raw document's when left out, either when the set's
+  type names the slot as optional — never `undefined`). `getAtc(results)`
+  answers `AdtAtc<AtcValuesOf<typeof results>>`; a direct constructor call
+  with a set whose type names a slot as optional passes
+  `AtcValuesOf<typeof results>` for that answer (`ResultValuesOf` of such a
+  set is refused there). `atcDocuments` names both as `rawDocument`.
 - The live case `atc_run/adt_atc_result_worklist`
   (`integration/runtime/atc/AtcResultWorklist.test.ts`) loads a stored result
   of the test user into a new worklist and reads the worklist and its `ALL`
