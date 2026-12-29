@@ -3098,9 +3098,17 @@ if (!put.ok) throw new Error(put.getError().message);
 const worklist = await atc.getFindings(worklistId);
 if (!worklist.ok) throw new Error(worklist.getError().message);
 
-// The name of the set of kind ALL, read from the worklist's objectSets:
-// your reading, not a member of this package.
+// The name of the set of kind ALL, from the worklist's objectSets. A reading
+// of your own, sketched here in plain string code; this package exports none.
+const setNameOfKind = (document: string, kind: string): string | undefined =>
+  document
+    .split('<atcworklist:objectSet ')
+    .slice(1)
+    .find((entry) => entry.includes(`atcworklist:kind="${kind}"`))
+    ?.split('atcworklist:name="')[1]
+    ?.split('"')[0];
 const allSetName = setNameOfKind(worklist.getResult().value, 'ALL');
+if (allSetName === undefined) throw new Error('no ALL set');
 const all = await atc.getObjectSet(worklistId, allSetName);
 if (!all.ok) throw new Error(all.getError().message);
 ```
