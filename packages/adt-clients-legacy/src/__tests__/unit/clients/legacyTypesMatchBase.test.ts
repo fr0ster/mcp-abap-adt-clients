@@ -105,6 +105,7 @@ type LegacyClientGetters = AllTrue<
     | 'getTransformation'
     | 'getTypeGroup'
     | 'getAdobeForm'
+    | 'getCheckVariant'
     | 'getScalarFunction'
     | 'getScalarFunctionImplementation'
     | 'getAppendStructure'

@@ -67,6 +67,7 @@ const absent = [
   'getTextElements',
   'getTypeGroup',
   'getAdobeForm',
+  'getCheckVariant',
 ] as const;
 
 /** The endpoint each type's refusal names (its collection). */
@@ -79,6 +80,7 @@ const endpointOf: Record<string, string> = {
   getTextElements: '/sap/bc/adt/textelements/programs',
   getTypeGroup: '/sap/bc/adt/ddic/typegroups',
   getAdobeForm: '/sap/bc/adt/formobjects/sfpf5f',
+  getCheckVariant: '/sap/bc/adt/atc/checkvariants',
 };
 
 /**

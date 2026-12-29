@@ -30,6 +30,7 @@ export const ABSENT_GETTERS = [
   'getApplicationJobTemplate',
   'getTypeGroup',
   'getAdobeForm',
+  'getCheckVariant',
 ] as const;
 
 export const PRIVATE_HELPERS = new Set([

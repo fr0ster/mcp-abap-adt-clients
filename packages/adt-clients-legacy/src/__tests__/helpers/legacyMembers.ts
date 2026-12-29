@@ -238,6 +238,11 @@ export const CONFIGS: Record<string, Record<string, unknown>> = {
     packageName: '$TMP',
     description: 'guard',
   },
+  getCheckVariant: {
+    checkVariantName: 'ZGUARD_CHKV',
+    packageName: '$TMP',
+    description: 'guard',
+  },
   getTypeGroup: {
     typeGroupName: 'ZGRD',
     source: 'TYPE-POOL zgrd .',
@@ -625,6 +630,18 @@ const ABSENT = {
     'updateMetadata',
     'validate',
   ],
+  getCheckVariant: [
+    'activate',
+    'create',
+    'delete',
+    'getVersionSource',
+    'getVersions',
+    'lock',
+    'readMetadata',
+    'unlock',
+    'updateMetadata',
+    'validate',
+  ],
   getTypeGroup: [
     'activate',
     'create',
@@ -665,6 +682,7 @@ const CLIENT_GETTERS = [
   'getAuthorizationField',
   'getBehaviorDefinition',
   'getBehaviorImplementation',
+  'getCheckVariant',
   'getClass',
   'getDataElement',
   'getDdl',
@@ -1680,6 +1698,11 @@ export const NON_PUBLIC: Record<string, { file: string; className: string }> = {
           'getTypeGroup',
           '../adt-clients/src/core/typeGroup/AdtTypeGroup.ts',
           'AdtTypeGroup',
+        ],
+        [
+          'getCheckVariant',
+          '../adt-clients/src/core/checkVariant/AdtCheckVariant.ts',
+          'AdtCheckVariant',
         ],
       ] as const
     ).map(([getter, file, className]) => [

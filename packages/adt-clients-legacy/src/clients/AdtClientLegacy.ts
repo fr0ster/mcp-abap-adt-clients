@@ -30,6 +30,7 @@ import {
   type AdtAuthorizationField,
   type AdtBehaviorDefinition,
   type AdtBehaviorImplementation,
+  type AdtCheckVariant,
   AdtClient,
   AdtContentTypesBase,
   type AdtDataElement,
@@ -73,7 +74,9 @@ import {
   BEHAVIOR_DEFINITION,
   type BehaviorDefinitionValues,
   behaviorDefinitionDocuments,
+  type CheckVariantValues,
   type ClassValues,
+  chkvDocuments,
   classDocuments,
   DATA_ELEMENT,
   type DataElementValues,
@@ -155,6 +158,7 @@ import type {
   IAppendStructureResults,
   IAuthorizationFieldResults,
   IBehaviorDefinitionResults,
+  ICheckVariantResults,
   IClassResults,
   IDdlResults,
   IEnhancementResults,
@@ -204,6 +208,7 @@ import {
   AdtAuthorizationFieldAbsentLegacy,
   AdtBehaviorDefinitionAbsentLegacy,
   AdtBehaviorImplementationAbsentLegacy,
+  AdtCheckVariantAbsentLegacy,
   AdtDataElementAbsentLegacy,
   AdtDdicTableTypeAbsentLegacy,
   AdtDomainAbsentLegacy,
@@ -958,6 +963,26 @@ export class AdtClientLegacy extends AdtClient<'basis740'> {
   ): AdtAdobeForm<AdobeFormValues, 'basis740'> {
     this.assertConnected();
     return new AdtAdobeFormAbsentLegacy(this.connection, {
+      logger: this.logger,
+      systemContext: this.systemContext,
+      lockRegistry: this.lockRegistry,
+      results,
+    });
+  }
+
+  override getCheckVariant(
+    this: this & AdtServedBy<'checkVariant'>,
+  ): AdtCheckVariant<ResultValuesOf<typeof chkvDocuments>, 'basis740'>;
+  override getCheckVariant<R extends ICheckVariantResults>(
+    this: this & AdtServedBy<'checkVariant'>,
+    results: R,
+  ): AdtCheckVariant<ResultValuesOf<R>, 'basis740'>;
+  override getCheckVariant(
+    this: this & AdtServedBy<'checkVariant'>,
+    results: ICheckVariantResults = chkvDocuments,
+  ): AdtCheckVariant<CheckVariantValues, 'basis740'> {
+    this.assertConnected();
+    return new AdtCheckVariantAbsentLegacy(this.connection, {
       logger: this.logger,
       systemContext: this.systemContext,
       lockRegistry: this.lockRegistry,

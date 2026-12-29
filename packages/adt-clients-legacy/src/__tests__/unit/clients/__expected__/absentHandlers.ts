@@ -1949,4 +1949,70 @@ export const EXPECTED: Readonly<Record<string, unknown>> = {
         },
       },
     },
+  'an absent legacy handler refuses every operation, as before getCheckVariant: each operation answers the same refusal and sends nothing 1':
+    {
+      objectType: 'CheckVariant',
+      refusals: {
+        activate: {
+          origin: 'refusal',
+          code: 'ADT_UNSUPPORTED_OPERATION',
+          message:
+            'CheckVariant is not supported on this SAP system: /sap/bc/adt/atc/checkvariants, the endpoint this type needs, is absent from the discovery of a legacy system (7.40 SP04): not advertised, not measured, so the type is refused until a run measures it.',
+        },
+        create: {
+          origin: 'refusal',
+          code: 'ADT_UNSUPPORTED_OPERATION',
+          message:
+            'CheckVariant is not supported on this SAP system: /sap/bc/adt/atc/checkvariants, the endpoint this type needs, is absent from the discovery of a legacy system (7.40 SP04): not advertised, not measured, so the type is refused until a run measures it.',
+        },
+        delete: {
+          origin: 'refusal',
+          code: 'ADT_UNSUPPORTED_OPERATION',
+          message:
+            'CheckVariant is not supported on this SAP system: /sap/bc/adt/atc/checkvariants, the endpoint this type needs, is absent from the discovery of a legacy system (7.40 SP04): not advertised, not measured, so the type is refused until a run measures it.',
+        },
+        getVersionSource: {
+          origin: 'refusal',
+          code: 'ADT_UNSUPPORTED_OPERATION',
+          message:
+            'CheckVariant is not supported on this SAP system: /sap/bc/adt/atc/checkvariants, the endpoint this type needs, is absent from the discovery of a legacy system (7.40 SP04): not advertised, not measured, so the type is refused until a run measures it.',
+        },
+        getVersions: {
+          origin: 'refusal',
+          code: 'ADT_UNSUPPORTED_OPERATION',
+          message:
+            'CheckVariant is not supported on this SAP system: /sap/bc/adt/atc/checkvariants, the endpoint this type needs, is absent from the discovery of a legacy system (7.40 SP04): not advertised, not measured, so the type is refused until a run measures it.',
+        },
+        lock: {
+          origin: 'refusal',
+          code: 'ADT_UNSUPPORTED_OPERATION',
+          message:
+            'CheckVariant is not supported on this SAP system: /sap/bc/adt/atc/checkvariants, the endpoint this type needs, is absent from the discovery of a legacy system (7.40 SP04): not advertised, not measured, so the type is refused until a run measures it.',
+        },
+        readMetadata: {
+          origin: 'refusal',
+          code: 'ADT_UNSUPPORTED_OPERATION',
+          message:
+            'CheckVariant is not supported on this SAP system: /sap/bc/adt/atc/checkvariants, the endpoint this type needs, is absent from the discovery of a legacy system (7.40 SP04): not advertised, not measured, so the type is refused until a run measures it.',
+        },
+        unlock: {
+          origin: 'refusal',
+          code: 'ADT_UNSUPPORTED_OPERATION',
+          message:
+            'CheckVariant is not supported on this SAP system: /sap/bc/adt/atc/checkvariants, the endpoint this type needs, is absent from the discovery of a legacy system (7.40 SP04): not advertised, not measured, so the type is refused until a run measures it.',
+        },
+        updateMetadata: {
+          origin: 'refusal',
+          code: 'ADT_UNSUPPORTED_OPERATION',
+          message:
+            'CheckVariant is not supported on this SAP system: /sap/bc/adt/atc/checkvariants, the endpoint this type needs, is absent from the discovery of a legacy system (7.40 SP04): not advertised, not measured, so the type is refused until a run measures it.',
+        },
+        validate: {
+          origin: 'refusal',
+          code: 'ADT_UNSUPPORTED_OPERATION',
+          message:
+            'CheckVariant is not supported on this SAP system: /sap/bc/adt/atc/checkvariants, the endpoint this type needs, is absent from the discovery of a legacy system (7.40 SP04): not advertised, not measured, so the type is refused until a run measures it.',
+        },
+      },
+    },
 };
