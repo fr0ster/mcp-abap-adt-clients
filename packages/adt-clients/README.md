@@ -16,6 +16,11 @@ TypeScript clients for SAP ABAP Development Tools (ADT).
 > **From 18.x?** Read [`docs/usage/MIGRATION-19.md`](docs/usage/MIGRATION-19.md)
 > first: 19.0.0 is where members became one endpoint call each.
 >
+> **From 49.x?** 50.0.0: `IAtcResults` requires `loadedResult` and
+> `objectSet`, the result slots of `getAtc()`'s new `loadResult` and
+> `getObjectSet`. A set of your own spreads `atcDocuments` or adds both. See
+> [`docs/usage/MIGRATION-50.md`](docs/usage/MIGRATION-50.md).
+>
 > **From 48.x?** 49.0.0 (on `interfaces-adt` ^34.2.0, with adt-strategies
 > 0.30.0; Node 22 or later): one member, one endpoint, one request. An
 > activation member sends the activation alone and no longer reads the
@@ -2478,6 +2483,7 @@ See [Architecture Documentation](docs/architecture/ARCHITECTURE.md#type-system-a
 One document per breaking release, each written for a consumer on the contract
 before it:
 
+- **[49.x → 50.0.0](docs/usage/MIGRATION-50.md)** — `IAtcResults` requires `loadedResult` and `objectSet`, the result slots of `getAtc()`'s new `loadResult` and `getObjectSet`: a result set of your own passed to `getAtc(results)` or the `AdtAtc` constructor spreads `atcDocuments` or adds both. A plain `getAtc()` needs nothing.
 - **49.5.0 → 49.6.0** — upgrade `@mcp-abap-adt/interfaces-adt` to 34.10.0 and this package to 49.6.0 together. `IAdobeFormResults` requires three new slots, `updated`, `metadataUpdated` and `schema`: a result set of your own passed to `getAdobeForm(results)`, and an explicit `AdtAdobeForm<T>` type, supply them (spreading `adobeFormDocuments` does). An exhaustive map or switch over `AdtOperation` adds `'readSchema'`, and one over `AdtTypeCodeWith<'onprem', 'update'>` / `AdtTypeCodeWith<'onprem', 'updateMetadata'>` (or the `AdtApiWith` forms) adds `'SFPF/5F'` / `'adobeForm'`. A plain `getAdobeForm()` with the shipped results needs nothing. See interfaces-adt's ["Adobe forms"](https://github.com/fr0ster/mcp-abap-adt-clients/blob/main/packages/interfaces-adt/README.md#adobe-forms).
 - **[48.x → 49.0.0](docs/usage/MIGRATION-49.md)** — one member, one endpoint, one request: an activation member sends the activation alone, and the inactive list after a checklist that does not state its outcome is the caller's to read and hand to `analyseActivation` (`readUnstatedActivation`, adt-strategies 0.30.0); `answeringActivation` is gone; `getTableSettings().patchMetadata` and the handler's `variant` constructor option are gone — a settings change is `readMetadata`, the pure `patchTableSettings` and `updateMetadata` with the read's ETag; `getUtils(results)` takes an `AdtUtilResults`, which names the `objectOutline` and `navigationTarget` slots (spread `utilDocuments`, or add both).
 - **[44.x → 45.0.0](docs/usage/MIGRATION-45.md)** — interfaces-adt 27: a full `IUtilResults` names `objectActivation`; `getUtils().activateObjects` posts a group activation to `/activation` (the caller picks it or `activateObjectsGroup` from discovery); every single-object activation takes `options.preauditRequested` (absent, `true`); after a silent checklist the member reads the inactive list once and hands it to `analyse`; the low-level activation functions take `preauditRequested`. With adt-strategies 0.22.0, `analyseActivation` reads an activation that activated nothing as a failure, with `stillInactive`.

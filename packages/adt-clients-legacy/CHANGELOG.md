@@ -4,6 +4,16 @@ All notable changes to this package are documented here. The package follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html); the repository keeps
 one changelog per package.
 
+## [0.17.0] - 2026-12-29
+
+**Changed:**
+
+- **2026-12-29 — on `@mcp-abap-adt/adt-clients` `^50.0.0`** (peer and
+  development dependency; was `^49.6.0`). A minor, as the peer range drops
+  adt-clients 49: nothing else in the package changed. adt-clients 50.0.0's
+  break, `IAtcResults` requiring `loadedResult` and `objectSet`, touches no
+  class here ([MIGRATION-50.md](../adt-clients/docs/usage/MIGRATION-50.md)).
+
 ## [0.16.0] - 2026-12-24
 
 **Added:**

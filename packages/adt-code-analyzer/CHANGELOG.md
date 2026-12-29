@@ -2,6 +2,16 @@
 
 This package's own changelog. Tags are `adt-code-analyzer-v<version>`.
 
+## [0.3.2] - 2026-12-29
+
+0.3.2, a patch: the API is unchanged.
+
+### Changed
+
+- **2026-12-29 — on `@mcp-abap-adt/adt-clients` `^50.0.0`** (was `^49.0.0`),
+  released with it. The analyzer uses only `AdtBatchConnection`, which 50.0.0
+  leaves as it was; the break (`IAtcResults`) does not reach it.
+
 ## [0.3.1] - 2026-12-22
 
 0.3.1, a patch: the API is unchanged.

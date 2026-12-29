@@ -3073,7 +3073,7 @@ const one = await atc.getResult('E6AC99B2161F1FE1B5A1E9B68E5CD628');
 ```
 
 **A stored result in a worklist: `createWorklist()`, `loadResult` and
-`getObjectSet`** (49.8.0). The result document answers each finding's
+`getObjectSet`** (50.0.0). The result document answers each finding's
 `messageTitle` shortened; a worklist the result is loaded into answers SAP's
 full text and the worklist's quick-fix flags. It takes three members, one
 request each, in the order you call them:

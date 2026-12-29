@@ -26,7 +26,22 @@ same consequence of independent versions.
   
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) and the package follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [49.8.0] - 2026-12-29
+## [50.0.0] - 2026-12-29
+
+A major: see [MIGRATION-50.md](docs/usage/MIGRATION-50.md). Released with
+`@mcp-abap-adt/adt-clients-legacy` 0.17.0 and `@mcp-abap-adt/adt-code-analyzer`
+0.3.2, whose ranges name `^50.0.0`.
+
+**Breaking:**
+
+- **2026-12-29 — `IAtcResults` requires `loadedResult` and `objectSet`**, the
+  result slots of the two new members below: a parse strategy is the
+  caller's, for every member (the owner's decision). A result set written out
+  slot by slot no longer compiles as `getAtc`'s argument or the
+  constructor's `results`. **Migration:** spread `...atcDocuments`, which names
+  both as `rawDocument`, or add both slots
+  ([MIGRATION-50.md](docs/usage/MIGRATION-50.md#an-atc-result-set-names-the-loaded-result-and-the-object-set)).
+  A plain `getAtc()` needs nothing.
 
 **Added:**
 
@@ -57,9 +72,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) 
   parameters change nothing, the summary media type is `406`, and the
   object and finding URIs in the document are `404`
   (`docs/usage/CLIENT_API_REFERENCE.md`, "ATC check runs").
-- `IAtcResults` gains the two slots, both `rawDocument` in `atcDocuments`. A
-  consumer that wrote its own complete `IAtcResults` adds them; one that
-  spreads `atcDocuments` has them.
+- `IAtcResults` gains the two slots, required (see **Breaking**), both
+  `rawDocument` in `atcDocuments`.
 - The live case `atc_run/adt_atc_result_worklist`
   (`integration/runtime/atc/AtcResultWorklist.test.ts`) loads a stored result
   of the test user into a new worklist and reads the worklist and its `ALL`
