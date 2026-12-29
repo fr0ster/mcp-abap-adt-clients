@@ -1214,8 +1214,16 @@ What a check is and which values it takes come from the catalogue on
 answers `{ checkName, parameters: [{ name, value }] }` (SAP sends it as
 `text/plain`), and `readFormTemplate()` the whole template (XML).
 
+The sequence below — create, one check's defaults, read, lock, write the
+document with that check added, unlock, activate — is compiled as written by
+`src/__tests__/typechecks/exact/checkVariantReadme.ts`.
+
 ```typescript
+import type { IAdtResponse } from '@mcp-abap-adt/interfaces-adt';
+import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import { AdtClientOnPrem, AdtRuntimeClient } from '@mcp-abap-adt/adt-clients';
+
+declare const connection: IAbapConnection; // yours, connected
 
 const variants = new AdtClientOnPrem(connection).getCheckVariant();
 const catalogue = new AdtRuntimeClient(connection).getAtcCheckCatalogue();
@@ -1226,7 +1234,7 @@ const chkv = {
 };
 
 /** The value of a successful answer; a refusal stops the sequence. */
-function valueOf<T>(answer: { ok: boolean; getResult(): { value: T }; getError(): { message: string } }, what: string): T {
+function valueOf<T>(answer: IAdtResponse<T>, what: string): T {
   if (!answer.ok) throw new Error(`${what}: ${answer.getError().message}`);
   return answer.getResult().value;
 }
