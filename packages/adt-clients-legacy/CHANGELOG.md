@@ -4,6 +4,20 @@ All notable changes to this package are documented here. The package follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html); the repository keeps
 one changelog per package.
 
+## [0.18.0] - 2026-12-29
+
+**Added:**
+
+- **2026-12-29 — `AdtCheckVariantAbsentLegacy`**, what
+  `AdtClientLegacy.getCheckVariant()` hands out for the check variant client
+  adt-clients 50.1.0 adds: `ADT_TYPES_BASIS_740` has no `checkVariant` row, so
+  the getter does not compile; called from outside the type system, every
+  operation answers the refusal and sends nothing. 7.40 SP04's discovery lists
+  no check variant collection; not measured.
+- On `@mcp-abap-adt/adt-clients` `^50.1.0` (peer and development dependency;
+  was `^50.0.0`) and `@mcp-abap-adt/interfaces-adt` `^34.12.0` (was
+  `^34.11.0`).
+
 ## [0.17.0] - 2026-12-29
 
 **Changed:**

@@ -26,6 +26,48 @@ same consequence of independent versions.
   
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) and the package follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [50.1.0] - 2026-12-29
+
+ATC check variants and the ATC check catalogue. A minor, on
+`@mcp-abap-adt/interfaces-adt` `^34.12.0` (was `^34.11.0`), whose widened
+unions are breaking only for an exhaustive consumer of them (see its
+changelog). Released with `@mcp-abap-adt/adt-clients-legacy` 0.18.0, whose
+ranges name `^50.1.0`.
+
+**Added:**
+
+- **2026-12-29 — `getCheckVariant()`** (`AdtClientOnPrem`, `CHKV/TYP`), the
+  handler `AdtCheckVariant`: `validate`, `create`, `readMetadata`,
+  `updateMetadata`, `lock`, `unlock`, `activate`, `getVersions` /
+  `getVersionSource` and the locked `delete` (`IAdtLockedDeletable`, no
+  deletion check), one request each, the shapes measured on SAP_BASIS 816
+  (2026-12-29: one `$TMP` variant created, written, activated and deleted;
+  one version's content read on an existing variant). The variant is its
+  document (`chkv:checkvariant`, Accept `application/vnd.sap.adt.chkvv4+xml`),
+  written whole by a `PUT` under the caller's lock; only `LOCK` and `UNLOCK`
+  are stateful; a version's content is read with Accept `application/json`.
+  Every slot of `chkvDocuments` answers the document as it came. On premise
+  only: the cloud is not measured. Exports `AdtCheckVariant`,
+  `AdtCheckVariantVariant`, `CheckVariantValues`, `CHECK_VARIANT`,
+  `chkvDocuments`.
+- **2026-12-29 — `AdtRuntimeClient.getAtcCheckCatalogue()`**, the handler
+  `AtcCheckCatalogue` (`IAtcCheckCatalogue`): `readFormTemplate()` (`GET
+  /sap/bc/adt/atc/checkvariants/formtemplate`, Accept `application/xml`) and
+  `readCheckDefaults(checkName)` (`?test=<check>`, encoded, Accept
+  `application/json`; SAP answers the JSON as `text/plain`). Its own result
+  set, `IAtcCheckCatalogueResults` (`formTemplate`, `checkDefaults`) with
+  `atcCheckCatalogueDocuments`; `IAtcResults` is not touched.
+- Tests: the request shapes of every member from the recorded answers
+  (`unit/core/checkVariant/checkVariant.test.ts`), the check variant in the
+  capability manifest, the activation, conditional-reader, address and header
+  tables, and the conformance records (no `CHKV/TYP` sample recorded yet: a
+  sample divergence). A live cycle, `check_variants/adt_check_variant`
+  (on premise; creates and deletes a variant of its own in `$TMP`, and deletes
+  only one whose create succeeded): `integration/core/checkVariant/`.
+- Docs: README (supported types, "ATC check variants", the runtime list),
+  CLIENT_API_REFERENCE ("ATC check variants", "ATC check catalogue"),
+  ARCHITECTURE, ADT_OBJECT_ENTITIES (regenerated).
+
 ## [50.0.0] - 2026-12-29
 
 A major: see [MIGRATION-50.md](docs/usage/MIGRATION-50.md). Released with
