@@ -10,9 +10,11 @@ one changelog per package.
 
 - **2026-12-29 — on `@mcp-abap-adt/adt-clients` `^50.0.0`** (peer and
   development dependency; was `^49.6.0`). A minor, as the peer range drops
-  adt-clients 49: nothing else in the package changed. adt-clients 50.0.0's
+  adt-clients 49; the code of the package is unchanged. adt-clients 50.0.0's
   break, `IAtcResults` requiring `loadedResult` and `objectSet`, touches no
   class here ([MIGRATION-50.md](../adt-clients/docs/usage/MIGRATION-50.md)).
+- On `@mcp-abap-adt/interfaces-adt` `^34.11.0` (was `^34.10.0`), the version
+  this tree builds against and adt-clients 50.0.0 requires.
 
 ## [0.16.0] - 2026-12-24
 
