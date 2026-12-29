@@ -53,6 +53,11 @@ export {
 } from './core/behaviorDefinition';
 export { AdtBehaviorImplementation } from './core/behaviorImplementation';
 export {
+  AdtCheckVariant,
+  type AdtCheckVariantVariant,
+  type CheckVariantValues,
+} from './core/checkVariant';
+export {
   AdtClass,
   AdtLocalDefinitions,
   AdtLocalMacros,
@@ -243,6 +248,7 @@ export {
   APPLICATION_LOG,
   AUTHORIZATION_FIELD,
   BEHAVIOR_DEFINITION,
+  CHECK_VARIANT,
   CLASS,
   DATA_ELEMENT,
   DDL_SOURCE,

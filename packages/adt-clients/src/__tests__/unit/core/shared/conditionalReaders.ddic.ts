@@ -7,6 +7,7 @@ import { accessControlDocuments } from '../../../../core/accessControl/types';
 import { adobeFormDocuments } from '../../../../core/adobeForm/types';
 import { appendStructureDocuments } from '../../../../core/appendStructure/types';
 import { authorizationFieldDocuments } from '../../../../core/authorizationField/types';
+import { checkVariantDocuments } from '../../../../core/checkVariant/types';
 import { dataElementDocuments } from '../../../../core/dataElement/types';
 import { ddlDocuments } from '../../../../core/ddl/types';
 import { domainDocuments } from '../../../../core/domain/types';
@@ -167,6 +168,15 @@ export const DDIC_READERS: readonly ConditionalReader[] = [
       h.readMetadata({ adobeFormName: 'ZFORM_C' }, withVersion(v, o)),
     url: '/sap/bc/adt/formobjects/sfpf5f/zform_c',
     accept: 'application/vnd.sap.adt.blues.v1+xml',
+  }),
+  reader({
+    kind: 'check variant',
+    handler: (c) =>
+      c.getCheckVariant({ ...checkVariantDocuments, metadata: wireItself }),
+    call: (h, v, o) =>
+      h.readMetadata({ checkVariantName: 'ZCHKV_C' }, withVersion(v, o)),
+    url: '/sap/bc/adt/atc/checkvariants/zchkv_c',
+    accept: 'application/vnd.sap.adt.chkvv4+xml',
   }),
   reader({
     kind: 'access control',

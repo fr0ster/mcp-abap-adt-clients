@@ -47,6 +47,7 @@ export type AdtApiName =
   | 'transformation'
   | 'typeGroup'
   | 'adobeForm'
+  | 'checkVariant'
   | 'messageClass'
   | 'messageClassMessage'
   | 'featureToggle'

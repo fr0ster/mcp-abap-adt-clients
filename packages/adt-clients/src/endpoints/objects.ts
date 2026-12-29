@@ -251,6 +251,20 @@ export const ADOBE_FORM = {
   uri: (name: string) => `/sap/bc/adt/formobjects/sfpf5f/${seg(name)}`,
 } as const;
 
+/**
+ * An ATC check variant (`CHKV/TYP`), on premise. The object's address is the
+ * one its create answered in `Location`: the name lowercased under the
+ * collection (measured on SAP_BASIS 816, 2026-12-29, one variant created in
+ * `$TMP` and deleted). The form template — the check catalogue — lives under
+ * the same collection and addresses no variant.
+ */
+export const CHECK_VARIANT = {
+  collection: '/sap/bc/adt/atc/checkvariants',
+  validation: '/sap/bc/adt/atc/checkvariants/validation',
+  formTemplate: '/sap/bc/adt/atc/checkvariants/formtemplate',
+  uri: (name: string) => `/sap/bc/adt/atc/checkvariants/${seg(name)}`,
+} as const;
+
 export const METADATA_EXTENSION = {
   collection: '/sap/bc/adt/ddic/ddlx/sources',
   validation: '/sap/bc/adt/ddic/ddlx/sources/validation',
@@ -429,6 +443,7 @@ export const RECORDS = {
   SERVICE_BINDING,
   ACCESS_CONTROL,
   ADOBE_FORM,
+  CHECK_VARIANT,
   METADATA_EXTENSION,
   TRANSFORMATION,
   TYPE_GROUP,

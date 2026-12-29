@@ -45,6 +45,9 @@ const TABLE_SETTINGS_SAMPLE =
 const TEXT_ELEMENTS_SAMPLE =
   "open: no PROG/PX or CLAS/OCX sample is recorded: the live conformance run builds each sample's template, urimapper and metadata reads from that sample's recorded files, so a code with none cannot be recorded until a sample is seeded (RSPARAM's text elements on premise and on the cloud, a class's); seeding them is a separate tooling task";
 
+const CHECK_VARIANT_SAMPLE =
+  "open: no CHKV/TYP sample is recorded: the live conformance run builds each sample's template, urimapper and metadata reads from that sample's recorded files, so a code with none cannot be recorded until a sample is seeded (a variant is created and deleted by its own live test); seeding one is a separate tooling task";
+
 const ADOBE_FORM_SAMPLE =
   "open: no SFPF/5F sample is recorded: the live conformance run builds each sample's template, urimapper and metadata reads from that sample's recorded files, so a code with none cannot be recorded until a sample is seeded (a form is created and deleted by its own live test, and SAP's delivered forms were not read in this shape); seeding one is a separate tooling task";
 
@@ -75,6 +78,13 @@ export const DIVERGENCES: { readonly [R in RecordedRelease]: IDivergence[] } = {
       code: 'SFPF/5F',
       detail: 'no sample is recorded',
       reason: ADOBE_FORM_SAMPLE,
+    },
+    {
+      rule: 'sample',
+      api: 'checkVariant',
+      code: 'CHKV/TYP',
+      detail: 'no sample is recorded',
+      reason: CHECK_VARIANT_SAMPLE,
     },
     {
       rule: 'sample',
@@ -128,6 +138,7 @@ export const CREATE_WITHOUT_CAPABILITY: {
   's4-2025': [
     'AUTH',
     'BDEF/BDO',
+    'CHKV/TYP',
     'DDLS/DF',
     'DDLX/EX',
     'DSFD/SCF',

@@ -82,6 +82,7 @@ const SENDS_NO_REQUEST: ReadonlySet<string> = new Set([
   'AdtAppendStructureAbsentLegacy.update',
   'AdtAdobeFormAbsentLegacy.update',
   'AdtAdobeFormAbsentLegacy.updateMetadata',
+  'AdtCheckVariantAbsentLegacy.updateMetadata',
 ]);
 
 /** The handler the legacy client's getter of this manifest entry hands out. */

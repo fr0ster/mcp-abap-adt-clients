@@ -5,6 +5,59 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [34.12.0] - 2026-12-29
+
+ATC check variants (`CHKV/TYP`) on premise and the ATC check catalogue, for
+the check variant client and the catalogue reads of
+`@mcp-abap-adt/adt-clients` 50.1.0 (2026-12-29).
+
+### Breaking
+
+- **2026-12-29 — Widened unions.** `AdtApiName` gains `'checkVariant'`,
+  `AdtTypeCode` `'CHKV/TYP'`, `AdtObjectKind` `'check_variant'` and
+  `AdtMainType` `'CHKV'`; so do the unions derived from the on-premise table
+  (`AdtApi<'onprem'>`, `AdtTypeCodeOf<'onprem'>`, `AdtApiWith<'onprem', …>`,
+  `AdtTypeCodeWith<'onprem', …>` for each operation the row lists). A minor
+  release, as with the other widened unions of 34.x.
+  - **Breaking for an exhaustive consumer.** A `Record` over one of these, or
+    an exhaustive switch, stops compiling. **Migration:** add a key or a case
+    for each new member.
+  - **Also widened, on `'onprem'` only:** `AdtWhereUsedCode<'onprem'>` (and
+    `IAdtWhereUsedParamsOf<'onprem'>`), `AdtGroupDeletionCode<'onprem'>` and
+    `AdtGroupActivationCode<'onprem'>` include `'CHKV/TYP'`. A variant's
+    where-used and group deletion are not measured; its activation is. An
+    implementer of `IAdtTypedWhereUsed<TWhereUsed, TScope, 'onprem'>` handles
+    `CHKV/TYP` in `getWhereUsed` and `getWhereUsedScope` (checked
+    bivariantly, so an implementation of the earlier set still compiles).
+  - `AdtCodeOf<AdtModernVariant>` (the codes both modern tables list) is
+    unchanged: the row is on premise only.
+
+### Added
+
+- **2026-12-29 — `checkVariant`** in `AdtApiName`, with
+  `ICheckVariantConfig` (`checkVariantName`, `packageName`, `description`,
+  `transportRequest`, `masterLanguage`) and `ICheckVariantResults`
+  (`validation`, `created`, `metadata`, `metadataUpdated`, `activation`,
+  `deletion`, `versions`, `versionSource`).
+- **2026-12-29 — The on-premise row** of `ADT_TYPES_ONPREM`: collection
+  `/sap/bc/adt/atc/checkvariants`, main type `CHKV`, names of at most 30
+  characters, operations `validate`, `create`, `readMetadata`,
+  `updateMetadata`, `lock`, `unlock`, `activate`, `versions`, `delete`, each
+  measured on SAP_BASIS 816 (2026-12-29: one variant created in `$TMP`,
+  written, activated and deleted; one version's content read on an existing
+  variant). A variant is its document — no `source/main` is served — so the
+  row lists no `read`, `source` or `update`. No cloud row: not measured.
+- **2026-12-29 — `IAtcCheckCatalogue<TFormTemplate, TCheckDefaults>`**
+  (`runtime/`): `readFormTemplate` (`…/checkvariants/formtemplate`, every check
+  a variant can hold, `Accept: application/xml`) and
+  `readCheckDefaults(checkName)` (`?test=<check>`, one check's default
+  parameter values, a JSON document), each with `IAdtAnalyseOptions`.
+- Typechecks: `checkVariant.ts` (the config, the eight slots, the document
+  write, the row, the catalogue); the tables' projections, the recorded rows
+  and the main types name the new code. README "ATC check variants and the
+  check catalogue". `tools/interfaces-adt/package-map.json` names
+  `ICheckVariantConfig`, `ICheckVariantResults` and `IAtcCheckCatalogue`.
+
 ## [34.11.0] - 2026-12-25
 
 ### Added

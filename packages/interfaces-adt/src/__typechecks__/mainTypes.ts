@@ -64,7 +64,7 @@ const _enhsSpot: CodesOfMain<'ENHO'> = 'ENHS/XSB';
 void _enhsSpot;
 
 // The main types are what the tables' codes state, recorded per variant;
-// `SFPF` (the Adobe form) is on premise alone.
+// `SFPF` (the Adobe form) and `CHKV` (the check variant) are on premise alone.
 type ModernMains =
   | 'APLO'
   | 'AUTH'
@@ -95,7 +95,7 @@ type ModernMains =
   | 'XSLT';
 
 export type RecordedMains = [
-  Assert<Equal<AdtMainTypeOfVariant<'onprem'>, ModernMains | 'SFPF'>>,
+  Assert<Equal<AdtMainTypeOfVariant<'onprem'>, ModernMains | 'SFPF' | 'CHKV'>>,
   Assert<Equal<AdtMainTypeOfVariant<'cloud'>, ModernMains>>,
   Assert<
     Equal<
@@ -103,7 +103,7 @@ export type RecordedMains = [
       'CLAS' | 'DDLS' | 'FUGR' | 'INTF' | 'MSAG' | 'PROG'
     >
   >,
-  Assert<Equal<AdtMainType, ModernMains | 'SFPF'>>,
+  Assert<Equal<AdtMainType, ModernMains | 'SFPF' | 'CHKV'>>,
   // Every main type is the main type of a code, and the other way round.
   Assert<Equal<AdtMainTypeOf<AdtTypeCode>, AdtMainType>>,
 ];

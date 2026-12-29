@@ -517,6 +517,48 @@ await tg.unlock({ typeGroupName: 'ZTG1' }, lockHandle);
 await tg.activate({ typeGroupName: 'ZTG1' }, { headers: activationHeaders });
 ```
 
+### ATC check variants (`getCheckVariant()`)
+
+Since 50.1.0. ATC check variants (`CHKV/TYP`, `/sap/bc/adt/atc/checkvariants`),
+on premise only (`AdtClientOnPrem`): measured on SAP_BASIS 816, 2026-12-29,
+one `$TMP` variant created, written, activated and deleted; the cloud is not
+measured, so the getter does not compile on `AdtClientCloud`. Each member
+sends one request; only `lock` and `unlock` are stateful. Every slot of
+`checkVariantDocuments` (`ICheckVariantResults`) answers the document as it came, and
+SAP's refusal comes back through the strategy, never thrown.
+
+| Member | Request |
+|---|---|
+| `validate` | `POST …/checkvariants/validation?objname=…[&packagename=…][&description=…]`, Accept `application/vnd.sap.as+xml` — `CHECK_RESULT` `X` when free, `400` (`SWB_TOOL` `016`) when the name exists |
+| `create` | `POST …/checkvariants[?corrNr=…]`, a `chkv:checkvariant` of type `CHKV/TYP` with its `packageRef` (`packageName` required) — `201`, the variant inactive, no check |
+| `readMetadata` | `GET …/checkvariants/{name}[?version=active\|inactive]`, Accept `application/vnd.sap.adt.chkvv4+xml`: the document, its checks inside `chkv:content` |
+| `lock` / `unlock` | `POST …/{name}?_action=LOCK&accessMode=MODIFY` / `?_action=UNLOCK&lockHandle=…`, each stateful for its request alone |
+| `updateMetadata` | `PUT …/{name}?lockHandle=…[&corrNr=…]`, the whole document as given (`source`), byte for byte; `ifMatch` sends `If-Match` |
+| `activate` | `POST /sap/bc/adt/activation`, one object reference, the checklist as it came |
+| `getVersions` / `getVersionSource` | `GET …/{name}/versions` (the variant's own address, not a source's) / the entry's content URI, Accept `application/json` |
+| `delete` | `DELETE …/{name}?lockHandle=…[&corrNr=…]`, under the caller's lock (`IAdtLockedDeletable`); there is no deletion check |
+
+The address is the name lowercased, as the create's `Location` answered; the
+query parameters and the document carry the name as given. A check inside the
+document is a `chkvcheck:check` naming its check object
+(`chko:checkObject adtcore:name="CI_ANALYZE_WHERE"`) with its parameter values
+as JSON text in `chkvcheck:parameterValueXml` — the same JSON
+`getAtcCheckCatalogue().readCheckDefaults(name)` answers (see
+[ATC check catalogue](#atc-check-catalogue)).
+
+```typescript
+const variants = new AdtClientOnPrem(connection).getCheckVariant();
+const id = { checkVariantName: 'ZMY_VARIANT' };
+const chkv = { accept: 'application/vnd.sap.adt.chkvv4+xml', contentType: 'application/vnd.sap.adt.chkvv4+xml' };
+await variants.create({ ...id, packageName: '$TMP', description: 'my variant' }, { headers: chkv });
+const locked = await variants.lock(id);
+if (!locked.ok) throw new Error(locked.getError().message);
+const lockHandle = locked.getResult().value;
+await variants.updateMetadata(id, { headers: chkv, source: documentWithChecks, lockHandle });
+await variants.unlock(id, lockHandle);
+await variants.activate(id, { headers: { accept: 'application/xml', contentType: 'application/xml' } });
+```
+
 ### Standalone `PROG/I` includes (`getInclude()`)
 
 Since 13.0.0. An include is **not** a program and **not** a function-group
@@ -3163,6 +3205,25 @@ const atcLog = runtime.getAtcLog();
 
 const checkFailures = await atcLog.getCheckFailureLogs();
 const execLog = await atcLog.getExecutionLog(id);
+```
+
+### ATC check catalogue
+
+Since 50.1.0. `getAtcCheckCatalogue()` reads what a check variant is built
+from — on premise, measured on SAP_BASIS 816 (2026-12-29). Its own result set,
+`IAtcCheckCatalogueResults` (`formTemplate`, `checkDefaults`; both default to
+the document as it came, `atcCheckCatalogueDocuments`); `IAtcResults` is
+unchanged.
+
+| Member | Request |
+|---|---|
+| `readFormTemplate()` | `GET /sap/bc/adt/atc/checkvariants/formtemplate`, Accept `application/xml`: every check, its category and its parameters (about 330 KB) |
+| `readCheckDefaults(checkName)` | `GET …/formtemplate?test=<checkName>` (encoded), Accept `application/json`: `{ checkName, parameters: [{ name, value }] }` — SAP sends it as `text/plain` |
+
+```typescript
+const catalogue = runtime.getAtcCheckCatalogue();
+const template = await catalogue.readFormTemplate();
+const defaults = await catalogue.readCheckDefaults('CI_ANALYZE_WHERE');
 ```
 
 ### DDIC Activation Graph

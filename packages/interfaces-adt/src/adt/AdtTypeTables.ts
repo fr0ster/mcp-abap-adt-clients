@@ -560,6 +560,39 @@ export const ADT_TYPES_ONPREM = {
       },
     },
   },
+  // On premise only, as measured on SAP_BASIS 816 (2026-12-29, one $TMP
+  // variant created and deleted): validate (a dry name check), create (a
+  // `chkv:checkvariant` with the name, description and package: `201`, an
+  // inactive variant with no check), the document read (`chkvv4+xml`, the
+  // checks and their parameter values in `chkv:content`), lock and unlock,
+  // the document written under the lock (a PUT of the whole document), activate
+  // (answered `activationExecuted="true"`), the version feed and one version's
+  // content (a JSON document, read on an existing variant), and delete under
+  // the lock (then `404`). A check variant is its document: no `source/main`
+  // is served. The cloud is not measured.
+  checkVariant: {
+    kind: 'check_variant',
+    collection: '/sap/bc/adt/atc/checkvariants',
+    codes: {
+      'CHKV/TYP': {
+        main: 'CHKV',
+        parent: null,
+        nameMaxLength: 30,
+        operations: [
+          'validate',
+          'create',
+          'readMetadata',
+          'updateMetadata',
+          'lock',
+          'unlock',
+          'activate',
+          'versions',
+          'delete',
+        ],
+        evidence: 'system-description-s4-2025--07-typestructure',
+      },
+    },
+  },
   domain: {
     kind: 'domain',
     collection: '/sap/bc/adt/ddic/domains',

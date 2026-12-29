@@ -289,6 +289,7 @@ const HANDLER: {
   dataElement: (c) => c.getDataElement(),
   accessControl: (c) => c.getAccessControl(),
   adobeForm: (c) => c.getAdobeForm(),
+  checkVariant: (c) => c.getCheckVariant(),
   behaviorDefinition: (c) => c.getBehaviorDefinition(),
   behaviorImplementation: (c) => c.getBehaviorImplementation(),
   metadataExtension: (c) => c.getMetadataExtension(),

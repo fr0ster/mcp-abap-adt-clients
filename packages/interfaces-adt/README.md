@@ -22,6 +22,7 @@ ADT contracts: object operations, runtime analysis, execution, feeds and service
 - Since 29.0.0 `ITableSettings.translation` is an `ITableTranslation`, the `ts:translation` element's four attributes, where 28.0.0 had a string: a `ts:translation` element written with an attribute missing is refused (400 `00/001`), and an absent element is accepted (both measured on both systems). See "Migrating to 29.0.0".
 - Since 28.0.0 a table's technical settings (`TABL/DTT`, `tableSettings` in the on-premise and cloud tables) are their own contract: `ITableSettingsConfig`, `ITableSettingsUpdateConfig` with the full `ITableSettings`, the write atom `IAdtTableSettingsUpdatable` and `ITableSettingsResults`. A map over `AdtApiName`, `AdtTypeCode`, `AdtObjectKind`, `CodesOfMain<'TABL'>` or a union derived from the tables (`AdtApi<V>`, `AdtTypeCodeOf<V>`, `AdtApiWith<V, Op>`, …) adds the new member — the reason for the major. See "A table's technical settings" and "Migrating to 28.0.0".
 - Since 27.0.0 `IUtilResults` requires `objectActivation`, the reading of the new atom `IAdtObjectActivation` (`activateObjects`, the synchronous `POST /activation` for several objects); `activate` takes `IAdtActivationOptions` (`preauditRequested`); and `IAnalyse` takes an optional third parameter, `IAdtAnalyseContext`. See "Activation" and "Migrating to 27.0.0".
+- Since 34.12.0 ATC check variants of the repository kind are an API on premise (`checkVariant`, `CHKV/TYP`, kind `check_variant`, main type `CHKV`, collection `/sap/bc/adt/atc/checkvariants`) with `ICheckVariantConfig` and `ICheckVariantResults`: a variant is its document (`readMetadata`, `updateMetadata` under the caller's lock), with `validate`, `create`, `lock`, `unlock`, `activate`, `versions` and `delete`, each measured on SAP_BASIS 816. The ATC check catalogue is a runtime contract of its own, `IAtcCheckCatalogue` (`readFormTemplate`, every check a variant can hold; `readCheckDefaults(checkName)`, one check's default parameter values). ABAP cloud is not measured and lists none. **Breaking for an exhaustive consumer:** a map or exhaustive switch over `AdtApiName`, `AdtTypeCode`, `AdtObjectKind`, `AdtMainType` or a union derived from the on-premise table adds the members. See "ATC check variants and the check catalogue".
 - Since 34.10.0 an Adobe form's source is written — `update` on the on-premise row (`IAdtUpdatable`, `options.source` the form's JSON, under the caller's lock), the write that names the form's data provider (`generalInformation.dataprovider`, all lowercase) — and its data schema (the XSD) is read through the new atom `IAdtSchemaReadable` (`readSchema`, the ADT action `downloadxsd`, sending the form's source as read). `AdtOperation` gains `readSchema`; `IAdobeFormResults` gains the required slots `updated` and `schema`. **Breaking for an exhaustive consumer and for a hand-built result set:** an exhaustive switch or map over `AdtOperation` adds `'readSchema'`, one over `AdtTypeCodeWith<'onprem', 'update'>` / `AdtApiWith<'onprem', 'update'>` adds `'SFPF/5F'` / `'adobeForm'`, and an `IAdobeFormResults` built by hand adds the two slots. Since 34.10.0 too: the object metadata write `updateMetadata` (`IAdtMetadataUpdatable`, the `blue:blueSource` document, under the caller's lock), which opens the inactive version an upload onto an active form needs; `IAdobeFormResults` gains the required slot `metadataUpdated` (breaking for a hand-built result set; an exhaustive switch over `AdtTypeCodeWith<'onprem', 'updateMetadata'>` adds `'SFPF/5F'`). See "Adobe forms".
 - Since 34.9.0: Adobe forms are an API on premise (`adobeForm`, `SFPF/5F`, kind `adobe_form`, main type `SFPF`, collection `/sap/bc/adt/formobjects/sfpf5f`) with `IAdobeFormConfig`, `IAdobeFormResults` and the layout atoms `IAdtLayoutReadable` (`readLayout`) and `IAdtLayoutUpdatable` (`updateLayout`, under the caller's lock), which both send the form's source as read (`IAdtLayoutModel.modelSource`). `AdtOperation` gains `readLayout` and `updateLayout`. ABAP cloud is not measured and lists none, so `AdtCodeOf<AdtModernVariant>` no longer equals the on-premise codes. **Breaking for an exhaustive consumer:** a map or exhaustive switch over `AdtApiName`, `AdtOperation`, `AdtTypeCode`, `AdtObjectKind`, `AdtMainType` or a union derived from the on-premise table adds the members. See "Adobe forms".
 - Since 34.8.0 a message of a message class (`MSAG/NN`) is a where-used code: `AdtWhereUsedCode<V>`, and with it `IAdtWhereUsedParamsOf<V>` / `IAdtWhereUsedScopeParamsOf<V>`, take it, named `<class>|<number>` (`FE|752`). SAP serves where-used for `/sap/bc/adt/messageclass/fe/messages/752` (`200`, three results, measured on premise); 7.40 and ABAP cloud not measured. **Breaking for an exhaustive consumer:** a `Record<AdtWhereUsedCode<…>, …>` or an exhaustive switch adds a key or a case for `'MSAG/NN'`, and a callback typed with the earlier set widens its parameter to `AdtWhereUsedCode<…>` (`strictFunctionTypes`). An implementer of `IAdtTypedWhereUsed` handles `MSAG/NN` in both `getWhereUsed` and `getWhereUsedScope` — the methods are checked bivariantly, so an implementation declaring the earlier set still compiles. No code, API or kind is new.
@@ -79,14 +80,14 @@ npm install @mcp-abap-adt/interfaces-adt
 
 | directory | files | what |
 |---|---|---|
-| `adt/` | 44 | the object contracts: capability atoms, the object types, the ADT type tables and their entry shape, `IAdtResponse`, `IAdtError`, the error codes, the transport request's object list |
-| `runtime/` | 16 | runtime analysis: the debuggers (`IAbapDebugger`, `IAmdpDebugger`) and `IMemorySnapshots`, `IProfiler`, the trace contracts (`ITraceListing`/`ITraceReading`, `ICrossTrace`, `ISt05Trace`), `IApplicationLog`, the application job definitions (`IApplicationJobCatalog`, `IApplicationJobTemplate`), the ABAP keyword documentation (`IAbapKeywordDocumentation`), `IAtcLog` and the ATC run (`IAtcRunOptions`, `IAtcFindings`) and its results (`IAtcResultsReadable`), `IDdicActivation`, `IGatewayErrorLog`, `IRuntimeDumps`, `ISystemMessages` (the collection only; see the 31.0.0 migration in the CHANGELOG) |
+| `adt/` | 49 | the object contracts: capability atoms, the object types, the ADT type tables and their entry shape, `IAdtResponse`, `IAdtError`, the error codes, the transport request's object list |
+| `runtime/` | 17 | runtime analysis: the debuggers (`IAbapDebugger`, `IAmdpDebugger`) and `IMemorySnapshots`, `IProfiler`, the trace contracts (`ITraceListing`/`ITraceReading`, `ICrossTrace`, `ISt05Trace`), `IApplicationLog`, the application job definitions (`IApplicationJobCatalog`, `IApplicationJobTemplate`), the ABAP keyword documentation (`IAbapKeywordDocumentation`), `IAtcLog`, the ATC check catalogue (`IAtcCheckCatalogue`) and the ATC run (`IAtcRunOptions`, `IAtcFindings`) and its results (`IAtcResultsReadable`), `IDdicActivation`, `IGatewayErrorLog`, `IRuntimeDumps`, `ISystemMessages` (the collection only; see the 31.0.0 migration in the CHANGELOG) |
 | `execution/` | 3 | class and program execution, with profiling |
 | `feeds/` | 2 | the ADT feed contracts |
 | `service/` | 1 | service definitions and bindings |
 | `shared/` | 1 | what more than one object type needs |
 
-Six directories, all ADT. `connection/` left for `interfaces-adt-connection` in 11.0.0. `sap/`, `auth/`, `token/`, `session/`, `serviceKey/`, `store/`, `validation/` and `Headers.ts` were here until 9.0.0 and are listed above under what left; `__typechecks__/` holds 47 files that compile shapes this contract must and must not accept, and ships in no tarball. Two of them, `abapGit.ts` and `abapGitLegacyCalls.ts`, import `@mcp-abap-adt/interfaces-adt` by name and resolve it through `dist/index.d.ts` (`tsconfig.typecheck-entry.json`), so a standalone `npm run test:check` needs `npm run build` first; the root `npm run check` and CI build first.
+Six directories, all ADT. `connection/` left for `interfaces-adt-connection` in 11.0.0. `sap/`, `auth/`, `token/`, `session/`, `serviceKey/`, `store/`, `validation/` and `Headers.ts` were here until 9.0.0 and are listed above under what left; `__typechecks__/` holds 62 files that compile shapes this contract must and must not accept, and ships in no tarball. Two of them, `abapGit.ts` and `abapGitLegacyCalls.ts`, import `@mcp-abap-adt/interfaces-adt` by name and resolve it through `dist/index.d.ts` (`tsconfig.typecheck-entry.json`), so a standalone `npm run test:check` needs `npm run build` first; the root `npm run check` and CI build first.
 
 The contract rules — what a member answers, how a strategy is supplied, how a contract is built — are in [`docs/architecture/ARCHITECTURE.md`](https://github.com/fr0ster/mcp-abap-adt-interfaces/blob/master/docs/architecture/ARCHITECTURE.md). Domain-by-domain documentation with examples used to sit in the facade's README; the facade is deleted, and each package documents its own contracts.
 
@@ -157,7 +158,9 @@ own refusal (an authorization, a setting) is its answer at run time.
 **One exception: absent from a table can mean not measured.** The Adobe form
 (`adobeForm`, `SFPF/5F`) has no row in `ADT_TYPES_CLOUD`: ABAP cloud's
 discovery lists its collection, and nothing is measured there yet, so the row
-waits for a measurement — it is not refused there.
+waits for a measurement — it is not refused there. The same holds for the ATC
+check variant (`checkVariant`, `CHKV/TYP`, since 34.12.0): measured on premise,
+not on ABAP cloud.
 The entry shape (`AdtApiTable<R>`) refuses a misspelt field, an
 operation outside the vocabulary, an API with no factory and another release's
 evidence at compile time.
@@ -524,6 +527,71 @@ type FormSource = IAdtUpdatable<IAdobeFormConfig, string, 'adobeFormName', 'sour
 // update({ adobeFormName }, { headers, source }) does not compile: no lockHandle
 type FormSchema = IAdtSchemaReadable<IAdobeFormConfig, string, 'adobeFormName'>;
 // readSchema({ adobeFormName }, { headers }) does not compile: no modelSource
+```
+
+## ATC check variants and the check catalogue
+
+> **Breaking for an exhaustive consumer (34.12.0).** `AdtApiName`
+> (`'checkVariant'`), `AdtTypeCode` (`'CHKV/TYP'`), `AdtObjectKind`
+> (`'check_variant'`), `AdtMainType` (`'CHKV'`) and the unions derived from the
+> on-premise table widen. Migration: add a case or a key for each in an
+> exhaustive switch or map. No operation is new.
+
+`checkVariant` is the API for ATC check variants of the repository kind
+(`R3TR CHKV`, `CHKV/TYP`, kind `check_variant`, collection
+`/sap/bc/adt/atc/checkvariants`, names of at most 30 characters), configured
+by `ICheckVariantConfig` (`checkVariantName`, `packageName`, `description`,
+`transportRequest`, `masterLanguage`) and read through `ICheckVariantResults`
+(`validation`, `created`, `metadata`, `metadataUpdated`, `activation`,
+`deletion`, `versions`, `versionSource`).
+
+- **On premise** the row lists `validate`, `create`, `readMetadata`,
+  `updateMetadata`, `lock`, `unlock`, `activate`, `versions` and `delete`,
+  each measured served on SAP_BASIS 816 (2026-12-29, one variant created in
+  `$TMP` and deleted; one version's content read on an existing variant). A
+  variant **is its document**: `chkv:checkvariant`
+  (`application/vnd.sap.adt.chkvv4+xml`) carries its checks in `chkv:content`,
+  each check's parameter values a JSON document in
+  `chkvcheck:parameterValueXml`. There is no `source/main` (`404`), so no
+  `read` and no `update`; the document is written whole by `updateMetadata`
+  (`IAdtMetadataUpdatable`, `source` required, under the caller's lock). A
+  version's content is a JSON document (`formatVersion`, `header`,
+  `selectedChecks`).
+- **A classic (SCI) global variant is not this object.** ADT lists both
+  kinds by name (the ATC variant list), and serves no content of a classic
+  one: its address answers `404` "Error while importing object … from the
+  database" (measured).
+- **On ABAP cloud** there is no row: not measured, not refused. **On 7.40**
+  there is no row.
+
+**The check catalogue** is not a variant's member — it addresses no variant —
+so it is a runtime contract of its own, `IAtcCheckCatalogue<TFormTemplate,
+TCheckDefaults>` (`kind: 'atcCheckCatalogue'`), one request per member:
+
+- `readFormTemplate()` — every check category and check (`CHKO`) a variant can
+  hold, with each check's parameter definitions (`GET
+  …/checkvariants/formtemplate`, `Accept: application/xml`; the type the
+  discovery names is refused `406`). About 335 KB on the measured system.
+- `readCheckDefaults(checkName)` — one check's default parameter values
+  (`…/formtemplate?test=<check>`): a JSON document (`checkName`,
+  `parameters[]`), the shape a variant's `parameterValueXml` holds.
+
+```typescript
+import type {
+  IAdtMetadataUpdatable,
+  IAtcCheckCatalogue,
+  ICheckVariantConfig,
+} from '@mcp-abap-adt/interfaces-adt';
+
+type VariantWrite = IAdtMetadataUpdatable<
+  ICheckVariantConfig,
+  string,
+  'checkVariantName',
+  'source'
+>;
+// updateMetadata({ checkVariantName }, { headers, source }) does not compile: no lockHandle
+type Catalogue = IAtcCheckCatalogue<string, string>;
+// readCheckDefaults() does not compile: the check's name is required
 ```
 
 ## The ABAP Unit run registry

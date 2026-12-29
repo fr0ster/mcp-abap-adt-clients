@@ -122,11 +122,12 @@ export type RealIntersection = [
   Assert<Equal<AdtTypeCodeOf<AdtVariant>, Basis740Codes>>,
   Assert<Equal<AdtCodeOf<AdtVariant>, Basis740Codes>>,
   // The two newer tables list the same codes, so for them both agree.
-  // The Adobe form (`SFPF/5F`) is listed on premise alone.
+  // The Adobe form (`SFPF/5F`) and the check variant (`CHKV/TYP`) are listed
+  // on premise alone.
   Assert<
     Equal<
       AdtCodeOf<AdtModernVariant>,
-      Exclude<AdtTypeCodeOf<'onprem'>, 'SFPF/5F'>
+      Exclude<AdtTypeCodeOf<'onprem'>, 'SFPF/5F' | 'CHKV/TYP'>
     >
   >,
   // 7.40 checks no deletion: the union helper still names a class, the
@@ -152,7 +153,7 @@ export type RealIntersection = [
       AdtCodeWith<AdtModernVariant, 'delete'>,
       Exclude<
         AdtTypeCodeWith<'onprem', 'delete'>,
-        'PROG/P' | 'PROG/I' | 'FTG2/FT' | 'TYPE/DG' | 'SFPF/5F'
+        'PROG/P' | 'PROG/I' | 'FTG2/FT' | 'TYPE/DG' | 'SFPF/5F' | 'CHKV/TYP'
       >
     >
   >,
@@ -173,7 +174,7 @@ export type RealIntersection = [
       AdtCodeWith<AdtModernVariant, 'create'>,
       Exclude<
         AdtTypeCodeWith<'onprem', 'create'>,
-        'PROG/P' | 'PROG/I' | 'FTG2/FT' | 'TYPE/DG' | 'SFPF/5F'
+        'PROG/P' | 'PROG/I' | 'FTG2/FT' | 'TYPE/DG' | 'SFPF/5F' | 'CHKV/TYP'
       >
     >
   >,

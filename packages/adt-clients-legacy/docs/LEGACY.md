@@ -232,6 +232,7 @@ await client.getFunctionInclude().create(config, {
 | Table Type | `getTableType()` | `/sap/bc/adt/ddic/tabletypes` | not measured; not advertised |
 | Type group | `getTypeGroup()` | `/sap/bc/adt/ddic/typegroups` | not measured; not advertised (7.40's `typestructure` lists `TYPE/DG`, its discovery has no such collection) |
 | Adobe form | `getAdobeForm()` | `/sap/bc/adt/formobjects/sfpf5f` | not measured; not advertised (7.40 SP04's discovery has no such collection) |
+| ATC check variant | `getCheckVariant()` | `/sap/bc/adt/atc/checkvariants` | not measured; not advertised (7.40 SP04's discovery lists only `/sap/bc/adt/atc/customizing` and `/sap/bc/adt/atc/runs`) |
 | Access Control | `getAccessControl()` | `/sap/bc/adt/acm/dcl/sources` | not measured; not advertised |
 | Service Definition | `getServiceDefinition()` | `/sap/bc/adt/ddic/srvd/sources` | not measured; not advertised |
 | Service Binding | `getServiceBinding()` | `/sap/bc/adt/businessservices/bindings` | not measured; not advertised |

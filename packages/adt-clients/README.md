@@ -257,12 +257,13 @@ npm install @mcp-abap-adt/adt-clients
 
 2. **AdtRuntimeClient**
    - Stable runtime operations for traces, dumps, logs, feeds, ATC check runs, and more
-   - Factory accessors: `getProfiler()`, `getCrossTrace()`, `getSt05Trace()`, `getApplicationLog()`, `getAtc()`, `getAtcLog()`, `getDdicActivation()`, `getDumps()`, `getFeeds()`, `getSystemMessages()`, `getGatewayErrorLog()`, `getKeywordDocumentation()`
+   - Factory accessors: `getProfiler()`, `getCrossTrace()`, `getSt05Trace()`, `getApplicationLog()`, `getAtc()`, `getAtcLog()`, `getAtcCheckCatalogue()`, `getDdicActivation()`, `getDumps()`, `getFeeds()`, `getSystemMessages()`, `getGatewayErrorLog()`, `getKeywordDocumentation()`
    - `getKeywordDocumentation()` reads the ABAP keyword documentation (`/sap/bc/adt/docu/abap/langu`), one member per form, one `GET` each, every parameter as given: `query` (`query=`, measured `200` on ABAP cloud and on premise; a term with no hit answers `200` with a "Not found" page), `topic` (`object=`, the form the documentation's own links use, which no discovery template announces; follow a link with its `version` — the page without it differs), and `position` (`uri=`: `200`, but for every position measured it answered the documentation's start page, so what a position resolves to is unverified). `docuPage` (a strategy of your own) reads a page's title, text, links and version choices. See [ERRATA](docs/usage/ERRATA.md)
    - The definitions of application log objects, job catalogs and job templates (`APLO/TYP`, `SAJC`, `SAJT`) are `AdtClient`'s `getApplicationLog()`, `getApplicationJobCatalog()` and `getApplicationJobTemplate()`, gated by the type tables: `getObject` (the object document) and `getSource` (the JSON definition), one `GET` each, the name percent-encoded with its case as given. They read definitions, not log entries or job runs. `AdtRuntimeClient.getApplicationLog()` answers the same handler
    - Each takes an optional result set (`getProfiler({ ...profilerDocuments, list: profilerTraceEntries })`) and builds a fresh implementation per call — nothing is cached, so one caller's readings never become another's
    - A trace reading that throws (`traces: <field> is missing` for an answer that lacks a field its result type requires) surfaces as itself — see [Profiler Traces](docs/usage/CLIENT_API_REFERENCE.md#profiler-traces)
    - `getAtc()` runs ATC checks; `getAtcLog()` reads the execution and check-failure logs. Same subject, different resources — see [ATC check runs](docs/usage/CLIENT_API_REFERENCE.md#atc-check-runs)
+   - `getAtcCheckCatalogue()` (since 50.1.0) reads what a check variant is built from: `readFormTemplate()` (the whole catalogue of checks and their parameters, `GET /sap/bc/adt/atc/checkvariants/formtemplate`, about 330 KB on premise) and `readCheckDefaults(checkName)` (one check's default parameter values, `?test=<check>`, JSON). Its own result set, `IAtcCheckCatalogueResults`; `IAtcResults` is unchanged — see [ATC check variants](#atc-check-variants)
 
 3. **AdtExecutor**
    - Typed execution API based on `IExecutor`
@@ -334,6 +335,7 @@ where 7.40 is not measured (its [LEGACY.md](https://github.com/fr0ster/mcp-abap-
 | Transformations | `getTransformation()` | `XSLT/VT` | ✅ | ✅ | — |
 | Type groups | `getTypeGroup()` | `TYPE/DG` | ✅ | ✅ validation, reads and versions only | — |
 | Adobe forms | `getAdobeForm()` (`AdtClientOnPrem`), the source (data provider) by `update`, the layout by `readLayout` / `updateLayout` (on an active form after `updateMetadata`), the XSD by `readSchema` | `SFPF/5F` | ✅ | — | — |
+| ATC check variants | `getCheckVariant()` (`AdtClientOnPrem`), the document (its checks and their values) by `readMetadata` / `updateMetadata` | `CHKV/TYP` | ✅ | — | — |
 | Message classes | `getMessageClass()` | `MSAG/N` | ✅ | ✅ | ✅ |
 | Messages | `getMessageClassMessage()` | `MSAG/NN`, read from its class | ✅ | ✅ | ✅ |
 | Packages | `getPackage()` | `DEVC/K` | ✅ | ✅ | — |
@@ -1190,6 +1192,99 @@ write rule, [`docs/usage/MIGRATION-23.md`](docs/usage/MIGRATION-23.md) for the
 readings and verdicts that became strategies. Every
 sequence 19.0.0 handed back to the consumer is written out under
 [`examples/`](examples), one file per removed member.
+
+### ATC check variants
+
+`getCheckVariant()` (`CHKV/TYP`, since 50.1.0, on premise only: measured on
+SAP_BASIS 816, 2026-12-29; the cloud is not measured) is one member per
+request: `validate`, `create`, `readMetadata`, `lock`, `updateMetadata`,
+`unlock`, `activate`, `getVersions` / `getVersionSource` and the locked
+`delete`. A variant is its document — `chkv:checkvariant`, Accept
+`application/vnd.sap.adt.chkvv4+xml` — with no `source/main`: its checks are
+`chkvcheck:check` elements inside `chkv:content`, each naming a check object
+and carrying its parameter values as JSON text (`chkvcheck:parameterValueXml`).
+`updateMetadata` `PUT`s the whole document you give it under your lock; the
+library builds, parses and corrects nothing, and every slot of `checkVariantDocuments`
+answers the document as it came. Only `lock` and `unlock` are stateful. A
+version's content (`getVersionSource`, the URI from the feed) answers JSON
+(Accept `application/json`).
+
+What a check is and which values it takes come from the catalogue on
+`AdtRuntimeClient`: `getAtcCheckCatalogue().readCheckDefaults('CI_ANALYZE_WHERE')`
+answers `{ checkName, parameters: [{ name, value }] }` (SAP sends it as
+`text/plain`), and `readFormTemplate()` the whole template (XML).
+
+The sequence below — create, one check's defaults, read, lock, write the
+document with that check added, unlock, activate — is compiled as written by
+`src/__tests__/typechecks/exact/checkVariantReadme.ts`.
+
+```typescript
+import { AdtClientOnPrem, AdtRuntimeClient } from '@mcp-abap-adt/adt-clients';
+import type { IAdtResponse } from '@mcp-abap-adt/interfaces-adt';
+import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
+
+declare const connection: IAbapConnection; // yours, connected
+
+const variants = new AdtClientOnPrem(connection).getCheckVariant();
+const catalogue = new AdtRuntimeClient(connection).getAtcCheckCatalogue();
+const id = { checkVariantName: 'ZMY_VARIANT' };
+const chkv = {
+  accept: 'application/vnd.sap.adt.chkvv4+xml',
+  contentType: 'application/vnd.sap.adt.chkvv4+xml',
+};
+
+/** The value of a successful answer; a refusal stops the sequence. */
+function resultOf<T>(answer: IAdtResponse<T>, what: string): T {
+  if (!answer.ok) throw new Error(`${what}: ${answer.getError().message}`);
+  return answer.getResult().value;
+}
+
+/** The sequence: create, one check's defaults, read, write it under a lock, activate. */
+export async function addOneCheck(): Promise<void> {
+  resultOf(
+    await variants.create(
+      { ...id, packageName: '$TMP', description: 'my variant' },
+      { headers: chkv },
+    ),
+    'create',
+  );
+  const defaults = String(
+    resultOf(
+      await catalogue.readCheckDefaults('CI_ANALYZE_WHERE'),
+      'readCheckDefaults',
+    ),
+  );
+  const document = String(
+    resultOf(await variants.readMetadata(id), 'readMetadata'),
+  );
+  const escaped = defaults
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;');
+  const check =
+    '<chkvcheck:check xmlns:chkvcheck="http://www.sap.com/wbobj/atc/chkvCheck">' +
+    '<chko:checkObject adtcore:name="CI_ANALYZE_WHERE" xmlns:chko="http://www.sap.com/wbobj/atc/chko"><chko:content/></chko:checkObject>' +
+    `<chkvcheck:parameterValueXml>${escaped}</chkvcheck:parameterValueXml></chkvcheck:check>`;
+  const at = document.lastIndexOf('</chkv:content>');
+
+  const lockHandle = resultOf(await variants.lock(id), 'lock');
+  try {
+    const source = document.slice(0, at) + check + document.slice(at);
+    resultOf(
+      await variants.updateMetadata(id, { headers: chkv, source, lockHandle }),
+      'updateMetadata',
+    );
+  } finally {
+    resultOf(await variants.unlock(id, lockHandle), 'unlock');
+  }
+  resultOf(
+    await variants.activate(id, {
+      headers: { accept: 'application/xml', contentType: 'application/xml' },
+    }),
+    'activate',
+  );
+}
+```
 
 ### Adobe forms
 
@@ -2335,7 +2430,7 @@ contracts (`IAbapDebugger`, `IAmdpDebugger`, `IMemorySnapshots`, 13.1.0). This
 package no longer declares or exports any contract type — every contract name it uses is
 sourced from the contract packages.
 
-> **Version pairing.** `adt-clients` 49.7 pairs with `interfaces-adt` `^34.11.0` (49.6: `^34.10.0`; 49.5: `^34.9.0`; 49.4.3–49.4.4: `^34.8.0`; `^34.7.0` from 49.4.0) and `interfaces-adt-connection` `^5.3.1`; its own tests run over `@mcp-abap-adt/connection` `^25.2.2` (a dev dependency: the consumer brings its connection). 49.5's `^34.9.0` also admits 34.10.0, whose new required Adobe form slots 49.5 does not supply, so a 49.5 consumer pins `interfaces-adt` `~34.9.0` or upgrades the pair. `interfaces-adt` is developed in this repository (`packages/interfaces-adt`) from 34.9.0 on and released beside this package, published first. Because the types are sourced rather than copied, `@mcp-abap-adt/interfaces-adt` and `@mcp-abap-adt/interfaces-adt-connection` are hard peers of this package's public API. A major bump there implies a bump here; keep the two in step rather than letting a resolver pick a mismatched pair.
+> **Version pairing.** `adt-clients` 50.1 pairs with `interfaces-adt` `^34.12.0` (50.0 and 49.7: `^34.11.0`; 49.6: `^34.10.0`; 49.5: `^34.9.0`; 49.4.3–49.4.4: `^34.8.0`; `^34.7.0` from 49.4.0) and `interfaces-adt-connection` `^5.3.1`; its own tests run over `@mcp-abap-adt/connection` `^25.2.2` (a dev dependency: the consumer brings its connection). 49.5's `^34.9.0` also admits 34.10.0, whose new required Adobe form slots 49.5 does not supply, so a 49.5 consumer pins `interfaces-adt` `~34.9.0` or upgrades the pair. `interfaces-adt` is developed in this repository (`packages/interfaces-adt`) from 34.9.0 on and released beside this package, published first. Because the types are sourced rather than copied, `@mcp-abap-adt/interfaces-adt` and `@mcp-abap-adt/interfaces-adt-connection` are hard peers of this package's public API. A major bump there implies a bump here; keep the two in step rather than letting a resolver pick a mismatched pair.
 
 ### Release variants and type codes
 
@@ -2483,6 +2578,7 @@ See [Architecture Documentation](docs/architecture/ARCHITECTURE.md#type-system-a
 One document per breaking release, each written for a consumer on the contract
 before it:
 
+- **50.0.x → 50.1.0** — nothing breaks for a consumer of the members; upgrade `@mcp-abap-adt/interfaces-adt` to 34.12.0 with it. interfaces-adt 34.12.0 widens `AdtApiName` (`'checkVariant'`), the on-premise type codes (`'CHKV/TYP'`), the kinds (`'check_variant'`) and the main types (`'CHKV'`): an exhaustive map or switch over one of them adds the new member. See interfaces-adt's ["ATC check variants and the check catalogue"](https://github.com/fr0ster/mcp-abap-adt-clients/blob/main/packages/interfaces-adt/README.md#atc-check-variants-and-the-check-catalogue).
 - **[49.x → 50.0.0](docs/usage/MIGRATION-50.md)** — `IAtcResults` requires `loadedResult` and `objectSet`, the result slots of `getAtc()`'s new `loadResult` and `getObjectSet`: a result set of your own passed to `getAtc(results)` or the `AdtAtc` constructor spreads `atcDocuments` or adds both. A plain `getAtc()` needs nothing.
 - **49.5.0 → 49.6.0** — upgrade `@mcp-abap-adt/interfaces-adt` to 34.10.0 and this package to 49.6.0 together. `IAdobeFormResults` requires three new slots, `updated`, `metadataUpdated` and `schema`: a result set of your own passed to `getAdobeForm(results)`, and an explicit `AdtAdobeForm<T>` type, supply them (spreading `adobeFormDocuments` does). An exhaustive map or switch over `AdtOperation` adds `'readSchema'`, and one over `AdtTypeCodeWith<'onprem', 'update'>` / `AdtTypeCodeWith<'onprem', 'updateMetadata'>` (or the `AdtApiWith` forms) adds `'SFPF/5F'` / `'adobeForm'`. A plain `getAdobeForm()` with the shipped results needs nothing. See interfaces-adt's ["Adobe forms"](https://github.com/fr0ster/mcp-abap-adt-clients/blob/main/packages/interfaces-adt/README.md#adobe-forms).
 - **[48.x → 49.0.0](docs/usage/MIGRATION-49.md)** — one member, one endpoint, one request: an activation member sends the activation alone, and the inactive list after a checklist that does not state its outcome is the caller's to read and hand to `analyseActivation` (`readUnstatedActivation`, adt-strategies 0.30.0); `answeringActivation` is gone; `getTableSettings().patchMetadata` and the handler's `variant` constructor option are gone — a settings change is `readMetadata`, the pure `patchTableSettings` and `updateMetadata` with the read's ETag; `getUtils(results)` takes an `AdtUtilResults`, which names the `objectOutline` and `navigationTarget` slots (spread `utilDocuments`, or add both).

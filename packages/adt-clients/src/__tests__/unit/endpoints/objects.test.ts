@@ -216,6 +216,7 @@ describe('records', () => {
         'APPLICATION_LOG',
         'AUTHORIZATION_FIELD',
         'BEHAVIOR_DEFINITION',
+        'CHECK_VARIANT',
         'CLASS',
         'CLASS_INCLUDE',
         'DATA_ELEMENT',

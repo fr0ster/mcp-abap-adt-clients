@@ -181,6 +181,10 @@ export type {
   IAdtVersionListable,
 } from './adt/IAdtCapabilities';
 export type {
+  ICheckVariantConfig,
+  ICheckVariantResults,
+} from './adt/IAdtCheckVariant';
+export type {
   IClassConfig,
   IClassResults,
   ILocalDefinitionsConfig,
@@ -540,6 +544,7 @@ export type {
   IGetApplicationLogObjectOptions,
   IGetApplicationLogSourceOptions,
 } from './runtime/IApplicationLog';
+export type { IAtcCheckCatalogue } from './runtime/IAtcCheckCatalogue';
 export type { IAtcLog, IGetCheckFailureLogsOptions } from './runtime/IAtcLog';
 export type {
   AtcClassIncludeKind,

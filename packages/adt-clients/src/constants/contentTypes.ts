@@ -251,6 +251,11 @@ export const ACCEPT_TYPE_GROUP =
 // 2026-12-24).
 export const ACCEPT_ADOBE_FORM = 'application/vnd.sap.adt.blues.v1+xml';
 export const ACCEPT_ADOBE_FORM_SOURCE = 'application/json';
+
+// ATC check variants (CHKV/TYP), on premise: the variant is its document; a
+// version's content is JSON (measured on SAP_BASIS 816, 2026-12-29).
+export const ACCEPT_CHECK_VARIANT = 'application/vnd.sap.adt.chkvv4+xml';
+export const ACCEPT_CHECK_VARIANT_VERSION = 'application/json';
 export const CT_SERVER_DRIVEN_PARAMETER_CONTENT =
   'application/vnd.sap.adt.serverdriven.actions.parameters.content.v1+json';
 
@@ -388,6 +393,15 @@ export const ACCEPT_ATC_RESULTS = 'application/xml';
 // discovery declares no `app:accept`, and the PUT answered `*/*` with 200 and
 // an empty body on SAP_BASIS 816 (2026-12-29).
 export const ACCEPT_ATC_RESULT_WORKLIST = '*/*';
+/**
+ * The ATC check catalogue (measured on SAP_BASIS 816, 2026-12-29): the form
+ * template answers `application/xml` and refuses the type the discovery names
+ * (`application/vnd.sap.adt.chkvformtemplate+xml`) with `406`; one check's
+ * defaults (`?test=`) answered `200` a JSON document sent as `text/plain`,
+ * asked for `application/json`.
+ */
+export const ACCEPT_ATC_FORM_TEMPLATE = 'application/xml';
+export const ACCEPT_ATC_CHECK_DEFAULTS = 'application/json';
 
 // Enhancement hosts
 export const ACCEPT_ENHANCEMENT_ELEMENTS =

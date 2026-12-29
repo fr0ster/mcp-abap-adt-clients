@@ -24,6 +24,7 @@ import {
   AdtAuthorizationField,
   AdtBehaviorDefinition,
   AdtBehaviorImplementation,
+  AdtCheckVariant,
   AdtDataElement,
   AdtDdicTableType,
   AdtDomain,
@@ -54,6 +55,8 @@ import {
   type AuthorizationFieldValues,
   BEHAVIOR_DEFINITION,
   type BehaviorDefinitionValues,
+  CHECK_VARIANT,
+  type CheckVariantValues,
   type ClassValues,
   DATA_ELEMENT,
   type DataElementValues,
@@ -1638,6 +1641,66 @@ export class ApplicationJobTemplateAbsentLegacy extends ApplicationJobTemplate<A
   }
 
   override async getSource(): Promise<IAdtResponse<never>> {
+    return failed(this.#absence());
+  }
+}
+
+/**
+ * AdtCheckVariant on a legacy system: every operation refuses, nothing is
+ * sent. 7.40 SP04's discovery lists no check variant collection (the
+ * corpus's `system-description-basis-740--03-discovery` lists only
+ * `/sap/bc/adt/atc/customizing` and `/sap/bc/adt/atc/runs`); not measured.
+ */
+export class AdtCheckVariantAbsentLegacy extends AdtCheckVariant<
+  CheckVariantValues,
+  'basis740'
+> {
+  /** The refusal every operation answers. */
+  #absence(): IAdtError {
+    return absentRefusal(
+      'CheckVariant',
+      CHECK_VARIANT.collection,
+      'not-advertised',
+    );
+  }
+
+  override async validate(): Promise<IAdtResponse<never>> {
+    return failed(this.#absence());
+  }
+
+  override async create(): Promise<IAdtResponse<never>> {
+    return failed(this.#absence());
+  }
+
+  override async readMetadata(): Promise<IAdtResponse<never>> {
+    return failed(this.#absence());
+  }
+
+  override async updateMetadata(): Promise<IAdtResponse<never>> {
+    return failed(this.#absence());
+  }
+
+  override async lock(): Promise<IAdtResponse<never>> {
+    return failed(this.#absence());
+  }
+
+  override async unlock(): Promise<IAdtResponse<never>> {
+    return failed(this.#absence());
+  }
+
+  override async activate(): Promise<IAdtResponse<never>> {
+    return failed(this.#absence());
+  }
+
+  override async getVersions(): Promise<IAdtResponse<never>> {
+    return failed(this.#absence());
+  }
+
+  override async getVersionSource(): Promise<IAdtResponse<never>> {
+    return failed(this.#absence());
+  }
+
+  override async delete(): Promise<IAdtResponse<never>> {
     return failed(this.#absence());
   }
 }
