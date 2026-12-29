@@ -187,7 +187,8 @@ supports, rather than a uniform object interface. `getAtc()` is the clearest
 case: a check run is started and then read, never created, locked, activated or
 versioned, so `AdtAtc` declares `IAtcRunStatusReadable` and `IAtcFindings`, plus
 `resolveCheckVariant`, `createWorklist` and `startRun` — the three requests a run
-is. It is not `IAdtRunnable` since 19.0.0, because that atom's `run` is one call. `src/runtime/atc/` holds both
+is — and `loadResult` and `getObjectSet`, which load a stored result into a
+worklist and read one of its object sets. It is not `IAdtRunnable` since 19.0.0, because that atom's `run` is one call. `src/runtime/atc/` holds both
 it and `AtcLog`, which reads the execution and check-failure logs: the same
 subject at different resources, and neither takes the other's identifier.
 

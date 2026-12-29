@@ -1,5 +1,6 @@
 /**
- * ATC check runs: the five requests a run is made of.
+ * ATC check runs: the five requests a run is made of, and the two that load a
+ * stored result into a worklist and read one of its object sets.
  *
  * The traffic here was captured against one system rather than taken from
  * documentation, and two of the headers are the resource rather than a detail:
@@ -22,6 +23,7 @@ import type {
 } from '@mcp-abap-adt/interfaces-adt-connection';
 import {
   ACCEPT_ATC_CUSTOMIZING,
+  ACCEPT_ATC_RESULT_WORKLIST,
   ACCEPT_ATC_RUN_RESPONSE,
   ACCEPT_ATC_RUN_STATUS,
   ACCEPT_ATC_WORKLIST_ID,
@@ -155,13 +157,24 @@ export async function listAtcCheckVariants(
  *
  * Answers with a bare id in the body — no XML envelope, which is why both
  * content types are `text/plain`.
+ *
+ * Without a check variant (`undefined`) the POST carries no query: a worklist
+ * a stored result is loaded into ({@link loadAtcResultIntoWorklist}) needs
+ * none. Measured on SAP_BASIS 816 (2026-12-29): `200` with a bare 32-character
+ * id and `Location: /atc/worklists/worklistId/<id>`; read before anything is
+ * loaded, the worklist holds one object set, of kind `ALL`, and no object.
+ * An empty string is sent as given (`?checkVariant=`), as before.
  */
 export async function createAtcWorklist(
   connection: IAbapConnection,
-  checkVariant: string,
+  checkVariant: string | undefined,
 ): Promise<IAdtWireResponse> {
+  const query =
+    checkVariant === undefined
+      ? ''
+      : `?checkVariant=${encodeURIComponent(checkVariant)}`;
   return connection.makeAdtRequest({
-    url: `${ATC}/worklists?checkVariant=${encodeURIComponent(checkVariant)}`,
+    url: `${ATC}/worklists${query}`,
     method: 'POST',
     timeout: 0,
     data: '',
@@ -245,5 +258,66 @@ export async function getAtcWorklist(
     method: 'GET',
     timeout: 0,
     headers: { Accept: ACCEPT_ATC_WORKLIST_XML },
+  });
+}
+
+/**
+ * One object set of a worklist, by its name —
+ * `/atc/worklists/{worklistId}/{objectSetName}`.
+ *
+ * The answer is `atcworklist:worklist`, the shape {@link getAtcWorklist}
+ * answers, with `usedObjectSet` naming the set read. Sent with no query:
+ * discovery offers `timestamp` and `includeExemptedFindings`, and neither was
+ * measured (the system had no exemption). Measured on SAP_BASIS 816
+ * (2026-12-29): after a stored result was loaded, the worklist read whole
+ * answered only the loaded (`IMPORTED_RESULT`) set, and on one result left
+ * out three of its five objects while saying `objectSetIsComplete="true"`;
+ * the set of kind `ALL` read here answered all five. That set's name was all
+ * zeros every time; the worklist's `objectSets` say which one it is.
+ */
+export async function getAtcWorklistObjectSet(
+  connection: IAbapConnection,
+  worklistId: string,
+  objectSetName: string,
+): Promise<IAdtWireResponse> {
+  return connection.makeAdtRequest({
+    url: `${ATC}/worklists/${encodeURIComponent(worklistId)}/${encodeURIComponent(objectSetName)}`,
+    method: 'GET',
+    timeout: 0,
+    headers: { Accept: ACCEPT_ATC_WORKLIST_XML },
+  });
+}
+
+/**
+ * Load a stored result into a worklist —
+ * `PUT /atc/result/worklist/{worklistId}/{displayId}`.
+ *
+ * No body. Measured on SAP_BASIS 816 (2026-12-29): `200` with an empty body;
+ * the worklist then holds a new object set of kind `IMPORTED_RESULT`, titled
+ * with the result's title, and uses it. **The status proves nothing:** a
+ * display id SAP holds no result for is answered `200` with an empty body
+ * too, and loads nothing — only reading the worklist tells.
+ *
+ * `contactPerson`, the one parameter discovery names, is sent only when
+ * given. Measured the same day: it narrows the loaded set to the findings
+ * whose contact person it names — one who owns none loads an empty set, also
+ * with `200` — while the worklist's `ALL` set still answers every finding of
+ * the result.
+ */
+export async function loadAtcResultIntoWorklist(
+  connection: IAbapConnection,
+  worklistId: string,
+  displayId: string,
+  contactPerson: string | undefined,
+): Promise<IAdtWireResponse> {
+  const query =
+    contactPerson === undefined
+      ? ''
+      : `?contactPerson=${encodeURIComponent(contactPerson)}`;
+  return connection.makeAdtRequest({
+    url: `${ATC}/result/worklist/${encodeURIComponent(worklistId)}/${encodeURIComponent(displayId)}${query}`,
+    method: 'PUT',
+    timeout: 0,
+    headers: { Accept: ACCEPT_ATC_RESULT_WORKLIST },
   });
 }

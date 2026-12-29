@@ -3072,6 +3072,87 @@ const list = await atc.listResults({
 const one = await atc.getResult('E6AC99B2161F1FE1B5A1E9B68E5CD628');
 ```
 
+**A stored result in a worklist: `createWorklist()`, `loadResult` and
+`getObjectSet`** (50.0.0). The result document answers each finding's
+`messageTitle` shortened; a worklist the result is loaded into answers SAP's
+full text and the worklist's quick-fix flags. It takes three new members, one
+request each, in the order you call them (the example below also calls
+`getFindings` to read the worklist and the name of its `ALL` set: four requests):
+
+- `createWorklist()` (no check variant, or `undefined`) — `POST
+  /atc/worklists` with no query. A variant given is sent as before.
+- `loadResult(worklistId, displayId, { contactPerson? })` — `PUT
+  /atc/result/worklist/{worklistId}/{displayId}`, no body. Slot
+  `loadedResult`.
+- `getObjectSet(worklistId, objectSetName)` — `GET
+  /atc/worklists/{worklistId}/{objectSetName}`, one set of the worklist in
+  the worklist's shape. Slot `objectSet`.
+
+```typescript
+const created = await atc.createWorklist();
+if (!created.ok) throw new Error(created.getError().message);
+const worklistId = created.getResult().value.trim();
+
+const put = await atc.loadResult(worklistId, displayId);
+if (!put.ok) throw new Error(put.getError().message);
+
+const worklist = await atc.getFindings(worklistId);
+if (!worklist.ok) throw new Error(worklist.getError().message);
+
+// The name of the set of kind ALL, from the worklist's objectSets. A reading
+// of your own, sketched here in plain string code; this package exports none.
+const setNameOfKind = (document: string, kind: string): string | undefined =>
+  document
+    .split('<atcworklist:objectSet ')
+    .slice(1)
+    .find((entry) => entry.includes(`atcworklist:kind="${kind}"`))
+    ?.split('atcworklist:name="')[1]
+    ?.split('"')[0];
+const allSetName = setNameOfKind(worklist.getResult().value, 'ALL');
+if (allSetName === undefined) throw new Error('no ALL set');
+const all = await atc.getObjectSet(worklistId, allSetName);
+if (!all.ok) throw new Error(all.getError().message);
+```
+
+**Whether the worklist holds the result is yours to decide**, and nothing
+above decides it. The PUT's `200` proves nothing: SAP answers it for a Display
+ID it holds no result for, too. The loaded set (`getFindings`) can leave
+objects out; the set of kind `ALL` (`getObjectSet`) holds them. To know that a
+set holds the result's findings, match its findings against the result
+document's (`getResult`) as a multiset — each finding counted, not only its
+kind — on SAP's raw location URI, check id, message id and priority, read as
+SAP wrote them. A set that does not match is not the result: keep the result
+document's texts.
+
+Measured on SAP_BASIS 816 (2026-12-29):
+
+- The new worklist answers `200`, a bare id and `Location`. Read before the
+  load, it holds one set, of kind `ALL`, and no object.
+- The PUT answers `200` with an empty body, and the worklist then holds a set
+  of kind `IMPORTED_RESULT`, titled with the result's title, and uses it.
+  **Its status proves nothing**: a Display ID SAP holds no result for is
+  answered `200` too and loads nothing. Read the worklist to know.
+- `getFindings` then answers the imported set, which on one result left out
+  three of its five objects while saying `objectSetIsComplete="true"`. The
+  `ALL` set read by `getObjectSet` answered all five, every finding of the
+  result. Its name was all zeros every time. Find it by its kind.
+- `contactPerson` narrows the imported set to that person's findings (one who
+  owns none loads an empty set, also `200`). The `ALL` set still answers
+  them all.
+- A set name the worklist does not hold is answered `200` with no object; so
+  is a worklist id that does not exist.
+- **A worklist cannot be deleted through ADT**: `DELETE /atc/worklists/{id}`
+  answers `405`. It is the user's own session data, with no repository object
+  and no transport, and SAP removes it seven days after its last read. Every
+  read pushes that date forward, `getFindings` included.
+- **No part of a worklist can be read on its own**: the narrowest read is one
+  object set. SAP's handler reads the path's set name, `usedObjectSet` and
+  `includeExemptedFindings`, and nothing else. `timestamp`, an object name or
+  type and a priority were answered byte for byte as without them. The
+  summary type `application/vnd.sap.atc.worklistsummary.v1+xml` is `406`.
+  The URIs of an object (`/atc/objects/…`) and a finding (`/atc/findings/…`)
+  in the document are `404`.
+
 ### ATC Log
 
 Different resources, same subject: `getAtcLog()` reads the execution log and the
