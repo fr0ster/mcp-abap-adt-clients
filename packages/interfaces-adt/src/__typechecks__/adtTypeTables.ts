@@ -346,10 +346,12 @@ type NewerApis =
 
 /**
  * The APIs and codes on premise alone: the Adobe form (`SFPF/5F`), measured
- * on S/4HANA 2025 and not on ABAP cloud, whose discovery lists the collection.
+ * on S/4HANA 2025 and not on ABAP cloud, whose discovery lists the collection;
+ * the ATC check variant (`CHKV/TYP`), measured on SAP_BASIS 816 and not on
+ * ABAP cloud.
  */
-type OnPremiseOnlyApis = 'adobeForm';
-type OnPremiseOnlyCodes = 'SFPF/5F';
+type OnPremiseOnlyApis = 'adobeForm' | 'checkVariant';
+type OnPremiseOnlyCodes = 'SFPF/5F' | 'CHKV/TYP';
 
 /** What 7.40 serves: every other API is refused whole (`absentOnLegacy`). */
 type Basis740Apis =
@@ -476,6 +478,7 @@ export type Projections = [
       | 'table_type'
       | 'type_group'
       | 'adobe_form'
+      | 'check_variant'
       | 'domain'
       | 'data_element'
       | 'access_control'
@@ -604,6 +607,7 @@ export type NewerShapes = [
       AdtTypeCodeWith<'onprem', 'read'>,
       Exclude<
         NewerCodes | OnPremiseOnlyCodes,
+        | 'CHKV/TYP'
         | 'DEVC/K'
         | 'TABL/DTT'
         | 'TTYP/DA'
