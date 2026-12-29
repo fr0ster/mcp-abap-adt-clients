@@ -117,6 +117,24 @@ const SENT_BEFORE_36: Record<string, IAdtHeaders> = {
     accept: 'application/vnd.sap.adt.blues.v1+xml',
     contentType: 'application/vnd.sap.adt.blues.v1+xml',
   },
+  // Not in 35.0.0: the check variant's pairs, as measured on SAP_BASIS 816
+  // (2026-12-29, one $TMP variant created and deleted).
+  'AdtCheckVariant.activate': {
+    accept: 'application/xml',
+    contentType: 'application/xml',
+  },
+  'AdtCheckVariant.create': {
+    accept: 'application/vnd.sap.adt.chkvv4+xml',
+    contentType: 'application/vnd.sap.adt.chkvv4+xml',
+  },
+  'AdtCheckVariant.delete': {
+    accept: 'application/vnd.sap.adt.chkvv4+xml',
+    contentType: 'application/vnd.sap.adt.chkvv4+xml',
+  },
+  'AdtCheckVariant.updateMetadata': {
+    accept: 'application/vnd.sap.adt.chkvv4+xml',
+    contentType: 'application/vnd.sap.adt.chkvv4+xml',
+  },
   'AdtAccessControl.activate': {
     accept: 'application/xml',
     contentType: 'application/xml',

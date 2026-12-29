@@ -937,6 +937,49 @@ export const HANDLERS = {
     ],
     why: "an Adobe form (SFPF/5F), on premise only: its source (source/main, JSON, which names the data provider) is written by a PUT under the caller's lock, its layout is read and written through the ADT actions download and upload (IAdtLayoutReadable, IAdtLayoutUpdatable) and its data schema read through downloadxsd (IAdtSchemaReadable), its object metadata (blue:blueSource) is written by a PUT of its own address under the caller's lock (IAdtMetadataUpdatable), which opens the inactive version a layout upload onto an active form needs, its delete is a DELETE under the caller's lock with no deletion check, and no check run, transport read or version history is measured for it",
   },
+  checkVariant: {
+    // On premise only: the factory is gated by the on-premise row.
+    factory: (c: AdtClient<'onprem'>) => c.getCheckVariant(),
+    // The name is kept as given in every address but the record's, which
+    // lowercases it as the create's Location did.
+    subject: '/sap/bc/adt/atc/checkvariants/zguard_chkv',
+    config: {
+      checkVariantName: 'ZGUARD_CHKV',
+      packageName: '$TMP',
+      description: 'guard',
+    },
+    requests: {
+      create: '/sap/bc/adt/atc/checkvariants',
+      readMetadata: '/sap/bc/adt/atc/checkvariants/zguard_chkv',
+      // The document write: a PUT of the variant's own address.
+      updateMetadata: '/sap/bc/adt/atc/checkvariants/zguard_chkv',
+      // A DELETE on its own address under the caller's lock (measured), with
+      // no deletion check beside it.
+      delete: [
+        {
+          method: 'DELETE',
+          path: '/sap/bc/adt/atc/checkvariants/zguard_chkv',
+        },
+      ],
+      validate: '/sap/bc/adt/atc/checkvariants/validation',
+      activate: '/sap/bc/adt/activation',
+      lock: '/sap/bc/adt/atc/checkvariants/zguard_chkv',
+      unlock: '/sap/bc/adt/atc/checkvariants/zguard_chkv',
+      // The version feed is the variant's own address, not a source's.
+      getVersions: '/sap/bc/adt/atc/checkvariants/zguard_chkv/versions',
+    },
+    capabilities: [
+      'creatable',
+      'metadataReadable',
+      'metadataUpdatable',
+      'lockedDeletable',
+      'validatable',
+      'activatable',
+      'lockable',
+      'versionable',
+    ],
+    why: "an ATC check variant (CHKV/TYP), on premise only: it is its document (chkv:checkvariant, its checks and their parameter values), read and written whole by a PUT under the caller's lock (IAdtMetadataUpdatable), with no source/main; its version feed is its own address's, its delete is a DELETE under the caller's lock with no deletion check, and no check run or transport read is measured for it",
+  },
   typeGroup: {
     factory: (c: AdtClient) => c.getTypeGroup(),
     // The name is kept as given in every address: no case folding.
