@@ -16,7 +16,7 @@ export type {
  * and their parameter values (a JSON document per check) are in it, and
  * reading them out is the caller's.
  */
-export const chkvDocuments = {
+export const checkVariantDocuments = {
   validation: rawDocument,
   created: rawDocument,
   metadata: rawDocument,

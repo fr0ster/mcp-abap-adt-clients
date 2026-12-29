@@ -7,7 +7,7 @@ import { accessControlDocuments } from '../../../../core/accessControl/types';
 import { adobeFormDocuments } from '../../../../core/adobeForm/types';
 import { appendStructureDocuments } from '../../../../core/appendStructure/types';
 import { authorizationFieldDocuments } from '../../../../core/authorizationField/types';
-import { chkvDocuments } from '../../../../core/checkVariant/types';
+import { checkVariantDocuments } from '../../../../core/checkVariant/types';
 import { dataElementDocuments } from '../../../../core/dataElement/types';
 import { ddlDocuments } from '../../../../core/ddl/types';
 import { domainDocuments } from '../../../../core/domain/types';
@@ -172,7 +172,7 @@ export const DDIC_READERS: readonly ConditionalReader[] = [
   reader({
     kind: 'check variant',
     handler: (c) =>
-      c.getCheckVariant({ ...chkvDocuments, metadata: wireItself }),
+      c.getCheckVariant({ ...checkVariantDocuments, metadata: wireItself }),
     call: (h, v, o) =>
       h.readMetadata({ checkVariantName: 'ZCHKV_C' }, withVersion(v, o)),
     url: '/sap/bc/adt/atc/checkvariants/zchkv_c',

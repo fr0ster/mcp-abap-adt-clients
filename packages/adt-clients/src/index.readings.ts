@@ -30,7 +30,7 @@ export { behaviorDefinitionDocuments } from './core/behaviorDefinition/types';
  * which is the caller's call to make.
  */
 export { mainSourceFor } from './core/behaviorImplementation/AdtBehaviorImplementation';
-export { chkvDocuments } from './core/checkVariant/types';
+export { checkVariantDocuments } from './core/checkVariant/types';
 export { classDocuments } from './core/class/types';
 export { dataElementDocuments } from './core/dataElement/types';
 export { ddlDocuments } from './core/ddl/types';

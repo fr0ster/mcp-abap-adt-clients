@@ -92,7 +92,7 @@ import {
   AdtCheckVariant,
   type AdtCheckVariantVariant,
   type CheckVariantValues,
-  chkvDocuments,
+  checkVariantDocuments,
 } from '../core/checkVariant';
 import {
   AdtClass,
@@ -1017,7 +1017,7 @@ export class AdtClient<V extends AdtVariant = AdtModernVariant> {
   getCheckVariant(
     this: this & AdtServedBy<'checkVariant'>,
   ): AdtCheckVariant<
-    ResultValuesOf<typeof chkvDocuments>,
+    ResultValuesOf<typeof checkVariantDocuments>,
     Extract<V, AdtCheckVariantVariant>
   >;
   getCheckVariant<R extends ICheckVariantResults>(
@@ -1026,7 +1026,7 @@ export class AdtClient<V extends AdtVariant = AdtModernVariant> {
   ): AdtCheckVariant<ResultValuesOf<R>, Extract<V, AdtCheckVariantVariant>>;
   getCheckVariant(
     this: this & AdtServedBy<'checkVariant'>,
-    results: ICheckVariantResults = chkvDocuments,
+    results: ICheckVariantResults = checkVariantDocuments,
   ): AdtCheckVariant<CheckVariantValues, Extract<V, AdtCheckVariantVariant>> {
     this.assertConnected();
     return new AdtCheckVariant<

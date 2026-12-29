@@ -1204,7 +1204,7 @@ request: `validate`, `create`, `readMetadata`, `lock`, `updateMetadata`,
 `chkvcheck:check` elements inside `chkv:content`, each naming a check object
 and carrying its parameter values as JSON text (`chkvcheck:parameterValueXml`).
 `updateMetadata` `PUT`s the whole document you give it under your lock; the
-library builds, parses and corrects nothing, and every slot of `chkvDocuments`
+library builds, parses and corrects nothing, and every slot of `checkVariantDocuments`
 answers the document as it came. Only `lock` and `unlock` are stateful. A
 version's content (`getVersionSource`, the URI from the feed) answers JSON
 (Accept `application/json`).

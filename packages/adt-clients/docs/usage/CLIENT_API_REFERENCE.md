@@ -524,7 +524,7 @@ on premise only (`AdtClientOnPrem`): measured on SAP_BASIS 816, 2026-12-29,
 one `$TMP` variant created, written, activated and deleted; the cloud is not
 measured, so the getter does not compile on `AdtClientCloud`. Each member
 sends one request; only `lock` and `unlock` are stateful. Every slot of
-`chkvDocuments` (`ICheckVariantResults`) answers the document as it came, and
+`checkVariantDocuments` (`ICheckVariantResults`) answers the document as it came, and
 SAP's refusal comes back through the strategy, never thrown.
 
 | Member | Request |

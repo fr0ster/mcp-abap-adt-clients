@@ -46,10 +46,10 @@ ranges name `^50.1.0`.
   document (`chkv:checkvariant`, Accept `application/vnd.sap.adt.chkvv4+xml`),
   written whole by a `PUT` under the caller's lock; only `LOCK` and `UNLOCK`
   are stateful; a version's content is read with Accept `application/json`.
-  Every slot of `chkvDocuments` answers the document as it came. On premise
+  Every slot of `checkVariantDocuments` answers the document as it came. On premise
   only: the cloud is not measured. Exports `AdtCheckVariant`,
   `AdtCheckVariantVariant`, `CheckVariantValues`, `CHECK_VARIANT`,
-  `chkvDocuments`.
+  `checkVariantDocuments`.
 - **2026-12-29 — `AdtRuntimeClient.getAtcCheckCatalogue()`**, the handler
   `AtcCheckCatalogue` (`IAtcCheckCatalogue`): `readFormTemplate()` (`GET
   /sap/bc/adt/atc/checkvariants/formtemplate`, Accept `application/xml`) and

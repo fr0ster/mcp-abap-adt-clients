@@ -70,7 +70,7 @@ import { createCheckVariant } from './create';
 import { deleteCheckVariant } from './delete';
 import { lockCheckVariant } from './lock';
 import { getCheckVariant } from './read';
-import type { chkvDocuments, ICheckVariantConfig } from './types';
+import type { checkVariantDocuments, ICheckVariantConfig } from './types';
 import { unlockCheckVariant } from './unlock';
 import { updateCheckVariant } from './update';
 import { validateCheckVariantName } from './validation';
@@ -97,7 +97,7 @@ export type AdtCheckVariantVariant =
   | 'basis740';
 
 export class AdtCheckVariant<
-  T extends CheckVariantValues = ResultValuesOf<typeof chkvDocuments>,
+  T extends CheckVariantValues = ResultValuesOf<typeof checkVariantDocuments>,
   V extends AdtCheckVariantVariant = 'onprem',
 > implements
     IAdtValidatable<ICheckVariantConfig, T['validation'], 'checkVariantName'>,

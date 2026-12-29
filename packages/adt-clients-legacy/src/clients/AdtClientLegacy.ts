@@ -76,7 +76,7 @@ import {
   behaviorDefinitionDocuments,
   type CheckVariantValues,
   type ClassValues,
-  chkvDocuments,
+  checkVariantDocuments,
   classDocuments,
   DATA_ELEMENT,
   type DataElementValues,
@@ -972,14 +972,14 @@ export class AdtClientLegacy extends AdtClient<'basis740'> {
 
   override getCheckVariant(
     this: this & AdtServedBy<'checkVariant'>,
-  ): AdtCheckVariant<ResultValuesOf<typeof chkvDocuments>, 'basis740'>;
+  ): AdtCheckVariant<ResultValuesOf<typeof checkVariantDocuments>, 'basis740'>;
   override getCheckVariant<R extends ICheckVariantResults>(
     this: this & AdtServedBy<'checkVariant'>,
     results: R,
   ): AdtCheckVariant<ResultValuesOf<R>, 'basis740'>;
   override getCheckVariant(
     this: this & AdtServedBy<'checkVariant'>,
-    results: ICheckVariantResults = chkvDocuments,
+    results: ICheckVariantResults = checkVariantDocuments,
   ): AdtCheckVariant<CheckVariantValues, 'basis740'> {
     this.assertConnected();
     return new AdtCheckVariantAbsentLegacy(this.connection, {

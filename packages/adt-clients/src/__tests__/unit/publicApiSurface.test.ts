@@ -161,7 +161,7 @@ const RUNTIME_EXPORTS = [
   'buildRuntimeDumpsUserQuery',
   'changeTransportTaskType',
   'CHECK_VARIANT',
-  'chkvDocuments',
+  'checkVariantDocuments',
   'CLASS',
   'classDocuments',
   'ClassExecutor',
