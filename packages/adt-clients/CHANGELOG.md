@@ -26,6 +26,45 @@ same consequence of independent versions.
   
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) and the package follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [49.8.0] - 2026-12-29
+
+**Added:**
+
+- **2026-12-29 — a stored ATC result loaded into a worklist, and one object
+  set of a worklist read by name** (fr0ster/mcp-abap-adt#497). The result
+  document (`getResult`) shortens each finding's text; a worklist the result
+  is loaded into answers SAP's full text. Three members of `getAtc()`, one
+  request each:
+  - `createWorklist()` takes no check variant (`createWorklist()` or
+    `createWorklist(undefined, options)`): the `POST /atc/worklists` goes with
+    no query. A variant given, an empty one included, is sent as before.
+  - `loadResult(worklistId, displayId, { contactPerson? })` — `PUT
+    /atc/result/worklist/{worklistId}/{displayId}`, no body, `Accept: */*`,
+    `contactPerson` only when given. Result slot `loadedResult`.
+  - `getObjectSet(worklistId, objectSetName)` — `GET
+    /atc/worklists/{worklistId}/{objectSetName}`, the worklist `Accept`, no
+    query. Result slot `objectSet`.
+- Measured on SAP_BASIS 816 (2026-12-29). The POST answers `200`, a bare id and
+  `Location`, and the new worklist holds one `ALL` set. The PUT answers `200`
+  with an empty body, also for a Display ID SAP holds no result for, so its
+  status proves nothing. The worklist then uses an `IMPORTED_RESULT` set,
+  which on one result left out three of five objects while saying
+  `objectSetIsComplete="true"`; the `ALL` set read by name held them all.
+  `contactPerson` narrows the imported set to that person's findings. A
+  worklist cannot be deleted through ADT (`DELETE` answers `405`), and SAP
+  removes it seven days after its last read. No part of a worklist smaller
+  than one object set can be read: `timestamp`, object, type and priority
+  parameters change nothing, the summary media type is `406`, and the
+  object and finding URIs in the document are `404`
+  (`docs/usage/CLIENT_API_REFERENCE.md`, "ATC check runs").
+- `IAtcResults` gains the two slots, both `rawDocument` in `atcDocuments`. A
+  consumer that wrote its own complete `IAtcResults` adds them; one that
+  spreads `atcDocuments` has them.
+- The live case `atc_run/adt_atc_result_worklist`
+  (`integration/runtime/atc/AtcResultWorklist.test.ts`) loads a stored result
+  of the test user into a new worklist and reads the worklist and its `ALL`
+  set. It leaves that worklist in the system, as ADT cannot delete it.
+
 ## [49.7.0] - 2026-12-25
 
 **Added:**
