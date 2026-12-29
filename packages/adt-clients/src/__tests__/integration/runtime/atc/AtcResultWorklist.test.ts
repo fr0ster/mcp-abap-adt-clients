@@ -36,7 +36,6 @@ import {
   assertCompare,
   assertContains,
   assertEqual,
-  assertMatch,
   assertNotContains,
 } from '../../../helpers/assertions';
 import { gate } from '../../../helpers/caseGate';
@@ -69,6 +68,12 @@ const testsLogger: ILogger = createTestsLogger();
 
 // Disabled in test-config.yaml, or no SAP: registered as skipped.
 const worklistCase = gate('atc_run', 'adt_atc_result_worklist');
+
+const HEX_DIGITS = '0123456789abcdefABCDEF';
+
+/** A worklist id as SAP sends it: 32 hexadecimal digits, either case. */
+const isWorklistId = (id: string): boolean =>
+  id.length === 32 && [...id].every((c) => HEX_DIGITS.includes(c));
 
 /** Every value between `open` and `close` in `document`, in order. */
 function between(document: string, open: string, close: string): string[] {
@@ -179,7 +184,7 @@ describe('ATC result into a worklist (createWorklist, loadResult, getObjectSet)'
         'worklist',
       );
       const worklistId = String(created).trim();
-      assertMatch(worklistId, /^[0-9A-F]{32}$/);
+      assertEqual(isWorklistId(worklistId), true);
       // Left in the system: ADT answers DELETE with 405; SAP expires it.
       logTestStep(
         `worklist ${worklistId} created (cannot be deleted through ADT; SAP removes it after seven days)`,
