@@ -22,6 +22,13 @@ the check variant client and the catalogue reads of
   - **Breaking for an exhaustive consumer.** A `Record` over one of these, or
     an exhaustive switch, stops compiling. **Migration:** add a key or a case
     for each new member.
+  - **Also widened, on `'onprem'` only:** `AdtWhereUsedCode<'onprem'>` (and
+    `IAdtWhereUsedParamsOf<'onprem'>`), `AdtGroupDeletionCode<'onprem'>` and
+    `AdtGroupActivationCode<'onprem'>` include `'CHKV/TYP'`. A variant's
+    where-used and group deletion are not measured; its activation is. An
+    implementer of `IAdtTypedWhereUsed<'onprem'>` handles `CHKV/TYP` in
+    `getWhereUsed` and `getWhereUsedScope` (checked bivariantly, so an
+    implementation of the earlier set still compiles).
   - `AdtCodeOf<AdtModernVariant>` (the codes both modern tables list) is
     unchanged: the row is on premise only.
 
