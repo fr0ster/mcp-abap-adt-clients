@@ -36,7 +36,11 @@ import type { ILogger } from '@mcp-abap-adt/interfaces-utils';
 import type { AdtLoggedOptions } from '../../core/shared/handlerOptions';
 import { AdtOperationError } from '../../utils/adtErrors';
 import { answering } from '../../utils/adtResponse';
-import { type ResultValuesOf, rawDocument } from '../../utils/resultStrategy';
+import {
+  type ResultStrategiesOf,
+  type ResultValuesOf,
+  rawDocument,
+} from '../../utils/resultStrategy';
 import { getAtcResult, listAtcResults } from './results';
 import {
   buildAtcObjectUri,
@@ -77,15 +81,13 @@ export interface IAtcResults {
   /**
    * `PUT /atc/result/worklist/{worklistId}/{displayId}`: 200 with an empty
    * body, also for a display id SAP holds no result for — `loadResult`.
-   * Optional (49.8.0): left out, the member answers `rawDocument`'s value.
    */
-  readonly loadedResult?: IResultStrategy<unknown>;
+  readonly loadedResult: IResultStrategy<unknown>;
   /**
    * `/atc/worklists/{worklistId}/{objectSetName}`, `atcworklist:worklist` of
-   * that one set — `getObjectSet`. Optional (49.8.0): left out, the member
-   * answers `rawDocument`'s value.
+   * that one set — `getObjectSet`.
    */
-  readonly objectSet?: IResultStrategy<unknown>;
+  readonly objectSet: IResultStrategy<unknown>;
 }
 
 /**
@@ -112,104 +114,6 @@ export type AtcValues = {
   readonly [K in keyof IAtcResults]: unknown;
 };
 
-/** The slots added in 49.8.0, optional so that a 49.7.0 result set still fits. */
-type AtcOptionalSlot = 'loadedResult' | 'objectSet';
-
-/** What `rawDocument` answers: an optional slot left out answers it. */
-type RawDocumentValue = ResultValuesOf<{
-  readonly raw: typeof rawDocument;
-}>['raw'];
-
-/**
- * Whether `K` is an optional key of `T` — by the key, not by `undefined` in
- * its type, so the answer is the same with `exactOptionalPropertyTypes` on
- * and off.
- */
-type IsOptional<T, K extends keyof T> =
-  Record<never, never> extends Pick<T, K> ? true : false;
-
-declare const atcSlotValue: unique symbol;
-
-/**
- * An optional slot's value in a values map: the strategy's value `X`, boxed,
- * so the `undefined` an optional key adds (with `exactOptionalPropertyTypes`
- * off) never mixes with an `undefined` the strategy itself answers. A type
- * only: nothing of this shape is ever built.
- */
-export interface AtcSlotBox<X> {
-  readonly [atcSlotValue]: X;
-}
-
-/**
- * The value a slot of a values map holds: a box's content, or the value
- * itself for a slot the map names plainly (`ResultValuesOf` of a set that
- * gives the slot). An absent slot's `undefined` is no box and no value.
- */
-type Unboxed<V> = V extends AtcSlotBox<infer X> ? X : Exclude<V, undefined>;
-
-/** The value a strategy answers; a slot left out (`undefined`) answers none. */
-type StrategyValue<S> =
-  Exclude<S, undefined> extends IResultStrategy<infer X> ? X : never;
-
-/**
- * The values a result set answers, slot by slot — `ResultValuesOf`, except
- * that a slot the set's type names as optional holds its strategy's value
- * boxed. Homomorphic, so a slot keeps its optionality; `AtcSlotValue` reads
- * an optional one as its strategy's value or the raw document.
- */
-export type AtcValuesOf<R> = {
-  readonly [K in keyof R]: K extends AtcOptionalSlot
-    ? IsOptional<R, K> extends true
-      ? AtcSlotBox<StrategyValue<R[K]>>
-      : StrategyValue<R[K]>
-    : R[K] extends IResultStrategy<infer X>
-      ? X
-      : never;
-};
-
-/**
- * The result strategies that answer the values `T`, slot by slot: an optional
- * slot's strategy answers its unboxed value. Homomorphic over `T`, so a slot
- * optional in `T` is optional here.
- */
-export type AtcStrategiesOf<T> = {
-  readonly [K in keyof T]: K extends AtcOptionalSlot
-    ? IResultStrategy<Unboxed<T[K]>>
-    : IResultStrategy<T[K]>;
-};
-
-/**
- * What a member of an optional slot answers for the values `T`: the slot's
- * value when `T` names it, the raw document when `T` leaves it out, either
- * when `T` names it as optional — it may be absent at run time. Never the
- * `undefined` an optional key adds.
- */
-export type AtcSlotValue<T, K extends AtcOptionalSlot> = K extends keyof T
-  ? IsOptional<T, K> extends true
-    ? Unboxed<T[K]> | RawDocumentValue
-    : Unboxed<T[K]>
-  : RawDocumentValue;
-
-/**
- * The strategy of one optional slot, read by its own key: the result set's,
- * or `rawDocument` when the set leaves it out. The key is the only thing that
- * picks the slot, so a member that asked for another slot's strategy would
- * answer that slot's type, which the compiler refuses.
- *
- * The generic signature is what callers see; the implementation reads the
- * slot of any set, as `getAtc`'s does.
- */
-function slotReader<T extends AtcValues, K extends AtcOptionalSlot>(
-  results: AtcStrategiesOf<T>,
-  slot: K,
-): IResultStrategy<AtcSlotValue<T, K>>;
-function slotReader(
-  results: AtcStrategiesOf<AtcValues>,
-  slot: AtcOptionalSlot,
-): IResultStrategy<unknown> {
-  return results[slot] ?? rawDocument;
-}
-
 /**
  * **Not `IAdtRunnable` since 19.0.0.** That atom's `run` is one call, and an
  * ATC run is three: the check variant, a worklist for it, then the run itself.
@@ -222,12 +126,12 @@ export class AdtAtc<T extends AtcValues = ResultValuesOf<typeof atcDocuments>>
     IAtcFindings<T['findings']>,
     IAtcResultsReadable<T['resultList'], T['result']>
 {
-  private readonly results: AtcStrategiesOf<T>;
+  private readonly results: ResultStrategiesOf<T>;
   private readonly logger: ILogger;
 
   constructor(
     private readonly connection: IAbapConnection,
-    options: AdtLoggedOptions<AtcStrategiesOf<T>>,
+    options: AdtLoggedOptions<ResultStrategiesOf<T>>,
   ) {
     this.logger = options.logger;
     this.results = options.results;
@@ -503,17 +407,17 @@ export class AdtAtc<T extends AtcValues = ResultValuesOf<typeof atcDocuments>>
     options: ({ contactPerson?: string } & IAdtAnalyseOptions<E>) & {
       analyse: IAnalyse<E>;
     },
-  ): Promise<IAdtResponse<AtcSlotValue<T, 'loadedResult'>, E | IAdtError>>;
+  ): Promise<IAdtResponse<T['loadedResult'], E | IAdtError>>;
   loadResult(
     worklistId: string,
     displayId: string,
     options?: { contactPerson?: string } & IAdtAnalyseOptions<IAdtError>,
-  ): Promise<IAdtResponse<AtcSlotValue<T, 'loadedResult'>, IAdtError>>;
+  ): Promise<IAdtResponse<T['loadedResult'], IAdtError>>;
   async loadResult<E extends IAdtError = IAdtError>(
     worklistId: string,
     displayId: string,
     options?: { contactPerson?: string } & IAdtAnalyseOptions<E>,
-  ): Promise<IAdtResponse<AtcSlotValue<T, 'loadedResult'>, E | IAdtError>> {
+  ): Promise<IAdtResponse<T['loadedResult'], E | IAdtError>> {
     return answering(
       () =>
         loadAtcResultIntoWorklist(
@@ -522,7 +426,7 @@ export class AdtAtc<T extends AtcValues = ResultValuesOf<typeof atcDocuments>>
           displayId,
           options?.contactPerson,
         ),
-      slotReader<T, 'loadedResult'>(this.results, 'loadedResult'),
+      this.results.loadedResult,
       options?.analyse,
     );
   }
@@ -543,20 +447,20 @@ export class AdtAtc<T extends AtcValues = ResultValuesOf<typeof atcDocuments>>
     worklistId: string,
     objectSetName: string,
     options: IAdtAnalyseOptions<E> & { analyse: IAnalyse<E> },
-  ): Promise<IAdtResponse<AtcSlotValue<T, 'objectSet'>, E | IAdtError>>;
+  ): Promise<IAdtResponse<T['objectSet'], E | IAdtError>>;
   getObjectSet(
     worklistId: string,
     objectSetName: string,
     options?: IAdtAnalyseOptions<IAdtError>,
-  ): Promise<IAdtResponse<AtcSlotValue<T, 'objectSet'>, IAdtError>>;
+  ): Promise<IAdtResponse<T['objectSet'], IAdtError>>;
   async getObjectSet<E extends IAdtError = IAdtError>(
     worklistId: string,
     objectSetName: string,
     options?: IAdtAnalyseOptions<E>,
-  ): Promise<IAdtResponse<AtcSlotValue<T, 'objectSet'>, E | IAdtError>> {
+  ): Promise<IAdtResponse<T['objectSet'], E | IAdtError>> {
     return answering(
       () => getAtcWorklistObjectSet(this.connection, worklistId, objectSetName),
-      slotReader<T, 'objectSet'>(this.results, 'objectSet'),
+      this.results.objectSet,
       options?.analyse,
     );
   }

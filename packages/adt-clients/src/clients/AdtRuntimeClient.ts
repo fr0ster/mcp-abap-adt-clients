@@ -49,7 +49,7 @@ import {
 } from '../runtime/applicationLog/ApplicationLog';
 import {
   AdtAtc,
-  type AtcValuesOf,
+  type AtcValues,
   atcDocuments,
   type IAtcResults,
 } from '../runtime/atc/AdtAtc';
@@ -218,16 +218,9 @@ export class AdtRuntimeClient {
    * this set, and a composite earns a name when more than one handler does.
    */
   getAtc(): AdtAtc<ResultValuesOf<typeof atcDocuments>>;
-  getAtc<R extends IAtcResults>(results: R): AdtAtc<AtcValuesOf<R>>;
-  getAtc(
-    results: IAtcResults = atcDocuments,
-  ):
-    | AdtAtc<ResultValuesOf<typeof atcDocuments>>
-    | AdtAtc<AtcValuesOf<IAtcResults>> {
-    // A union, as `AdtAbapGitClient.create`: an optional slot answers what
-    // its key decides, so the shipped set's client and the general one are
-    // not each other's.
-    return new AdtAtc<AtcValuesOf<IAtcResults>>(this.connection, {
+  getAtc<R extends IAtcResults>(results: R): AdtAtc<ResultValuesOf<R>>;
+  getAtc(results: IAtcResults = atcDocuments): AdtAtc<AtcValues> {
+    return new AdtAtc<AtcValues>(this.connection, {
       logger: this.logger,
       results,
     });

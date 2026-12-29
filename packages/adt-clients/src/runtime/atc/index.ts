@@ -4,11 +4,7 @@
 
 export {
   AdtAtc,
-  type AtcSlotBox,
-  type AtcSlotValue,
-  type AtcStrategiesOf,
   type AtcValues,
-  type AtcValuesOf,
   atcDocuments,
   type IAtcResults,
 } from './AdtAtc';
