@@ -70,9 +70,6 @@ const testsLogger: ILogger = createTestsLogger();
 // Disabled in test-config.yaml, or no SAP: registered as skipped.
 const worklistCase = gate('atc_run', 'adt_atc_result_worklist');
 
-/** How many stored results are read, at most, to find one with findings. */
-const RESULTS_TRIED = 5;
-
 /** Every value between `open` and `close` in `document`, in order. */
 function between(document: string, open: string, close: string): string[] {
   const values: string[] = [];
@@ -155,7 +152,7 @@ describe('ATC result into a worklist (createWorklist, loadResult, getObjectSet)'
 
       let displayId: string | undefined;
       let resultFindings = 0;
-      for (const id of ids.slice(0, RESULTS_TRIED)) {
+      for (const id of ids) {
         const one = expectResult(
           await atc.getResult(id, { analyse: analyseException }),
           'result',
@@ -168,7 +165,7 @@ describe('ATC result into a worklist (createWorklist, loadResult, getObjectSet)'
       }
       if (displayId === undefined) {
         t.skip(
-          `the test user holds no stored ATC result with findings among the first ${RESULTS_TRIED}`,
+          `none of the test user's ${ids.length} stored ATC results holds a finding`,
         );
         return;
       }
