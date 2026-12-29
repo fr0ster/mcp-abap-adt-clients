@@ -251,6 +251,16 @@ export async function overloadPairs(): Promise<void> {
     // @ts-expect-error -- a generic call names its analyse
     await h.createWorklist<IMyFailure>('V', {});
     expectPlain(await h.createWorklist('V'));
+    expectGeneric(await h.createWorklist<IMyFailure>(undefined, { analyse }));
+    expectPlain(await h.createWorklist());
+    expectGeneric(await h.loadResult<IMyFailure>('W', 'D', { analyse }));
+    // @ts-expect-error -- a generic call names its analyse
+    await h.loadResult<IMyFailure>('W', 'D', { contactPerson: 'U' });
+    expectPlain(await h.loadResult('W', 'D'));
+    expectGeneric(await h.getObjectSet<IMyFailure>('W', 'S', { analyse }));
+    // @ts-expect-error -- a generic call names its analyse
+    await h.getObjectSet<IMyFailure>('W', 'S', {});
+    expectPlain(await h.getObjectSet('W', 'S'));
   }
   {
     const c = connection;

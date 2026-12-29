@@ -288,7 +288,7 @@ Classes under `src/runtime/`. Most are handed out by `AdtRuntimeClient`; a class
 
 ### AdtAtc
 - Source: `src/runtime/atc/AdtAtc.ts`
-- Public methods: `createWorklist`, `getFindings`, `getResult`, `getRunStatus`, `listCheckVariants`, `listResults`, `resolveCheckVariant`, `startRun`
+- Public methods: `createWorklist`, `getFindings`, `getObjectSet`, `getResult`, `getRunStatus`, `listCheckVariants`, `listResults`, `loadResult`, `resolveCheckVariant`, `startRun`
 
 ### AmdpDebugger
 - Source: `src/runtime/debugger/AmdpDebugger.ts`

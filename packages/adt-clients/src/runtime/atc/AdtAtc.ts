@@ -1,6 +1,7 @@
 /**
  * ATC check runs: the check variant, a worklist, the run, its status, its
- * findings — one request each.
+ * findings — one request each; and a stored result loaded into a worklist and
+ * read by object set.
  *
  * Four contract capabilities and two members of its own. A check run is not
  * created, updated, locked, activated or versioned — it is run, and then read.
@@ -47,7 +48,9 @@ import {
   getAtcCustomizing,
   getAtcRunStatus,
   getAtcWorklist,
+  getAtcWorklistObjectSet,
   listAtcCheckVariants,
+  loadAtcResultIntoWorklist,
   startAtcRun,
 } from './run';
 
@@ -75,6 +78,16 @@ export interface IAtcResults {
   readonly resultList: IResultStrategy<unknown>;
   /** `/atc/results/{displayId}`, one result with its objects — `getResult`. */
   readonly result: IResultStrategy<unknown>;
+  /**
+   * `PUT /atc/result/worklist/{worklistId}/{displayId}`: 200 with an empty
+   * body, also for a display id SAP holds no result for — `loadResult`.
+   */
+  readonly loadedResult: IResultStrategy<unknown>;
+  /**
+   * `/atc/worklists/{worklistId}/{objectSetName}`, `atcworklist:worklist` of
+   * that one set — `getObjectSet`.
+   */
+  readonly objectSet: IResultStrategy<unknown>;
 }
 
 /**
@@ -92,6 +105,8 @@ export const atcDocuments = {
   findings: rawDocument,
   resultList: rawDocument,
   result: rawDocument,
+  loadedResult: rawDocument,
+  objectSet: rawDocument,
 } satisfies IAtcResults;
 
 /** What each slot of the result set answers. */
@@ -341,27 +356,111 @@ export class AdtAtc<T extends AtcValues = ResultValuesOf<typeof atcDocuments>>
   }
 
   /**
-   * A worklist for a variant — `/atc/worklists`.
+   * A worklist — `/atc/worklists`, for a variant when one is given.
    *
    * One request, answering a bare id in its body (`atcWorklistId` trims it).
    * Public for the same reason as {@link resolveCheckVariant}: the run is a
    * sequence now, and this is one of its steps.
+   *
+   * Without a check variant (`createWorklist()`, or `undefined`) the POST
+   * carries no query: the worklist a stored result is loaded into
+   * ({@link loadResult}) needs none. Measured on SAP_BASIS 816 (2026-12-29):
+   * `200`, a bare id and `Location`. A worklist is SAP's per-user session
+   * data, kept seven days from its last read: ADT answers its `DELETE` with
+   * `405`, and every read pushes the expiry forward.
    */
   createWorklist<E extends IAdtError>(
-    checkVariant: string,
+    checkVariant: string | undefined,
     options: IAdtAnalyseOptions<E> & { analyse: IAnalyse<E> },
   ): Promise<IAdtResponse<T['worklist'], E | IAdtError>>;
   createWorklist(
-    checkVariant: string,
+    checkVariant?: string,
     options?: IAdtAnalyseOptions<IAdtError>,
   ): Promise<IAdtResponse<T['worklist'], IAdtError>>;
   async createWorklist<E extends IAdtError = IAdtError>(
-    checkVariant: string,
+    checkVariant?: string,
     options?: IAdtAnalyseOptions<E>,
   ): Promise<IAdtResponse<T['worklist'], E | IAdtError>> {
     return answering(
       () => createAtcWorklist(this.connection, checkVariant),
       this.results.worklist,
+      options?.analyse,
+    );
+  }
+
+  /**
+   * Load a stored result into a worklist —
+   * `PUT /atc/result/worklist/{worklistId}/{displayId}`.
+   *
+   * One request, no body; both ids URI-encoded, `contactPerson` sent only when
+   * given. The worklist then answers the result's findings with SAP's full
+   * texts, which the result document (`getResult`) shortens. Measured on
+   * SAP_BASIS 816 (2026-12-29): `200` with an empty body, and the worklist
+   * holds a new set of kind `IMPORTED_RESULT` and uses it. **The status proves
+   * nothing**: a display id SAP holds no result for is answered `200` too and
+   * loads nothing; reading the worklist tells. `contactPerson` narrows the
+   * loaded set to that person's findings; the `ALL` set still holds them all.
+   */
+  loadResult<E extends IAdtError>(
+    worklistId: string,
+    displayId: string,
+    options: ({ contactPerson?: string } & IAdtAnalyseOptions<E>) & {
+      analyse: IAnalyse<E>;
+    },
+  ): Promise<IAdtResponse<T['loadedResult'], E | IAdtError>>;
+  loadResult(
+    worklistId: string,
+    displayId: string,
+    options?: { contactPerson?: string } & IAdtAnalyseOptions<IAdtError>,
+  ): Promise<IAdtResponse<T['loadedResult'], IAdtError>>;
+  async loadResult<E extends IAdtError = IAdtError>(
+    worklistId: string,
+    displayId: string,
+    options?: { contactPerson?: string } & IAdtAnalyseOptions<E>,
+  ): Promise<IAdtResponse<T['loadedResult'], E | IAdtError>> {
+    return answering(
+      () =>
+        loadAtcResultIntoWorklist(
+          this.connection,
+          worklistId,
+          displayId,
+          options?.contactPerson,
+        ),
+      this.results.loadedResult,
+      options?.analyse,
+    );
+  }
+
+  /**
+   * One object set of a worklist, by its name —
+   * `/atc/worklists/{worklistId}/{objectSetName}`.
+   *
+   * One request, both names URI-encoded, the Accept of {@link getFindings}.
+   * The worklist's `objectSets` name each set and its kind. Measured on
+   * SAP_BASIS 816 (2026-12-29): after a result was loaded, `getFindings`
+   * answered the loaded set, which on one result left out three of its five
+   * objects while saying `objectSetIsComplete="true"`; the set of kind `ALL`
+   * read here answered all five. A name the worklist does not hold is
+   * answered `200` with no object.
+   */
+  getObjectSet<E extends IAdtError>(
+    worklistId: string,
+    objectSetName: string,
+    options: IAdtAnalyseOptions<E> & { analyse: IAnalyse<E> },
+  ): Promise<IAdtResponse<T['objectSet'], E | IAdtError>>;
+  getObjectSet(
+    worklistId: string,
+    objectSetName: string,
+    options?: IAdtAnalyseOptions<IAdtError>,
+  ): Promise<IAdtResponse<T['objectSet'], IAdtError>>;
+  async getObjectSet<E extends IAdtError = IAdtError>(
+    worklistId: string,
+    objectSetName: string,
+    options?: IAdtAnalyseOptions<E>,
+  ): Promise<IAdtResponse<T['objectSet'], E | IAdtError>> {
+    return answering(
+      () => getAtcWorklistObjectSet(this.connection, worklistId, objectSetName),
+      this.results.objectSet,
       options?.analyse,
     );
   }

@@ -212,6 +212,8 @@ describe('AdtRuntimeClient factory pattern', () => {
       assert.equal(typeof atc.startRun, 'function');
       assert.equal(typeof atc.getRunStatus, 'function');
       assert.equal(typeof atc.getFindings, 'function');
+      assert.equal(typeof atc.loadResult, 'function');
+      assert.equal(typeof atc.getObjectSet, 'function');
       assert.equal((atc as unknown as Record<string, unknown>).run, undefined);
     });
 

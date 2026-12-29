@@ -384,6 +384,10 @@ export const ACCEPT_ATC_CUSTOMIZING =
 // collection, and both answered `application/xml` on premise and on the cloud
 // (2026-11-02).
 export const ACCEPT_ATC_RESULTS = 'application/xml';
+// A stored result loaded into a worklist (`PUT /atc/result/worklist/…`):
+// discovery declares no `app:accept`, and the PUT answered `*/*` with 200 and
+// an empty body on SAP_BASIS 816 (2026-12-29).
+export const ACCEPT_ATC_RESULT_WORKLIST = '*/*';
 
 // Enhancement hosts
 export const ACCEPT_ENHANCEMENT_ELEMENTS =
