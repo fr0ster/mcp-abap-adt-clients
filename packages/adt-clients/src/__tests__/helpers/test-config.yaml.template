@@ -3267,6 +3267,15 @@ atc_run:
       description: "List the central ATC results of every user, then read the first by its Display ID"
       # Read-only; no object needed. Measured on premise and on the cloud.
 
+    - name: "adt_atc_result_worklist"
+      enabled: true
+      description: "Load a stored ATC result of the test user into a new worklist, read it and its ALL set"
+      # Reads the results list (read-only), then creates one ATC worklist —
+      # per-user session data, no repository object — that ADT cannot delete
+      # (DELETE answers 405); SAP removes it seven days after its last read.
+      # Skips, with its reason, when the test user holds no stored result.
+      # Measured on premise (SAP_BASIS 816).
+
     - name: "adt_atc_run"
       enabled: false                # ← CHANGE: true once check_variant is set
       description: "Run ATC over the deliberately dirty shared class and read the worklist"
