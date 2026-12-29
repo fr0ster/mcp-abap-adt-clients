@@ -1,11 +1,8 @@
 /**
- * The README's check variant sequence ("ATC check variants"), copied whole:
- * the imports, the declarations and the helper as written, the awaited
- * statements inside one async function (a module of this tree has no
- * top-level await). Compiled against the shipped result sets.
- *
- * Compiled by `npm run test:check` under `tsconfig.test.exact.json`, against
- * the built declarations (`npm run build` first). Nothing here runs.
+ * The README's check variant example ("ATC check variants"), the code block
+ * verbatim. Compiled by `npm run test:check` under
+ * `tsconfig.test.exact.json`, against the built declarations (`npm run build`
+ * first). Nothing here runs.
  */
 
 import { AdtClientOnPrem, AdtRuntimeClient } from '@mcp-abap-adt/adt-clients';
@@ -28,7 +25,8 @@ function resultOf<T>(answer: IAdtResponse<T>, what: string): T {
   return answer.getResult().value;
 }
 
-export async function checkVariantSequence(): Promise<void> {
+/** The sequence: create, one check's defaults, read, write it under a lock, activate. */
+export async function addOneCheck(): Promise<void> {
   resultOf(
     await variants.create(
       { ...id, packageName: '$TMP', description: 'my variant' },

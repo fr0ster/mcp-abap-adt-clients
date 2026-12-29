@@ -1219,9 +1219,9 @@ document with that check added, unlock, activate — is compiled as written by
 `src/__tests__/typechecks/exact/checkVariantReadme.ts`.
 
 ```typescript
+import { AdtClientOnPrem, AdtRuntimeClient } from '@mcp-abap-adt/adt-clients';
 import type { IAdtResponse } from '@mcp-abap-adt/interfaces-adt';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
-import { AdtClientOnPrem, AdtRuntimeClient } from '@mcp-abap-adt/adt-clients';
 
 declare const connection: IAbapConnection; // yours, connected
 
@@ -1239,27 +1239,51 @@ function resultOf<T>(answer: IAdtResponse<T>, what: string): T {
   return answer.getResult().value;
 }
 
-resultOf(await variants.create({ ...id, packageName: '$TMP', description: 'my variant' }, { headers: chkv }), 'create');
-const defaults = String(resultOf(await catalogue.readCheckDefaults('CI_ANALYZE_WHERE'), 'readCheckDefaults'));
-const document = String(resultOf(await variants.readMetadata(id), 'readMetadata'));
-const escaped = defaults.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
-const check =
-  '<chkvcheck:check xmlns:chkvcheck="http://www.sap.com/wbobj/atc/chkvCheck">' +
-  '<chko:checkObject adtcore:name="CI_ANALYZE_WHERE" xmlns:chko="http://www.sap.com/wbobj/atc/chko"><chko:content/></chko:checkObject>' +
-  `<chkvcheck:parameterValueXml>${escaped}</chkvcheck:parameterValueXml></chkvcheck:check>`;
-const at = document.lastIndexOf('</chkv:content>');
+/** The sequence: create, one check's defaults, read, write it under a lock, activate. */
+export async function addOneCheck(): Promise<void> {
+  resultOf(
+    await variants.create(
+      { ...id, packageName: '$TMP', description: 'my variant' },
+      { headers: chkv },
+    ),
+    'create',
+  );
+  const defaults = String(
+    resultOf(
+      await catalogue.readCheckDefaults('CI_ANALYZE_WHERE'),
+      'readCheckDefaults',
+    ),
+  );
+  const document = String(
+    resultOf(await variants.readMetadata(id), 'readMetadata'),
+  );
+  const escaped = defaults
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;');
+  const check =
+    '<chkvcheck:check xmlns:chkvcheck="http://www.sap.com/wbobj/atc/chkvCheck">' +
+    '<chko:checkObject adtcore:name="CI_ANALYZE_WHERE" xmlns:chko="http://www.sap.com/wbobj/atc/chko"><chko:content/></chko:checkObject>' +
+    `<chkvcheck:parameterValueXml>${escaped}</chkvcheck:parameterValueXml></chkvcheck:check>`;
+  const at = document.lastIndexOf('</chkv:content>');
 
-const lockHandle = resultOf(await variants.lock(id), 'lock');
-try {
-  const source = document.slice(0, at) + check + document.slice(at);
-  resultOf(await variants.updateMetadata(id, { headers: chkv, source, lockHandle }), 'updateMetadata');
-} finally {
-  resultOf(await variants.unlock(id, lockHandle), 'unlock');
+  const lockHandle = resultOf(await variants.lock(id), 'lock');
+  try {
+    const source = document.slice(0, at) + check + document.slice(at);
+    resultOf(
+      await variants.updateMetadata(id, { headers: chkv, source, lockHandle }),
+      'updateMetadata',
+    );
+  } finally {
+    resultOf(await variants.unlock(id, lockHandle), 'unlock');
+  }
+  resultOf(
+    await variants.activate(id, {
+      headers: { accept: 'application/xml', contentType: 'application/xml' },
+    }),
+    'activate',
+  );
 }
-resultOf(
-  await variants.activate(id, { headers: { accept: 'application/xml', contentType: 'application/xml' } }),
-  'activate',
-);
 ```
 
 ### Adobe forms
