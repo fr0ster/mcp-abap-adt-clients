@@ -1513,6 +1513,19 @@ adobe_forms:
       params:
         package_name: "$TMP"
 
+# CREATES AND DELETES AN OBJECT: a check variant of the run's own in $TMP,
+# no transport. The name is fresh per run (ZADT_CHKV_ + a suffix).
+check_variants:
+  test_cases:
+    - name: "adt_check_variant"
+      enabled: true
+      # On premise only: the cloud table has no check variant row.
+      available_in: ["onprem"]
+      description: "An ATC check variant of the run's own in $TMP: one check's defaults from the catalogue, validate, create, read, write one check under a lock, activate, versions, delete"
+      params:
+        package_name: "$TMP"
+        description: "ADT check variant"
+
 type_groups:
   test_cases:
     - name: "adt_type_group"
