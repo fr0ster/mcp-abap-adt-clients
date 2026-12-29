@@ -9,6 +9,12 @@ export {
   type IAtcResults,
 } from './AdtAtc';
 export {
+  AtcCheckCatalogue,
+  type AtcCheckCatalogueValues,
+  atcCheckCatalogueDocuments,
+  type IAtcCheckCatalogueResults,
+} from './AtcCheckCatalogue';
+export {
   AtcLog,
   type AtcLogValues,
   atcLogDocuments,

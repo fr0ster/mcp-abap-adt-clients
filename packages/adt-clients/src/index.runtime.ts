@@ -24,6 +24,12 @@ export {
   type IAtcResults,
 } from './runtime/atc/AdtAtc';
 export {
+  AtcCheckCatalogue,
+  type AtcCheckCatalogueValues,
+  atcCheckCatalogueDocuments,
+  type IAtcCheckCatalogueResults,
+} from './runtime/atc/AtcCheckCatalogue';
+export {
   AtcLog,
   type AtcLogValues,
   atcLogDocuments,

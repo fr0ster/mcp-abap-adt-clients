@@ -9,6 +9,8 @@
  * - getKeywordDocumentation() — the ABAP keyword documentation, one member per form
  * - getAtc() — ATC: the check variant, a worklist, a run, its status, its findings
  * - getAtcLog() — ATC check failure and execution logs
+ * - getAtcCheckCatalogue() — the ATC check catalogue: every check a check
+ *   variant can hold, and one check's defaults
  * - getDdicActivation() — DDIC activation graph
  * - getDumps() — Runtime dump analysis
  * - getFeeds() — Feed repository (list feeds, variants, parse Atom feeds)
@@ -53,6 +55,12 @@ import {
   atcDocuments,
   type IAtcResults,
 } from '../runtime/atc/AdtAtc';
+import {
+  AtcCheckCatalogue,
+  type AtcCheckCatalogueValues,
+  atcCheckCatalogueDocuments,
+  type IAtcCheckCatalogueResults,
+} from '../runtime/atc/AtcCheckCatalogue';
 import {
   AtcLog,
   type AtcLogValues,
@@ -230,6 +238,26 @@ export class AdtRuntimeClient {
   getAtcLog<R extends IAtcLogResults>(results: R): AtcLog<ResultValuesOf<R>>;
   getAtcLog(results: IAtcLogResults = atcLogDocuments): AtcLog<AtcLogValues> {
     return new AtcLog<AtcLogValues>(this.connection, {
+      logger: this.logger,
+      results,
+    });
+  }
+
+  /**
+   * The ATC check catalogue — the form template (every check a check variant
+   * can hold, with its parameters) and one check's defaults. Its own result
+   * set, `IAtcCheckCatalogueResults`; on premise as measured.
+   */
+  getAtcCheckCatalogue(): AtcCheckCatalogue<
+    ResultValuesOf<typeof atcCheckCatalogueDocuments>
+  >;
+  getAtcCheckCatalogue<R extends IAtcCheckCatalogueResults>(
+    results: R,
+  ): AtcCheckCatalogue<ResultValuesOf<R>>;
+  getAtcCheckCatalogue(
+    results: IAtcCheckCatalogueResults = atcCheckCatalogueDocuments,
+  ): AtcCheckCatalogue<AtcCheckCatalogueValues> {
+    return new AtcCheckCatalogue<AtcCheckCatalogueValues>(this.connection, {
       logger: this.logger,
       results,
     });
