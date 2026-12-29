@@ -26,6 +26,7 @@ import type {
   IAppendStructureResults,
   IAuthorizationFieldResults,
   IBehaviorDefinitionResults,
+  ICheckVariantResults,
   IClassResults,
   IDdlResults,
   IEnhancementResults,
@@ -87,6 +88,12 @@ import {
   AdtBehaviorImplementation,
   classDocuments,
 } from '../core/behaviorImplementation';
+import {
+  AdtCheckVariant,
+  type AdtCheckVariantVariant,
+  type CheckVariantValues,
+  chkvDocuments,
+} from '../core/checkVariant';
 import {
   AdtClass,
   AdtLocalDefinitions,
@@ -1000,6 +1007,37 @@ export class AdtClient<V extends AdtVariant = AdtModernVariant> {
         results,
       },
     );
+  }
+
+  /**
+   * ATC check variants (`CHKV/TYP`), on premise only: validate, create, the
+   * document read and written (its checks and their parameter values), lock,
+   * unlock, activate, the version history and delete.
+   */
+  getCheckVariant(
+    this: this & AdtServedBy<'checkVariant'>,
+  ): AdtCheckVariant<
+    ResultValuesOf<typeof chkvDocuments>,
+    Extract<V, AdtCheckVariantVariant>
+  >;
+  getCheckVariant<R extends ICheckVariantResults>(
+    this: this & AdtServedBy<'checkVariant'>,
+    results: R,
+  ): AdtCheckVariant<ResultValuesOf<R>, Extract<V, AdtCheckVariantVariant>>;
+  getCheckVariant(
+    this: this & AdtServedBy<'checkVariant'>,
+    results: ICheckVariantResults = chkvDocuments,
+  ): AdtCheckVariant<CheckVariantValues, Extract<V, AdtCheckVariantVariant>> {
+    this.assertConnected();
+    return new AdtCheckVariant<
+      CheckVariantValues,
+      Extract<V, AdtCheckVariantVariant>
+    >(this.connection, {
+      logger: this.logger,
+      systemContext: this.systemContext,
+      lockRegistry: this.lockRegistry,
+      results,
+    });
   }
 
   /**

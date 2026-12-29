@@ -21,6 +21,7 @@ export type CodeOf<A extends AdtApi<'onprem'>> =
 export const TYPE_CODE = {
   accessControl: 'DCLS/DL',
   adobeForm: 'SFPF/5F',
+  checkVariant: 'CHKV/TYP',
   appendStructure: 'TABL/DS',
   behaviorDefinition: 'BDEF/BDO',
   behaviorImplementation: 'CLAS/OC',
