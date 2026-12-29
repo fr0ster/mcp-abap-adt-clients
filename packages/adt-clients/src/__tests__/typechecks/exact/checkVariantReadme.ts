@@ -23,13 +23,13 @@ const chkv = {
 };
 
 /** The value of a successful answer; a refusal stops the sequence. */
-function valueOf<T>(answer: IAdtResponse<T>, what: string): T {
+function resultOf<T>(answer: IAdtResponse<T>, what: string): T {
   if (!answer.ok) throw new Error(`${what}: ${answer.getError().message}`);
   return answer.getResult().value;
 }
 
 export async function checkVariantSequence(): Promise<void> {
-  valueOf(
+  resultOf(
     await variants.create(
       { ...id, packageName: '$TMP', description: 'my variant' },
       { headers: chkv },
@@ -37,13 +37,13 @@ export async function checkVariantSequence(): Promise<void> {
     'create',
   );
   const defaults = String(
-    valueOf(
+    resultOf(
       await catalogue.readCheckDefaults('CI_ANALYZE_WHERE'),
       'readCheckDefaults',
     ),
   );
   const document = String(
-    valueOf(await variants.readMetadata(id), 'readMetadata'),
+    resultOf(await variants.readMetadata(id), 'readMetadata'),
   );
   const escaped = defaults
     .replaceAll('&', '&amp;')
@@ -55,17 +55,17 @@ export async function checkVariantSequence(): Promise<void> {
     `<chkvcheck:parameterValueXml>${escaped}</chkvcheck:parameterValueXml></chkvcheck:check>`;
   const at = document.lastIndexOf('</chkv:content>');
 
-  const lockHandle = valueOf(await variants.lock(id), 'lock');
+  const lockHandle = resultOf(await variants.lock(id), 'lock');
   try {
     const source = document.slice(0, at) + check + document.slice(at);
-    valueOf(
+    resultOf(
       await variants.updateMetadata(id, { headers: chkv, source, lockHandle }),
       'updateMetadata',
     );
   } finally {
-    valueOf(await variants.unlock(id, lockHandle), 'unlock');
+    resultOf(await variants.unlock(id, lockHandle), 'unlock');
   }
-  valueOf(
+  resultOf(
     await variants.activate(id, {
       headers: { accept: 'application/xml', contentType: 'application/xml' },
     }),
