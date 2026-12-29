@@ -191,6 +191,13 @@ is — and `loadResult` and `getObjectSet`, which load a stored result into a
 worklist and read one of its object sets. It is not `IAdtRunnable` since 19.0.0, because that atom's `run` is one call. `src/runtime/atc/` holds both
 it and `AtcLog`, which reads the execution and check-failure logs: the same
 subject at different resources, and neither takes the other's identifier.
+`AtcCheckCatalogue` (50.1.0) is a third: the form template and one check's
+defaults, what a check variant is built from. It has its own result set
+(`IAtcCheckCatalogueResults`) rather than slots added to `IAtcResults`, so a
+result set written for `getAtc()` needs nothing new. The check variant itself
+is an object (`CHKV/TYP`) and so an `AdtClient` handler, `AdtCheckVariant`
+under `src/core/checkVariant/`, on premise only: it is its document, read and
+written whole (`readMetadata` / `updateMetadata`), like a domain.
 
 ### 3) `AdtClientsWS`
 
