@@ -3103,35 +3103,25 @@ const worklistId = created.getResult().value.trim();
 const put = await atc.loadResult(worklistId, displayId);
 if (!put.ok) throw new Error(put.getError().message);
 
-// The PUT answers 200 for a Display ID SAP holds no result for, too: its
-// status proves nothing. Read the worklist and compare it with the result.
-const result = await atc.getResult(displayId);
-const loaded = await atc.getFindings(worklistId);
-if (!result.ok) throw new Error(result.getError().message);
-if (!loaded.ok) throw new Error(loaded.getError().message);
-const findingsIn = (document: string) =>
-  document.split('<atcfinding:finding ').length - 1;
-const expected = findingsIn(result.getResult().value);
+const worklist = await atc.getFindings(worklistId);
+if (!worklist.ok) throw new Error(worklist.getError().message);
 
-let worklist = loaded.getResult().value;
-if (findingsIn(worklist) !== expected) {
-  // The loaded set can leave objects out; the set of kind ALL holds them.
-  // Its name is in the worklist's objectSets — read it by its kind.
-  const allName = worklist
-    .split('<atcworklist:objectSet ')
-    .slice(1)
-    .find((entry) => entry.includes('atcworklist:kind="ALL"'))
-    ?.split('atcworklist:name="')[1]
-    ?.split('"')[0];
-  if (allName === undefined) throw new Error('no set of kind ALL');
-  const all = await atc.getObjectSet(worklistId, allName);
-  if (!all.ok) throw new Error(all.getError().message);
-  worklist = all.getResult().value;
-}
-if (findingsIn(worklist) !== expected) {
-  // Not the result: keep the result document's (short) texts.
-}
+// The name of the set of kind ALL, read from the worklist's objectSets:
+// your reading, not a member of this package.
+const allSetName = setNameOfKind(worklist.getResult().value, 'ALL');
+const all = await atc.getObjectSet(worklistId, allSetName);
+if (!all.ok) throw new Error(all.getError().message);
 ```
+
+**Whether the worklist holds the result is yours to decide**, and nothing
+above decides it. The PUT's `200` proves nothing: SAP answers it for a Display
+ID it holds no result for, too. The loaded set (`getFindings`) can leave
+objects out; the set of kind `ALL` (`getObjectSet`) holds them. To know that a
+set holds the result's findings, match its findings against the result
+document's (`getResult`) as a multiset — each finding counted, not only its
+kind — on SAP's raw location URI, check id, message id and priority, read as
+SAP wrote them. A set that does not match is not the result: keep the result
+document's texts.
 
 Measured on SAP_BASIS 816 (2026-12-29):
 
