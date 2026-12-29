@@ -10,6 +10,8 @@
 import {
   AdtAtc,
   type AdtRuntimeClient,
+  type AtcSlotValue,
+  type AtcValues,
   type AtcValuesOf,
   type ResultValuesOf,
   rawDocument,
@@ -167,4 +169,22 @@ export async function strategyGiven(): Promise<void> {
     const value = viaNew.getResult().value;
     exactly<typeof value, number>(true);
   }
+}
+
+/**
+ * Each member reads its own slot by a typed key (`slotReader` in
+ * `AdtAtc.ts`), so a member that read the other slot's strategy would answer
+ * the other slot's value. That swap compiles only if the two answers were the
+ * same type for some values `T`; they are not, and this says so. The run-time
+ * half is `atcResultWorklist.test.ts`, "through a result set of the caller".
+ */
+export function otherSlotRefused<T extends AtcValues>(
+  loaded: AtcSlotValue<T, 'loadedResult'>,
+  set: AtcSlotValue<T, 'objectSet'>,
+): [AtcSlotValue<T, 'objectSet'>, AtcSlotValue<T, 'loadedResult'>] {
+  // @ts-expect-error the loadedResult answer is not the objectSet answer
+  const asSet: AtcSlotValue<T, 'objectSet'> = loaded;
+  // @ts-expect-error the objectSet answer is not the loadedResult answer
+  const asLoaded: AtcSlotValue<T, 'loadedResult'> = set;
+  return [asSet, asLoaded];
 }

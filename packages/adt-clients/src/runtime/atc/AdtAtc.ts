@@ -190,28 +190,24 @@ export type AtcSlotValue<T, K extends AtcOptionalSlot> = K extends keyof T
     : Unboxed<T[K]>
   : RawDocumentValue;
 
-/** A strategy for each optional slot, typed by what its member answers. */
-type AtcOptionalReaders<T> = {
-  readonly [K in AtcOptionalSlot]: IResultStrategy<AtcSlotValue<T, K>>;
-};
-
 /**
- * The optional slots' strategies: the result set's own, or `rawDocument` for
- * one it leaves out.
+ * The strategy of one optional slot, read by its own key: the result set's,
+ * or `rawDocument` when the set leaves it out. The key is the only thing that
+ * picks the slot, so a member that asked for another slot's strategy would
+ * answer that slot's type, which the compiler refuses.
  *
  * The generic signature is what callers see; the implementation reads the
- * slots of any set, as `getAtc`'s does.
+ * slot of any set, as `getAtc`'s does.
  */
-function optionalReaders<T extends AtcValues>(
+function slotReader<T extends AtcValues, K extends AtcOptionalSlot>(
   results: AtcStrategiesOf<T>,
-): AtcOptionalReaders<T>;
-function optionalReaders(
+  slot: K,
+): IResultStrategy<AtcSlotValue<T, K>>;
+function slotReader(
   results: AtcStrategiesOf<AtcValues>,
-): AtcOptionalReaders<AtcValues> {
-  return {
-    loadedResult: results.loadedResult ?? rawDocument,
-    objectSet: results.objectSet ?? rawDocument,
-  };
+  slot: AtcOptionalSlot,
+): IResultStrategy<unknown> {
+  return results[slot] ?? rawDocument;
 }
 
 /**
@@ -227,7 +223,6 @@ export class AdtAtc<T extends AtcValues = ResultValuesOf<typeof atcDocuments>>
     IAtcResultsReadable<T['resultList'], T['result']>
 {
   private readonly results: AtcStrategiesOf<T>;
-  private readonly optional: AtcOptionalReaders<T>;
   private readonly logger: ILogger;
 
   constructor(
@@ -236,7 +231,6 @@ export class AdtAtc<T extends AtcValues = ResultValuesOf<typeof atcDocuments>>
   ) {
     this.logger = options.logger;
     this.results = options.results;
-    this.optional = optionalReaders<T>(options.results);
   }
 
   /**
@@ -528,7 +522,7 @@ export class AdtAtc<T extends AtcValues = ResultValuesOf<typeof atcDocuments>>
           displayId,
           options?.contactPerson,
         ),
-      this.optional.loadedResult,
+      slotReader<T, 'loadedResult'>(this.results, 'loadedResult'),
       options?.analyse,
     );
   }
@@ -562,7 +556,7 @@ export class AdtAtc<T extends AtcValues = ResultValuesOf<typeof atcDocuments>>
   ): Promise<IAdtResponse<AtcSlotValue<T, 'objectSet'>, E | IAdtError>> {
     return answering(
       () => getAtcWorklistObjectSet(this.connection, worklistId, objectSetName),
-      this.optional.objectSet,
+      slotReader<T, 'objectSet'>(this.results, 'objectSet'),
       options?.analyse,
     );
   }
