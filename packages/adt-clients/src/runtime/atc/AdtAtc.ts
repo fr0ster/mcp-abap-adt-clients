@@ -81,13 +81,15 @@ export interface IAtcResults {
   /**
    * `PUT /atc/result/worklist/{worklistId}/{displayId}`: 200 with an empty
    * body, also for a display id SAP holds no result for — `loadResult`.
+   * Optional (49.8.0): left out, the member answers `rawDocument`'s value.
    */
-  readonly loadedResult: IResultStrategy<unknown>;
+  readonly loadedResult?: IResultStrategy<unknown>;
   /**
    * `/atc/worklists/{worklistId}/{objectSetName}`, `atcworklist:worklist` of
-   * that one set — `getObjectSet`.
+   * that one set — `getObjectSet`. Optional (49.8.0): left out, the member
+   * answers `rawDocument`'s value.
    */
-  readonly objectSet: IResultStrategy<unknown>;
+  readonly objectSet?: IResultStrategy<unknown>;
 }
 
 /**
@@ -114,6 +116,57 @@ export type AtcValues = {
   readonly [K in keyof IAtcResults]: unknown;
 };
 
+/** The slots added in 49.8.0, optional so that a 49.7.0 result set still fits. */
+type AtcOptionalSlot = 'loadedResult' | 'objectSet';
+
+/** What `rawDocument` answers: an optional slot left out answers it. */
+type RawDocumentValue = ResultValuesOf<{
+  readonly raw: typeof rawDocument;
+}>['raw'];
+
+/**
+ * Whether `K` is an optional key of `T` — by the key, not by `undefined` in
+ * its type, so the answer is the same with `exactOptionalPropertyTypes` on
+ * and off.
+ */
+type IsOptional<T, K extends keyof T> =
+  Record<never, never> extends Pick<T, K> ? true : false;
+
+/**
+ * What a member of an optional slot answers for the values `T`: the slot's
+ * value when `T` names it, the raw document when `T` leaves it out, either
+ * when `T` names it as optional — it may be absent at run time.
+ */
+export type AtcSlotValue<T, K extends AtcOptionalSlot> = K extends keyof T
+  ? IsOptional<T, K> extends true
+    ? T[K] | RawDocumentValue
+    : T[K]
+  : RawDocumentValue;
+
+/** A strategy for each optional slot, typed by what its member answers. */
+type AtcOptionalReaders<T> = {
+  readonly [K in AtcOptionalSlot]: IResultStrategy<AtcSlotValue<T, K>>;
+};
+
+/**
+ * The optional slots' strategies: the result set's own, or `rawDocument` for
+ * one it leaves out.
+ *
+ * The generic signature is what callers see; the implementation reads the
+ * slots of any set, as `getAtc`'s does.
+ */
+function optionalReaders<T extends AtcValues>(
+  results: ResultStrategiesOf<T>,
+): AtcOptionalReaders<T>;
+function optionalReaders(
+  results: ResultStrategiesOf<AtcValues>,
+): AtcOptionalReaders<AtcValues> {
+  return {
+    loadedResult: results.loadedResult ?? rawDocument,
+    objectSet: results.objectSet ?? rawDocument,
+  };
+}
+
 /**
  * **Not `IAdtRunnable` since 19.0.0.** That atom's `run` is one call, and an
  * ATC run is three: the check variant, a worklist for it, then the run itself.
@@ -127,6 +180,7 @@ export class AdtAtc<T extends AtcValues = ResultValuesOf<typeof atcDocuments>>
     IAtcResultsReadable<T['resultList'], T['result']>
 {
   private readonly results: ResultStrategiesOf<T>;
+  private readonly optional: AtcOptionalReaders<T>;
   private readonly logger: ILogger;
 
   constructor(
@@ -135,6 +189,7 @@ export class AdtAtc<T extends AtcValues = ResultValuesOf<typeof atcDocuments>>
   ) {
     this.logger = options.logger;
     this.results = options.results;
+    this.optional = optionalReaders<T>(options.results);
   }
 
   /**
@@ -407,17 +462,17 @@ export class AdtAtc<T extends AtcValues = ResultValuesOf<typeof atcDocuments>>
     options: ({ contactPerson?: string } & IAdtAnalyseOptions<E>) & {
       analyse: IAnalyse<E>;
     },
-  ): Promise<IAdtResponse<T['loadedResult'], E | IAdtError>>;
+  ): Promise<IAdtResponse<AtcSlotValue<T, 'loadedResult'>, E | IAdtError>>;
   loadResult(
     worklistId: string,
     displayId: string,
     options?: { contactPerson?: string } & IAdtAnalyseOptions<IAdtError>,
-  ): Promise<IAdtResponse<T['loadedResult'], IAdtError>>;
+  ): Promise<IAdtResponse<AtcSlotValue<T, 'loadedResult'>, IAdtError>>;
   async loadResult<E extends IAdtError = IAdtError>(
     worklistId: string,
     displayId: string,
     options?: { contactPerson?: string } & IAdtAnalyseOptions<E>,
-  ): Promise<IAdtResponse<T['loadedResult'], E | IAdtError>> {
+  ): Promise<IAdtResponse<AtcSlotValue<T, 'loadedResult'>, E | IAdtError>> {
     return answering(
       () =>
         loadAtcResultIntoWorklist(
@@ -426,7 +481,7 @@ export class AdtAtc<T extends AtcValues = ResultValuesOf<typeof atcDocuments>>
           displayId,
           options?.contactPerson,
         ),
-      this.results.loadedResult,
+      this.optional.loadedResult,
       options?.analyse,
     );
   }
@@ -447,20 +502,20 @@ export class AdtAtc<T extends AtcValues = ResultValuesOf<typeof atcDocuments>>
     worklistId: string,
     objectSetName: string,
     options: IAdtAnalyseOptions<E> & { analyse: IAnalyse<E> },
-  ): Promise<IAdtResponse<T['objectSet'], E | IAdtError>>;
+  ): Promise<IAdtResponse<AtcSlotValue<T, 'objectSet'>, E | IAdtError>>;
   getObjectSet(
     worklistId: string,
     objectSetName: string,
     options?: IAdtAnalyseOptions<IAdtError>,
-  ): Promise<IAdtResponse<T['objectSet'], IAdtError>>;
+  ): Promise<IAdtResponse<AtcSlotValue<T, 'objectSet'>, IAdtError>>;
   async getObjectSet<E extends IAdtError = IAdtError>(
     worklistId: string,
     objectSetName: string,
     options?: IAdtAnalyseOptions<E>,
-  ): Promise<IAdtResponse<T['objectSet'], E | IAdtError>> {
+  ): Promise<IAdtResponse<AtcSlotValue<T, 'objectSet'>, E | IAdtError>> {
     return answering(
       () => getAtcWorklistObjectSet(this.connection, worklistId, objectSetName),
-      this.results.objectSet,
+      this.optional.objectSet,
       options?.analyse,
     );
   }

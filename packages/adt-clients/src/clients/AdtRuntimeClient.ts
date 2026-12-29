@@ -219,7 +219,12 @@ export class AdtRuntimeClient {
    */
   getAtc(): AdtAtc<ResultValuesOf<typeof atcDocuments>>;
   getAtc<R extends IAtcResults>(results: R): AdtAtc<ResultValuesOf<R>>;
-  getAtc(results: IAtcResults = atcDocuments): AdtAtc<AtcValues> {
+  getAtc(
+    results: IAtcResults = atcDocuments,
+  ): AdtAtc<ResultValuesOf<typeof atcDocuments>> | AdtAtc<AtcValues> {
+    // A union, as `AdtAbapGitClient.create`: an optional slot answers what
+    // its key decides, so the shipped set's client and the general one are
+    // not each other's.
     return new AdtAtc<AtcValues>(this.connection, {
       logger: this.logger,
       results,

@@ -19,6 +19,7 @@ export {
 } from './runtime/applicationLog/ApplicationLog';
 export {
   AdtAtc,
+  type AtcSlotValue,
   type AtcValues,
   atcDocuments,
   type IAtcResults,

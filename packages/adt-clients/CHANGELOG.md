@@ -57,9 +57,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) 
   parameters change nothing, the summary media type is `406`, and the
   object and finding URIs in the document are `404`
   (`docs/usage/CLIENT_API_REFERENCE.md`, "ATC check runs").
-- `IAtcResults` gains the two slots, both `rawDocument` in `atcDocuments`. A
-  consumer that wrote its own complete `IAtcResults` adds them; one that
-  spreads `atcDocuments` has them.
+- `IAtcResults` gains the two slots, **optional**: a 49.7.0 result set without
+  them still fits `getAtc` and the constructor, and the two members then
+  answer `rawDocument`'s value, as the types say (`AtcSlotValue`: the slot's
+  own type when given, the raw document's when left out). `atcDocuments`
+  names both as `rawDocument`.
 - The live case `atc_run/adt_atc_result_worklist`
   (`integration/runtime/atc/AtcResultWorklist.test.ts`) loads a stored result
   of the test user into a new worklist and reads the worklist and its `ALL`

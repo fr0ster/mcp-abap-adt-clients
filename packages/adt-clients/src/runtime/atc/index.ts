@@ -4,6 +4,7 @@
 
 export {
   AdtAtc,
+  type AtcSlotValue,
   type AtcValues,
   atcDocuments,
   type IAtcResults,
