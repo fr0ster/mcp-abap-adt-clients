@@ -26,9 +26,9 @@ the check variant client and the catalogue reads of
     `IAdtWhereUsedParamsOf<'onprem'>`), `AdtGroupDeletionCode<'onprem'>` and
     `AdtGroupActivationCode<'onprem'>` include `'CHKV/TYP'`. A variant's
     where-used and group deletion are not measured; its activation is. An
-    implementer of `IAdtTypedWhereUsed<'onprem'>` handles `CHKV/TYP` in
-    `getWhereUsed` and `getWhereUsedScope` (checked bivariantly, so an
-    implementation of the earlier set still compiles).
+    implementer of `IAdtTypedWhereUsed<TWhereUsed, TScope, 'onprem'>` handles
+    `CHKV/TYP` in `getWhereUsed` and `getWhereUsedScope` (checked
+    bivariantly, so an implementation of the earlier set still compiles).
   - `AdtCodeOf<AdtModernVariant>` (the codes both modern tables list) is
     unchanged: the row is on premise only.
 
