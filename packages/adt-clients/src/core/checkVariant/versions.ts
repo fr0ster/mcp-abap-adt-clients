@@ -35,5 +35,8 @@ export async function getCheckVariantVersionSource(
     method: 'GET',
     timeout: 0,
     headers: { Accept: ACCEPT_CHECK_VARIANT_VERSION },
+    // The content is the text SAP sent: without this the HTTP wire parses
+    // the JSON body, and `rawDocument` would answer it serialised again.
+    rawText: true,
   });
 }

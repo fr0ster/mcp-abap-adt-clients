@@ -45,5 +45,8 @@ export async function getAtcCheckDefaults(
     method: 'GET',
     timeout: 0,
     headers: { Accept: ACCEPT_ATC_CHECK_DEFAULTS },
+    // The content is the text SAP sent: without this the HTTP wire parses
+    // the JSON body, and `rawDocument` would answer it serialised again.
+    rawText: true,
   });
 }

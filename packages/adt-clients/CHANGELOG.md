@@ -54,7 +54,9 @@ ranges name `^50.1.0`.
   `AtcCheckCatalogue` (`IAtcCheckCatalogue`): `readFormTemplate()` (`GET
   /sap/bc/adt/atc/checkvariants/formtemplate`, Accept `application/xml`) and
   `readCheckDefaults(checkName)` (`?test=<check>`, encoded, Accept
-  `application/json`; SAP answers the JSON as `text/plain`). Its own result
+  `application/json`; SAP answers the JSON as `text/plain`, and the read keeps
+  its text byte for byte, `rawText`, as `getVersionSource` of a check variant
+  does). Its own result
   set, `IAtcCheckCatalogueResults` (`formTemplate`, `checkDefaults`) with
   `atcCheckCatalogueDocuments`; `IAtcResults` is not touched.
 - Tests: the request shapes of every member from the recorded answers
