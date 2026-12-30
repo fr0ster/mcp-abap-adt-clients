@@ -143,13 +143,7 @@
     "message": "Not activated: SAP answered the objects still inactive; nothing was activated",
     "stillInactive": [
       "/sap/bc/adt/oo/classes/zcl_ai_act_probe",
-      "/sap/bc/adt/oo/classes/zcl_ai_act_probe/includes/definitions",
-      "/sap/bc/adt/oo/classes/zcl_ai_act_probe/includes/implementations",
-      "/sap/bc/adt/oo/classes/zcl_ai_act_probe/includes/macros",
-      "/sap/bc/adt/oo/classes/zcl_ai_act_probe/includes/testclasses",
-      "/sap/bc/adt/oo/classes/zcl_ai_act_probe/source/main#type=CLAS%2FOSI",
-      "/sap/bc/adt/oo/classes/zcl_ai_act_probe/source/main#type=CLAS%2FOSO",
-      "/sap/bc/adt/oo/classes/zcl_ai_act_probe/source/main#type=CLAS%2FOSU"
+      "/sap/bc/adt/oo/classes/zcl_ai_act_probe/includes/definitions"
     ],
     "messageTypes": ["E"]
   },
@@ -159,13 +153,7 @@
     "message": "Not activated: SAP answered the objects still inactive; nothing was activated",
     "stillInactive": [
       "/sap/bc/adt/oo/classes/zcl_ai_act_probe",
-      "/sap/bc/adt/oo/classes/zcl_ai_act_probe/includes/definitions",
-      "/sap/bc/adt/oo/classes/zcl_ai_act_probe/includes/implementations",
-      "/sap/bc/adt/oo/classes/zcl_ai_act_probe/includes/macros",
-      "/sap/bc/adt/oo/classes/zcl_ai_act_probe/includes/testclasses",
-      "/sap/bc/adt/oo/classes/zcl_ai_act_probe/source/main#type=CLAS%2FOSI",
-      "/sap/bc/adt/oo/classes/zcl_ai_act_probe/source/main#type=CLAS%2FOSO",
-      "/sap/bc/adt/oo/classes/zcl_ai_act_probe/source/main#type=CLAS%2FOSU"
+      "/sap/bc/adt/oo/classes/zcl_ai_act_probe/includes/definitions"
     ],
     "messageTypes": ["E"]
   },
@@ -175,13 +163,7 @@
     "message": "Not activated: SAP answered the objects still inactive; nothing was activated",
     "stillInactive": [
       "/sap/bc/adt/oo/classes/zcl_ai_act_probe",
-      "/sap/bc/adt/oo/classes/zcl_ai_act_probe/includes/definitions",
-      "/sap/bc/adt/oo/classes/zcl_ai_act_probe/includes/implementations",
-      "/sap/bc/adt/oo/classes/zcl_ai_act_probe/includes/macros",
-      "/sap/bc/adt/oo/classes/zcl_ai_act_probe/includes/testclasses",
-      "/sap/bc/adt/oo/classes/zcl_ai_act_probe/source/main#type=CLAS%2FOSI",
-      "/sap/bc/adt/oo/classes/zcl_ai_act_probe/source/main#type=CLAS%2FOSO",
-      "/sap/bc/adt/oo/classes/zcl_ai_act_probe/source/main#type=CLAS%2FOSU"
+      "/sap/bc/adt/oo/classes/zcl_ai_act_probe/includes/definitions"
     ],
     "messageTypes": ["E"]
   },
