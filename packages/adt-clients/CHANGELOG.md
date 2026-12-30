@@ -26,6 +26,17 @@ same consequence of independent versions.
   
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) and the package follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [50.2.1] - 2026-12-30
+
+### Fixed
+
+- **2026-12-30 — `getObjectStructure()` and the CDS view's
+  `checkCdsTestDoubles()` encode the object's name once.** They encoded it
+  twice, so a name with a character a URL escapes (`/ABC/GROUP`, `$TMP`)
+  reached SAP escaped, as `%2FABC%2FGROUP`. To the first SAP answered `200`
+  with an empty structure (measured on premise). A name of letters, digits and
+  `_` is sent as before.
+
 ## [50.2.0] - 2026-12-30
 
 A minor, on `@mcp-abap-adt/interfaces-adt` `^34.13.0` (was `^34.12.0`).

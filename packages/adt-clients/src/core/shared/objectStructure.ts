@@ -41,7 +41,7 @@ export async function getObjectStructure(
   objectName: string,
 ): Promise<IAdtWireResponse> {
   const encodedType = encodeURIComponent(objectType);
-  const encodedName = encodeURIComponent(encodeSapObjectName(objectName));
+  const encodedName = encodeSapObjectName(objectName);
   const url = `/sap/bc/adt/repository/objectstructure?objecttype=${encodedType}&objectname=${encodedName}`;
 
   return connection.makeAdtRequest({
