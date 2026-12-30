@@ -322,6 +322,7 @@ export type {
   IAdtGroupActivationReference,
   IAdtGroupDeletionCheckReference,
   IAdtGroupDeletionReference,
+  IAdtListedReference,
   IAdtSearchObjectsParamsOf,
   IAdtWhereUsedParamsOf,
   IAdtWhereUsedScopeParamsOf,

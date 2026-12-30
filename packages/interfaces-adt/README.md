@@ -706,7 +706,10 @@ Three members activate, one endpoint each:
 | `activateObjectsGroup` (`IAdtGroupLifecycle`, `IAdtTypedGroupLifecycle`) | `POST /activation/runs`, several objects | `202` and the run in `Location`; read through `IUtilResults.activation` |
 
 The two group members take the same references (`IAdtGroupActivationReference<V>`
-for the typed atoms). Which endpoint a system offers is in its discovery; the
+for the typed atoms, and `IAdtListedReference`, `{ listed: { uri, type, name } }`:
+a part of an object, as the system's own worklist gave it to the caller. It is
+not for a value an end consumer supplies, and it has no `parentUri` — measured
+on premise, SAP then left a program's source inactive beside its text elements). Which endpoint a system offers is in its discovery; the
 caller reads it and picks the member. Each member sends one request, whatever
 it answers. When `activate` or `activateObjects` is answered with a checklist
 that does not state its outcome (`activationExecuted="false"` and no message,

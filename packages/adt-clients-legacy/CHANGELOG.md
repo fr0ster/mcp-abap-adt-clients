@@ -11,6 +11,9 @@ one changelog per package.
 - **2026-12-30 — `checkWorkingArea()` of the program and the function group is
   refused** without a request: adt-clients' check run that names no version is
   not measured on 7.40. `check()` is served as before.
+- **2026-12-30 — `activateObjects` takes a reference as the worklist listed it**
+  (`IAdtListedReference`), inherited from adt-clients; not measured on 7.40.
+  `activateObjectsGroup` stays refused.
 
 ## [0.18.0] - 2026-12-29
 

@@ -207,6 +207,66 @@ describe('activation on the cloud: a function group with its text elements', () 
   });
 });
 
+/**
+ * The whole bodies, `adtcore:parentUri` absent from each: measured on premise
+ * (2026-12-30), with it on a program's `PROG/PX` beside its `PROG/P` SAP
+ * activated the text elements alone, left the source inactive and still
+ * answered `activationExecuted="true"`; without it both were activated.
+ */
+describe('the activation bodies of an object with its text elements', () => {
+  const bodyOf = (object: string, texts: string): string =>
+    `<?xml version="1.0" encoding="UTF-8"?><adtcore:objectReferences xmlns:adtcore="http://www.sap.com/adt/core">
+  <adtcore:objectReference ${object}/>
+  <adtcore:objectReference ${texts}/>
+</adtcore:objectReferences>`;
+
+  const CASES = [
+    [
+      'program',
+      'ZGUARD',
+      bodyOf(
+        'adtcore:uri="/sap/bc/adt/programs/programs/zguard" adtcore:type="PROG/P" adtcore:name="ZGUARD"',
+        'adtcore:uri="/sap/bc/adt/textelements/programs/zguard" adtcore:type="PROG/PX" adtcore:name="ZGUARD"',
+      ),
+    ],
+    [
+      'class',
+      'ZCL_GUARD',
+      bodyOf(
+        'adtcore:uri="/sap/bc/adt/oo/classes/zcl_guard" adtcore:type="CLAS/OC" adtcore:name="ZCL_GUARD"',
+        'adtcore:uri="/sap/bc/adt/textelements/classes/zcl_guard" adtcore:type="CLAS/OCX" adtcore:name="ZCL_GUARD"',
+      ),
+    ],
+    [
+      'functionGroup',
+      'ZFG_GUARD',
+      bodyOf(
+        'adtcore:uri="/sap/bc/adt/functions/groups/zfg_guard" adtcore:type="FUGR/F" adtcore:name="ZFG_GUARD"',
+        'adtcore:uri="/sap/bc/adt/textelements/functiongroups/zfg_guard" adtcore:type="PROG/PX" adtcore:name="ZFG_GUARD"',
+      ),
+    ],
+  ] as const;
+
+  for (const [objectKind, objectName, body] of CASES) {
+    it(objectKind, async () => {
+      const { connection, requests } = recording();
+      const utils = new AdtUtils<
+        ResultValuesOf<typeof utilDocuments>,
+        'onprem'
+      >(connection, {
+        logger: createLibraryLogger(),
+        results: utilDocuments,
+      });
+      const references =
+        objectKind === 'program'
+          ? textElementsActivationReferences({ objectKind, objectName })
+          : textElementsActivationReferences({ objectKind, objectName });
+      await utils.activateObjects(references, true, { headers });
+      assert.equal(requests[0]?.data, body);
+    });
+  }
+});
+
 // Every code the helper sends activates on both newer releases.
 type Within<A, B> = [A] extends [B] ? true : false;
 const _modern: Within<

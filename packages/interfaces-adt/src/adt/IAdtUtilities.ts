@@ -112,6 +112,7 @@ import type {
   IAdtGroupActivationReference,
   IAdtGroupDeletionCheckReference,
   IAdtGroupDeletionReference,
+  IAdtListedReference,
   IAdtWhereUsedParamsOf,
   IAdtWhereUsedScopeParamsOf,
   IGetDiscoveryParams,
@@ -819,7 +820,9 @@ export interface IAdtNavigationTargetReadable<TTarget> {
  * variant: each takes only the references its request serves —
  * {@link IAdtGroupActivationReference}, {@link IAdtGroupDeletionCheckReference},
  * {@link IAdtGroupDeletionReference} — so a message class is no activation
- * object, a function module names its group, and `VIEW/DV` is accepted.
+ * object, a function module names its group, and `VIEW/DV` is accepted. The
+ * activation also takes {@link IAdtListedReference}, a reference as the
+ * system's own worklist gave it, among the others.
  *
  * **Beside the 21.0.0 atom, not in place of it.** The members have the same
  * names; an implementation declaring both offers both sets of signatures, and a
@@ -835,14 +838,14 @@ export interface IAdtTypedGroupLifecycle<
   V extends AdtVariant = AdtModernVariant,
 > {
   activateObjectsGroup<E extends IAdtError>(
-    objects: IAdtGroupActivationReference<V>[],
+    objects: (IAdtGroupActivationReference<V> | IAdtListedReference)[],
     preauditRequested: boolean | undefined,
     options: { headers: IAdtHeaders } & IAdtAnalyseOptions<E> & {
         analyse: IAnalyse<E>;
       },
   ): Promise<IAdtResponse<TActivation, E | IAdtError>>;
   activateObjectsGroup(
-    objects: IAdtGroupActivationReference<V>[],
+    objects: (IAdtGroupActivationReference<V> | IAdtListedReference)[],
     preauditRequested: boolean | undefined,
     options: { headers: IAdtHeaders } & IAdtAnalyseOptions,
   ): Promise<IAdtResponse<TActivation>>;
@@ -880,7 +883,8 @@ export interface IAdtTypedGroupLifecycle<
  * reading as `IAdtAnalyseContext`. The body is the one
  * {@link IAdtTypedGroupLifecycle.activateObjectsGroup} sends to
  * `/activation/runs`; which of the two endpoints the system offers is in its
- * discovery, and choosing the member is the caller's.
+ * discovery, and choosing the member is the caller's. It takes by-name
+ * references and {@link IAdtListedReference}s, mixed, in the order given.
  *
  * Its own atom, beside {@link IAdtTypedGroupLifecycle}, for the reason that
  * atom gives: no composite changes (27.0.0).
@@ -890,14 +894,14 @@ export interface IAdtObjectActivation<
   V extends AdtVariant = AdtModernVariant,
 > {
   activateObjects<E extends IAdtError>(
-    objects: IAdtGroupActivationReference<V>[],
+    objects: (IAdtGroupActivationReference<V> | IAdtListedReference)[],
     preauditRequested: boolean | undefined,
     options: { headers: IAdtHeaders } & IAdtAnalyseOptions<E> & {
         analyse: IAnalyse<E>;
       },
   ): Promise<IAdtResponse<TObjectActivation, E | IAdtError>>;
   activateObjects(
-    objects: IAdtGroupActivationReference<V>[],
+    objects: (IAdtGroupActivationReference<V> | IAdtListedReference)[],
     preauditRequested: boolean | undefined,
     options: { headers: IAdtHeaders } & IAdtAnalyseOptions,
   ): Promise<IAdtResponse<TObjectActivation>>;

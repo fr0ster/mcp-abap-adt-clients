@@ -2409,6 +2409,33 @@ await utils.activateObjectsGroup([
 ], undefined, { headers });
 ```
 
+**A part of an object: SAP's own reference.** A class's include, section or
+method has no by-name reference: this library builds no address for it. Both group activations take it as the
+system listed it, among by-name references, in the order given
+(`IAdtListedReference`):
+
+```typescript
+// `entry` is one entry of the system's own worklist, read by your code just
+// before: getUtils().getInactiveObjects(), its document read by your reading.
+await utils.activateObjects([
+  { name: 'ZCL_MY_CLASS', type: 'CLAS/OC' },
+  { listed: { uri: entry.uri, type: entry.type, name: entry.name } },
+], undefined, { headers });
+```
+
+- The three values are sent as they are, escaped; nothing is built, matched or
+  looked up, and no second request is made. So the reference must come from the
+  worklist answer your code read itself, never from a value an end consumer
+  supplies: let them name the object, and pick the entry yourself.
+- `parentUri`, which the worklist gives, is not taken. Measured on premise
+  (2026-12-30): with it on a program's `PROG/PX` beside its `PROG/P`, SAP
+  activated the text elements alone, left the source inactive and still
+  answered `activationExecuted="true"`; without it both were activated.
+- Read the worklist, not the preaudit's `ioc:inactiveObjects`: for a function
+  group that list named only the group and its main program (measured on
+  premise).
+- Not measured on SAP_BASIS 7.40.
+
 **Two members, one endpoint each.** `activateObjectsGroup` posts to
 `/sap/bc/adt/activation/runs` and answers `202` with the run id in `Location`;
 `activateObjects(objects, preauditRequested = false, options)` posts the same

@@ -17,6 +17,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   caller's other inactive parts are always taken, and with no version SAP was
   right in every state measured. `IAdtCheckable`, `AdtOperation` and the type
   tables are unchanged; nothing breaks.
+- **2026-12-30 — `IAdtListedReference`**, `{ listed: { uri, type, name } }`: a
+  reference as the system's worklist gave it, which
+  `IAdtTypedGroupLifecycle.activateObjectsGroup` and
+  `IAdtObjectActivation.activateObjects` now take among by-name references
+  (`IAdtGroupActivationReference<V>`, itself unchanged). A caller changes
+  nothing. An implementation of these atoms of your own still compiles, and
+  must handle a `listed` reference once its callers pass one.
 
 ## [34.12.0] - 2026-12-29
 

@@ -332,7 +332,9 @@ on the modern client; not measured on 7.40). `getStructureElementInfo` and
 discovery lists no element info for either. The group activation is
 `activateObjects` (inherited: synchronous `POST /activation`);
 `activateObjectsGroup` is refused without a request, because 7.40's discovery
-lists no `/activation/runs`. `activateObjects` takes 7.40's activated codes
+lists no `/activation/runs`. `activateObjects` also takes a reference as the
+worklist listed it (`{ listed: { uri, type, name } }`), sent as on the modern
+client; not measured on 7.40. It takes 7.40's activated codes
 by type (`AdtActivationCode<'basis740'>`, `VIEW/DV` among them): another code
 does not compile, and a caller that bypasses the types is not guarded — the
 request is sent and SAP's answer is the verdict. `readObjectMetadata`,

@@ -2014,7 +2014,9 @@ the outcome is the inactive list's to decide, and reading it is the caller's:
 is in [`MIGRATION-49.md`](docs/usage/MIGRATION-49.md). Group activation is two members, one endpoint each:
 `activateObjectsGroup` (`/activation/runs`) and `activateObjects`
 (`/activation`); which one a system offers is in its discovery, and the
-choice is yours. Details and examples:
+choice is yours. Both take objects by name and, for a part of one (a class
+include, a method), the reference your code read from the system's worklist,
+`{ listed: { uri, type, name } }`. Details and examples:
 [`CLIENT_API_REFERENCE.md`](docs/usage/CLIENT_API_REFERENCE.md) ("What
 `activate()` answers, and who judges it", "AdtUtils (Group activation and
 deletion)"); the measurements by release: [`ERRATA.md`](docs/usage/ERRATA.md).

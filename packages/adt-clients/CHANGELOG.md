@@ -40,6 +40,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) 
   `check(…, 'active')` misses an error in an inactive main program. `check()`
   sends what it sent. See the README's "Checking a program or a function group
   as you see it".
+- **2026-12-30 — `activateObjects` and `activateObjectsGroup` take a reference
+  as SAP listed it** (`IAdtListedReference`, `{ listed: { uri, type, name } }`),
+  among by-name references, in the order given: the way to activate a part of
+  an object (a class include, section or method). The caller reads it from the
+  system's worklist (`getInactiveObjects`) itself; it is not for a value an end
+  consumer supplies. It is sent as given, escaped, with no `parentUri`:
+  measured on premise, with it on a program's text elements SAP left the source
+  inactive and still answered `activationExecuted="true"`. By-name references
+  send what they sent. See CLIENT_API_REFERENCE, "AdtUtils (Group activation
+  and deletion)".
 
 ## [50.1.0] - 2026-12-29
 
