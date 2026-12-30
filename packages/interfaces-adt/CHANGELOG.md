@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- **2026-12-30 — `IAdtWorkingAreaCheckable`**, the atom of a check run that
+  names no version: `checkWorkingArea(config, { headers })`, whose config is
+  the object's name alone. Implemented by the program and the function group of
+  `@mcp-abap-adt/adt-clients`. Measured on premise (S/4HANA 2025, one user, own
+  objects): `chkrun:version` selects the main program's version alone, the
+  caller's other inactive parts are always taken, and with no version SAP was
+  right in every state measured. `IAdtCheckable`, `AdtOperation` and the type
+  tables are unchanged; nothing breaks.
+
 ## [34.12.0] - 2026-12-29
 
 ATC check variants (`CHKV/TYP`) on premise and the ATC check catalogue, for

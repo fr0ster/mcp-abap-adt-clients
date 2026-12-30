@@ -49,6 +49,7 @@ import type {
   IAdtUpdateOptions,
   IAdtValidatable,
   IAdtVersionable,
+  IAdtWorkingAreaCheckable,
   IProgramResults,
 } from '@mcp-abap-adt/interfaces-adt';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
@@ -75,7 +76,7 @@ import {
 } from '../shared/LockRegistry';
 import type { IReadOptions } from '../shared/types';
 import { activateProgram } from './activation';
-import { checkProgram } from './check';
+import { checkProgram, checkProgramWorkingArea } from './check';
 import { create as createProgram } from './create';
 import { checkDeletion, deleteProgram } from './delete';
 import {
@@ -136,6 +137,7 @@ export class AdtProgram<
       'programName' | 'packageName'
     >,
     IAdtCheckable<IProgramConfig, T['check'], 'programName'>,
+    IAdtWorkingAreaCheckable<IProgramConfig, T['check'], 'programName'>,
     IAdtActivatable<IProgramConfig, T['activation'], 'programName'>,
     IAdtLockable<IProgramConfig, 'programName'>,
     IAdtTransportAware<IProgramConfig, T['transport'], 'programName'>,
@@ -643,6 +645,62 @@ export class AdtProgram<
           version,
           config.source,
           this.contentTypes?.sourceArtifactContentType(),
+        ),
+      this.results.check,
+      options?.analyse,
+    );
+  }
+
+  /**
+   * Check the program as its caller sees it: one check run that names no
+   * version, so SAP takes the caller's inactive version of each part that has
+   * one and the active version of the rest.
+   *
+   * A program and its includes are separate objects, each active, inactive or in
+   * the worklist on its own.
+   *
+   * Measured on premise (S/4HANA 2025, 2026-12-30, one user, own objects): the
+   * version `check` names selects the main program's alone, and the caller's
+   * other inactive parts are taken whatever it says. `inactive` with no
+   * inactive main program answers a false error ("The REPORT/PROGRAM statement
+   * is missing, …"), `active` misses an error in an inactive main program;
+   * with no version SAP was right in every state measured. Not measured:
+   * another user's inactive parts, another release, ABAP cloud.
+   *
+   * It takes no unsaved source; that is not measured without a version.
+   */
+  checkWorkingArea<E extends IAdtError>(
+    config: Pick<
+      AdtObjectIdentity<IProgramConfig, 'programName'>,
+      'programName'
+    >,
+    options: { headers: IAdtHeaders } & IAdtOperationOptions<E> & {
+        analyse: IAnalyse<E>;
+      },
+  ): Promise<IAdtResponse<T['check'], E | IAdtError>>;
+  checkWorkingArea(
+    config: Pick<
+      AdtObjectIdentity<IProgramConfig, 'programName'>,
+      'programName'
+    >,
+    options: { headers: IAdtHeaders } & IAdtOperationOptions<IAdtError>,
+  ): Promise<IAdtResponse<T['check'], IAdtError>>;
+  async checkWorkingArea<E extends IAdtError = IAdtError>(
+    config: Pick<
+      AdtObjectIdentity<IProgramConfig, 'programName'>,
+      'programName'
+    >,
+    options: { headers: IAdtHeaders } & IAdtOperationOptions<E>,
+  ): Promise<IAdtResponse<T['check'], E | IAdtError>> {
+    // The caller's deadline, if they set one, on the request below.
+    const connection = withCallTimeout(this.connection, options?.timeout);
+
+    return answering(
+      () =>
+        checkProgramWorkingArea(
+          connection,
+          options.headers,
+          config.programName,
         ),
       this.results.check,
       options?.analyse,

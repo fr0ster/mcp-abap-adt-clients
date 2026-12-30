@@ -179,6 +179,7 @@ export type {
   IAdtValidatable,
   IAdtVersionable,
   IAdtVersionListable,
+  IAdtWorkingAreaCheckable,
 } from './adt/IAdtCapabilities';
 export type {
   ICheckVariantConfig,

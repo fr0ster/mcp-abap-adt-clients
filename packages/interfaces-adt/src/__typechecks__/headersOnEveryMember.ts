@@ -85,6 +85,7 @@ import type {
   IAdtVersionListable,
   IAdtVirtualFolders,
   IAdtWhereUsed,
+  IAdtWorkingAreaCheckable,
   IAmdpDebugger,
   IApplicationJobCatalog,
   IApplicationJobTemplate,
@@ -366,6 +367,13 @@ export type _HeadersIAdtCheckable = Assert<
     IAdtCheckable<Probe, Probe, keyof Probe>,
     never,
     'check'
+  >
+>;
+export type _HeadersIAdtWorkingAreaCheckable = Assert<
+  EveryMemberTakesHeaders<
+    IAdtWorkingAreaCheckable<Probe, Probe, keyof Probe>,
+    never,
+    'checkWorkingArea'
   >
 >;
 export type _HeadersIAdtActivatable = Assert<

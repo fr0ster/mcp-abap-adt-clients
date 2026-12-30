@@ -2103,6 +2103,40 @@ console.log(answer.getResult().value);   // the create's document, by default
 There is no chain behind it: `create()` is the POST, and the lock, write,
 unlock and activation around it are calls of your own, each with its own answer.
 
+### Checking a program or a function group as you see it
+
+A program and a function group are several objects — the main program, its
+includes, a group's function modules — and each is active, inactive or in the
+worklist on its own. `check(config, status, options)` names one version, and
+measured on premise (S/4HANA 2025, 2026-12-30, one user, own objects) that
+version selects the **main program's** alone; your other inactive parts are
+taken whatever it says:
+
+| the check run says | main program inactive | main program active, a part inactive |
+|---|---|---|
+| `inactive` | right | a false error: "The REPORT/PROGRAM statement is missing, or the program type is INCLUDE." |
+| `active` | misses an error in the main program | right |
+| no version | right | right |
+
+`checkWorkingArea` sends the check run with no version, one request:
+
+```typescript
+const answer = await client.getProgram().checkWorkingArea(
+  { programName: 'ZMY_REPORT' },
+  { headers: CHECK_RUN },
+);
+await client.getFunctionGroup().checkWorkingArea(
+  { functionGroupName: 'ZMY_GROUP' },
+  { headers: CHECK_RUN },
+);
+```
+
+It answers what `check` answers, read by the same `check` result. It takes the
+name alone: unsaved source stays `check`'s. SAP reported one error per run, so
+fix it and check again. `check` itself is unchanged: `active` when told so,
+`inactive` for anything else. Not measured: another user's inactive parts,
+another release, ABAP cloud; on SAP_BASIS 7.40 the legacy client refuses it.
+
 ### A request's own headers
 
 Since 36.0.0 (`@mcp-abap-adt/interfaces-adt` 19.0.0) a member whose request
@@ -2114,8 +2148,8 @@ it, and a positional parameter before them that was optional is now
 `T | undefined` — pass `undefined` explicitly.
 
 The members: `link`, `pull`, `checkExternalRepo` (abapGit); `create`,
-`update`, `updateMetadata`, `delete`, `checkDeletion`, `check`, `activate` (the
-object handlers); `checkState` (feature toggle); `removeObject`, `addObject`,
+`update`, `updateMetadata`, `delete`, `checkDeletion`, `check`,
+`checkWorkingArea`, `activate` (the object handlers); `checkState` (feature toggle); `removeObject`, `addObject`,
 `createTask`, `changeTaskType`, `moveObjects` (transport request);
 `getWhereUsed`, `getWhereUsedScope`, `getVirtualFoldersContents`,
 `fetchNodeStructure`, `activateObjectsGroup`, `activateObjects`,
@@ -2370,7 +2404,7 @@ What this package exports is what it owns: the clients, the handler classes, the
 
 ### Honest capability types (since 8.0.0)
 
-`@mcp-abap-adt/interfaces-adt` has **capability atoms and nothing above them** — `IAdtCreatable`, `IAdtReadable`, `IAdtMetadataReadable`, `IAdtUpdatable`, `IAdtMetadataUpdatable`, `IAdtDeletable`, `IAdtValidatable`, `IAdtCheckable`, `IAdtActivatable`, `IAdtLockable`, `IAdtVersionable`, `IAdtVersionListable`, `IAdtTransportAware`, `IAdtEnhancementHost`, `IAdtIncludeEnhancementHost` — each covering one operation against one resource. **There is no composite.** `IAdtObject`, `IAdtCrud`, `IAdtModifiable` and `IAdtSourceObject` were removed in interfaces 29.0.0: they forced one result type on members that answer different things, and a create does not answer what a read answers. `IAdtSearchable` went in 30.0.0 — searching is not something an object does to itself, and the question already had a home in `IAdtInformationSystem.search`. A handler declares the atoms it honours, so there is nothing a composite could drift from.
+`@mcp-abap-adt/interfaces-adt` has **capability atoms and nothing above them** — `IAdtCreatable`, `IAdtReadable`, `IAdtMetadataReadable`, `IAdtUpdatable`, `IAdtMetadataUpdatable`, `IAdtDeletable`, `IAdtValidatable`, `IAdtCheckable`, `IAdtWorkingAreaCheckable`, `IAdtActivatable`, `IAdtLockable`, `IAdtVersionable`, `IAdtVersionListable`, `IAdtTransportAware`, `IAdtEnhancementHost`, `IAdtIncludeEnhancementHost` — each covering one operation against one resource. **There is no composite.** `IAdtObject`, `IAdtCrud`, `IAdtModifiable` and `IAdtSourceObject` were removed in interfaces 29.0.0: they forced one result type on members that answer different things, and a create does not answer what a read answers. `IAdtSearchable` went in 30.0.0 — searching is not something an object does to itself, and the question already had a home in `IAdtInformationSystem.search`. A handler declares the atoms it honours, so there is nothing a composite could drift from.
 
 Since **8.0.0**, each handler `implements` only the atoms it genuinely supports, and `AdtClient.getXxx()` return types are narrowed to match:
 

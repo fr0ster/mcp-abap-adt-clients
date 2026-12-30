@@ -7,6 +7,7 @@ import type {
   IAbapConnection,
   IAdtWireResponse,
 } from '@mcp-abap-adt/interfaces-adt-connection';
+import { runWorkingAreaCheckRun } from '../../utils/checkRun';
 
 /**
  * Check function group code (syntax, compilation, rules)
@@ -59,4 +60,19 @@ export async function checkFunctionGroup(
   }
 
   return response;
+}
+
+/**
+ * Check a stored function group naming no version: each part in the caller's
+ * inactive version where it has one, in the active version otherwise.
+ */
+export async function checkFunctionGroupWorkingArea(
+  connection: IAbapConnection,
+  headers: IAdtHeaders,
+  functionGroupName: string,
+): Promise<IAdtWireResponse> {
+  return runWorkingAreaCheckRun(connection, headers, {
+    type: 'FUGR/F',
+    name: functionGroupName,
+  });
 }

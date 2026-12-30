@@ -4,6 +4,14 @@ All notable changes to this package are documented here. The package follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html); the repository keeps
 one changelog per package.
 
+## [Unreleased]
+
+**Added:**
+
+- **2026-12-30 — `checkWorkingArea()` of the program and the function group is
+  refused** without a request: adt-clients' check run that names no version is
+  not measured on 7.40. `check()` is served as before.
+
 ## [0.18.0] - 2026-12-29
 
 **Added:**

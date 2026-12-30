@@ -224,6 +224,7 @@
   "IAdtWhereUsed": "interfaces-adt",
   "IAdtWhereUsedParamsOf": "interfaces-adt",
   "IAdtWhereUsedScopeParamsOf": "interfaces-adt",
+  "IAdtWorkingAreaCheckable": "interfaces-adt",
   "IAmdpBreakpoint": "interfaces-adt",
   "IAmdpDebugger": "interfaces-adt",
   "IAmdpStepMethod": "interfaces-adt",

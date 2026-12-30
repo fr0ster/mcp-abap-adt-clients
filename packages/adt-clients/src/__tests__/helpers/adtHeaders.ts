@@ -476,6 +476,11 @@ const SENT_BEFORE_36: Record<string, IAdtHeaders> = {
     accept: 'application/vnd.sap.adt.checkmessages+xml',
     contentType: 'application/vnd.sap.adt.checkobjects+xml',
   },
+  // Not in 35.0.0: the pair of the same check run, `check`.
+  'AdtFunctionGroup.checkWorkingArea': {
+    accept: 'application/vnd.sap.adt.checkmessages+xml',
+    contentType: 'application/vnd.sap.adt.checkobjects+xml',
+  },
   'AdtFunctionGroup.checkDeletion': {
     accept: 'application/vnd.sap.adt.deletion.check.response.v1+xml',
     contentType: 'application/vnd.sap.adt.deletion.check.request.v1+xml',
@@ -757,6 +762,11 @@ const SENT_BEFORE_36: Record<string, IAdtHeaders> = {
     contentType: 'application/vnd.sap.adt.activation+xml',
   },
   'AdtProgram.check': {
+    accept: 'application/vnd.sap.adt.checkmessages+xml',
+    contentType: 'application/vnd.sap.adt.checkobjects+xml',
+  },
+  // Not in 35.0.0: the pair of the same check run, `check`.
+  'AdtProgram.checkWorkingArea': {
     accept: 'application/vnd.sap.adt.checkmessages+xml',
     contentType: 'application/vnd.sap.adt.checkobjects+xml',
   },

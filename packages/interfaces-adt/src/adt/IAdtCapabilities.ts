@@ -861,6 +861,51 @@ export interface IAdtCheckable<
   ): Promise<IAdtResponse<TChecked>>;
 }
 
+/**
+ * The object can be checked in the state its caller sees — each part in the
+ * caller's inactive version where there is one, in the active version
+ * otherwise — by a check run that names no version.
+ *
+ * **Why beside {@link IAdtCheckable}.** `check` always names a version. A
+ * program and a function group are a main program and includes, separate
+ * objects, each active, inactive or in the worklist on its own; the function
+ * modules of a group are too. Measured on premise (S/4HANA 2025, 2026-12-30,
+ * one user, own objects in a local package): `chkrun:version` selects the
+ * version of the main program alone, and the caller's other inactive parts are
+ * taken whatever it says. So `inactive` with no inactive main program answers
+ * a false error ("The REPORT/PROGRAM statement is missing, or the program type
+ * is INCLUDE."), `active` misses an error in an inactive main program, and
+ * with the attribute omitted SAP was right in every state measured. Not
+ * measured: another user's inactive parts, another release, ABAP cloud.
+ *
+ * SAP reported one error per run, so a named part is not the only wrong one.
+ */
+export interface IAdtWorkingAreaCheckable<
+  TConfig,
+  TChecked,
+  TRequired extends keyof TConfig,
+> {
+  /**
+   * Check the object as its caller sees it: one check run that states no
+   * version — `workingArea` is not sent either.
+   *
+   * @param config - What names the object, and nothing else: unsaved source is
+   *                 `check`'s; without a version it was not measured
+   * @param options - `headers`, the timeout, and `analyse` for the verdict
+   * @returns the check run's answer, as `check`'s
+   */
+  checkWorkingArea<E extends IAdtError>(
+    config: Pick<AdtObjectIdentity<TConfig, TRequired>, TRequired>,
+    options: { headers: IAdtHeaders } & IAdtOperationOptions<E> & {
+        analyse: IAnalyse<E>;
+      },
+  ): Promise<IAdtResponse<TChecked, E | IAdtError>>;
+  checkWorkingArea(
+    config: Pick<AdtObjectIdentity<TConfig, TRequired>, TRequired>,
+    options: { headers: IAdtHeaders } & IAdtOperationOptions,
+  ): Promise<IAdtResponse<TChecked>>;
+}
+
 export interface IAdtActivatable<
   TConfig,
   TActivated,

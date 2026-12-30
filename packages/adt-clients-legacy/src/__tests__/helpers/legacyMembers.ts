@@ -763,6 +763,7 @@ export const LEGACY_REFUSED: Record<string, Rows<RefusedRow>> = {
     prog.refused('checkDeletion', '§5'),
     prog.refused('readTransport', '§2 measured in B4'),
     prog.refused('updateMetadata', 'not measured on 7.40'),
+    prog.refused('checkWorkingArea', 'not measured on 7.40'),
   ]),
   getInterface: Object.fromEntries([
     intf.refused('checkDeletion', '§5'),
@@ -772,6 +773,7 @@ export const LEGACY_REFUSED: Record<string, Rows<RefusedRow>> = {
   getFunctionGroup: Object.fromEntries([
     fugr.refused('checkDeletion', '§5'),
     fugr.refused('readTransport', '§2 measured in B4'),
+    fugr.refused('checkWorkingArea', 'not measured on 7.40'),
   ]),
   getFunctionModule: Object.fromEntries([
     func.refused('checkDeletion', '§5'),

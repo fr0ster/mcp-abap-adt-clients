@@ -5,6 +5,8 @@
  * Overrides delete() to send `DELETE <URI>?lockHandle=…` under the lock handle the
  * caller holds (7.40 SP04 has no /sap/bc/adt/deletion/ API).
  * checkDeletion() is refused without a request: 7.40 has no deletion API.
+ * checkWorkingArea() is refused without a request: a check run that names no
+ * version is not measured on 7.40.
  * activate() sends the group alone, as before: its main program as a second
  * reference is measured on S/4HANA 2025 and ABAP cloud only.
  * read() and update() of the group's source (`source/main`) are the base
@@ -39,7 +41,11 @@ import type {
   IFunctionGroupConfig,
 } from '@mcp-abap-adt/interfaces-adt';
 import { deleteObjectDirect } from '../shared/deleteLegacy';
-import { noDeletionCheck, noTransportResource } from '../shared/refusalLegacy';
+import {
+  legacyNotMeasuredRefusal,
+  noDeletionCheck,
+  noTransportResource,
+} from '../shared/refusalLegacy';
 
 export class AdtFunctionGroupLegacy<
   T extends FunctionGroupValues = ResultValuesOf<typeof functionGroupDocuments>,
@@ -85,6 +91,39 @@ export class AdtFunctionGroupLegacy<
         ),
       this.results.deletion,
       options?.analyse,
+    );
+  }
+
+  /**
+   * Refused without a request until measured: no run on 7.40 SP04 has sent a
+   * check run that names no version. `check` names one and is served.
+   */
+  override checkWorkingArea<E extends IAdtError>(
+    _config: Pick<
+      AdtObjectIdentity<IFunctionGroupConfig, 'functionGroupName'>,
+      'functionGroupName'
+    >,
+    _options: { headers: IAdtHeaders } & IAdtOperationOptions<E> & {
+        analyse: IAnalyse<E>;
+      },
+  ): Promise<IAdtResponse<T['check'], E | IAdtError>>;
+  override checkWorkingArea(
+    _config: Pick<
+      AdtObjectIdentity<IFunctionGroupConfig, 'functionGroupName'>,
+      'functionGroupName'
+    >,
+    _options: { headers: IAdtHeaders } & IAdtOperationOptions<IAdtError>,
+  ): Promise<IAdtResponse<T['check'], IAdtError>>;
+  override async checkWorkingArea<E extends IAdtError = IAdtError>(
+    _config: Pick<
+      AdtObjectIdentity<IFunctionGroupConfig, 'functionGroupName'>,
+      'functionGroupName'
+    >,
+    _options: { headers: IAdtHeaders } & IAdtOperationOptions<E>,
+  ): Promise<IAdtResponse<T['check'], E | IAdtError>> {
+    return legacyNotMeasuredRefusal<T['check']>(
+      'checkWorkingArea',
+      'POST /sap/bc/adt/checkruns with no chkrun:version',
     );
   }
 

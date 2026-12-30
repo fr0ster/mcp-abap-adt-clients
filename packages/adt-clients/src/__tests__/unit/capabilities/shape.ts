@@ -46,6 +46,7 @@ import type {
   IAdtValidatable,
   IAdtVersionable,
   IAdtVersionListable,
+  IAdtWorkingAreaCheckable,
 } from '@mcp-abap-adt/interfaces-adt';
 import type { Atom, HANDLERS } from './manifest';
 
@@ -140,55 +141,60 @@ type OffersAtom<T, A extends string> = A extends 'enhancementHost'
                       ? Offers<T, IAdtValidatable<any, any, never>>
                       : A extends 'checkable'
                         ? Offers<T, IAdtCheckable<any, any, never>>
-                        : A extends 'activatable'
-                          ? Offers<T, IAdtActivatable<any, any, never>>
-                          : A extends 'lockable'
-                            ? Offers<T, IAdtLockable<any, never>>
-                            : A extends 'versionable'
-                              ? Offers<T, IAdtVersionable<any, any, any, never>>
-                              : A extends 'versionListable'
-                                ? // Every versionable handler offers the list
-                                  // too; the list atom is `getVersions` with
-                                  // no `getVersionSource` beside it.
-                                  T extends { getVersionSource: unknown }
-                                  ? false
-                                  : Offers<
-                                      T,
-                                      IAdtVersionListable<any, any, never>
-                                    >
-                                : A extends 'transportAware'
-                                  ? Offers<
-                                      T,
-                                      IAdtTransportAware<any, any, never>
-                                    >
-                                  : A extends 'layoutReadable'
+                        : A extends 'workingAreaCheckable'
+                          ? Offers<T, IAdtWorkingAreaCheckable<any, any, never>>
+                          : A extends 'activatable'
+                            ? Offers<T, IAdtActivatable<any, any, never>>
+                            : A extends 'lockable'
+                              ? Offers<T, IAdtLockable<any, never>>
+                              : A extends 'versionable'
+                                ? Offers<
+                                    T,
+                                    IAdtVersionable<any, any, any, never>
+                                  >
+                                : A extends 'versionListable'
+                                  ? // Every versionable handler offers the list
+                                    // too; the list atom is `getVersions` with
+                                    // no `getVersionSource` beside it.
+                                    T extends { getVersionSource: unknown }
+                                    ? false
+                                    : Offers<
+                                        T,
+                                        IAdtVersionListable<any, any, never>
+                                      >
+                                  : A extends 'transportAware'
                                     ? Offers<
                                         T,
-                                        IAdtLayoutReadable<any, any, never>
+                                        IAdtTransportAware<any, any, never>
                                       >
-                                    : A extends 'layoutUpdatable'
+                                    : A extends 'layoutReadable'
                                       ? Offers<
                                           T,
-                                          IAdtLayoutUpdatable<any, any, never>
+                                          IAdtLayoutReadable<any, any, never>
                                         >
-                                      : A extends 'schemaReadable'
-                                        ? // Typed over its one user, the Adobe form: its
-                                          // config and key, the answer left open.
-                                          Offers<
+                                      : A extends 'layoutUpdatable'
+                                        ? Offers<
                                             T,
-                                            IAdtSchemaReadable<
-                                              IAdobeFormConfig,
-                                              unknown,
-                                              'adobeFormName'
-                                            >
+                                            IAdtLayoutUpdatable<any, any, never>
                                           >
-                                        : // An atom this chain does not know resolves to
-                                          // `never`, and `never extends true` is vacuously true
-                                          // — so it would drop out of the product and be checked
-                                          // by nothing at all. `everyAtomIsMapped` below refuses
-                                          // to compile if a new atom is added to the manifest
-                                          // without a line here.
-                                          never;
+                                        : A extends 'schemaReadable'
+                                          ? // Typed over its one user, the Adobe form: its
+                                            // config and key, the answer left open.
+                                            Offers<
+                                              T,
+                                              IAdtSchemaReadable<
+                                                IAdobeFormConfig,
+                                                unknown,
+                                                'adobeFormName'
+                                              >
+                                            >
+                                          : // An atom this chain does not know resolves to
+                                            // `never`, and `never extends true` is vacuously true
+                                            // — so it would drop out of the product and be checked
+                                            // by nothing at all. `everyAtomIsMapped` below refuses
+                                            // to compile if a new atom is added to the manifest
+                                            // without a line here.
+                                            never;
 
 /**
  * Every atom in the manifest has a line in the chain above.

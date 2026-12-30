@@ -204,6 +204,7 @@ type system.
 | `delete` | sends one `DELETE ?lockHandle=` under your lock |
 | `readTransport` | **refused** — `404` |
 | `checkDeletion` | **refused** |
+| `checkWorkingArea` (the check run without a version) | **refused** — not measured on 7.40; `check` is served |
 | `updateMetadata` | **refused** — not measured on 7.40 (7.40's table lists none) |
 | `readEnhancementElements`, `readEnhancementOptions` | kept, not measured |
 
@@ -232,6 +233,7 @@ type system.
 | `delete` | sends one `DELETE ?lockHandle=` under your lock |
 | `readTransport` | **refused** — `404` |
 | `checkDeletion` | **refused** |
+| `checkWorkingArea` (the check run without a version) | **refused** — not measured on 7.40; `check` is served |
 | `updateMetadata`, `readEnhancementElements`, `readEnhancementOptions` | kept, not measured |
 | `getVersions`, `getVersionSource` | sends, inherited from adt-clients: `getVersions` one `GET …/source/main/versions` (`200`, the Atom feed; the group's own `…/<name>/versions` answers `404` and is not asked), `getVersionSource` one `GET <contentUri>` (`200 text/plain`) — measured on the system's group `SVIM` (since 0.14.0) |
 

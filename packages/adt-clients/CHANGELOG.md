@@ -26,6 +26,21 @@ same consequence of independent versions.
   
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) and the package follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+**Added:**
+
+- **2026-12-30 — `checkWorkingArea()`** of `getProgram()` and
+  `getFunctionGroup()` (the atom `IAdtWorkingAreaCheckable`): one check run
+  that names no `chkrun:version`, so SAP checks each part in the caller's
+  inactive version where there is one and in the active version otherwise.
+  Measured on premise (S/4HANA 2025, one user, own objects): the version names
+  the main program's alone; `check(…, 'inactive')` with no inactive main program
+  answers a false "The REPORT/PROGRAM statement is missing, …", and
+  `check(…, 'active')` misses an error in an inactive main program. `check()`
+  sends what it sent. See the README's "Checking a program or a function group
+  as you see it".
+
 ## [50.1.0] - 2026-12-29
 
 ATC check variants and the ATC check catalogue. A minor, on

@@ -225,9 +225,15 @@ export const REFUSED_WITHOUT_REQUEST: [IHandlerClass, string[]][] = [
   [AdtLocalTypesLegacy, ['readTransport']],
   [AdtLocalDefinitionsLegacy, ['readTransport']],
   [AdtLocalMacrosLegacy, ['readTransport']],
-  [AdtProgramLegacy, ['checkDeletion', 'readTransport', 'updateMetadata']],
+  [
+    AdtProgramLegacy,
+    ['checkDeletion', 'readTransport', 'updateMetadata', 'checkWorkingArea'],
+  ],
   [AdtInterfaceLegacy, ['checkDeletion', 'readTransport', 'updateMetadata']],
-  [AdtFunctionGroupLegacy, ['checkDeletion', 'readTransport']],
+  [
+    AdtFunctionGroupLegacy,
+    ['checkDeletion', 'readTransport', 'checkWorkingArea'],
+  ],
   [
     AdtFunctionModuleLegacy,
     ['checkDeletion', 'readTransport', 'updateMetadata'],

@@ -33,6 +33,7 @@ export const ATOM_METHODS = {
   lockedDeletable: ['delete'],
   validatable: ['validate'],
   checkable: ['check'],
+  workingAreaCheckable: ['checkWorkingArea'],
   activatable: ['activate'],
   lockable: ['lock', 'unlock'],
   versionable: ['getVersions', 'getVersionSource'],
@@ -297,6 +298,7 @@ export const HANDLERS = {
       checkDeletion: { method: 'POST', path: '/sap/bc/adt/deletion/check' },
       validate: '/sap/bc/adt/programs/validation',
       check: '/sap/bc/adt/checkruns',
+      checkWorkingArea: '/sap/bc/adt/checkruns',
       activate: '/sap/bc/adt/activation',
       lock: '/sap/bc/adt/programs/programs/zguard',
       unlock: '/sap/bc/adt/programs/programs/zguard',
@@ -306,7 +308,12 @@ export const HANDLERS = {
     // `updateMetadata` is on premise only: the cloud table lists no
     // `updateMetadata` for `PROG/P`, so its gate refuses the default variant
     // at compile time. The handler offers it, and ADT gives it on premise.
-    capabilities: [...FULL, 'metadataUpdatable', 'enhancementHost'],
+    capabilities: [
+      ...FULL,
+      'workingAreaCheckable',
+      'metadataUpdatable',
+      'enhancementHost',
+    ],
   },
   ddl: {
     factory: (c: AdtClient) => c.getDdl(),
@@ -1132,6 +1139,7 @@ export const HANDLERS = {
       checkDeletion: { method: 'POST', path: '/sap/bc/adt/deletion/check' },
       validate: '/sap/bc/adt/functions/validation',
       check: '/sap/bc/adt/checkruns',
+      checkWorkingArea: '/sap/bc/adt/checkruns',
       activate: '/sap/bc/adt/activation',
       lock: '/sap/bc/adt/functions/groups/zguard_fg',
       unlock: '/sap/bc/adt/functions/groups/zguard_fg',
@@ -1151,6 +1159,7 @@ export const HANDLERS = {
       'deletable',
       'validatable',
       'checkable',
+      'workingAreaCheckable',
       'activatable',
       'lockable',
       'transportAware',
