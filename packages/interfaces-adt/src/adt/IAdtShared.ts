@@ -330,6 +330,38 @@ export type IAdtGroupActivationReference<
   V extends AdtVariant = AdtModernVariant,
 > = IAdtCodedReference<AdtGroupActivationCode<V>>;
 
+/**
+ * A reference exactly as the system gave it, for a group activation: an entry
+ * of `GET /sap/bc/adt/activation/inactiveobjects`. It names what no by-name
+ * reference can — a class's include, section or method — at the address SAP
+ * itself lists, which nothing here builds.
+ *
+ * **Where it must come from.** The caller reads the worklist itself and hands
+ * on the entry it found there. It is not for a value an end consumer supplies:
+ * the `uri` goes into the request as it is, and nothing checks it against the
+ * object it claims to name.
+ *
+ * Under `listed`, so it cannot be taken for an {@link IObjectReference}, whose
+ * own `uri` is not what an activation sends (`PROG/PX` excepted): a by-name
+ * reference is addressed by its code, name and parent.
+ *
+ * **No `parentUri`, though the worklist gives one.** Measured on premise
+ * (2026-12-30): with it on a program's `PROG/PX` beside its `PROG/P`, SAP
+ * activated the text elements alone, left the source inactive and still
+ * answered `activationExecuted="true"`; without it both were activated, and no
+ * kind of part measured needed it.
+ */
+export interface IAdtListedReference {
+  readonly listed: {
+    /** `adtcore:uri` as listed. */
+    readonly uri: string;
+    /** `adtcore:type` as listed, a code of the tables or not (`CLAS/OCN/definitions`). */
+    readonly type: string;
+    /** `adtcore:name` as listed. */
+    readonly name: string;
+  };
+}
+
 /** What `checkDeletionGroup` is given, per object, on variant `V`. */
 export type IAdtGroupDeletionCheckReference<
   V extends AdtVariant = AdtModernVariant,

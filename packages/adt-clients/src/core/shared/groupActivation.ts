@@ -2,7 +2,10 @@
  * Group Activation operations - activate multiple objects with session support
  */
 
-import type { IAdtHeaders } from '@mcp-abap-adt/interfaces-adt';
+import type {
+  IAdtHeaders,
+  IAdtListedReference,
+} from '@mcp-abap-adt/interfaces-adt';
 import type {
   IAbapConnection,
   IAdtWireResponse,
@@ -10,6 +13,7 @@ import type {
 import type { AdtAddressableCode } from '../../endpoints/codes';
 import { buildObjectUri } from '../../utils/activationUtils';
 import { requestHeaders } from '../../utils/requestHeaders';
+import { escapeXmlAttr } from '../../utils/xml';
 import type { IAdtGroupReference } from './codeSets';
 
 /**
@@ -76,17 +80,42 @@ function referenceUri(obj: IAdtGroupReference<AdtAddressableCode>): string {
   return buildObjectUri(obj.name, obj.type, obj.parentName);
 }
 
+/** What a group activation takes: an object by name, or SAP's own reference. */
+export type ActivationReference =
+  | IAdtGroupReference<AdtAddressableCode>
+  | IAdtListedReference;
+
+/** The references given by name: what this library addresses, and checks. */
+export function byNameAmong(
+  objects: readonly ActivationReference[],
+): IAdtGroupReference<AdtAddressableCode>[] {
+  const byName: IAdtGroupReference<AdtAddressableCode>[] = [];
+  for (const object of objects) {
+    if (!('listed' in object)) byName.push(object);
+  }
+  return byName;
+}
+
+/**
+ * SAP's own reference: its uri, type and name as given, escaped. Nothing is
+ * built, looked up or added — `adtcore:parentUri` least of all: with it SAP
+ * activated a program's text elements alone, left the source inactive and
+ * still answered `activationExecuted="true"` (measured on premise, 2026-12-30).
+ */
+function listedReference({ listed }: IAdtListedReference): string {
+  return `  <adtcore:objectReference adtcore:uri="${escapeXmlAttr(listed.uri)}" adtcore:type="${escapeXmlAttr(listed.type)}" adtcore:name="${escapeXmlAttr(listed.name)}"/>`;
+}
+
 /**
  * The body of a group activation: one `adtcore:objectReference` per object,
- * with its uri, type and name. Both group members send it —
+ * with its uri, type and name, in the order given. Both group members send it —
  * `activateObjectsGroup` to `/activation/runs`, `activateObjects` to
  * `/activation` — so the two bodies cannot drift apart.
  */
-function groupActivationBody(
-  objects: readonly IAdtGroupReference<AdtAddressableCode>[],
-): string {
+function groupActivationBody(objects: readonly ActivationReference[]): string {
   const objectReferences = objects
     .map((obj) => {
+      if ('listed' in obj) return listedReference(obj);
       const uri = referenceUri(obj);
       return `  <adtcore:objectReference adtcore:uri="${uri}" adtcore:type="${obj.type}" adtcore:name="${obj.name}"/>`;
     })
@@ -134,7 +163,7 @@ ${objectReferences}
 export async function activateObjectsGroup(
   connection: IAbapConnection,
   headers: IAdtHeaders,
-  objects: readonly IAdtGroupReference<AdtAddressableCode>[],
+  objects: readonly ActivationReference[],
   preauditRequested: boolean = false,
 ): Promise<IAdtWireResponse> {
   return connection.makeAdtRequest({
@@ -156,7 +185,7 @@ export async function activateObjectsGroup(
 export async function activateObjects(
   connection: IAbapConnection,
   headers: IAdtHeaders,
-  objects: readonly IAdtGroupReference<AdtAddressableCode>[],
+  objects: readonly ActivationReference[],
   preauditRequested: boolean,
 ): Promise<IAdtWireResponse> {
   return connection.makeAdtRequest({

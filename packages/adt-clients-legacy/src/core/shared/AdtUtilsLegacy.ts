@@ -77,6 +77,7 @@ import type {
   AdtTypeCodeOf,
   IAdtCodedReference,
   IAdtHeaders,
+  IAdtListedReference,
   IAdtSearchObjectsParamsOf,
   IGetSqlQueryParams,
   IGetTableContentsParams,
@@ -208,21 +209,32 @@ export class AdtUtilsLegacy<
    * discovery (measured on 7.40 SP04), and a group activation there is the
    * synchronous `POST /sap/bc/adt/activation` — `activateObjects`, inherited
    * unchanged. One endpoint, one member: this one is `/activation/runs`'s.
+   * There it takes a reference as the worklist listed it too
+   * (`IAdtListedReference`); not measured on 7.40.
    */
   override activateObjectsGroup<E extends IAdtError>(
-    _objects: IAdtCodedReference<AdtActivationCode<'basis740'>>[],
+    _objects: (
+      | IAdtCodedReference<AdtActivationCode<'basis740'>>
+      | IAdtListedReference
+    )[],
     _preauditRequested: boolean | undefined,
     _options: { headers: IAdtHeaders } & IAdtAnalyseOptions<E> & {
         analyse: IAnalyse<E>;
       },
   ): Promise<IAdtResponse<T['activation'], E | IAdtError>>;
   override activateObjectsGroup(
-    _objects: IAdtCodedReference<AdtActivationCode<'basis740'>>[],
+    _objects: (
+      | IAdtCodedReference<AdtActivationCode<'basis740'>>
+      | IAdtListedReference
+    )[],
     _preauditRequested: boolean | undefined,
     _options: { headers: IAdtHeaders } & IAdtAnalyseOptions<IAdtError>,
   ): Promise<IAdtResponse<T['activation'], IAdtError>>;
   override async activateObjectsGroup<E extends IAdtError = IAdtError>(
-    _objects: IAdtCodedReference<AdtActivationCode<'basis740'>>[],
+    _objects: (
+      | IAdtCodedReference<AdtActivationCode<'basis740'>>
+      | IAdtListedReference
+    )[],
     _preauditRequested: boolean = false,
     _options: { headers: IAdtHeaders } & IAdtAnalyseOptions<E>,
   ): Promise<IAdtResponse<T['activation'], E | IAdtError>> {

@@ -30,6 +30,7 @@ import type {
   IAdtValidatable,
   IAdtVersionable,
   IAdtVersionListable,
+  IAdtWorkingAreaCheckable,
 } from '../adt/IAdtCapabilities';
 import type {
   IFeatureToggleConfig,
@@ -127,6 +128,7 @@ type MP = IAdtMainProgramsReadable<Cfg, string, K>;
 type D = IAdtDeletable<Cfg, string, K>;
 type V = IAdtValidatable<Cfg, string, K>;
 type C = IAdtCheckable<Cfg, string, K>;
+type WC = IAdtWorkingAreaCheckable<Cfg, string, K>;
 type A = IAdtActivatable<Cfg, string, K>;
 type L = IAdtLockable<Cfg, K>;
 type VR = IAdtVersionable<Cfg, string, string, K>;
@@ -153,6 +155,8 @@ export type _EveryIdentifyingOverload = [
   Assert<BothConfigs<D['checkDeletion'], Id>>,
   Assert<BothConfigs<V['validate'], Id>>,
   Assert<BothConfigs<C['check'], Id>>,
+  // The keys alone: this check takes no other field of the config.
+  Assert<BothConfigs<WC['checkWorkingArea'], Pick<Id, K>>>,
   Assert<BothConfigs<A['activate'], Id>>,
   Assert<BothConfigs<L['lock'], Id>>,
   Assert<BothConfigs<L['unlock'], Id>>,

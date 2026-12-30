@@ -70,6 +70,8 @@ const SENDS_NO_REQUEST: ReadonlySet<string> = new Set([
   // Not measured on 7.40: refused, no request.
   'AdtClassLegacy.updateMetadata',
   'AdtProgramLegacy.updateMetadata',
+  'AdtProgramLegacy.checkWorkingArea',
+  'AdtFunctionGroupLegacy.checkWorkingArea',
   'AdtInterfaceLegacy.updateMetadata',
   'AdtFunctionModuleLegacy.updateMetadata',
   'AdtDdlLegacy.updateMetadata',

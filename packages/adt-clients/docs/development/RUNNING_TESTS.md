@@ -182,6 +182,17 @@ answers it holds are recorded in `corpus/adt/answers/`
 (`activation-*-s4-2025`). The 7.40 counterpart is the legacy utils cycle
 ([LIVE_TESTING.md](../../../adt-clients-legacy/docs/LIVE_TESTING.md)).
 
+## The parts of an object, live
+
+`integration/shared/objectParts.test.ts` (cases
+`object_parts/adt_check_working_area` and
+`object_parts/adt_activate_listed_parts`, on premise, in `$TMP`) holds
+`checkWorkingArea()` of a program with an include and of a function group — an
+error in an inactive part or an inactive main program is reported, and a fully
+active object is clean where `check('inactive')` is not — and
+`activateObjects` with references as the worklist lists them. Each object is
+created and deleted by the test.
+
 ## The type tables' conformance check, live
 
 `src/__tests__/integration/shared/typeTablesConformance.test.ts` reads the

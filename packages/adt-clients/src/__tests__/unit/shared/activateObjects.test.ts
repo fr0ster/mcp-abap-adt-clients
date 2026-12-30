@@ -25,6 +25,12 @@ const OBJECTS = [
   { type: 'DDLS/DF', name: 'ZDDL_GUARD' },
 ] as const;
 
+/** The whole body, its references as given, in order. */
+const bodyOf = (...references: string[]): string =>
+  `<?xml version="1.0" encoding="UTF-8"?><adtcore:objectReferences xmlns:adtcore="http://www.sap.com/adt/core">
+${references.map((reference) => `  ${reference}`).join('\n')}
+</adtcore:objectReferences>`;
+
 function recording(
   body = '',
   slots: Partial<
@@ -131,6 +137,21 @@ describe('activateObjects', () => {
     assertEqual(contexts, [undefined]);
   });
 
+  it('sends by-name references byte for byte as before', async () => {
+    const { connection, utils } = recording();
+    await utils.activateObjects([...OBJECTS], undefined, {
+      headers: headersOf(utils, 'activateObjects'),
+    });
+    assert.equal(
+      connection.sent[0]?.data,
+      bodyOf(
+        '<adtcore:objectReference adtcore:uri="/sap/bc/adt/oo/classes/zcl_guard" adtcore:type="CLAS/OC" adtcore:name="ZCL_GUARD"/>',
+        '<adtcore:objectReference adtcore:uri="/sap/bc/adt/functions/groups/zfg_guard/fmodules/z_fm_guard" adtcore:type="FUGR/FF" adtcore:name="Z_FM_GUARD"/>',
+        '<adtcore:objectReference adtcore:uri="/sap/bc/adt/ddic/ddl/sources/zddl_guard" adtcore:type="DDLS/DF" adtcore:name="ZDDL_GUARD"/>',
+      ),
+    );
+  });
+
   it('refuses a code the tables do not activate, without a request', async () => {
     const { connection, utils } = recording();
     await assertRejects(
@@ -143,5 +164,108 @@ describe('activateObjects', () => {
       /list no activate/,
     );
     assertEqual(connection.sent, []);
+  });
+});
+
+describe('a reference as SAP listed it', () => {
+  /** A method of a class: no table names its code, no builder its address. */
+  const METHOD = {
+    listed: {
+      uri: '/sap/bc/adt/oo/classes/zcl_guard/source/main#type=CLAS%2FOM;name=DO_IT',
+      type: 'CLAS/OM/public',
+      name: 'ZCL_GUARD                     DO_IT',
+    },
+  };
+
+  for (const member of ['activateObjects', 'activateObjectsGroup'] as const) {
+    it(`${member} sends it as given, among by-name references, in the order given`, async () => {
+      const { connection, utils } = recording();
+      await utils[member](
+        [
+          { type: 'DDLS/DF', name: 'ZDDL_GUARD' },
+          METHOD,
+          { type: 'CLAS/OC', name: 'ZCL_GUARD' },
+        ],
+        true,
+        { headers: headersOf(utils, member) },
+      );
+      assertEqual(
+        connection.sent.map((r) => [r.method, r.data]),
+        [
+          [
+            'POST',
+            bodyOf(
+              '<adtcore:objectReference adtcore:uri="/sap/bc/adt/ddic/ddl/sources/zddl_guard" adtcore:type="DDLS/DF" adtcore:name="ZDDL_GUARD"/>',
+              '<adtcore:objectReference adtcore:uri="/sap/bc/adt/oo/classes/zcl_guard/source/main#type=CLAS%2FOM;name=DO_IT" adtcore:type="CLAS/OM/public" adtcore:name="ZCL_GUARD                     DO_IT"/>',
+              '<adtcore:objectReference adtcore:uri="/sap/bc/adt/oo/classes/zcl_guard" adtcore:type="CLAS/OC" adtcore:name="ZCL_GUARD"/>',
+            ),
+          ],
+        ],
+      );
+    });
+  }
+
+  it('is not replaced by the address its code would build', async () => {
+    const { connection, utils } = recording();
+    await utils.activateObjects(
+      [
+        {
+          listed: {
+            uri: '/sap/bc/adt/functions/groups/zfg_guard/source/main',
+            type: 'FUGR/I',
+            name: 'SAPLZFG_GUARD',
+          },
+        },
+      ],
+      undefined,
+      { headers: headersOf(utils, 'activateObjects') },
+    );
+    assert.equal(
+      connection.sent[0]?.data,
+      bodyOf(
+        '<adtcore:objectReference adtcore:uri="/sap/bc/adt/functions/groups/zfg_guard/source/main" adtcore:type="FUGR/I" adtcore:name="SAPLZFG_GUARD"/>',
+      ),
+    );
+  });
+
+  it('is escaped in every attribute', async () => {
+    const { connection, utils } = recording();
+    await utils.activateObjects(
+      [{ listed: { uri: '/a?b&c"', type: 'X<Y', name: "Z'>" } }],
+      undefined,
+      { headers: headersOf(utils, 'activateObjects') },
+    );
+    assert.equal(
+      connection.sent[0]?.data,
+      bodyOf(
+        '<adtcore:objectReference adtcore:uri="/a?b&amp;c&quot;" adtcore:type="X&lt;Y" adtcore:name="Z&apos;&gt;"/>',
+      ),
+    );
+  });
+
+  it('takes uri, type and name, all three and no other', () => {
+    // Type-level: never called.
+    const refused = async (utils: AdtUtils): Promise<void> => {
+      const options = { headers: headersOf(utils, 'activateObjects') };
+      await utils.activateObjects(
+        // @ts-expect-error -- `parentUri` is not sent: with it SAP activated a program's text elements alone
+        [{ listed: { ...METHOD.listed, parentUri: '/x' } }],
+        false,
+        options,
+      );
+      await utils.activateObjects(
+        // @ts-expect-error -- without its uri it is no reference SAP listed
+        [{ listed: { type: 'CLAS/OC', name: 'ZCL_GUARD' } }],
+        false,
+        options,
+      );
+      await utils.activateObjects(
+        // @ts-expect-error -- a by-name reference takes a code of the tables
+        [METHOD.listed],
+        false,
+        options,
+      );
+    };
+    assert.equal(typeof refused, 'function');
   });
 });

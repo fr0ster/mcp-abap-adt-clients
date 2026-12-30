@@ -2014,7 +2014,9 @@ the outcome is the inactive list's to decide, and reading it is the caller's:
 is in [`MIGRATION-49.md`](docs/usage/MIGRATION-49.md). Group activation is two members, one endpoint each:
 `activateObjectsGroup` (`/activation/runs`) and `activateObjects`
 (`/activation`); which one a system offers is in its discovery, and the
-choice is yours. Details and examples:
+choice is yours. Both take objects by name and, for a part of one (a class
+include, a method), the reference your code read from the system's worklist,
+`{ listed: { uri, type, name } }`. Details and examples:
 [`CLIENT_API_REFERENCE.md`](docs/usage/CLIENT_API_REFERENCE.md) ("What
 `activate()` answers, and who judges it", "AdtUtils (Group activation and
 deletion)"); the measurements by release: [`ERRATA.md`](docs/usage/ERRATA.md).
@@ -2103,6 +2105,41 @@ console.log(answer.getResult().value);   // the create's document, by default
 There is no chain behind it: `create()` is the POST, and the lock, write,
 unlock and activation around it are calls of your own, each with its own answer.
 
+### Checking a program or a function group as you see it
+
+A program and a function group are several objects — the main program, its
+includes, a group's function modules — and each is active, inactive or in the
+worklist on its own. `check(config, status, options)` names one version, and
+measured on premise (S/4HANA 2025, 2026-12-30, one user, own objects) that
+version selects the **main program's** alone; your other inactive parts are
+taken whatever it says:
+
+| the check run says | main program inactive | main program active, a part inactive |
+|---|---|---|
+| `inactive` | right | a false error: "The REPORT/PROGRAM statement is missing, or the program type is INCLUDE." |
+| `active` | misses an error in the main program | right |
+| no version | right | right |
+
+`checkWorkingArea` (since 50.2.0) sends the check run with no version, one
+request:
+
+```typescript
+const answer = await client.getProgram().checkWorkingArea(
+  { programName: 'ZMY_REPORT' },
+  { headers: CHECK_RUN },
+);
+await client.getFunctionGroup().checkWorkingArea(
+  { functionGroupName: 'ZMY_GROUP' },
+  { headers: CHECK_RUN },
+);
+```
+
+It answers what `check` answers, read by the same `check` result. It takes the
+name alone: unsaved source stays `check`'s. SAP reported one error per run, so
+fix it and check again. `check` itself is unchanged: `active` when told so,
+`inactive` for anything else. Not measured: another user's inactive parts,
+another release, ABAP cloud; on SAP_BASIS 7.40 the legacy client refuses it.
+
 ### A request's own headers
 
 Since 36.0.0 (`@mcp-abap-adt/interfaces-adt` 19.0.0) a member whose request
@@ -2114,8 +2151,8 @@ it, and a positional parameter before them that was optional is now
 `T | undefined` — pass `undefined` explicitly.
 
 The members: `link`, `pull`, `checkExternalRepo` (abapGit); `create`,
-`update`, `updateMetadata`, `delete`, `checkDeletion`, `check`, `activate` (the
-object handlers); `checkState` (feature toggle); `removeObject`, `addObject`,
+`update`, `updateMetadata`, `delete`, `checkDeletion`, `check`,
+`checkWorkingArea`, `activate` (the object handlers); `checkState` (feature toggle); `removeObject`, `addObject`,
 `createTask`, `changeTaskType`, `moveObjects` (transport request);
 `getWhereUsed`, `getWhereUsedScope`, `getVirtualFoldersContents`,
 `fetchNodeStructure`, `activateObjectsGroup`, `activateObjects`,
@@ -2370,7 +2407,7 @@ What this package exports is what it owns: the clients, the handler classes, the
 
 ### Honest capability types (since 8.0.0)
 
-`@mcp-abap-adt/interfaces-adt` has **capability atoms and nothing above them** — `IAdtCreatable`, `IAdtReadable`, `IAdtMetadataReadable`, `IAdtUpdatable`, `IAdtMetadataUpdatable`, `IAdtDeletable`, `IAdtValidatable`, `IAdtCheckable`, `IAdtActivatable`, `IAdtLockable`, `IAdtVersionable`, `IAdtVersionListable`, `IAdtTransportAware`, `IAdtEnhancementHost`, `IAdtIncludeEnhancementHost` — each covering one operation against one resource. **There is no composite.** `IAdtObject`, `IAdtCrud`, `IAdtModifiable` and `IAdtSourceObject` were removed in interfaces 29.0.0: they forced one result type on members that answer different things, and a create does not answer what a read answers. `IAdtSearchable` went in 30.0.0 — searching is not something an object does to itself, and the question already had a home in `IAdtInformationSystem.search`. A handler declares the atoms it honours, so there is nothing a composite could drift from.
+`@mcp-abap-adt/interfaces-adt` has **capability atoms and nothing above them** — `IAdtCreatable`, `IAdtReadable`, `IAdtMetadataReadable`, `IAdtUpdatable`, `IAdtMetadataUpdatable`, `IAdtDeletable`, `IAdtValidatable`, `IAdtCheckable`, `IAdtWorkingAreaCheckable`, `IAdtActivatable`, `IAdtLockable`, `IAdtVersionable`, `IAdtVersionListable`, `IAdtTransportAware`, `IAdtEnhancementHost`, `IAdtIncludeEnhancementHost` — each covering one operation against one resource. **There is no composite.** `IAdtObject`, `IAdtCrud`, `IAdtModifiable` and `IAdtSourceObject` were removed in interfaces 29.0.0: they forced one result type on members that answer different things, and a create does not answer what a read answers. `IAdtSearchable` went in 30.0.0 — searching is not something an object does to itself, and the question already had a home in `IAdtInformationSystem.search`. A handler declares the atoms it honours, so there is nothing a composite could drift from.
 
 Since **8.0.0**, each handler `implements` only the atoms it genuinely supports, and `AdtClient.getXxx()` return types are narrowed to match:
 
@@ -2430,7 +2467,7 @@ contracts (`IAbapDebugger`, `IAmdpDebugger`, `IMemorySnapshots`, 13.1.0). This
 package no longer declares or exports any contract type — every contract name it uses is
 sourced from the contract packages.
 
-> **Version pairing.** `adt-clients` 50.1 pairs with `interfaces-adt` `^34.12.0` (50.0 and 49.7: `^34.11.0`; 49.6: `^34.10.0`; 49.5: `^34.9.0`; 49.4.3–49.4.4: `^34.8.0`; `^34.7.0` from 49.4.0) and `interfaces-adt-connection` `^5.3.1`; its own tests run over `@mcp-abap-adt/connection` `^25.2.2` (a dev dependency: the consumer brings its connection). 49.5's `^34.9.0` also admits 34.10.0, whose new required Adobe form slots 49.5 does not supply, so a 49.5 consumer pins `interfaces-adt` `~34.9.0` or upgrades the pair. `interfaces-adt` is developed in this repository (`packages/interfaces-adt`) from 34.9.0 on and released beside this package, published first. Because the types are sourced rather than copied, `@mcp-abap-adt/interfaces-adt` and `@mcp-abap-adt/interfaces-adt-connection` are hard peers of this package's public API. A major bump there implies a bump here; keep the two in step rather than letting a resolver pick a mismatched pair.
+> **Version pairing.** `adt-clients` 50.2 pairs with `interfaces-adt` `^34.13.0` (50.1: `^34.12.0`; 50.0 and 49.7: `^34.11.0`; 49.6: `^34.10.0`; 49.5: `^34.9.0`; 49.4.3–49.4.4: `^34.8.0`; `^34.7.0` from 49.4.0) and `interfaces-adt-connection` `^5.3.1`; its own tests run over `@mcp-abap-adt/connection` `^25.2.2` (a dev dependency: the consumer brings its connection). 49.5's `^34.9.0` also admits 34.10.0, whose new required Adobe form slots 49.5 does not supply, so a 49.5 consumer pins `interfaces-adt` `~34.9.0` or upgrades the pair. `interfaces-adt` is developed in this repository (`packages/interfaces-adt`) from 34.9.0 on and released beside this package, published first. Because the types are sourced rather than copied, `@mcp-abap-adt/interfaces-adt` and `@mcp-abap-adt/interfaces-adt-connection` are hard peers of this package's public API. A major bump there implies a bump here; keep the two in step rather than letting a resolver pick a mismatched pair.
 
 ### Release variants and type codes
 
@@ -2578,6 +2615,7 @@ See [Architecture Documentation](docs/architecture/ARCHITECTURE.md#type-system-a
 One document per breaking release, each written for a consumer on the contract
 before it:
 
+- **50.1.x → 50.2.0** — nothing breaks; upgrade `@mcp-abap-adt/interfaces-adt` to 34.13.0 with it. New: `checkWorkingArea()` of a program and a function group ([above](#checking-a-program-or-a-function-group-as-you-see-it)), and a group activation takes a reference as SAP's worklist listed it (`IAdtListedReference`).
 - **50.0.x → 50.1.0** — nothing breaks for a consumer of the members; upgrade `@mcp-abap-adt/interfaces-adt` to 34.12.0 with it. interfaces-adt 34.12.0 widens `AdtApiName` (`'checkVariant'`), the on-premise type codes (`'CHKV/TYP'`), the kinds (`'check_variant'`) and the main types (`'CHKV'`): an exhaustive map or switch over one of them adds the new member. See interfaces-adt's ["ATC check variants and the check catalogue"](https://github.com/fr0ster/mcp-abap-adt-clients/blob/main/packages/interfaces-adt/README.md#atc-check-variants-and-the-check-catalogue).
 - **[49.x → 50.0.0](docs/usage/MIGRATION-50.md)** — `IAtcResults` requires `loadedResult` and `objectSet`, the result slots of `getAtc()`'s new `loadResult` and `getObjectSet`: a result set of your own passed to `getAtc(results)` or the `AdtAtc` constructor spreads `atcDocuments` or adds both. A plain `getAtc()` needs nothing.
 - **49.5.0 → 49.6.0** — upgrade `@mcp-abap-adt/interfaces-adt` to 34.10.0 and this package to 49.6.0 together. `IAdobeFormResults` requires three new slots, `updated`, `metadataUpdated` and `schema`: a result set of your own passed to `getAdobeForm(results)`, and an explicit `AdtAdobeForm<T>` type, supply them (spreading `adobeFormDocuments` does). An exhaustive map or switch over `AdtOperation` adds `'readSchema'`, and one over `AdtTypeCodeWith<'onprem', 'update'>` / `AdtTypeCodeWith<'onprem', 'updateMetadata'>` (or the `AdtApiWith` forms) adds `'SFPF/5F'` / `'adobeForm'`. A plain `getAdobeForm()` with the shipped results needs nothing. See interfaces-adt's ["Adobe forms"](https://github.com/fr0ster/mcp-abap-adt-clients/blob/main/packages/interfaces-adt/README.md#adobe-forms).

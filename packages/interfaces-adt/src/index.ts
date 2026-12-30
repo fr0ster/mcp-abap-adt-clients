@@ -179,6 +179,7 @@ export type {
   IAdtValidatable,
   IAdtVersionable,
   IAdtVersionListable,
+  IAdtWorkingAreaCheckable,
 } from './adt/IAdtCapabilities';
 export type {
   ICheckVariantConfig,
@@ -321,6 +322,7 @@ export type {
   IAdtGroupActivationReference,
   IAdtGroupDeletionCheckReference,
   IAdtGroupDeletionReference,
+  IAdtListedReference,
   IAdtSearchObjectsParamsOf,
   IAdtWhereUsedParamsOf,
   IAdtWhereUsedScopeParamsOf,

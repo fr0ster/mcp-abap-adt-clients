@@ -26,6 +26,35 @@ same consequence of independent versions.
   
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) and the package follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [50.2.0] - 2026-12-30
+
+A minor, on `@mcp-abap-adt/interfaces-adt` `^34.13.0` (was `^34.12.0`).
+Released with `@mcp-abap-adt/adt-clients-legacy` 0.19.0, whose ranges name
+`^50.2.0`.
+
+**Added:**
+
+- **2026-12-30 — `checkWorkingArea()`** of `getProgram()` and
+  `getFunctionGroup()` (the atom `IAdtWorkingAreaCheckable`): one check run
+  that names no `chkrun:version`, so SAP checks each part in the caller's
+  inactive version where there is one and in the active version otherwise.
+  Measured on premise (S/4HANA 2025, one user, own objects): the version names
+  the main program's alone; `check(…, 'inactive')` with no inactive main program
+  answers a false "The REPORT/PROGRAM statement is missing, …", and
+  `check(…, 'active')` misses an error in an inactive main program. `check()`
+  sends what it sent. See the README's "Checking a program or a function group
+  as you see it".
+- **2026-12-30 — `activateObjects` and `activateObjectsGroup` take a reference
+  as SAP listed it** (`IAdtListedReference`, `{ listed: { uri, type, name } }`),
+  among by-name references, in the order given: the way to activate a part of
+  an object (a class include, section or method). The caller reads it from the
+  system's worklist (`getInactiveObjects`) itself; it is not for a value an end
+  consumer supplies. It is sent as given, escaped, with no `parentUri`:
+  measured on premise, with it on a program's text elements SAP left the source
+  inactive and still answered `activationExecuted="true"`. By-name references
+  send what they sent. See CLIENT_API_REFERENCE, "AdtUtils (Group activation
+  and deletion)".
+
 ## [50.1.0] - 2026-12-29
 
 ATC check variants and the ATC check catalogue. A minor, on

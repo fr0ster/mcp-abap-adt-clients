@@ -407,6 +407,36 @@ describe('legacy utilities', () => {
       ]);
     });
 
+    it('a reference as the worklist listed it: activateObjects sends it, activateObjectsGroup stays refused', async () => {
+      const listed = {
+        listed: {
+          uri: '/sap/bc/adt/oo/classes/zcl_guard/includes/definitions',
+          type: 'CLAS/OCN/definitions',
+          name: 'ZCL_GUARD',
+        },
+      };
+      const group = legacyUtils();
+      expectRefusal(
+        await group.utils.activateObjectsGroup([listed], false, {
+          headers: headersOf(group.utils, 'activateObjectsGroup'),
+        }),
+        group.sent,
+        'activateObjectsGroup',
+        '/sap/bc/adt/activation/runs',
+      );
+      const { utils, sent } = legacyUtils();
+      const answer = await utils.activateObjects([listed], false, {
+        headers: headersOf(utils, 'activateObjects'),
+      });
+      assert.equal(answer.ok, true);
+      assertEqual(sent, [
+        {
+          method: 'POST',
+          url: '/sap/bc/adt/activation?method=activate&preauditRequested=false',
+        },
+      ]);
+    });
+
     it('the structure reads refuse a code 7.40 lacks, and serve a package', async () => {
       const { utils, sent } = legacyUtils();
       expectRefusal(

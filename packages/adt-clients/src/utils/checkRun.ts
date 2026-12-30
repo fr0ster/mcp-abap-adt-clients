@@ -130,6 +130,40 @@ export async function runCheckRun(
 }
 
 /**
+ * The check run's body with no `chkrun:version`: SAP takes the caller's
+ * inactive version of each part that has one, the active version of the rest.
+ */
+export function buildWorkingAreaCheckRunXml(objectUri: string): string {
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<chkrun:checkObjectList xmlns:chkrun="http://www.sap.com/adt/checkrun" xmlns:adtcore="http://www.sap.com/adt/core">
+  <chkrun:checkObject adtcore:uri="${objectUri}"/>
+</chkrun:checkObjectList>`;
+}
+
+/**
+ * Check a stored object as its caller sees it: one check run that names no
+ * version.
+ *
+ * Apart from {@link runCheckRun}, whose omitted version means `active`: an
+ * argument left out there must not turn into another check here.
+ */
+export async function runWorkingAreaCheckRun(
+  connection: IAbapConnection,
+  headers: IAdtHeaders,
+  object: IAdtGroupReference<AdtAddressableCode>,
+): Promise<IAdtWireResponse> {
+  const objectUri = getObjectUri(object.type, object.name, object.parentName);
+
+  return connection.makeAdtRequest({
+    url: '/sap/bc/adt/checkruns?reporters=abapCheckRun',
+    method: 'POST',
+    timeout: 0,
+    data: buildWorkingAreaCheckRunXml(objectUri),
+    headers: requestHeaders(headers),
+  });
+}
+
+/**
  * Run a check on an object with unsaved source code (live validation).
  *
  * This function validates source code that hasn't been saved to SAP yet,

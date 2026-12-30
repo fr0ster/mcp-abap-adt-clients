@@ -73,6 +73,7 @@ import type {
   IAdtVersionListable,
   IAdtVirtualFolders,
   IAdtWhereUsed,
+  IAdtWorkingAreaCheckable,
   IAmdpDebugger,
   IApplicationJobCatalog,
   IApplicationJobTemplate,
@@ -235,6 +236,9 @@ export type _IAdtValidatable = Assert<
 >;
 export type _IAdtCheckable = Assert<
   EveryMemberTakesAnalyse<IAdtCheckable<Probe, Probe, keyof Probe>>
+>;
+export type _IAdtWorkingAreaCheckable = Assert<
+  EveryMemberTakesAnalyse<IAdtWorkingAreaCheckable<Probe, Probe, keyof Probe>>
 >;
 export type _IAdtActivatable = Assert<
   EveryMemberTakesAnalyse<IAdtActivatable<Probe, Probe, keyof Probe>>

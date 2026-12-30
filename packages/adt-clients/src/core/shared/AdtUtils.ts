@@ -92,6 +92,7 @@ import type {
   IAdtError,
   IAdtGroupLifecycle,
   IAdtHeaders,
+  IAdtListedReference,
   IAdtNavigationTargetOptions,
   IAdtNavigationTargetReadable,
   IAdtObjectAccess,
@@ -128,6 +129,7 @@ import { fetchInactiveObjects } from './getInactiveObjects';
 import {
   activateObjects,
   activateObjectsGroup,
+  byNameAmong,
   getActivationResults,
   getActivationRun,
 } from './groupActivation';
@@ -614,27 +616,31 @@ export class AdtUtils<
    * so a caller who continues passes `utilActivationRunId` (a caller's
    * strategy) for the `activation` slot (or keeps the
    * exchange with `wireItself` and reads it with `extractRunId`).
+   *
+   * `objects` as {@link activateObjects} takes them: by name, or as the
+   * system's worklist listed them.
    */
   activateObjectsGroup<E extends IAdtError>(
-    objects: IAdtCodedReference<AdtActivationCode<V>>[],
+    objects: (IAdtCodedReference<AdtActivationCode<V>> | IAdtListedReference)[],
     preauditRequested: boolean | undefined,
     options: { headers: IAdtHeaders } & IAdtAnalyseOptions<E> & {
         analyse: IAnalyse<E>;
       },
   ): Promise<IAdtResponse<T['activation'], E | IAdtError>>;
   activateObjectsGroup(
-    objects: IAdtCodedReference<AdtActivationCode<V>>[],
+    objects: (IAdtCodedReference<AdtActivationCode<V>> | IAdtListedReference)[],
     preauditRequested: boolean | undefined,
     options: { headers: IAdtHeaders } & IAdtAnalyseOptions<IAdtError>,
   ): Promise<IAdtResponse<T['activation'], IAdtError>>;
   async activateObjectsGroup<E extends IAdtError = IAdtError>(
-    objects: IAdtCodedReference<AdtActivationCode<V>>[],
+    objects: (IAdtCodedReference<AdtActivationCode<V>> | IAdtListedReference)[],
     preauditRequested: boolean = false,
     options: { headers: IAdtHeaders } & IAdtAnalyseOptions<E>,
   ): Promise<IAdtResponse<T['activation'], E | IAdtError>> {
-    addressEvery(objects);
+    const byName = byNameAmong(objects);
+    addressEvery(byName);
     performEvery(
-      objects.filter((o) => !isActivatedWithoutTable(o.type)),
+      byName.filter((o) => !isActivatedWithoutTable(o.type)),
       'activate',
     );
     return answering(
@@ -667,27 +673,36 @@ export class AdtUtils<
    * inactive list is the caller's to read with {@link getInactiveObjects} and
    * to hand to its `analyse` (`IAdtAnalyseContext`), with each object's
    * `buildObjectUri`.
+   *
+   * **A part of an object is named by SAP's own reference**,
+   * `{ listed: { uri, type, name } }` (`IAdtListedReference`), among the
+   * by-name ones, in the order given. It must come from the system's worklist
+   * answer, which the caller reads itself with {@link getInactiveObjects} and
+   * picks the entry from; it is not for a value an end consumer supplies,
+   * because the uri is sent as it is, escaped, and checked against nothing.
+   * Not measured on SAP_BASIS 7.40.
    */
   activateObjects<E extends IAdtError>(
-    objects: IAdtCodedReference<AdtActivationCode<V>>[],
+    objects: (IAdtCodedReference<AdtActivationCode<V>> | IAdtListedReference)[],
     preauditRequested: boolean | undefined,
     options: { headers: IAdtHeaders } & IAdtAnalyseOptions<E> & {
         analyse: IAnalyse<E>;
       },
   ): Promise<IAdtResponse<T['objectActivation'], E | IAdtError>>;
   activateObjects(
-    objects: IAdtCodedReference<AdtActivationCode<V>>[],
+    objects: (IAdtCodedReference<AdtActivationCode<V>> | IAdtListedReference)[],
     preauditRequested: boolean | undefined,
     options: { headers: IAdtHeaders } & IAdtAnalyseOptions<IAdtError>,
   ): Promise<IAdtResponse<T['objectActivation'], IAdtError>>;
   async activateObjects<E extends IAdtError = IAdtError>(
-    objects: IAdtCodedReference<AdtActivationCode<V>>[],
+    objects: (IAdtCodedReference<AdtActivationCode<V>> | IAdtListedReference)[],
     preauditRequested: boolean = false,
     options: { headers: IAdtHeaders } & IAdtAnalyseOptions<E>,
   ): Promise<IAdtResponse<T['objectActivation'], E | IAdtError>> {
-    addressEvery(objects);
+    const byName = byNameAmong(objects);
+    addressEvery(byName);
     performEvery(
-      objects.filter((o) => !isActivatedWithoutTable(o.type)),
+      byName.filter((o) => !isActivatedWithoutTable(o.type)),
       'activate',
     );
     return answering(

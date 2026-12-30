@@ -4,6 +4,20 @@ All notable changes to this package are documented here. The package follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html); the repository keeps
 one changelog per package.
 
+## [0.19.0] - 2026-12-30
+
+**Added:**
+
+- **2026-12-30 — `checkWorkingArea()` of the program and the function group is
+  refused** without a request: adt-clients' check run that names no version is
+  not measured on 7.40. `check()` is served as before.
+- **2026-12-30 — `activateObjects` takes a reference as the worklist listed it**
+  (`IAdtListedReference`), inherited from adt-clients; not measured on 7.40.
+  `activateObjectsGroup` stays refused.
+- On `@mcp-abap-adt/adt-clients` `^50.2.0` (peer and development dependency;
+  was `^50.1.0`) and `@mcp-abap-adt/interfaces-adt` `^34.13.0` (was
+  `^34.12.0`).
+
 ## [0.18.0] - 2026-12-29
 
 **Added:**

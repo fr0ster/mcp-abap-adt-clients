@@ -46,6 +46,7 @@ import type {
   IAdtUpdateOptions,
   IAdtValidatable,
   IAdtVersionable,
+  IAdtWorkingAreaCheckable,
 } from '@mcp-abap-adt/interfaces-adt';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import type { ILogger } from '@mcp-abap-adt/interfaces-utils';
@@ -69,7 +70,7 @@ import {
 } from '../shared/LockRegistry';
 import type { IReadOptions } from '../shared/types';
 import { activateFunctionGroup } from './activation';
-import { checkFunctionGroup } from './check';
+import { checkFunctionGroup, checkFunctionGroupWorkingArea } from './check';
 import { create as createFunctionGroup } from './create';
 import { checkDeletion, deleteFunctionGroup } from './delete';
 import {
@@ -137,6 +138,11 @@ export class AdtFunctionGroup<
     >,
     IAdtValidatable<IFunctionGroupConfig, T['validation'], 'functionGroupName'>,
     IAdtCheckable<IFunctionGroupConfig, T['check'], 'functionGroupName'>,
+    IAdtWorkingAreaCheckable<
+      IFunctionGroupConfig,
+      T['check'],
+      'functionGroupName'
+    >,
     IAdtActivatable<IFunctionGroupConfig, T['activation'], 'functionGroupName'>,
     IAdtLockable<IFunctionGroupConfig, 'functionGroupName'>,
     IAdtTransportAware<
@@ -679,6 +685,62 @@ export class AdtFunctionGroup<
           options.headers,
           config.functionGroupName,
           version,
+        ),
+      this.results.check,
+      options?.analyse,
+    );
+  }
+
+  /**
+   * Check the function group as its caller sees it: one check run that names no
+   * version, so SAP takes the caller's inactive version of each part that has
+   * one and the active version of the rest.
+   *
+   * A group's main program, its includes and its function modules are separate
+   * objects, each active, inactive or in the worklist on its own.
+   *
+   * Measured on premise (S/4HANA 2025, 2026-12-30, one user, own objects): the
+   * version `check` names selects the main program's alone, and the caller's
+   * other inactive parts are taken whatever it says. `inactive` with no
+   * inactive main program answers a false error ("The REPORT/PROGRAM statement
+   * is missing, …"), `active` misses an error in an inactive main program;
+   * with no version SAP was right in every state measured. Not measured:
+   * another user's inactive parts, another release, ABAP cloud.
+   *
+   * It takes no unsaved source; that is not measured without a version.
+   */
+  checkWorkingArea<E extends IAdtError>(
+    config: Pick<
+      AdtObjectIdentity<IFunctionGroupConfig, 'functionGroupName'>,
+      'functionGroupName'
+    >,
+    options: { headers: IAdtHeaders } & IAdtOperationOptions<E> & {
+        analyse: IAnalyse<E>;
+      },
+  ): Promise<IAdtResponse<T['check'], E | IAdtError>>;
+  checkWorkingArea(
+    config: Pick<
+      AdtObjectIdentity<IFunctionGroupConfig, 'functionGroupName'>,
+      'functionGroupName'
+    >,
+    options: { headers: IAdtHeaders } & IAdtOperationOptions<IAdtError>,
+  ): Promise<IAdtResponse<T['check'], IAdtError>>;
+  async checkWorkingArea<E extends IAdtError = IAdtError>(
+    config: Pick<
+      AdtObjectIdentity<IFunctionGroupConfig, 'functionGroupName'>,
+      'functionGroupName'
+    >,
+    options: { headers: IAdtHeaders } & IAdtOperationOptions<E>,
+  ): Promise<IAdtResponse<T['check'], E | IAdtError>> {
+    // The caller's deadline, if they set one, on the request below.
+    const connection = withCallTimeout(this.connection, options?.timeout);
+
+    return answering(
+      () =>
+        checkFunctionGroupWorkingArea(
+          connection,
+          options.headers,
+          config.functionGroupName,
         ),
       this.results.check,
       options?.analyse,
