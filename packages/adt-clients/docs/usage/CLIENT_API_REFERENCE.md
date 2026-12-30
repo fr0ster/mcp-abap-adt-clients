@@ -2412,7 +2412,7 @@ await utils.activateObjectsGroup([
 **A part of an object: SAP's own reference.** A class's include, section or
 method has no by-name reference: this library builds no address for it. Both group activations take it as the
 system listed it, among by-name references, in the order given
-(`IAdtListedReference`):
+(`IAdtListedReference`, since 50.2.0):
 
 ```typescript
 // `entry` is one entry of the system's own worklist, read by your code just
