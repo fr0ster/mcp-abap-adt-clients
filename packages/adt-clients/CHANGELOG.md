@@ -26,6 +26,15 @@ same consequence of independent versions.
   
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) and the package follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [50.2.1] - 2026-12-30
+
+### Fixed
+
+- **2026-12-30 — `getObjectStructure()` encodes the object's name once.** It
+  encoded it twice, so the name of a namespaced object (`/ABC/GROUP`) reached
+  SAP as `%2FABC%2FGROUP` and SAP answered `200` with an empty structure
+  (measured on premise). Other names are sent as before.
+
 ## [50.2.0] - 2026-12-30
 
 A minor, on `@mcp-abap-adt/interfaces-adt` `^34.13.0` (was `^34.12.0`).
