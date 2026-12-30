@@ -2776,6 +2776,24 @@ activation_answers:
         # package_name: uses environment.default_package if omitted
         # transport_request: uses environment.default_transport if omitted
 
+object_parts:
+  test_cases:
+    - name: "adt_check_working_area"
+      enabled: true
+      # On premise: measured there (S/4HANA 2025); ABAP cloud has no program.
+      available_in: ["onprem"]
+      description: "checkWorkingArea of a program with an include and of a function group, each created and deleted by the test"
+      params:
+        package_name: "$TMP"
+        transport_request: ""
+    - name: "adt_activate_listed_parts"
+      enabled: true
+      available_in: ["onprem"]
+      description: "activateObjects with references as the worklist lists them: a class, a function group and programs, each created and deleted by the test"
+      params:
+        package_name: "$TMP"
+        transport_request: ""
+
 group_activation:
   test_cases:
     - name: "adt_group_activation"

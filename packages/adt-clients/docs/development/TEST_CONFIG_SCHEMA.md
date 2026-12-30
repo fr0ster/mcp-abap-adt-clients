@@ -293,6 +293,27 @@ activation_answers:
         description: "Activation answers test object"
 ```
 
+## Object Parts
+
+`checkWorkingArea()` and activation by the worklist's own references on premise (`integration/shared/objectParts.test.ts`). The objects are created and deleted by the test, under names of its own.
+
+```yaml
+object_parts:
+  test_cases:
+    - name: "adt_check_working_area"
+      enabled: true
+      available_in: ["onprem"]
+      params:
+        package_name: "$TMP"
+        transport_request: ""
+    - name: "adt_activate_listed_parts"
+      enabled: true
+      available_in: ["onprem"]
+      params:
+        package_name: "$TMP"
+        transport_request: ""
+```
+
 ## Group Activation
 
 Tests multi-object activation (domain + data element + structure):
