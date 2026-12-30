@@ -705,11 +705,15 @@ Three members activate, one endpoint each:
 | `IAdtObjectActivation.activateObjects` | `POST /activation`, several objects | in the body; read through `IUtilResults.objectActivation` |
 | `activateObjectsGroup` (`IAdtGroupLifecycle`, `IAdtTypedGroupLifecycle`) | `POST /activation/runs`, several objects | `202` and the run in `Location`; read through `IUtilResults.activation` |
 
-The two group members take the same references (`IAdtGroupActivationReference<V>`
-for the typed atoms, and `IAdtListedReference`, `{ listed: { uri, type, name } }`:
-a part of an object, as the system's own worklist gave it to the caller. It is
-not for a value an end consumer supplies, and it has no `parentUri` — measured
-on premise, SAP then left a program's source inactive beside its text elements). Which endpoint a system offers is in its discovery; the
+The two group members take the same references: `IAdtGroupActivationReference<V>`
+for the typed atoms (`IAdtGroupLifecycle`, the untyped one, takes
+`IObjectReference` alone), and among them `IAdtListedReference`,
+`{ listed: { uri, type, name } }`: a part of an object, as the system's own
+worklist gave it to the caller. It is not for a value an end consumer supplies,
+and it carries no `parentUri`: measured on premise, with one on a program's text
+elements beside the program SAP activated the text elements alone and left the
+source inactive; without it both were activated.
+Which endpoint a system offers is in its discovery; the
 caller reads it and picks the member. Each member sends one request, whatever
 it answers. When `activate` or `activateObjects` is answered with a checklist
 that does not state its outcome (`activationExecuted="false"` and no message,

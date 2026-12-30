@@ -26,7 +26,10 @@ activation, for `@mcp-abap-adt/adt-clients` 50.2.0.
   `IAdtObjectActivation.activateObjects` now take among by-name references
   (`IAdtGroupActivationReference<V>`, itself unchanged). A caller changes
   nothing. An implementation of these atoms of your own still compiles, and
-  must handle a `listed` reference once its callers pass one.
+  must handle a `listed` reference once its callers pass one. Code that
+  derives a reference's type from the member's parameter
+  (`Parameters<…['activateObjects']>[0]`) sees the union: name
+  `IAdtGroupActivationReference<V>` instead.
 
 ## [34.12.0] - 2026-12-29
 
