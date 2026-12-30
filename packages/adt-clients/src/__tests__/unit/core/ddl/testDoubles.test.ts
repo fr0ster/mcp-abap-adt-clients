@@ -51,4 +51,20 @@ describe('AdtDdl.checkCdsTestDoubles', () => {
       '/sap/bc/adt/aunit/dbtestdoubles/cds/validation?ddlName=ZI_VIEW',
     );
   });
+
+  it('a namespaced name is encoded once', async () => {
+    const { conn, calls } = makeConn();
+
+    await new AdtDdl(conn, {
+      logger: createLibraryLogger(),
+      results: ddlDocuments,
+    }).checkCdsTestDoubles('/ABC/I_VIEW');
+
+    assert.deepEqual(
+      calls.map(({ url }) => url),
+      [
+        '/sap/bc/adt/aunit/dbtestdoubles/cds/validation?ddlName=%2FABC%2FI_VIEW',
+      ],
+    );
+  });
 });

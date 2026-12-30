@@ -11,7 +11,6 @@ import type {
   IAbapConnection,
   IAdtWireResponse,
 } from '@mcp-abap-adt/interfaces-adt-connection';
-import { encodeSapObjectName } from '../../utils/internalUtils';
 
 /**
  * Check CDS view availability for unit test doubles
@@ -37,11 +36,7 @@ export async function checkCdsTestDoublesAvailability(
   ddlName: string,
 ): Promise<IAdtWireResponse> {
   const url = `/sap/bc/adt/aunit/dbtestdoubles/cds/validation`;
-  const encodedName = encodeSapObjectName(ddlName);
-
-  const queryParams = new URLSearchParams({
-    ddlName: encodedName,
-  });
+  const queryParams = new URLSearchParams({ ddlName });
 
   return connection.makeAdtRequest({
     url: `${url}?${queryParams.toString()}`,
