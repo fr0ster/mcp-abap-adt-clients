@@ -586,6 +586,8 @@ export type {
   IProfilerTraceStatementsOptions,
 } from './runtime/IProfiler';
 export type {
+  IDumpIncludeAddress,
+  IDumpIncludeLocatable,
   IRuntimeDumpReadOptions,
   IRuntimeDumpReadView,
   IRuntimeDumps,

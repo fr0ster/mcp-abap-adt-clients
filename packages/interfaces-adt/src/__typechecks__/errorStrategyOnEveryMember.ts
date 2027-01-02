@@ -85,6 +85,7 @@ import type {
   ICrossTrace,
   ICrossTraceResults,
   IDdicActivation,
+  IDumpIncludeLocatable,
   IFeatureToggleObject,
   IFeatureToggleObjectResults,
   IFeedRepository,
@@ -352,6 +353,9 @@ export type _IDdicActivation = Assert<
 >;
 export type _IGatewayErrorLog = Assert<
   EveryMemberTakesAnalyse<IGatewayErrorLog<Probe, Probe>>
+>;
+export type _IDumpIncludeLocatable = Assert<
+  EveryMemberTakesAnalyse<IDumpIncludeLocatable<Probe>>
 >;
 export type _IRuntimeDumps = Assert<
   EveryMemberTakesAnalyse<IRuntimeDumps<Probe, Probe>>

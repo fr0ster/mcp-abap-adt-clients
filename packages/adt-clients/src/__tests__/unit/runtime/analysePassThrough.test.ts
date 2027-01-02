@@ -80,6 +80,14 @@ const members: [string, (c: IAbapConnection) => Member][] = [
       }).listByUser('U', o),
   ],
   [
+    'RuntimeDumps.locateInclude',
+    (c) => (o) =>
+      new RuntimeDumps(c, {
+        logger,
+        results: runtimeDumpsDocuments,
+      }).locateInclude({ program: 'P', include: 'I', line: 1 }, o),
+  ],
+  [
     'RuntimeDumps.getById',
     (c) => (o) =>
       new RuntimeDumps(c, { logger, results: runtimeDumpsDocuments }).getById(

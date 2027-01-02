@@ -328,6 +328,8 @@
   "IDeleteTransformationParams": "interfaces-adt",
   "IDomainConfig": "interfaces-adt",
   "IDomainResults": "interfaces-adt",
+  "IDumpIncludeAddress": "interfaces-adt",
+  "IDumpIncludeLocatable": "interfaces-adt",
   "IEnhancementConfig": "interfaces-adt",
   "IEnhancementResults": "interfaces-adt",
   "IFeatureToggleAttribute": "interfaces-adt",

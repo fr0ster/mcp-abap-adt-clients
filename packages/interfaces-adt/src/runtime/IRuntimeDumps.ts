@@ -49,3 +49,29 @@ export interface IRuntimeDumps<TList, TDump> {
     options?: IRuntimeDumpReadOptions & IAdtAnalyseOptions,
   ): Promise<IAdtResponse<TDump>>;
 }
+
+/** A place in a program as a short dump's stack names it. */
+export interface IDumpIncludeAddress {
+  /** The main program: `CL_X=======…CP`, `SAPLGROUP`, `SAPMHTTP`. */
+  program: string;
+  /** The include: `CL_X=======…CM003`, `LGROUPU02`. */
+  include: string;
+  /** The line within the include; absent, the include's first. */
+  line?: number | undefined;
+}
+
+/**
+ * Where the source of an include a dump names is read. ADT refuses an include
+ * name longer than 30 characters, which a class pool's includes have; SAP maps
+ * the place to the object it belongs to and the line in that object's source.
+ */
+export interface IDumpIncludeLocatable<TLocation> {
+  locateInclude<E extends IAdtError>(
+    address: IDumpIncludeAddress,
+    options: IAdtAnalyseOptions<E> & { analyse: IAnalyse<E> },
+  ): Promise<IAdtResponse<TLocation, E | IAdtError>>;
+  locateInclude(
+    address: IDumpIncludeAddress,
+    options?: IAdtAnalyseOptions,
+  ): Promise<IAdtResponse<TLocation>>;
+}

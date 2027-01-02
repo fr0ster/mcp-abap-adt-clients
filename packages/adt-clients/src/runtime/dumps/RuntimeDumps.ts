@@ -3,6 +3,8 @@ import type {
   IAdtError,
   IAdtResponse,
   IAnalyse,
+  IDumpIncludeAddress,
+  IDumpIncludeLocatable,
   IResultStrategy,
   IRuntimeDumpReadOptions,
   IRuntimeDumps,
@@ -23,6 +25,7 @@ import {
   getRuntimeDumpById,
   listRuntimeDumps,
   listRuntimeDumpsByUser,
+  locateDumpInclude,
 } from './read';
 
 /** One strategy per distinct answer of the runtime-dumps resource. */
@@ -31,6 +34,8 @@ export interface IRuntimeDumpsResults {
   readonly list: IResultStrategy<unknown>;
   /** One dump — `getById`. */
   readonly dump: IResultStrategy<unknown>;
+  /** An include's place — `locateInclude`; left out, the document as it arrived. */
+  readonly location?: IResultStrategy<unknown>;
 }
 
 /**
@@ -41,19 +46,33 @@ export interface IRuntimeDumpsResults {
 export const runtimeDumpsDocuments = {
   list: rawDocument,
   dump: rawDocument,
+  location: rawDocument,
 } satisfies IRuntimeDumpsResults;
 
-/** What each slot of the result set answers. */
+/** What each required slot of the result set answers; `location` may stand beside them. */
 export type RuntimeDumpsValues = {
-  readonly [K in keyof IRuntimeDumpsResults]: unknown;
+  readonly [K in Exclude<keyof IRuntimeDumpsResults, 'location'>]: unknown;
 };
 
+/** What `locateInclude` answers: the slot's value, or the document where the set has no such slot. */
+export type DumpLocationOf<T> = 'location' extends keyof T
+  ? T extends { readonly location: infer X }
+    ? X
+    : unknown
+  : string;
+
 export class RuntimeDumps<
-  T extends RuntimeDumpsValues = ResultValuesOf<typeof runtimeDumpsDocuments>,
-> implements IRuntimeDumps<T['list'], T['dump']>
+  T extends RuntimeDumpsValues = Pick<
+    ResultValuesOf<typeof runtimeDumpsDocuments>,
+    keyof RuntimeDumpsValues
+  >,
+> implements
+    IRuntimeDumps<T['list'], T['dump']>,
+    IDumpIncludeLocatable<DumpLocationOf<T>>
 {
   readonly kind = 'runtimeDumps' as const;
   private readonly results: ResultStrategiesOf<T>;
+  private readonly location: IResultStrategy<unknown>;
   private readonly logger: ILogger;
 
   constructor(
@@ -62,6 +81,8 @@ export class RuntimeDumps<
   ) {
     this.logger = options.logger;
     this.results = options.results;
+    const results: IRuntimeDumpsResults = options.results;
+    this.location = results.location ?? rawDocument;
   }
 
   list<E extends IAdtError>(
@@ -118,6 +139,26 @@ export class RuntimeDumps<
     return answering(
       () => getRuntimeDumpById(this.connection, dumpId, options),
       this.results.dump,
+      options?.analyse,
+    );
+  }
+
+  /** Where the source of an include the dump names is read: its object and the line. */
+  locateInclude<E extends IAdtError>(
+    address: IDumpIncludeAddress,
+    options: IAdtAnalyseOptions<E> & { analyse: IAnalyse<E> },
+  ): Promise<IAdtResponse<DumpLocationOf<T>, E | IAdtError>>;
+  locateInclude(
+    address: IDumpIncludeAddress,
+    options?: IAdtAnalyseOptions<IAdtError>,
+  ): Promise<IAdtResponse<DumpLocationOf<T>, IAdtError>>;
+  async locateInclude<E extends IAdtError = IAdtError>(
+    address: IDumpIncludeAddress,
+    options?: IAdtAnalyseOptions<E>,
+  ): Promise<IAdtResponse<unknown, E | IAdtError>> {
+    return answering(
+      () => locateDumpInclude(this.connection, address),
+      this.location,
       options?.analyse,
     );
   }

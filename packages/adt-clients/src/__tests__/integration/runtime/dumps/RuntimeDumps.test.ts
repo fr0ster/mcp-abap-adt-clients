@@ -304,6 +304,26 @@ describe('Runtime Dumps (using AdtRuntimeClient)', () => {
             );
           }
           logTestStep(`generated dump found: ${generatedDumpId}`, testsLogger);
+
+          // The dump names the method's include, which ADT refuses to read by
+          // name: SAP maps it to the class and a line of its source.
+          const pool = className.toUpperCase().padEnd(30, '=');
+          logTestStep(`locate the include ${pool}CM001`, testsLogger);
+          const place = expectResult(
+            await runtime
+              .getDumps()
+              .locateInclude(
+                { program: `${pool}CP`, include: `${pool}CM001`, line: 1 },
+                { analyse: analyseException },
+              ),
+            'the place of the include',
+          );
+          assert.ok(
+            place.includes(
+              `/sap/bc/adt/oo/classes/${className.toLowerCase()}/source/main#start=`,
+            ),
+            `SAP names the class and a line of its source: ${place}`,
+          );
         }
 
         const configuredDumpId =
