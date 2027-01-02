@@ -5,9 +5,11 @@
  * - List dumps feed with paging/query options
  * - List dumps by user
  * - Read dump by ID (default/summary/formatted view)
+ * - Locate an include a dump names in its object's source
  */
 
 import type {
+  IDumpIncludeAddress,
   IRuntimeDumpReadOptions,
   IRuntimeDumpsListOptions,
 } from '@mcp-abap-adt/interfaces-adt';
@@ -145,6 +147,35 @@ export async function getRuntimeDumpById(
     timeout: 0,
     headers: {
       Accept: accept,
+    },
+  });
+}
+
+/**
+ * Where an include a dump's stack names is in its object's source: the
+ * object and the line, as an object reference (`…/source/main#start=<line>`).
+ *
+ * The resource is the cross trace's (`/crosstrace/urimapping`), the one ADT
+ * serves for a program, an include and a line. Measured on premise
+ * 2027-01-02: a class pool's method include (`…CM003`, `…CM00D`) answers the
+ * class and the line in its source, `…CCIMP` its local implementations, a
+ * function group's include the function module.
+ */
+export async function locateDumpInclude(
+  connection: IAbapConnection,
+  address: IDumpIncludeAddress,
+): Promise<IAdtWireResponse> {
+  const params = new URLSearchParams();
+  params.set('program', address.program);
+  params.set('include', address.include);
+  appendIfDefined(params, 'line', address.line);
+
+  return connection.makeAdtRequest({
+    url: `/sap/bc/adt/crosstrace/urimapping?${params.toString()}`,
+    method: 'GET',
+    timeout: 0,
+    headers: {
+      Accept: 'application/vnd.sap.adt.crosstrace.urimapping.v1+xml',
     },
   });
 }

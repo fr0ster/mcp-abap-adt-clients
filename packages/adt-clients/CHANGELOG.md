@@ -26,6 +26,23 @@ same consequence of independent versions.
   
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) and the package follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [50.3.0] - 2027-01-02
+
+A minor, on `@mcp-abap-adt/interfaces-adt` `^34.14.0` (was `^34.13.0`).
+`@mcp-abap-adt/adt-clients-legacy` is unchanged and not released.
+
+### Added
+
+- **2027-01-02 — `RuntimeDumps.locateInclude({ program, include, line })`:**
+  where an include of a dump's stack is in its object's source, from
+  `GET /sap/bc/adt/crosstrace/urimapping`. ADT refuses an include name longer
+  than 30 characters, which a class pool's includes have; SAP maps the place
+  to the class and the line in its source. Measured on premise: a method
+  include (`…CM003`, `…CM00D`), `…CCIMP` and a function group's include. Its
+  result slot `location` is optional; left out, the member answers the
+  document as it arrived. Implements `IDumpIncludeLocatable` of
+  `@mcp-abap-adt/interfaces-adt`.
+
 ## [50.2.1] - 2026-12-30
 
 ### Fixed

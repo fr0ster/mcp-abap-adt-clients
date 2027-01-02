@@ -417,6 +417,9 @@ export function argumentFor(
     };
   if (lower === 'objects' || lower.endsWith('objects'))
     return { value: [{ type: 'PROG/P', name: PROBE_NAME }] };
+  // A place a short dump names: a program and an include of it.
+  if (lower === 'address')
+    return { value: { program: PROBE_NAME, include: PROBE_NAME, line: 1 } };
   if (options.overrides && Object.hasOwn(options.overrides, name))
     return { value: options.overrides[name] };
   return {

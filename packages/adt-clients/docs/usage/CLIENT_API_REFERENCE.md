@@ -3282,6 +3282,13 @@ const userDumps = await dumps.listByUser('DEVELOPER', {
 
 // Read dump by ID
 const dumpPayload = await dumps.getById('ABCDEF1234567890');
+
+// Where an include of the dump's stack is in its object's source
+const place = await dumps.locateInclude({
+  program: 'ZCL_EXAMPLE===================CP',
+  include: 'ZCL_EXAMPLE===================CM003',
+  line: 12,
+});
 ```
 
 Contract notes:

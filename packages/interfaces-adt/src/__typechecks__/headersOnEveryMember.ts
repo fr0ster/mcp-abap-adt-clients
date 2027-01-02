@@ -97,6 +97,7 @@ import type {
   ICrossTrace,
   ICrossTraceResults,
   IDdicActivation,
+  IDumpIncludeLocatable,
   IFeatureToggleObject,
   IFeatureToggleObjectResults,
   IFeedRepository,
@@ -531,6 +532,9 @@ export type _HeadersIDdicActivation = Assert<
 >;
 export type _HeadersIGatewayErrorLog = Assert<
   EveryMemberTakesHeaders<IGatewayErrorLog<Probe, Probe>>
+>;
+export type _HeadersIDumpIncludeLocatable = Assert<
+  EveryMemberTakesHeaders<IDumpIncludeLocatable<Probe>>
 >;
 export type _HeadersIRuntimeDumps = Assert<
   EveryMemberTakesHeaders<IRuntimeDumps<Probe, Probe>>

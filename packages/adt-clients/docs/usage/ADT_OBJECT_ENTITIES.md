@@ -350,7 +350,7 @@ Classes under `src/runtime/`. Most are handed out by `AdtRuntimeClient`; a class
 
 ### RuntimeDumps
 - Source: `src/runtime/dumps/RuntimeDumps.ts`
-- Public methods: `buildIdPrefix`, `buildUserQuery`, `getById`, `list`, `listByUser`
+- Public methods: `buildIdPrefix`, `buildUserQuery`, `getById`, `list`, `listByUser`, `locateInclude`
 
 ### St05Trace
 - Source: `src/runtime/traces/St05Trace.ts`

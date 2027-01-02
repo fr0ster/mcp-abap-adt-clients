@@ -3,6 +3,7 @@
  */
 
 export {
+  type DumpLocationOf,
   type IRuntimeDumpsResults,
   RuntimeDumps,
   type RuntimeDumpsValues,
@@ -17,4 +18,5 @@ export {
   type IRuntimeDumpsListOptions,
   listRuntimeDumps,
   listRuntimeDumpsByUser,
+  locateDumpInclude,
 } from './read';

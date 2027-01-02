@@ -68,6 +68,7 @@ export {
   buildRuntimeDumpsUserQuery,
 } from './runtime/dumps';
 export {
+  type DumpLocationOf,
   type IRuntimeDumpsResults,
   RuntimeDumps,
   type RuntimeDumpsValues,
