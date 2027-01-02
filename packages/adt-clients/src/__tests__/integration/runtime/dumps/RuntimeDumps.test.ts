@@ -309,20 +309,34 @@ describe('Runtime Dumps (using AdtRuntimeClient)', () => {
           // name: SAP maps it to the class and a line of its source.
           const pool = className.toUpperCase().padEnd(30, '=');
           logTestStep(`locate the include ${pool}CM001`, testsLogger);
-          const place = expectResult(
-            await runtime
-              .getDumps()
-              .locateInclude(
-                { program: `${pool}CP`, include: `${pool}CM001`, line: 1 },
-                { analyse: analyseException },
-              ),
-            'the place of the include',
-          );
+          const sourceUri = `/sap/bc/adt/oo/classes/${className.toLowerCase()}/source/main`;
+          const lineOf = async (line: number): Promise<number> => {
+            const place = expectResult(
+              await runtime
+                .getDumps()
+                .locateInclude(
+                  { program: `${pool}CP`, include: `${pool}CM001`, line },
+                  { analyse: analyseException },
+                ),
+              'the place of the include',
+            );
+            const [, start] = place.split(`${sourceUri}#start=`);
+            assert.ok(start, `SAP names the class and a line: ${place}`);
+            return Number.parseInt(start, 10);
+          };
+          const first = await lineOf(1);
+          assert.equal(await lineOf(2), first + 1);
+          // The include opens with its METHOD statement: so does that line.
+          const source = await connection.makeAdtRequest({
+            url: sourceUri,
+            method: 'GET',
+            timeout: 30000,
+            headers: { Accept: 'text/plain' },
+          });
+          const opening = String(source.data).split('\n')[first - 1] ?? '';
           assert.ok(
-            place.includes(
-              `/sap/bc/adt/oo/classes/${className.toLowerCase()}/source/main#start=`,
-            ),
-            `SAP names the class and a line of its source: ${place}`,
+            opening.trim().toUpperCase().startsWith('METHOD '),
+            `line ${first} opens the method: ${opening}`,
           );
         }
 

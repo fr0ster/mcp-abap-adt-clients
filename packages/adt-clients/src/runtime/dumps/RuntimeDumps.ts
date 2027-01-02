@@ -39,14 +39,14 @@ export interface IRuntimeDumpsResults {
 }
 
 /**
- * The shipped default: every member answers its document as it arrived.
+ * The shipped default: every member answers its document as it arrived —
+ * `locateInclude` too, which needs no slot for it.
  *
  * `satisfies`, never an annotation — see `classDocuments` for why.
  */
 export const runtimeDumpsDocuments = {
   list: rawDocument,
   dump: rawDocument,
-  location: rawDocument,
 } satisfies IRuntimeDumpsResults;
 
 /** What each required slot of the result set answers; `location` may stand beside them. */
@@ -55,17 +55,16 @@ export type RuntimeDumpsValues = {
 };
 
 /** What `locateInclude` answers: the slot's value, or the document where the set has no such slot. */
-export type DumpLocationOf<T> = 'location' extends keyof T
-  ? T extends { readonly location: infer X }
-    ? X
-    : unknown
-  : string;
+export type DumpLocationOf<T> = T extends unknown
+  ? 'location' extends keyof T
+    ? T extends { readonly location: infer X }
+      ? X
+      : unknown
+    : string
+  : never;
 
 export class RuntimeDumps<
-  T extends RuntimeDumpsValues = Pick<
-    ResultValuesOf<typeof runtimeDumpsDocuments>,
-    keyof RuntimeDumpsValues
-  >,
+  T extends RuntimeDumpsValues = ResultValuesOf<typeof runtimeDumpsDocuments>,
 > implements
     IRuntimeDumps<T['list'], T['dump']>,
     IDumpIncludeLocatable<DumpLocationOf<T>>

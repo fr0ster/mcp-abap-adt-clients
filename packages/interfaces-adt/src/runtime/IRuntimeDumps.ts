@@ -56,7 +56,7 @@ export interface IDumpIncludeAddress {
   program: string;
   /** The include: `CL_X=======…CM003`, `LGROUPU02`. */
   include: string;
-  /** The line within the include; absent, the include's first. */
+  /** The line within the include; absent, none is sent. */
   line?: number | undefined;
 }
 

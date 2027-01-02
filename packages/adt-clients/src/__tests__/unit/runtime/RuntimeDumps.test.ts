@@ -3,6 +3,7 @@ import type { Mock } from 'node:test';
 import { describe, it } from 'node:test';
 import type { IAbapConnection } from '@mcp-abap-adt/interfaces-adt-connection';
 import {
+  type DumpLocationOf,
   RuntimeDumps,
   runtimeDumpsDocuments,
 } from '../../../runtime/dumps/RuntimeDumps';
@@ -97,14 +98,16 @@ describe('RuntimeDumps', () => {
     const call = callsOf(
       connection.makeAdtRequest as Mock<(...args: any[]) => any>,
     )[0][0];
-    const url = new URL(call.url, 'http://host');
-    assert.equal(url.pathname, '/sap/bc/adt/crosstrace/urimapping');
-    assert.deepEqual(Object.fromEntries(url.searchParams), {
-      program: 'ZCL_A=========================CP',
-      include: 'ZCL_A=========================CM003',
-      line: '12',
-    });
+    const fill = '%3D'.repeat(25);
+    assert.equal(
+      call.url,
+      `/sap/bc/adt/crosstrace/urimapping?program=ZCL_A${fill}CP&include=ZCL_A${fill}CM003&line=12`,
+    );
     assert.equal(call.method, 'GET');
+    assert.equal(
+      call.headers.Accept,
+      'application/vnd.sap.adt.crosstrace.urimapping.v1+xml',
+    );
   });
 
   it('locateInclude() leaves out a line not given, and answers by its slot or the document', async () => {
@@ -116,11 +119,19 @@ describe('RuntimeDumps', () => {
       logger: createLogger(),
       results: { ...runtimeDumpsDocuments, location: () => 7 },
     });
-    const { location: _location, ...older } = runtimeDumpsDocuments;
+    // A set typed by the shipped one, as a caller may have written it before.
+    const older: typeof runtimeDumpsDocuments = {
+      list: runtimeDumpsDocuments.list,
+      dump: runtimeDumpsDocuments.dump,
+    };
     const without = new RuntimeDumps(connection, {
       logger: createLogger(),
       results: older,
     });
+    const either: DumpLocationOf<
+      { list: string } | { list: string; location: number }
+    >[] = ['<mapping/>', 7];
+    assert.equal(either.length, 2);
 
     const read = await own.locateInclude(address);
     const document = await without.locateInclude(address);
