@@ -26,7 +26,10 @@ same consequence of independent versions.
   
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) and the package follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [50.3.0] - 2027-01-02
+
+A minor, on `@mcp-abap-adt/interfaces-adt` `^34.14.0` (was `^34.13.0`).
+`@mcp-abap-adt/adt-clients-legacy` is unchanged and not released.
 
 ### Added
 
